@@ -1,4 +1,4 @@
-"""提供 TypeFlow 匹配模式的无状态结构查询。"""
+"""Provide stateless structural queries for TypeFlow match patterns."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ __all__: list[str] = ["match_pattern_has_binding", "match_pattern_literal_expres
 
 
 def match_pattern_has_binding(pattern: MatchPattern) -> bool:
-    """判断模式树是否包含至少一个名称绑定。"""
+    """Return whether a pattern tree contains at least one name binding."""
 
     return (
         pattern.bind_name is not None
@@ -25,7 +25,7 @@ def match_pattern_has_binding(pattern: MatchPattern) -> bool:
 def match_pattern_literal_expressions(
     patterns: Iterable[MatchPattern],
 ) -> tuple[Expr, ...]:
-    """按模式树遍历顺序返回全部 literal 表达式。"""
+    """Return all literal expressions in pattern tree traversal order."""
 
     expressions: list[Expr] = []
     for pattern in patterns:

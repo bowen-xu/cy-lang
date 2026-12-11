@@ -1,4 +1,4 @@
-"""判断 try/except 在 zero-cost 上下文中是否可能向外传播异常。"""
+"""Determine whether try/except may propagate exceptions outward in a zero-cost context."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _try_statement_call_may_unwind(
     visiting: ExceptionUnwindAnalysisState | set[int],
     context: TryCallableContext,
 ) -> bool:
-    """判断 try body 中单条语句的调用是否可能向外 unwind。"""
+    """Determine whether calls in a single try body statement may unwind outward."""
 
     if host._statement_dynamic_call_effect_summary(
         statement,
@@ -116,7 +116,7 @@ def _try_body_statement_may_unwind(
     visiting: ExceptionUnwindAnalysisState | set[int],
     context: TryCallableContext,
 ) -> bool:
-    """判断 try body 中单条语句是否可能越过本层 catch。"""
+    """Determine whether a single statement in the try body may escape the current catch."""
 
     if statement is owner:
         return False
@@ -183,7 +183,7 @@ def _try_body_may_unwind(
     visiting: ExceptionUnwindAnalysisState | set[int],
     context: TryCallableContext,
 ) -> bool:
-    """按源码顺序扫描 try body 并推进 callable 证明。"""
+    """Scan the try body in source order and advance callable proofs."""
 
     return any(
         _try_body_statement_may_unwind(
@@ -210,7 +210,7 @@ def _catch_statement_call_may_unwind(
     visiting: ExceptionUnwindAnalysisState | set[int],
     context: TryCallableContext,
 ) -> bool:
-    """判断 catch body 中单条语句的调用是否可能 unwind。"""
+    """Determine whether calls in a single catch body statement may unwind."""
 
     if host._statement_dynamic_call_effect_summary(
         statement,
@@ -262,7 +262,7 @@ def _catch_statement_may_unwind(
     visiting: ExceptionUnwindAnalysisState | set[int],
     context: TryCallableContext,
 ) -> bool:
-    """判断 catch body 中单条语句是否可能向外 unwind。"""
+    """Determine whether a single statement in a catch body may unwind outward."""
 
     if isinstance(statement, HirReturn):
         return False
@@ -330,7 +330,7 @@ def _catch_body_may_unwind(
     visiting: ExceptionUnwindAnalysisState | set[int],
     context: TryCallableContext,
 ) -> bool:
-    """扫描一个 catch body 并推进该分支的 callable 证明。"""
+    """Scan a catch body and advance callable proofs for that branch."""
 
     return any(
         _catch_statement_may_unwind(
@@ -349,7 +349,7 @@ def _catch_body_may_unwind(
 
 
 class ExceptionTryExceptUnwindAnalysisMixin:
-    """判断 try/except 主体与 catch body 是否可能向外 unwind。"""
+    """Determine whether the try/except body and catch bodies may unwind outward."""
 
     def _try_except_may_unwind_in_zero_cost_context(
         self: ExceptionUnwindHost,

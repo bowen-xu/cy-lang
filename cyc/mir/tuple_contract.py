@@ -15,7 +15,7 @@ __all__: list[str] = ["TupleLoweringHost"]
 
 
 class TupleLoweringHost(Protocol):
-    """声明 tuple comparison/subscript lowering 所需的窄能力。"""
+    """Declare narrow capabilities required for tuple comparison/subscript lowering."""
 
     @property
     def _current_func(self) -> MirFunction: ...

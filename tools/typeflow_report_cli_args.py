@@ -1,4 +1,4 @@
-"""TypeFlow report CLI 参数构造。"""
+"""TypeFlow report CLI argument construction."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ __all__: list[str] = ["ReportArguments", "build_parser", "parse_args"]
 
 @dataclass(frozen=True, slots=True)
 class ReportArguments:
-    """TypeFlow report CLI 的显式参数模型。"""
+    """Explicit argument model for the TypeFlow report CLI."""
 
     paths: list[str]
     paths_from: list[str]
@@ -42,7 +42,7 @@ class ReportArguments:
 
 
 def build_parser(description: str) -> argparse.ArgumentParser:
-    """构造 report CLI 的稳定参数解析器。"""
+    """Construct a stable argument parser for the report CLI."""
 
     parser = argparse.ArgumentParser(description=description)
     _ = parser.add_argument(
@@ -227,7 +227,7 @@ def parse_args(
     description: str,
     parser: argparse.ArgumentParser | None = None,
 ) -> ReportArguments:
-    """解析参数并收窄为 report 执行阶段使用的显式类型。"""
+    """Parse arguments and narrow them into explicit types for the report execution phase."""
 
     values = (parser or build_parser(description)).parse_args(argv)
     return ReportArguments(

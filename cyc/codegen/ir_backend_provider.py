@@ -1,4 +1,4 @@
-"""定义 Python codegen 与可替换 LLVM IR producer 之间的 opaque contract。"""
+"""Define the opaque contract between Python codegen and a replaceable LLVM IR producer."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ class IRBackendBuilderProvider(
     IRBackendBuilderControlFlowProvider,
     Protocol,
 ):
-    """声明 instruction builder 与 basic-block 控制流能力。"""
+    """Declare instruction builder and basic-block control-flow capabilities."""
 
 
 @runtime_checkable
@@ -53,7 +53,7 @@ class IRBackendProvider(
     IRBackendCacheKeyProvider,
     Protocol,
 ):
-    """聚合 Python codegen 所需的完整、可替换 producer contract。"""
+    """Aggregate the complete, replaceable producer contract required by Python codegen."""
 
 
 IR_BACKEND_PROVIDER_MIGRATION_TARGETS = (

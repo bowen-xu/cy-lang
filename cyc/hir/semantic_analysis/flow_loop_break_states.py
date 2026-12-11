@@ -1,4 +1,4 @@
-"""Flow inference 的 loop_break_states 职责分片。"""
+"""The loop_break_states responsibility slice of flow inference."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ __all__: list[str] = ["LoopBreakStateInferenceMixin"]
 
 
 class LoopBreakStateInferenceMixin(_FlowInferenceMixinBase, ABC):
-    """封装控制流推导的 loop_break_states 阶段。"""
+    """Encapsulate the loop_break_states phase of flow inference."""
 
     @override
     def _infer_while_stmt(
@@ -205,7 +205,7 @@ class LoopBreakStateInferenceMixin(_FlowInferenceMixinBase, ABC):
                         exc_type, except_decl
                     )
                 self._assigned.add(as_name)
-            # 流程宿主在收集 break 状态时更新 except 深度。
+            # The flow host updates the except depth while collecting break states.
             self._except_depth += 1  # pyright: ignore[reportUnannotatedClassAttribute]
             try:
                 except_breaks = self._collect_break_states_in_block(body)

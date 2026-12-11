@@ -1,4 +1,4 @@
-"""分派 statement 名称解析并维护分支可达性。"""
+"""Dispatch statement name resolution and maintain branch reachability."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ __all__: list[str] = ["StatementDispatchNameResolutionMixin"]
 
 
 class StatementDispatchNameResolutionMixin(StatementNameResolutionMixinBase):
-    """封装 dispatch_and_flow 相关的名称绑定规则。"""
+    """Encapsulate name-binding rules for dispatch_and_flow."""
 
     @override
     def _resolve_stmt(self, stmt: HirStatement) -> HirStatement:
@@ -140,8 +140,8 @@ class StatementDispatchNameResolutionMixin(StatementNameResolutionMixinBase):
             )
             if isolated:
                 stmt.isolated_exit_branches.add(branch_index)
-                # 复制当前绑定而非建立子作用域，以保持已有局部写入语义。
-                self._current_scope = HirScope(  # pyright: ignore[reportUnannotatedClassAttribute]  # 解析分支时暂存词法状态
+                # Copy current bindings instead of creating a sub-scope to preserve existing local-write semantics.
+                self._current_scope = HirScope(  # pyright: ignore[reportUnannotatedClassAttribute]  # Temporarily hold lexical state during branch resolution
                     parent=parent_scope.parent,
                     symbols=dict(incoming_symbols),
                     overloads=dict(parent_scope.overloads),
@@ -168,7 +168,7 @@ class StatementDispatchNameResolutionMixin(StatementNameResolutionMixinBase):
         self._set_outer_read_marker(merged_marker)
 
     def _body_exits_function(self, body: list[HirStatement]) -> bool:
-        """只在已证明路径离开函数时隔离声明；未知控制流保留现有绑定。"""
+        """Isolate declarations only along paths proven to exit the function; keep existing bindings on unknown control flow."""
         for child in body:
             if isinstance(child, (HirReturn, HirRaise)):
                 return True
@@ -201,7 +201,7 @@ class StatementDispatchNameResolutionMixin(StatementNameResolutionMixinBase):
         return False
 
     def _body_has_safe_exit_operations(self, body: list[HirStatement]) -> bool:
-        """拒绝可能到达循环后继或修改外围词法绑定的嵌套路径。"""
+        """Reject nested paths that may reach the loop continuation or mutate enclosing lexical bindings."""
         for child in body:
             if isinstance(
                 child,

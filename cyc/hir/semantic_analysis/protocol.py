@@ -1,4 +1,4 @@
-"""组合 HIR 协议推导职责。"""
+"""Composes HIR protocol deduction responsibilities."""
 
 from cyc.hir.semantic_analysis.protocol_associated_types import (
     ProtocolAssociatedTypeMixin,
@@ -36,4 +36,4 @@ class ProtocolInferenceMixin(
     ProtocolAssociatedTypeMixin,
     ProtocolSequenceIteratorMixin,
 ):
-    """组合协议声明、class interface、runtime 与 associated type 推导。"""
+    """Composes protocol declarations, class interface, runtime, and associated type deduction."""

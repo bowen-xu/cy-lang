@@ -1,7 +1,8 @@
-"""Cy codegen 使用的 native/C++ LLVM IR producer provider 边界。
+"""Native/C++ LLVM IR producer provider boundary used by Cy codegen.
 
-本模块只组合 Cy 当前需要的 native producer capability，不暴露通用 Python
-LLVM IRBuilder 克隆。所有 handle 与 LLVM context 均由同一个 provider 实例拥有。
+This module composes only the native producer capabilities Cy currently requires,
+without exposing a generic Python LLVM IRBuilder clone. All handles and the LLVM
+context are owned by the same provider instance.
 """
 
 from __future__ import annotations
@@ -154,20 +155,20 @@ class NativeIRProviderSkeleton(
     NativeIRProviderCallsAndEHMixin,
     NativeIRProviderDebugInfoMixin,
 ):
-    """组合 native IR handle、类型、builder、call、EH 与 DWARF 调试元数据能力。"""
+    """Compose native IR handle, type, builder, call, EH, and DWARF debug metadata capabilities."""
 
 
 def create_default_ir_backend_provider() -> NativeIRProviderSkeleton:
-    """创建 registry 默认使用的 native IR provider。"""
+    """Create the default native IR provider used by the registry."""
 
     return NativeIRProviderSkeleton()
 
 
 def native_ir_provider_capabilities() -> dict[str, object]:
-    """返回当前 native producer 的 capability 报告。"""
+    """Return the capability report for the current native producer."""
 
-    # 在 capability 边界获取 probe，既避免 provider 分片缓存过期结果，也让
-    # 调用方可以稳定替换 probe 以验证 available / failure 两条路径。
+    # Fetching the probe at the capability boundary avoids stale cached results across provider slices
+    # and lets callers reliably swap the probe to test both available and failure paths.
     provider = NativeIRProviderSkeleton(probe_report=native_ir_builder_probe_report())
     try:
         probe_report = provider.probe_report()

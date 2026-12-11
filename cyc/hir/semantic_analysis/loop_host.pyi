@@ -1,4 +1,4 @@
-"""声明 for-loop 推导职责消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the for-loop inference responsibility."""
 
 from typing import override
 
@@ -17,7 +17,7 @@ __all__: list[str] = ["LoopInferenceHost"]
 
 
 class LoopInferenceHost(FunctionInferenceHost):
-    """汇总 loop inference 的窄协作边界，不提供运行时实现。"""
+    """Aggregate narrow collaboration boundaries for loop inference without providing runtime implementations."""
 
     _type_error_cls: type[Exception]
 

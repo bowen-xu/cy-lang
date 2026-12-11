@@ -1,4 +1,4 @@
-"""语句分派与 finally body 执行的 MIR lowering。"""
+"""MIR lowering for statement dispatch and finally body execution."""
 
 from __future__ import annotations
 
@@ -39,12 +39,12 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class StatementFinallyLoweringOrchestrator:
-    """拥有语句分派与 finally 生命周期的 MIR 协作边界。"""
+    """MIR collaboration boundary owning statement dispatch and finally lifecycle."""
 
     host: LoweringHost
 
     def lower_stmt(self, stmt: HirStatement) -> None:
-        """把一条 HIR statement 分派给对应语法单元。"""
+        """Dispatch an HIR statement to the corresponding syntax unit."""
 
         host = self.host
         active_func = cast("MirFunction | None", host._current_func)
@@ -59,7 +59,7 @@ class StatementFinallyLoweringOrchestrator:
     def _lower_stmt_inner(self, stmt: HirStatement) -> None:
         host = self.host
 
-        # 声明/赋值、控制流与表达式分别委托给各自 feature mixin；本模块只负责编排。
+        # Declarations/assignments, control flow, and expressions delegate to their feature mixins; this module only orchestrates.
         if isinstance(stmt, HirVarDecl):
             host._lower_var_decl(stmt)
         elif isinstance(stmt, HirTypeAlias):
@@ -113,7 +113,7 @@ class StatementFinallyLoweringOrchestrator:
         elif isinstance(stmt, (HirNonlocal, HirGlobal)):
             pass
         elif isinstance(stmt, HirFunction):
-            # nested function 由 function lifecycle 单元登记并延后 lowering。
+            # Nested functions are registered by the function lifecycle unit with deferred lowering.
             host._lower_nested_function(stmt)
         elif isinstance(stmt, HirBreak):
             host._lower_break()
@@ -127,12 +127,12 @@ class StatementFinallyLoweringOrchestrator:
         *,
         target_check_label: str | None = None,
     ) -> None:
-        """按退出顺序发射当前作用域中的 finally body。"""
+        """Emit finally bodies in the current scope in exit order."""
 
         host = self.host
         if not host._finally_stack or host._current_block.terminator is not None:
             return
-        # 当前 FinallyFrame 仅包含 body；保留参数以兼容异常 transfer 调用边界。
+        # FinallyFrame currently holds only body; keep parameters for exception transfer call-boundary compatibility.
         _ = target_check_label
         frames = list(host._finally_stack)
         for frame in reversed(frames):
@@ -144,7 +144,7 @@ class StatementFinallyLoweringOrchestrator:
         self,
         frame_or_body: FinallyFrame | FinallyBody,
     ) -> None:
-        """在隔离的 scope 与异常状态中降低一个 finally body。"""
+        """Lower a finally body in an isolated scope and exception state."""
 
         host = self.host
 
@@ -177,7 +177,7 @@ class StatementFinallyLoweringOrchestrator:
 
 
 class StatementFinallyLoweringMixin:
-    """兼容 façade，委托语句分派与 finally 生命周期协作者。"""
+    """Compatibility facade delegating to the statement dispatch and finally lifecycle collaborator."""
 
     def _lower_stmt(self: LoweringHost, stmt: HirStatement) -> None:
         StatementFinallyLoweringOrchestrator(self).lower_stmt(stmt)

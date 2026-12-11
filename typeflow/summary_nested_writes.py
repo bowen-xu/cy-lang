@@ -26,7 +26,7 @@ _ParamFieldIndexFieldWrites = dict[
 
 @dataclass(frozen=True, slots=True)
 class SummaryNestedWriteState:
-    """保存一轮深层 parameter write 路径的 definite/maybe 结果。"""
+    """Store definite/maybe results of deep parameter write paths for one iteration."""
 
     current_param_index_field_writes: _ParamIndexFieldWrites
     next_param_index_field_writes: _ParamIndexFieldWrites
@@ -62,7 +62,7 @@ def join_summary_nested_writes(
     effect_env: TypeEnv,
     summary: FunctionSummary,
 ) -> SummaryNestedWriteState:
-    """提取并合并一次 summary iteration 的深层 parameter writes。"""
+    """Extract and merge deep parameter writes for a single summary iteration."""
 
     current_param_index_field_writes = param_index_field_writes_from_result(
         effect_context.param_indices, effect_env

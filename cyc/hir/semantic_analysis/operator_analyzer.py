@@ -25,36 +25,36 @@ __all__: list[str] = ["OperatorInferenceAnalyzer", "OperatorInferenceHost"]
 
 
 class OperatorInferenceHost(Protocol):
-    """声明 operator analyzer 所需的最小语义能力。"""
+    """Declares the minimal semantic capabilities required by the operator analyzer."""
 
     @property
     def type_error_cls(self) -> type[Exception]:
-        """返回类型错误异常类。"""
+        """Returns the type-error exception class."""
         ...
 
     @property
     def operator_classes(self) -> dict[str, HirClass]:
-        """返回当前模块的 operator class 索引。"""
+        """Returns the operator class index for the current module."""
         ...
 
     def resolve_operator_type(self, typ: HirType | None) -> HirType | None:
-        """解析 operator 相关类型。"""
+        """Resolves operator-related types."""
         ...
 
     def infer_operator_expr(self, expr: HirExpression) -> None:
-        """推断 operator 表达式。"""
+        """Infers operator expressions."""
         ...
 
     def check_operator_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查 operator 参数的可赋值性。"""
+        """Checks assignability of operator parameters."""
         ...
 
     def callable_params(
         self, func: HirFunction, *, param_offset: int = 0
     ) -> list[HirParam]:
-        """返回 callable 参数列表。"""
+        """Returns the callable parameter list."""
         ...
 
     def coerce_operator_argument_for_param(
@@ -64,19 +64,19 @@ class OperatorInferenceHost(Protocol):
         *,
         generic_params: Sequence[HirGenericParam] | None = None,
     ) -> HirExpression:
-        """转换 operator 参数表达式。"""
+        """Converts operator argument expressions."""
         ...
 
     def function_has_class_constraint_params(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断函数是否含 class 约束参数。"""
+        """Checks whether the function has class-constrained parameters."""
         ...
 
     def infer_operator_function_with_owner(
         self, func: HirFunction, owner_class: HirClass | None = None
     ) -> None:
-        """推断带 owner 的 operator 函数。"""
+        """Infers an operator function with an owner."""
         ...
 
     def monomorphize_operator_class_constraints(
@@ -88,17 +88,17 @@ class OperatorInferenceHost(Protocol):
         skip_self: bool = False,
         owner_class: HirClass | None = None,
     ) -> HirFunction | None:
-        """特化 operator 的 class 约束参数。"""
+        """Specializes class-constrained parameters of an operator."""
         ...
 
     def class_interface_target_has_surface(self, typ: HirType) -> bool:
-        """判断 class/interface target 是否具有 operator surface。"""
+        """Checks whether a class/interface target has an operator surface."""
         ...
 
 
 @dataclass(slots=True)
 class OperatorInferenceAnalyzer:
-    """拥有 class operator overload 的解析与参数补全。"""
+    """Resolution and argument completion for class operator overloads."""
 
     host: OperatorInferenceHost
 
@@ -125,7 +125,7 @@ class OperatorInferenceAnalyzer:
     )
 
     def _normalize_type(self, typ: HirType | None) -> HirType:
-        """返回 operator resolution 所需的非空类型。"""
+        """Returns the non-null type required for operator resolution."""
 
         resolved = self.host.resolve_operator_type(typ)
         if resolved is None:
@@ -133,7 +133,7 @@ class OperatorInferenceAnalyzer:
         return resolved
 
     def resolve_overload(self, expr: HirBinOp) -> HirFunction | None:
-        """解析 class special method，并写入 operator metadata。"""
+        """Resolves the class special method and writes operator metadata."""
 
         method_name = self.method_name(expr.op)
         if method_name is None:
@@ -202,7 +202,7 @@ class OperatorInferenceAnalyzer:
     def complete_args(
         self, expr: HirBinOp, func: HirFunction
     ) -> list[HirExpression]:
-        """补全 operator 的显式 operand 与默认参数。"""
+        """Completes explicit operands and default arguments for the operator."""
 
         param_offset = 1 if func.params and func.params[0].name == "self" else 0
         params = [
@@ -232,7 +232,7 @@ class OperatorInferenceAnalyzer:
     def overload_has_closed_class_params(
         self, func: HirFunction, args: list[HirExpression]
     ) -> bool:
-        """判断 operator 参数是否已经闭合到具体 class。"""
+        """Checks whether the operator parameters are already closed to a concrete class."""
 
         params = (
             func.params[1:]
@@ -264,7 +264,7 @@ class OperatorInferenceAnalyzer:
         return found
 
     def class_for_receiver(self, typ: HirType | None) -> HirClass | None:
-        """按 resolved receiver type 查找 class。"""
+        """Looks up a class by resolved receiver type."""
 
         resolved = self.host.resolve_operator_type(typ)
         if isinstance(resolved, HirUnresolvedType):
@@ -272,6 +272,6 @@ class OperatorInferenceAnalyzer:
         return None
 
     def method_name(self, op: str) -> str | None:
-        """返回 operator 对应的 special method 名称。"""
+        """Returns the special method name corresponding to the operator."""
 
         return self._OPERATOR_METHODS.get(op)

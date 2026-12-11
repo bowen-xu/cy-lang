@@ -1,4 +1,4 @@
-"""声明 dict container fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by dict container fragments."""
 
 from typing import ClassVar, Protocol
 
@@ -20,7 +20,7 @@ __all__: list[str] = ["DictContainerHost"]
 type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 class DictContainerHost(ContainerRuntimeHost, Protocol):
-    """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle 能力。"""
+    """Declare provider and lifecycle capabilities consumed by fragments from composite codegen."""
 
     _DICT_CONTAINER_OPS: ClassVar[set[Opcode]]
     _int64: object

@@ -1,4 +1,4 @@
-"""验证嵌套容器切片覆盖时元素析构抛异常的 Python unraisable 报告与清理顺序。"""
+"""Verify Python unraisable reporting and cleanup order when element destructors raise during nested container slice overwrite."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class OwnedSliceUnwindIntegrationTests(unittest.TestCase):
-    """被替换元素的析构异常按 Python unraisable 报告到 stderr，不进入外围 try 且保留目标有效。"""
+    """Destructor exceptions on replaced elements report Python unraisable to stderr without entering outer try, keeping the target valid."""
 
     def test_nested_element_destructor_exception_reaches_handler(self) -> None:
         _, ir = compile_source(

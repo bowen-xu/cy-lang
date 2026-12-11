@@ -1,4 +1,4 @@
-"""定义 vref wrapper lowering 的 witness slot 与 provider IR 契约。"""
+"""Define witness slot and provider IR contracts for vref wrapper lowering."""
 
 from __future__ import annotations
 
@@ -23,30 +23,30 @@ type VrefInterfaceSlotKey = tuple[str, str, tuple[str, ...], str]
 
 
 class VrefIRValueLike(Protocol):
-    """声明 vref wrapper emitter 消费的 backend value 最小接口。"""
+    """Declare the minimal backend value interface consumed by the vref wrapper emitter."""
 
     type: object
     name: str
 
 
 class VrefIRFunctionLike(VrefIRValueLike, Protocol):
-    """声明可缓存和调用的 backend function value。"""
+    """Declare a cacheable and callable backend function value."""
 
 
 class _VrefIRLiteralStructTypeLike(Protocol):
-    """声明 tuple ABI 转换读取的 literal struct element 类型。"""
+    """Declare the literal struct element type read by tuple ABI conversion."""
 
     elements: tuple[object, ...]
 
 
 class _VrefIRPointerTypeLike(Protocol):
-    """声明 non-opaque class pointer 转换读取的 pointee 类型。"""
+    """Declare the pointee type read by non-opaque class pointer conversion."""
 
     pointee: object
 
 
 class _VrefWrapperSymbolBuilder(Protocol):
-    """声明共享 vref ABI wrapper symbol builder 的类型边界。"""
+    """Declare the type boundary for the shared vref ABI wrapper symbol builder."""
 
     def __call__(
         self,
@@ -60,7 +60,7 @@ class _VrefWrapperSymbolBuilder(Protocol):
 
 
 class _VrefUnimplementedSymbolBuilder(Protocol):
-    """声明共享 vref ABI missing-witness symbol builder 的类型边界。"""
+    """Declare the type boundary for the shared vref ABI missing-witness symbol builder."""
 
     def __call__(
         self,
@@ -75,25 +75,25 @@ class _VrefUnimplementedSymbolBuilder(Protocol):
 
 
 def ir_value_type(value: VrefIRValueLike) -> object:
-    """返回 backend value 的 LLVM 类型句柄。"""
+    """Return the LLVM type handle of a backend value."""
 
     return value.type
 
 
 def ir_literal_struct_element_types(typ: object) -> tuple[object, ...]:
-    """返回已由 provider 确认为 literal struct 的元素类型。"""
+    """Return the element types verified by the provider as a literal struct."""
 
     return cast(_VrefIRLiteralStructTypeLike, typ).elements
 
 
 def ir_pointer_pointee_type(typ: object) -> object:
-    """返回已由 provider 确认为 pointer 的 pointee 类型。"""
+    """Return the pointee type verified by the provider as a pointer."""
 
     return cast(_VrefIRPointerTypeLike, typ).pointee
 
 
 def vref_parameter_declared_type(parameter: HirParam) -> HirType | None:
-    """返回 vref interface 参数的声明类型或已解析类型。"""
+    """Return the declared or resolved type of a vref interface parameter."""
 
     return parameter.type_annotation or parameter.resolved_type
 
@@ -106,7 +106,7 @@ def vref_wrapper_symbol(
     clean: bool,
     slot_key: VrefInterfaceSlotKey | None,
 ) -> str:
-    """构造 overload-safe 的 vref clean wrapper ABI symbol。"""
+    """Build an overload-safe vref clean wrapper ABI symbol."""
 
     builder = cast(
         _VrefWrapperSymbolBuilder,
@@ -130,7 +130,7 @@ def vref_unimplemented_symbol(
     clean: bool,
     slot_key: VrefInterfaceSlotKey | None,
 ) -> str:
-    """构造 overload-safe 的缺失 vref witness ABI symbol。"""
+    """Build an overload-safe missing vref witness ABI symbol."""
 
     builder = cast(
         _VrefUnimplementedSymbolBuilder,

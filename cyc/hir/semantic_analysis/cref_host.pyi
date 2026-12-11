@@ -1,4 +1,4 @@
-"""声明 cref 类型支持职责消费的类绑定能力。"""
+"""Declare class-binding capabilities consumed by the cref type support responsibility."""
 
 from collections.abc import Callable
 
@@ -14,7 +14,7 @@ __all__: list[str] = ["CrefTypeSupportHost"]
 
 
 class CrefTypeSupportHost:
-    """声明 cref 类型支持所需的可写类索引。"""
+    """Declare mutable class indices required by cref type support."""
 
     @property
     def _classes(self) -> dict[str, HirClass]: ...

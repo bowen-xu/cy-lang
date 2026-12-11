@@ -1,4 +1,4 @@
-"""生成 catch enter/exit、payload 字段读取与 exception-state 写入。"""
+"""Emit catch enter/exit, payload field loads, and exception-state stores."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ _UNRAISABLE_REPORT_HELPER_SYMBOL = "__cy_report_unraisable_exception"
 
 
 class EHCatchFieldAccessMixin:
-    """处理 caught exception 生命周期、字段读取与兼容状态映射。"""
+    """Handle caught exception lifetime, field loads, and compatible state mapping."""
 
     def _translate_eh_instr(self: EHCodegenHost, instruction: object) -> bool:
         if isinstance(instruction, MirBeginCatchInstr):
@@ -109,7 +109,7 @@ class EHCatchFieldAccessMixin:
         _ = self._call(end_catch, [])
 
     def _declare_posix_write(self: EHCodegenHost) -> EHIRValueLike:
-        """延迟声明标准 POSIX libc ``write(2, ...)`` 符号。"""
+        """Lazily declare the standard POSIX libc ``write(2, ...)`` symbol."""
 
         existing = self._find_global("write")
         if self._is_function_value(existing):
@@ -123,7 +123,7 @@ class EHCatchFieldAccessMixin:
     def _unraisable_const_string(
         self: EHCodegenHost, text: str
     ) -> tuple[EHIRValueLike, int]:
-        """创建或复用指向静态 UTF-8 字节串的 ``i8*`` 指针及长度。"""
+        """Create or reuse an ``i8*`` pointer and length for a static UTF-8 byte string."""
 
         data = text.encode("utf-8")
         i8_ptr = self._ptr_to(self._int8)
@@ -150,7 +150,7 @@ class EHCatchFieldAccessMixin:
         self: EHCodegenHost,
         exception_type_names: tuple[tuple[int, str], ...],
     ) -> EHIRValueLike:
-        """延迟生成模块级内部辅助函数，按 CPython 风格向 stderr 报告析构异常。"""
+        """Lazily emit a module-level internal helper to report destructor exceptions to stderr in CPython style."""
 
         existing = self._func_cache.get(_UNRAISABLE_REPORT_HELPER_SYMBOL)
         if existing is not None:
@@ -262,7 +262,7 @@ class EHCatchFieldAccessMixin:
         self: EHCodegenHost,
         instruction: MirReportUnraisableInstr,
     ) -> None:
-        """在析构异常捕获点调用 stderr 不可抛异常报告辅助函数。"""
+        """Call the stderr non-throwing exception reporting helper at destructor catch sites."""
 
         helper = self._unraisable_report_helper(instruction.exception_type_names)
         ctx_ptr, ctx_len = self._unraisable_const_string(instruction.context)

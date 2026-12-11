@@ -1,4 +1,4 @@
-"""组合 HIR 类型检查职责。"""
+"""Compose HIR type-checking responsibilities."""
 
 from __future__ import annotations
 
@@ -26,6 +26,6 @@ class TypeCheckSupportMixin(
     CallableSpecializationTypeCheckMixin,
     RuntimeShapeTypeCheckMixin,
 ):
-    """按既有 MRO 组合类型解析、赋值、callable ABI 与形状检查。"""
+    """Compose type resolution, assignment, callable ABI, and shape checks following the existing MRO."""
 
     _type_error_cls: type[Exception] = TypeError

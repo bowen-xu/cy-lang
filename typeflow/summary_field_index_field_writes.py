@@ -16,7 +16,7 @@ __all__: list[str] = [
 
 
 class SummaryFieldIndexFieldWritesHost(Protocol):
-    """嵌套 field-index-field summary 写入所需的最小宿主能力。"""
+    """Minimal host capabilities required for nested field-index-field summary writes."""
 
     _apply_summary_field_index_field_write: Callable[..., TypeEnv]
 
@@ -33,12 +33,12 @@ def apply_summary_field_index_field_writes(
     *,
     materialization_site: str | None,
 ) -> TypeEnv:
-    """物化参数嵌套字段路径下的 index field 必写与可能写。"""
+    """Materialize definite and maybe index field writes along nested parameter field paths."""
 
     current = env
-    # 通过 typed host contract 绑定单项写入，保持 delete-slot 和 join 规则唯一。
+    # Bind single writes via typed host contract to keep delete-slot and join rules unique.
     apply_one = (
-        # 跨界
+        # Cross-boundary
         host._apply_summary_field_index_field_write  # pyright: ignore[reportPrivateUsage]
     )
     for (

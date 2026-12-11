@@ -61,7 +61,7 @@ from cyc.support_runtime_policy import (
 
 
 def _native_backend_failures() -> tuple[type[Exception], ...]:
-    """返回 support link/execute 边界允许转换为 runtime error 的类型。"""
+    """Return exception types allowed to be converted into runtime errors at the support link/execute boundary."""
 
     return (
         AttributeError,
@@ -74,7 +74,7 @@ def _native_backend_failures() -> tuple[type[Exception], ...]:
     )
 
 __all__: list[str] = [
-    # 保留构建产物编排器使用的窄 facade contract 与历史 patch seam。
+    # Preserve the narrow facade contract and legacy patch seam used by the build artifact orchestrator.
     "compile_file",
     "compile_file_with_debug_manifest",
     "compile_to_exe",
@@ -105,15 +105,15 @@ ZERO_COST_EH_PERSONALITY_RE = re.compile(
 
 
 class _SupportProfiler(Protocol):
-    """描述 support linking/JIT 所需的最小 profiler 协议。"""
+    """Describe the minimal profiler protocol required by support linking/JIT."""
 
     def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
-        """返回 support 阶段上下文。"""
+        """Return a support phase context."""
 
         ...
 
     def event(self, name: str, **meta: object) -> None:
-        """记录 support 事件。"""
+        """Record a support event."""
 
         ...
 
@@ -125,32 +125,32 @@ class _SupportProfiler(Protocol):
         kind: str,
         meta: dict[str, object] | None = None,
     ) -> None:
-        """记录 support 产物 snapshot。"""
+        """Record a support artifact snapshot."""
 
         ...
 
 
 class _LinkerCapability(Protocol):
-    """描述 support facade 接收的最终 linker capability。"""
+    """Describe the resolved linker capability accepted by the support facade."""
 
     @property
     def available(self) -> bool:
-        """报告 linker 是否可用。"""
+        """Report whether the linker is available."""
 
         ...
 
     @property
     def message(self) -> str:
-        """报告 capability 诊断信息。"""
+        """Report capability diagnostic details."""
 
         ...
 
 
 class _SupportLLJIT(Protocol):
-    """描述 support linking 所需的 LLJIT 最小能力。"""
+    """Describe the minimal LLJIT capability required for support linking."""
 
     def cy_support_runtime_symbols(self) -> object:
-        """返回 native Cy runtime symbol table。"""
+        """Return the native Cy runtime symbol table."""
 
         ...
 
@@ -162,7 +162,7 @@ class _SupportLLJIT(Protocol):
         opt_level: int,
         module_name: str,
     ) -> str:
-        """链接主模块与依赖 LLVM IR。"""
+        """Link the main module with dependent LLVM IR."""
 
         ...
 
@@ -170,7 +170,7 @@ class _SupportLLJIT(Protocol):
 def _dependency_result_drop_exports(
     ir_modules: list[str],
 ) -> dict[tuple[int, str], tuple[str, ...]]:
-    """读取 provider 符号；旧的外部 canonical 符号继续优先。"""
+    """Read provider symbols, keeping legacy external canonical symbols at higher priority."""
     import re
 
     result: dict[tuple[int, str], set[str]] = {}
@@ -219,7 +219,7 @@ def _dependency_result_drop_exports(
                 raise ValueError("invalid dependency result-drop export")
             key = (layout.actual_type_id, layout.drop_helper_symbol)
             result.setdefault(key, set()).add(match.group("alias"))
-    # 可用的旧式符号保持既有分派，避免混合 sidecar 改变既有行为。
+    # Keep existing dispatch for available legacy symbols so hybrid sidecars do not alter prior behavior.
     for key in externally_available:
         _ = result.pop(key, None)
     return {key: tuple(sorted(aliases)) for key, aliases in result.items()}
@@ -426,7 +426,7 @@ def _interface_abi_materialization_inputs(
 
 
 def init_llvm() -> None:
-    """拒绝已移除的旧 llvmlite 初始化路径。"""
+    """Reject the removed legacy llvmlite initialization path."""
 
     raise RuntimeError(
         "legacy llvmlite/MCJIT initialization has been removed; "
@@ -435,7 +435,7 @@ def init_llvm() -> None:
 
 
 def reset_jit_state(*, shutdown_llvm: bool = False) -> None:
-    """重置 legacy facade 的状态，并拒绝旧 LLVM shutdown 语义。"""
+    """Reset legacy facade state and reject old LLVM shutdown semantics."""
 
     if shutdown_llvm:
         raise RuntimeError(
@@ -452,7 +452,7 @@ def jit_execute(
     opt_level: str | int | None = 0,
     profiler: _SupportProfiler | None = None,
 ) -> int:
-    """通过当前 LLJIT backend 执行已链接的 LLVM IR。"""
+    """Execute linked LLVM IR via the current LLJIT backend."""
 
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
@@ -481,7 +481,7 @@ def _cy_cache_root() -> str:
     return os.environ.get("CY_CACHE_DIR", os.path.join(PROJECT_ROOT, ".cache", "cy"))
 
 
-# 公开 cache 根目录查询 contract；旧私有 helper 继续保留给兼容调用方。
+# Public cache root query contract; keep the legacy private helper for compatible callers.
 cy_cache_root = _cy_cache_root
 
 
@@ -532,7 +532,7 @@ def execute_linked_ir(
     opt_level: str | int | None = 0,
     profiler: _SupportProfiler | None = None,
 ) -> int:
-    """选择 zero-cost EH 要求并执行已链接的 LLVM IR。"""
+    """Select zero-cost EH requirements and execute linked LLVM IR."""
 
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
@@ -577,7 +577,7 @@ def compile_to_exe(
     debug_info: bool = False,
     debug_manifest: CyDebugManifest | None = None,
 ) -> str:
-    """编译 Cy 模块并生成 executable 产物。"""
+    """Compile a Cy module and produce an executable artifact."""
 
     return _artifact_compile_to_exe(
         filepath,
@@ -701,7 +701,7 @@ def emit_object(
     *,
     opt_level: str | int | None = 0,
 ) -> None:
-    """将 LLVM IR 编译为 native object 文件。"""
+    """Compile LLVM IR into a native object file."""
 
     return _artifact_emit_object(
         ir_str,
@@ -718,7 +718,7 @@ def link_exe(
     extra_objects: list[str] | None = None,
     profiler: _SupportProfiler | None = None,
 ) -> None:
-    """使用进程内 linker 将 object 文件链接为 executable。"""
+    """Link object files into an executable using the in-process linker."""
 
     link_executable_in_process(
         obj_path,
@@ -737,7 +737,7 @@ def link_shared_library(
     extra_objects: list[str] | None = None,
     profiler: _SupportProfiler | None = None,
 ) -> None:
-    """使用进程内 linker 将 object 文件链接为 shared library。"""
+    """Link object files into a shared library using the in-process linker."""
 
     link_shared_library_in_process(
         obj_path,

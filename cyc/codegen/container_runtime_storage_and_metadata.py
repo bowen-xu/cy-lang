@@ -1,4 +1,4 @@
-"""解析容器 LLVM storage layout 与 runtime callback metadata。"""
+"""Resolve container LLVM storage layout and runtime callback metadata."""
 
 from __future__ import annotations
 
@@ -35,10 +35,10 @@ from cyc.vref_abi import abi_identity_hash
 __all__: list[str] = ["ContainerRuntimeStorageAndMetadataMixin"]
 
 
-class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicitAbstractClass]  # Host
     ContainerRuntimeHost,
 ):
-    """解析容器 storage layout，并选择 hash、equality 与 cleanup callback。"""
+    """Resolve container storage layout and select hash, equality, and cleanup callbacks."""
 
     @override
     def _llvm_container_storage_type(
@@ -52,10 +52,11 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
         | None = None,
     ) -> object:
-        """按 callable-storage ABI 解析容器元素的 LLVM 存储类型。
+        """Resolve the LLVM storage type of a container element using the callable-storage ABI.
 
-        list 元素和 dict value 必须遵守同一套递归 ABI 规则。将规则集中在
-        容器协作 mixin 中，可避免两条 lowering 路径随 ABI 演进而产生偏差。
+        Both list elements and dict values must follow the same recursive ABI rules.
+        Centralizing the rules in the container collaboration mixin prevents the two
+        lowering paths from diverging as the ABI evolves.
         """
         ref_child_abi = (
             callable_storage_abi.child("ref")
@@ -115,7 +116,7 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
         target_type: object,
         name: str,
     ) -> ContainerIRValueLike:
-        """将 value 规范化到临时 slot，并返回 ``i8*`` callback 参数。"""
+        """Normalize value into a temporary slot and return an ``i8*`` callback argument."""
 
         value_type = ir_value_type(value)
         pointee = optional_ir_pointer_pointee(value_type)
@@ -137,7 +138,7 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
         self,
         value: ContainerIRValueLike,
     ) -> ContainerIRValueLike:
-        """将整数容器索引规范化为 runtime ABI 使用的 ``i64``。"""
+        """Normalize an integer container index to ``i64`` for the runtime ABI."""
 
         value_type = ir_value_type(value)
         if self._is_int_type(value_type) and ir_integer_width(
@@ -152,7 +153,7 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
         value: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
-        """将 runtime 的 ``i64`` truth value 规范化为 LLVM boolean。"""
+        """Normalize a runtime ``i64`` truth value to an LLVM boolean."""
 
         return self._icmp_unsigned(
             "!=", value, self._const_i64(0), name=name.strip("%") + "_bool"
@@ -160,7 +161,7 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
 
     @override
     def _hash_key_kind(self, hir_type: HirType) -> int:
-        """返回 builtin runtime 约定的 key kind 编码。"""
+        """Return the key kind encoding specified by the builtin runtime convention."""
 
         if (
             isinstance(hir_type, HirPrimitiveType)
@@ -176,7 +177,7 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> tuple[ContainerIRFunctionLike, ContainerIRFunctionLike]:
-        """返回指定 key 类型的 hash 与 equality callback。"""
+        """Return the hash and equality callbacks for the specified key type."""
 
         hash_fn_type = self._ptr_to(
             self._fn_type(self._int64, [self._ptr_to(self._int8)])
@@ -221,7 +222,7 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
         ContainerIRFunctionLike,
         ContainerIRFunctionLike,
     ]:
-        """返回容器元素的 hash、equality 与 destructor callback。"""
+        """Return the hash, equality, and destructor callbacks for a container element."""
 
         if callable_storage_abi is not None:
             projected = container_lifecycle_callable_metadata(callable_storage_abi)
@@ -313,7 +314,7 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
     def _hashable_class_name(
         self, hir_type: HirType
     ) -> str | None:
-        """返回可生成 class callback 的 unresolved class 名称。"""
+        """Return the unresolved class name eligible for class callback generation."""
 
         if (
             isinstance(hir_type, HirUnresolvedType)
@@ -324,7 +325,7 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
 
     @override
     def _hash_type_key(self, hir_type: HirType) -> str:
-        """返回 callback symbol 使用的稳定 ABI 类型键。"""
+        """Return the stable ABI type key used by callback symbols."""
 
         raw_text = semantic_type_spelling(hir_type)
         text = re.sub(r"[^0-9A-Za-z_]+", "_", raw_text).strip("_")
@@ -337,7 +338,7 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
         self,
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None,
     ) -> str:
-        """返回区分 variant callable storage layout 的稳定 symbol 后缀。"""
+        """Return a stable symbol suffix distinguishing variant callable storage layouts."""
 
         if member_callable_storage_abis is None:
             return ""

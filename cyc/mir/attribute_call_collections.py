@@ -1,4 +1,4 @@
-"""Attribute call 的容器操作与 class 方法 lowering。"""
+"""Container operation and class method lowering for attribute calls."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ __all__: list[str] = ["AttributeCallCollectionAndClassLoweringMixin"]
 
 
 class AttributeCallCollectionAndClassLoweringMixin:
-    """降低 list/set/dict 操作与已解析的 class 方法调用。"""
+    """Lower list/set/dict operations and resolved class method calls."""
 
     def _lower_collection_method_call(
         self: AttributeCallLoweringContext,

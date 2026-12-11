@@ -19,7 +19,7 @@ from typeflow.functions import (
 
 
 class _FunctionCandidatesHost(Protocol):
-    """function candidate 求解所需的最小 summary/session 协作契约。"""
+    """Minimal summary/session collaboration contract required for solving function candidates."""
 
     current_module: str | None
     _summaries: dict[FunctionKey, FunctionSummary]
@@ -69,7 +69,7 @@ class _FunctionCandidatesHost(Protocol):
 
 
 class FunctionCandidates:
-    """推导 overload/function candidate 的返回值和环境。"""
+    """Infer the return value and environment of an overload/function candidate."""
 
     def _infer_function_candidate(
         self: _FunctionCandidatesHost,
@@ -80,33 +80,33 @@ class FunctionCandidates:
         materialization_site: str | None = None,
     ) -> AbstractValue:
         specialize_function = (
-            # 私有 specialization 协作者通过 Protocol 暴露。
+            # Private specialization collaborator exposed via Protocol.
             self._specialize_function  # pyright: ignore[reportPrivateUsage]
         )
         record_generic_specialization = (
-            # 私有 specialization 协作者通过 Protocol 暴露。
+            # Private specialization collaborator exposed via Protocol.
             self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
         )
         function_key = (
-            # 私有 key 协作者通过 Protocol 暴露。
+            # Private key collaborator exposed via Protocol.
             self._function_key  # pyright: ignore[reportPrivateUsage]
         )
-        # 私有 summary cache 通过 Protocol 暴露。
+        # Private summary cache exposed via Protocol.
         summaries = self._summaries  # pyright: ignore[reportPrivateUsage]
-        # 私有递归状态通过 Protocol 暴露。
+        # Private recursion state exposed via Protocol.
         active_summaries = self._active_summaries  # pyright: ignore[reportPrivateUsage]
-        # 私有 seeded 状态通过 Protocol 暴露。
+        # Private seeded state exposed via Protocol.
         seeded_summary_keys = self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage]
         materialize_summary_return = (
-            # 私有 materializer 通过 Protocol 暴露。
+            # Private materializer exposed via Protocol.
             self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage]
         )
         solve_function_summary = (
-            # 私有 solver 通过 Protocol 暴露。
+            # Private solver exposed via Protocol.
             self._solve_function_summary  # pyright: ignore[reportPrivateUsage]
         )
         module_init_summary_base_env = (
-            # 私有 module env 协作者通过 Protocol 暴露。
+            # Private module env collaborator exposed via Protocol.
             self._module_init_summary_base_env  # pyright: ignore[reportPrivateUsage]
         )
         original = function

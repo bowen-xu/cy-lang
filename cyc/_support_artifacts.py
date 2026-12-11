@@ -18,7 +18,7 @@ __all__: list[str] = [
 
 
 def __getattr__(name: str) -> object:
-    """按需转发旧私有 artifact helper，保持历史导入路径。"""
+    """Forward legacy private artifact helpers on demand to preserve historical import paths."""
 
     compatibility = {
         "_compile_to_exe": compile_to_exe,

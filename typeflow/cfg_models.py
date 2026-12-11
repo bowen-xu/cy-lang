@@ -1,4 +1,4 @@
-"""TypeFlow CFG 数据模型与异常路由规则。"""
+"""TypeFlow CFG data models and exception routing rules."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ BlockId = int
 
 @dataclass(frozen=True)
 class Edge:
-    """表示条件、异常或循环控制流边。"""
+    """Represent a conditional, exception, or loop control-flow edge."""
 
     source: BlockId
     target: BlockId
@@ -41,7 +41,7 @@ class Edge:
 
 @dataclass(frozen=True)
 class ExceptionRoute:
-    """描述候选异常处理器及可能的未处理路径。"""
+    """Describe candidate exception handlers and potential unhandled paths."""
 
     handler_indices: tuple[int, ...]
     may_unhandled: bool = False
@@ -49,7 +49,7 @@ class ExceptionRoute:
 
 @dataclass(frozen=True)
 class ControlFinally:
-    """保存 finally 体及其外围循环深度。"""
+    """Store a finally body and its enclosing loop depth."""
 
     body: tuple[Stmt, ...]
     loop_depth: int
@@ -57,7 +57,7 @@ class ControlFinally:
 
 @dataclass
 class BasicBlock:
-    """保存一个基本块的语句和终止事实。"""
+    """Store the statements and termination facts of a basic block."""
 
     id: BlockId
     statements: list[Stmt] = field(default_factory=list)
@@ -70,14 +70,14 @@ class BasicBlock:
 
     @property
     def terminated(self) -> bool:
-        """判断基本块是否不能继续普通流。"""
+        """Determine whether a basic block cannot continue normal control flow."""
 
         return self.returns or self.raises or self.jumps
 
 
 @dataclass
 class ControlFlowGraph:
-    """保存 CFG 的入口、出口、块数据和有向边。"""
+    """Store the entry, exit, block data, and directed edges of a CFG."""
 
     entry: BlockId
     exit: BlockId
@@ -85,12 +85,12 @@ class ControlFlowGraph:
     edges: tuple[Edge, ...]
 
     def successors(self, block_id: BlockId) -> tuple[Edge, ...]:
-        """返回指定块的出边。"""
+        """Return outgoing edges of the specified block."""
 
         return tuple(edge for edge in self.edges if edge.source == block_id)
 
     def predecessors(self, block_id: BlockId) -> tuple[Edge, ...]:
-        """返回指定块的入边。"""
+        """Return incoming edges of the specified block."""
 
         return tuple(edge for edge in self.edges if edge.target == block_id)
 
@@ -98,7 +98,7 @@ class ControlFlowGraph:
 def conservative_exception_route(
     value: Expr | None, handlers: tuple[ExceptHandler, ...]
 ) -> ExceptionRoute:
-    """为无法静态收窄的异常值生成保守路由。"""
+    """Generate conservative routing for exception values that cannot be statically narrowed."""
 
     del value
     candidates: list[int] = []
@@ -110,7 +110,7 @@ def conservative_exception_route(
 
 
 def is_stop_iteration_raise(stmt: Raise) -> bool:
-    """判断 raise 语句是否显式抛出 StopIteration。"""
+    """Check whether a raise statement explicitly raises StopIteration."""
 
     if isinstance(stmt.value, Name):
         return stmt.value.name == "StopIteration"

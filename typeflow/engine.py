@@ -1,4 +1,4 @@
-"""TypeFlow 引擎公共入口。"""
+"""Public entry point for the TypeFlow engine."""
 
 from __future__ import annotations
 
@@ -238,4 +238,4 @@ class TypeFlowEngine(
     MethodValues,
     TypeObjectMethodValues,
 ):
-    """组合按变更原因拆分的 TypeFlow 分析职责。"""
+    """Compose TypeFlow analysis responsibilities split by reason for change."""

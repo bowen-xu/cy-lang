@@ -1,4 +1,4 @@
-"""验证外部容器类型来源 gate 的行为探针。"""
+"""Behavioral probes verifying the external container type origin gate."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from tools.compiler_gate_probe_contract import (
 
 
 class ExternalOriginGateTests(unittest.TestCase):
-    """验证真实编译链和错误来源结果都被 gate 覆盖。"""
+    """Verifies that both the real compilation pipeline and invalid-origin outcomes are covered by the gate."""
 
     def test_container_origin_probe_rejects_missing_metadata(self) -> None:
         self.assertTrue(external_origin_runtime_container_only())
@@ -61,7 +61,7 @@ class ExternalOriginGateTests(unittest.TestCase):
 
 
 class ReachableCleanupGateTests(unittest.TestCase):
-    """只接受调用方可达的 cleanup，避免把无关函数当作证据。"""
+    """Accepts only cleanups reachable from the caller to avoid treating unrelated functions as evidence."""
 
     def test_reachable_wrappers_and_unrelated_functions(self) -> None:
         ir = """

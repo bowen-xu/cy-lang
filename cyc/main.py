@@ -3,7 +3,7 @@
 Reading guide: start here only to understand CLI modes and option plumbing.
 The compiler proper begins at ``cyc.compiler.compile_file``; support linking,
 JIT, and object emission live in ``cyc.support``. See
-``.codex/design/code-reading-order.md`` for the full route.
+``docs/compiler/code-reading-order.md`` for the full route.
 
 Usage:
     python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile]
@@ -67,7 +67,7 @@ from cyc.main_status import (
     show_lljit_status,
 )
 
-# 保留旧测试/插件在 facade 上 patch helper 的兼容 seam；实际实现来自公开职责模块。
+# Preserve compatibility seam for legacy tests/plugins patching helpers on the facade; actual implementation lives in public modules.
 _dependency_object_abi_irs = load_dependency_object_abi_irs
 _dependency_source_artifacts = build_dependency_source_artifacts
 _dependency_source_import_abi_irs = load_dependency_source_import_abi_irs
@@ -77,10 +77,10 @@ _discover_import_source_paths = main_dependencies.discover_import_source_paths
 _discover_direct_import_source_paths = main_dependencies.discover_direct_import_source_paths
 
 
-def _parse_common_args(  # pyright: ignore[reportUnusedFunction]  # 旧 CLI facade patch seam
+def _parse_common_args(  # pyright: ignore[reportUnusedFunction]  # Legacy CLI facade patch seam
     args: list[str],
 ) -> tuple[list[str], CommonCompilerOptions]:
-    """保持旧 CLI facade 的参数解析入口。"""
+    """Preserve the argument parsing entry point for the legacy CLI facade."""
 
     return parse_common_args(args)
 
@@ -92,14 +92,14 @@ __all__: list[str] = [
     "build_file", "emit_ir", "main", "run_file", "show_lljit_status",
 ]
 
-# 保持历史 dataclass 反射路径，定义已移至无 CLI 副作用的模型模块。
+# Preserve historical dataclass reflection path; definitions have moved to a side-effect-free model module.
 for _model in (CommonCompilerOptions, DependencySourceArtifacts, LinkInputPaths):
     _model.__module__ = __name__
 del _model
 
 
 def __getattr__(name: str) -> object:
-    """按需提供旧 dependency-source helper 的 CLI facade 兼容别名。"""
+    """Provide on-demand CLI facade compatibility aliases for legacy dependency-source helpers."""
 
     if name in {
         "_dependency_object_abi_irs",
@@ -124,7 +124,7 @@ def run_file(
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
 ) -> None:
-    """编译并执行一个 Cy 源文件。"""
+    """Compile and execute a Cy source file."""
 
     from cyc.compiler import CompileError, compile_file
     from cyc.profiler import create_compiler_profiler
@@ -203,7 +203,7 @@ def emit_ir(
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
 ) -> None:
-    """编译一个 Cy 源文件并向 stdout 输出链接后的 LLVM IR。"""
+    """Compile a Cy source file and emit the linked LLVM IR to stdout."""
 
     from cyc.compiler import CompileError, compile_file
     from cyc.profiler import create_compiler_profiler
@@ -281,7 +281,7 @@ def build_file(
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
 ) -> None:
-    """编译 Cy 源文件并生成 executable、object、archive 或 shared library。"""
+    """Compile a Cy source file into an executable, object, archive, or shared library."""
 
     from cyc.compiler import CompileError
     from cyc.profiler import create_compiler_profiler
@@ -473,7 +473,7 @@ def build_file(
     print(f"Built: {artifact}")
 
 def main() -> None:
-    """解析 CLI 子命令并调度 run、ir、build 与 lljit-status。"""
+    """Parse CLI subcommands and dispatch run, ir, build, and lljit-status."""
 
     if len(sys.argv) < 2:
         print(__doc__)

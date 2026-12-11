@@ -1,4 +1,4 @@
-"""异常 ABI 迁移边界共享的上下文与 clean-vref 调用发射器。"""
+"""Shared context and clean-vref call emitter for the exception ABI migration boundary."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ __all__: list[str] = ["CleanVrefInvokeMixin", "ExceptionAbiContextMixin"]
 if TYPE_CHECKING:
 
     class ExceptionAbiContextHost(Protocol):
-        """声明异常 ABI 上下文 fragment 消费的宿主能力。"""
+        """Declare host capabilities consumed by the exception ABI context fragment."""
 
         _current_func: MirFunction
         _legacy_callable_storage_target_names: set[str]
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
         ) -> bool: ...
 
     class CleanVrefInvokeHost(ExceptionAbiContextHost, Protocol):
-        """声明 clean-vref invoke fragment 消费的宿主能力。"""
+        """Declare host capabilities consumed by the clean-vref invoke fragment."""
 
         @property
         def _current_block(self) -> MirBasicBlock: ...
@@ -66,18 +66,18 @@ if TYPE_CHECKING:
 else:
 
     class ExceptionAbiContextHost:
-        """运行时空基类；静态检查阶段由 exception ABI contract 替代。"""
+        """Empty runtime base class; replaced by the exception ABI contract during static checking."""
 
     class CleanVrefInvokeHost:
-        """运行时空基类；静态检查阶段由 clean-vref contract 替代。"""
+        """Empty runtime base class; replaced by the clean-vref contract during static checking."""
 
 
 def _mir_abi_checker(
     host: ExceptionAbiContextHost, func: MirFunction
 ) -> bool:
-    """调用 host 的 MIR 异常 ABI 查询。"""
+    """Invoke the host's MIR exception ABI query."""
 
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     return host._mir_function_uses_zero_cost_exception_abi(  # pyright: ignore[reportPrivateUsage]
         func
     )
@@ -86,16 +86,16 @@ def _mir_abi_checker(
 def _current_abi_checker(
     host: ExceptionAbiContextHost,
 ) -> Callable[[], bool]:
-    """返回当前函数异常 ABI 查询器。"""
+    """Return the exception ABI querier for the current function."""
 
     return (
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         host._current_function_uses_zero_cost_exception_abi  # pyright: ignore[reportPrivateUsage]
     )
 
 
 class ExceptionAbiContextMixin:
-    """封装异常 ABI 策略查询，避免调用方直接读取 MIR metadata。"""
+    """Encapsulate exception ABI policy queries so callers avoid reading MIR metadata directly."""
 
     def _mir_function_uses_zero_cost_exception_abi(
         self: ExceptionAbiContextHost, func: MirFunction
@@ -108,10 +108,10 @@ class ExceptionAbiContextMixin:
     def _current_function_uses_zero_cost_exception_abi(
         self: ExceptionAbiContextHost,
     ) -> bool:
-        # 允许独立使用策略 mixin；root 尚未绑定函数时视为无上下文。
+        # Allow standalone use of the policy mixin; treat unbound root functions as having no context.
         try:
-            # 跨职责 host contract。
-            # 跨职责 host contract。
+            # Cross-concern host contract.
+            # Cross-concern host contract.
             current_func = self._current_func  # pyright: ignore[reportPrivateUsage]
         except AttributeError:
             current_func = None
@@ -128,7 +128,7 @@ class ExceptionAbiContextMixin:
     def _current_function_uses_zero_cost_call_cleanup(
         self: ExceptionAbiContextHost,
     ) -> bool:
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         if not self._uses_zero_cost_exceptions():  # pyright: ignore[reportPrivateUsage]
             return False
         return _current_abi_checker(self)()
@@ -138,10 +138,10 @@ class ExceptionAbiContextMixin:
     ) -> bool:
         if func is None:
             return True
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         lowered_name = self._lowered_function_name(func)  # pyright: ignore[reportPrivateUsage]
         is_legacy_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._is_legacy_callable_storage_target_name  # pyright: ignore[reportPrivateUsage]
         )
         return not is_legacy_name(lowered_name)
@@ -150,7 +150,7 @@ class ExceptionAbiContextMixin:
         self: ExceptionAbiContextHost, lowered_name: str
     ) -> bool:
         legacy_targets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._legacy_callable_storage_target_names  # pyright: ignore[reportPrivateUsage]
         )
         return lowered_name in legacy_targets
@@ -158,9 +158,9 @@ class ExceptionAbiContextMixin:
     def _is_legacy_callable_storage_target(
         self: ExceptionAbiContextHost, func: HirFunction
     ) -> bool:
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         lowered_name = self._lowered_function_name(func)  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         return self._is_legacy_callable_storage_target_name(  # pyright: ignore[reportPrivateUsage]
             lowered_name
         )
@@ -173,14 +173,14 @@ class ExceptionAbiContextMixin:
         if resolved.symbol_identity.has(FunctionCapability.ENTRYPOINT):
             return False
         supports_fast_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_supports_zero_cost_fast_path  # pyright: ignore[reportPrivateUsage]
         )
         return not supports_fast_path(resolved)
 
 
 class CleanVrefInvokeMixin(ExceptionAbiContextMixin):
-    """发射使用 clean ABI 且可展开异常的 vref 间接调用。"""
+    """Emit an unwindable vref indirect call using the clean ABI."""
 
     def _emit_clean_vref_method_invoke(
         self: CleanVrefInvokeHost,
@@ -189,23 +189,24 @@ class CleanVrefInvokeMixin(ExceptionAbiContextMixin):
         args: list[MirVar],
         result: MirVar,
     ) -> bool:
-        """在当前 zero-cost EH 上下文中发射 clean-vref invoke。
+        """Emit a clean-vref invoke in the current zero-cost EH context.
 
-        返回 False 表示当前调用点不需要 unwind 边，调用方应退回普通
-        `VREF_CALL`；返回 True 时，本方法已经完整写入结果和异常控制流。
+        Returns False when this call site does not require an unwind edge, so
+        the caller should fall back to a plain `VREF_CALL`. When returning True,
+        this method has already written both the result and exception control flow.
         """
         get_active_unwind_label = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._active_zero_cost_call_unwind_label  # pyright: ignore[reportPrivateUsage]
         )
         active_unwind_label = get_active_unwind_label()
         cleanup_unwind_label = None
         needs_cleanup = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._zero_cost_function_needs_cleanup  # pyright: ignore[reportPrivateUsage]
         )
         get_cleanup_unwind_label = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._zero_cost_function_cleanup_unwind_label  # pyright: ignore[reportPrivateUsage]
         )
         if active_unwind_label is None and needs_cleanup():
@@ -216,11 +217,11 @@ class CleanVrefInvokeMixin(ExceptionAbiContextMixin):
         if unwind_label is None:
             return False
 
-        # 第一步：从 vref 中提取 erased object，保持 receiver 的动态身份。
-        # 跨职责 host contract。
+        # Step 1: Extract the erased object from vref, preserving the receiver's dynamic identity.
+        # Cross-responsibility host contract.
         raw_obj = self._current_func.new_var("vref_obj")  # pyright: ignore[reportPrivateUsage]
         raw_obj.type = HirUrefType()
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
             MirInstr(
                 opcode=Opcode.VREF_CALL,
@@ -230,17 +231,17 @@ class CleanVrefInvokeMixin(ExceptionAbiContextMixin):
             )
         )
 
-        # 第二步：按目标 interface 与方法 metadata 提取 clean ABI 函数指针。
-        # 跨职责 host contract。
+        # Step 2: Extract the clean ABI function pointer using target interface and method metadata.
+        # Cross-responsibility host contract.
         target_type = self._canonical_type(  # pyright: ignore[reportPrivateUsage]
             cast(HirType | None, obj_var.type)
         )
         if not isinstance(target_type, HirVrefType):
             raise TypeError("clean-vref invoke requires a vref receiver")
         target_type = target_type.inner
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         fn_var = self._current_func.new_var("vref_fn")  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
             MirInstr(
                 opcode=Opcode.VREF_CALL,
@@ -258,8 +259,8 @@ class CleanVrefInvokeMixin(ExceptionAbiContextMixin):
             )
         )
 
-        # 第三步：连接当前 cleanup/catch unwind 边，避免协议调用吞掉异常。
-        # 跨职责 host contract。
+        # Step 3: Wire the current cleanup/catch unwind edge so protocol calls do not swallow exceptions.
+        # Cross-responsibility host contract.
         _ = self._emit_zero_cost_invoke_call(  # pyright: ignore[reportPrivateUsage]
             callee=MirOperand(kind="var", value=fn_var),
             args=[raw_obj, *args],

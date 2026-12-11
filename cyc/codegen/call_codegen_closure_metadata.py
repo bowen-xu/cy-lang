@@ -1,4 +1,4 @@
-"""解析 closure capture 的 callable ABI metadata 与 environment layout。"""
+"""Resolve callable ABI metadata and environment layout for closure captures."""
 
 from __future__ import annotations
 
@@ -25,14 +25,14 @@ __all__: list[str] = ["CallCodegenClosureMetadataMixin"]
 
 
 class CallCodegenClosureMetadataMixin:
-    """封装 closure capture metadata 与 ABI layout 推导。"""
+    """Encapsulate closure capture metadata and ABI layout resolution."""
 
     def _closure_capture_metadata(
         self: CallCodegenHost,
         hir_func: HirFunction,
         capture_sources: list[CallArgument],
     ) -> ClosureCaptureMetadata:
-        """从 capture source 构造不可变 recursive callable ABI metadata。"""
+        """Construct immutable recursive callable ABI metadata from a capture source."""
 
         callable_abis: list[str | None] = []
         tuple_elem_callable_abis: list[tuple[str | None, ...] | None] = []
@@ -119,7 +119,7 @@ class CallCodegenClosureMetadataMixin:
         source_var: MirVar | None,
         source_storage_abi: CallableStorageAbi | None,
     ) -> CallableStorageAbi | None:
-        """将 by-reference capture 的 inner ABI 包装成 ref ABI。"""
+        """Wrap the inner ABI of a by-reference capture as a ref ABI."""
 
         if source_storage_abi is not None and source_storage_abi.kind == "ref":
             return source_storage_abi
@@ -186,7 +186,7 @@ class CallCodegenClosureMetadataMixin:
         capture_types: list[object],
         metadata: ClosureCaptureMetadata,
     ) -> str:
-        """为 capture layout 与 recursive ABI 生成稳定 lifecycle symbol 后缀。"""
+        """Generate a stable lifecycle symbol suffix for a capture layout and recursive ABI."""
 
         captured_vars = tuple(hir_func.captured_vars)
         if len(captured_vars) != len(capture_types):
@@ -216,7 +216,7 @@ class CallCodegenClosureMetadataMixin:
         hir_func: HirFunction | None,
         metadata: ClosureCaptureMetadata,
     ) -> list[object]:
-        """根据 HIR capture 与显式 recursive ABI 计算 environment fields。"""
+        """Compute environment fields from HIR captures and explicit recursive ABIs."""
 
         if hir_func is None:
             return []

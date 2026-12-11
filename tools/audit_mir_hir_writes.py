@@ -1,4 +1,4 @@
-"""审计 MIR 对 HIR 语义字段的写入边界。"""
+"""Audit MIR write boundaries for HIR semantic fields."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ _ALLOWED_SYNTHETIC_WRITES: dict[tuple[str, str], frozenset[str]] = {
 
 @dataclass(frozen=True, slots=True)
 class HIRWriteFinding:
-    """描述一处未经登记的 HIR 语义字段写入。"""
+    """Describe an unregistered write to an HIR semantic field."""
 
     path: str
     line: int
@@ -42,7 +42,7 @@ class HIRWriteFinding:
 
 
 def audit_mir_hir_writes(root: Path) -> tuple[HIRWriteFinding, ...]:
-    """扫描 MIR/codegen 并只放行登记过的合成节点初始化。"""
+    """Scan MIR/codegen and allow only registered synthetic-node initializations."""
 
     findings: list[HIRWriteFinding] = []
     for stage in (root / "cyc/mir", root / "cyc/codegen"):
@@ -51,7 +51,7 @@ def audit_mir_hir_writes(root: Path) -> tuple[HIRWriteFinding, ...]:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
             class Visitor(ast.NodeVisitor):
-                """表示工具层的 Visitor 数据或行为。"""
+                """Represent tooling-layer Visitor data or behavior."""
 
                 def __init__(self, module_path: str) -> None:
                     self.module_path: str = module_path
@@ -64,23 +64,23 @@ def audit_mir_hir_writes(root: Path) -> tuple[HIRWriteFinding, ...]:
 
                 @override
                 def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-                    """访问同步函数并记录其语义字段写入。"""
+                    """Visit a synchronous function and record its semantic field writes."""
                     self._visit_function(node)
 
                 @override
                 def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-                    """访问异步函数并记录其语义字段写入。"""
+                    """Visit an async function and record its semantic field writes."""
                     self._visit_function(node)
 
                 @override
                 def visit_Assign(self, node: ast.Assign) -> None:
-                    """提供工具层的 visit_Assign 操作。"""
+                    """Provide the tooling-layer visit_Assign operation."""
                     self._record_targets(node.targets, node.lineno)
                     self.generic_visit(node)
 
                 @override
                 def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
-                    """提供工具层的 visit_AnnAssign 操作。"""
+                    """Provide the tooling-layer visit_AnnAssign operation."""
                     self._record_targets([node.target], node.lineno)
                     self.generic_visit(node)
 

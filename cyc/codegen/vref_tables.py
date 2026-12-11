@@ -1,4 +1,4 @@
-"""组合 vref witness 与 type-object table 的 LLVM lowering 职责。"""
+"""Compose LLVM lowering responsibilities for vref witness and type-object tables."""
 
 from __future__ import annotations
 
@@ -48,4 +48,4 @@ class VrefTableCodegenMixin(
     _VrefTableCodegenHostBase,
     VrefWrapperCodegenMixin,
 ):
-    """组合 VRef witness、type-object dispatch 与 result layout 表生成。"""
+    """Compose VRef witness, type-object dispatch, and result layout table emission."""

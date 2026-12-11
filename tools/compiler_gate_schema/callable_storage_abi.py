@@ -1,4 +1,4 @@
-"""编译器 gate 输出 schema 校验。"""
+"""Compiler gate output schema validation."""
 
 from __future__ import annotations
 
@@ -10,13 +10,14 @@ __all__: list[str] = []
 
 
 def validate(summary: dict[str, object]) -> str | None:
-    """校验 gate 摘要。
+    """Validate a gate summary.
 
     Args:
-        summary: 待校验的 gate 摘要。
+        summary: Gate summary to validate.
 
     Returns:
-        错误信息；校验通过时返回 None。"""
+        Error message, or None if validation succeeds.
+    """
     if not isinstance(summary.get("passed"), bool):
         return "callable_storage_abi summary JSON is missing boolean field: passed"
     checks = summary.get("checks")

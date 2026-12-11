@@ -29,15 +29,15 @@ __all__: list[str] = [
 
 
 class _ModuleLowerer(Protocol):
-    """声明 primitive gate 需要的 module lowering 能力。"""
+    """Declare the module lowering capabilities required by the primitive gate."""
 
     def lower_module(self, hir_module: HirModule) -> MirModule:
-        """将已完成语义分析的 HIR 模块降低为 MIR。"""
+        """Lower a semantically analyzed HIR module to MIR."""
         ...
 
 
 def primitive_operator_gate_source() -> str:
-    """返回用于验证 primitive operator grounding 的 Cy 源码。"""
+    """Return Cy source code for verifying primitive operator grounding."""
     return textwrap.dedent("""
         def arithmetic(x: int64, y: int64) -> int64:
             return (x + y) - (x * y)
@@ -102,7 +102,7 @@ def primitive_operator_gate_source() -> str:
 
 
 def primitive_operator_gate_expected_targets() -> dict[str, set[str]]:
-    """返回每个代表性函数应生成的 inline primitive 符号集合。"""
+    """Return the expected set of inline primitive symbols generated for each representative function."""
     return {
         "arithmetic": {"_add_int64_int64", "_sub_int64_int64", "_mul_int64_int64"},
         "quotient": {"_truncdiv_int64_int64"},
@@ -154,7 +154,7 @@ def _write_primitive_operator_gate_source(tmpdir: str) -> Path:
 
 
 def primitive_operator_mir_grounding_summary(*, root: Path = ROOT) -> dict[str, object]:
-    """编译代表性 operator 源码并检查 MIR grounding 目标。"""
+    """Compile representative operator source code and check MIR grounding targets."""
     from cyc.compiler import run_post_inference_hir_passes
     from cyc.hir.modules import load_semantic_hir
     from cyc.mir.ir import Opcode
@@ -243,7 +243,7 @@ def primitive_operator_mir_grounding_summary(*, root: Path = ROOT) -> dict[str, 
 
 
 def primitive_operator_o0_inline_body_summary(*, root: Path = ROOT) -> dict[str, object]:
-    """检查 O0 LLVM IR 是否保留预期的 inline primitive body。"""
+    """Check whether O0 LLVM IR preserves the expected inline primitive body."""
     from cyc.compiler import compile_file
     from tools.compare_fibonacci_perf import inline_primitive_o0_body_summary
 
@@ -284,7 +284,7 @@ def primitive_operator_optimized_residual_summary(
     root: Path = ROOT,
     opt_levels: tuple[str, ...] = REQUIRED_PRIMITIVE_OPERATOR_OPTIMIZED_RESIDUAL_OPTS,
 ) -> dict[str, object]:
-    """检查优化级别下 inline primitive residual 是否清零。"""
+    """Check whether inline primitive residuals are eliminated at optimization levels."""
     from cyc.compiler import compile_file
     from cyc.optimization import assert_no_inline_primitive_calls
     from cyc.support_runtime_policy import inline_primitive_symbols
@@ -318,7 +318,7 @@ def primitive_operator_optimized_residual_summary(
 
 
 def primitive_conversion_gate_source() -> str:
-    """返回用于验证 primitive conversion lowering 的 Cy 源码。"""
+    """Return Cy source code for verifying primitive conversion lowering."""
     return textwrap.dedent("""
         def widen_signed(x: int8) -> int64:
             y: int64 = x
@@ -368,7 +368,7 @@ def _write_primitive_conversion_gate_source(tmpdir: str) -> Path:
 
 
 def primitive_conversion_ir_summary(*, root: Path = ROOT) -> dict[str, object]:
-    """编译 conversion fixture 并返回 LLVM IR 检查摘要。"""
+    """Compile the conversion fixture and return the LLVM IR inspection summary."""
     from cyc.compiler import compile_file
     from cyc.optimization import assert_no_inline_primitive_calls
     from tools.compare_fibonacci_perf import extract_ir_function

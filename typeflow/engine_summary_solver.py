@@ -74,7 +74,7 @@ class _SummarySolverHost(
     SummaryWritesHost,
     Protocol,
 ):
-    """summary 收敛阶段访问的显式状态与职责协作边界。"""
+    """Explicit state and responsibility collaboration boundary accessed during summary convergence."""
 
     current_module: str | None = None
     _active_summaries: set[FunctionKey]
@@ -250,7 +250,7 @@ class _SummarySolverHost(
 
 
 class SummarySolver(ExternalFunctionSummaryPhase):
-    """求解函数 summary 并合并返回值、effects 与递归状态。"""
+    """Solve function summary and merge return values, effects, and recursion state."""
 
     current_module: str | None = None
 
@@ -263,71 +263,71 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         base_env: TypeEnv | None = None,
     ) -> AbstractValue:
         summaries = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         solve_external_function_summary = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._solve_external_function_summary  # pyright: ignore[reportPrivateUsage]
         )
         initialize_summary_metadata = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._initialize_summary_metadata  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         active_summaries = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._active_summaries  # pyright: ignore[reportPrivateUsage]
         )
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         return_annotation_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._return_annotation_stack  # pyright: ignore[reportPrivateUsage]
         )
         prepare_summary_parameters = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._prepare_summary_parameters  # pyright: ignore[reportPrivateUsage]
         )
         function_base_env_for_summary = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._function_base_env  # pyright: ignore[reportPrivateUsage]
         )
         build_cfg = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._build_cfg  # pyright: ignore[reportPrivateUsage]
         )
         analyze_cfg = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._analyze_cfg  # pyright: ignore[reportPrivateUsage]
         )
         normalize_summary_return_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._normalize_summary_return_value  # pyright: ignore[reportPrivateUsage]
         )
         join_summary_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_summary_writes  # pyright: ignore[reportPrivateUsage]
         )
         join_summary_param_deletes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_summary_param_deletes  # pyright: ignore[reportPrivateUsage]
         )
         effect_subset = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_subset  # pyright: ignore[reportPrivateUsage]
         )
         join_summary_return_field_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_summary_return_field_writes  # pyright: ignore[reportPrivateUsage]
         )
         copy_summary_effect_state = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._copy_summary_effect_state  # pyright: ignore[reportPrivateUsage]
         )
         summary = summaries[key]
@@ -394,11 +394,11 @@ class SummarySolver(ExternalFunctionSummaryPhase):
     ) -> SummaryWriteState:
         """Extract and join all definite/maybe parameter write facts."""
         join_summary_direct_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_summary_direct_writes  # pyright: ignore[reportPrivateUsage]
         )
         join_summary_nested_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_summary_nested_writes  # pyright: ignore[reportPrivateUsage]
         )
         direct_writes = join_summary_direct_writes(
@@ -428,21 +428,21 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         function_base_env: TypeEnv,
         summary: FunctionSummary,
     ) -> SummaryDirectWriteState:
-        """合并 global/captured 与一层 parameter writes。"""
+        """Merge global/captured and one-level parameter writes."""
         join_summary_global_and_captured_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_summary_global_and_captured_writes  # pyright: ignore[reportPrivateUsage]
         )
         join_summary_param_field_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_summary_param_field_writes  # pyright: ignore[reportPrivateUsage]
         )
         join_summary_param_index_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_summary_param_index_writes  # pyright: ignore[reportPrivateUsage]
         )
         join_summary_param_field_index_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_summary_param_field_index_writes  # pyright: ignore[reportPrivateUsage]
         )
         return join_summary_direct_writes(
@@ -465,29 +465,29 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         effect_env: TypeEnv,
         summary: FunctionSummary,
     ) -> SummaryNestedWriteState:
-        """合并 index/field-index/contained 的深层 parameter writes。"""
+        """Merge deep index/field-index/contained parameter writes."""
         param_index_field_writes_from_result = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._param_index_field_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         param_field_index_field_writes_from_result = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._param_field_index_field_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         param_contained_field_writes_from_result = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._param_contained_field_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         join_index_field_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_index_field_writes  # pyright: ignore[reportPrivateUsage]
         )
         join_field_index_field_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_field_index_field_writes  # pyright: ignore[reportPrivateUsage]
         )
         join_field_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_field_writes  # pyright: ignore[reportPrivateUsage]
         )
         return join_summary_nested_writes(
@@ -517,11 +517,11 @@ class SummarySolver(ExternalFunctionSummaryPhase):
     ) -> SummaryDeleteState:
         """Extract and join definite and maybe parameter delete effects."""
         param_deletes_from_result = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._param_deletes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         param_child_deletes_from_result = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._param_child_deletes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         return join_summary_param_deletes(
@@ -547,11 +547,11 @@ class SummarySolver(ExternalFunctionSummaryPhase):
     ]:
         """Join definite and maybe return-field writes from one summary iteration."""
         return_field_writes_from_result = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._return_field_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         join_return_field_writes = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._join_return_field_writes  # pyright: ignore[reportPrivateUsage]
         )
         return join_summary_return_field_writes(
@@ -569,7 +569,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         target: FunctionSummary,
         source: FunctionSummary,
     ) -> None:
-        """复制一轮 convergence 计算产生的 effect state。"""
+        """Copy the effect state produced by a convergence pass."""
         copy_summary_effect_state(target, source)
 
     def _join_summary_global_and_captured_writes(
@@ -584,17 +584,17 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         dict[str, BindingFact],
         dict[str, BindingFact],
     ]:
-        """提取并合并 global/captured writes 两类共享环境 effect。"""
+        """Extract and merge shared-environment effects for global/captured writes."""
         global_writes_from_result = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._global_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         captured_writes_from_result = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._captured_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         join_global_writes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._join_global_writes  # pyright: ignore[reportPrivateUsage]
         )
         current_global_writes = global_writes_from_result(function_base_env, effect_env)
@@ -626,13 +626,13 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         dict[tuple[int, str], AbstractValue],
         dict[tuple[int, str], AbstractValue],
     ]:
-        """提取并合并参数字段必写/可能写 facts。"""
+        """Extract and merge parameter field must-write/may-write facts."""
         param_field_writes_from_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._param_field_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         join_field_writes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._join_field_writes  # pyright: ignore[reportPrivateUsage]
         )
         current_writes = param_field_writes_from_result(key, effect_env)
@@ -657,13 +657,13 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         dict[tuple[int, object], AbstractValue],
         dict[tuple[int, object], AbstractValue],
     ]:
-        """提取并合并参数 index 必写/可能写 facts。"""
+        """Extract and merge parameter index must-write/may-write facts."""
         param_index_writes_from_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._param_index_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         join_index_writes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._join_index_writes  # pyright: ignore[reportPrivateUsage]
         )
         current_writes = param_index_writes_from_result(
@@ -690,13 +690,13 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         dict[tuple[int, tuple[str, ...], object], AbstractValue],
         dict[tuple[int, tuple[str, ...], object], AbstractValue],
     ]:
-        """提取并合并参数 field-index 必写/可能写 facts。"""
+        """Extract and merge parameter field-index must-write/may-write facts."""
         param_field_index_writes_from_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._param_field_index_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         join_field_index_writes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._join_field_index_writes  # pyright: ignore[reportPrivateUsage]
         )
         current_writes = param_field_index_writes_from_result(
@@ -716,49 +716,49 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         function: FunctionDef,
         summary: FunctionSummary,
     ) -> None:
-        """从函数声明准备 summary 的返回与参数 metadata。"""
+        """Prepare return and parameter metadata for summary from a function declaration."""
         direct_return_param_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_param_field  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_field_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_param_field_path  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_field_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_param_field_index  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_field_index_param = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_param_field_index_param  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_field_index_param_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_param_field_index_param_field  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_field_index_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_param_field_index_field  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_param_index  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_index_param = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_param_index_param  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_index_param_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_param_index_param_field  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_index_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_param_index_field  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_deref_param = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_return_deref_param  # pyright: ignore[reportPrivateUsage]
         )
         initialize_summary_metadata(
@@ -794,9 +794,9 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv:
-        """将调用参数规范化为 summary 的占位对象与局部环境。"""
+        """Normalize call arguments into placeholder objects and local environment for summary."""
         summary_parameter_callbacks = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summary_parameter_callbacks  # pyright: ignore[reportPrivateUsage]
         )
         return prepare_summary_parameters(
@@ -806,33 +806,33 @@ class SummarySolver(ExternalFunctionSummaryPhase):
     def _summary_parameter_callbacks(
         self: _SummarySolverHost,
     ) -> SummaryParameterCallbacks:
-        """组装 summary 参数/返回值共享的语义回调。"""
+        """Assemble shared semantic callbacks for summary parameters and return values."""
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         effective_param_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effective_param_annotation  # pyright: ignore[reportPrivateUsage]
         )
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         coerce_value_for_declared_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_value_for_declared_storage  # pyright: ignore[reportPrivateUsage]
         )
         param_const_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._param_const_value  # pyright: ignore[reportPrivateUsage]
         )
         is_param_ref_boundary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_param_ref_boundary  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         return SummaryParameterCallbacks(
@@ -851,9 +851,9 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         result: BlockResult,
         return_annotation: str | None,
     ) -> AbstractValue:
-        """按 declared return annotation 归一化 CFG 返回值。"""
+        """Normalize CFG return values according to the declared return annotation."""
         summary_parameter_callbacks = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summary_parameter_callbacks  # pyright: ignore[reportPrivateUsage]
         )
         return normalize_summary_return_value(

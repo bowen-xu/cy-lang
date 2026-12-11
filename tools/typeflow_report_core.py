@@ -42,7 +42,7 @@ ANNOTATION_APPLY_VALIDATION_MAX_ITERATIONS = 8
 
 
 def builtin_exception_classes() -> tuple[ClassDef, ...]:
-    """构建 report 模式使用的内建异常类模型。"""
+    """Build built-in exception class models used in report mode."""
     result: list[ClassDef] = []
     record_fields = (
         FieldDef("message", "str"),
@@ -73,7 +73,7 @@ def builtin_exception_classes() -> tuple[ClassDef, ...]:
 
 
 def runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
-    """构建 report 模式使用的 runtime intrinsic 模型。"""
+    """Build runtime intrinsic models used in report mode."""
     return (
         FunctionDef(
             "_print",
@@ -93,7 +93,7 @@ def runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
 
 
 def load_semantic_hir_for_report(path: str, *, search_paths: Iterable[str]) -> object:
-    """将 TypeFlow report 的 `load_semantic_hir_for_report` 结果转换为稳定结构。"""
+    """Convert the TypeFlow report `load_semantic_hir_for_report` result into a stable structure."""
 
     compiled: dict[str, object] = {}
     module = load_semantic_hir(
@@ -126,7 +126,7 @@ def report_to_jsonable(
     include_diagnostics: bool = False,
     include_lowering_issues: bool = False,
 ) -> dict[str, object]:
-    """将 TypeFlow report 的 `report_to_jsonable` 结果转换为稳定结构。"""
+    """Convert the TypeFlow report `report_to_jsonable` result into a stable structure."""
 
     counts = report.counts()
     entries: list[dict[str, object]] = []
@@ -225,7 +225,7 @@ def annotation_apply_validation_to_jsonable(
     iteration_count: int,
     reached_iteration_limit: bool = False,
 ) -> dict[str, object]:
-    """将 TypeFlow report 的 annotation apply validation 结果转换为稳定结构。"""
+    """Convert the TypeFlow report annotation apply validation result into a stable structure."""
 
     applied_counts = applied_report.counts()
     applied_plan = semantic_hir_return_enforcement_plan(applied_report)
@@ -261,7 +261,7 @@ def annotation_apply_validation_to_jsonable(
 def failure_record_to_jsonable(
     path: str, *, label: str, error_type: str, message: str
 ) -> dict[str, object]:
-    """将 TypeFlow report 的 `failure_record_to_jsonable` 结果转换为稳定结构。"""
+    """Convert the TypeFlow report `failure_record_to_jsonable` result into a stable structure."""
 
     return {
         "path": path,
@@ -282,7 +282,7 @@ def failure_record_to_jsonable(
 
 
 def failure_to_jsonable(path: str, exc: Exception) -> dict[str, object]:
-    """将 TypeFlow report 的 `failure_to_jsonable` 结果转换为稳定结构。"""
+    """Convert the TypeFlow report `failure_to_jsonable` result into a stable structure."""
 
     return failure_record_to_jsonable(
         path, label="<load>", error_type=type(exc).__name__, message=str(exc)
@@ -290,7 +290,7 @@ def failure_to_jsonable(path: str, exc: Exception) -> dict[str, object]:
 
 
 def timeout_to_jsonable(path: str, timeout: float) -> dict[str, object]:
-    """将 TypeFlow report 的 `timeout_to_jsonable` 结果转换为稳定结构。"""
+    """Convert the TypeFlow report `timeout_to_jsonable` result into a stable structure."""
 
     return failure_record_to_jsonable(
         path,
@@ -301,7 +301,7 @@ def timeout_to_jsonable(path: str, timeout: float) -> dict[str, object]:
 
 
 def failure_is_allowed_load_failure(report: dict[str, object], allowed_paths: set[str]) -> bool:
-    """将 TypeFlow report 的 `failure_is_allowed_load_failure` 结果转换为稳定结构。"""
+    """Convert the TypeFlow report `failure_is_allowed_load_failure` result into a stable structure."""
 
     if report.get("failure_count", 0) == 0:
         return False
@@ -315,7 +315,7 @@ def failure_is_allowed_load_failure(report: dict[str, object], allowed_paths: se
 
 
 def expand_cy_paths(paths: Iterable[str]) -> tuple[str, ...]:
-    """将 TypeFlow report 的 `expand_cy_paths` 结果转换为稳定结构。"""
+    """Convert the TypeFlow report `expand_cy_paths` result into a stable structure."""
 
     result: list[str] = []
     for path in paths:
@@ -331,7 +331,7 @@ def expand_cy_paths(paths: Iterable[str]) -> tuple[str, ...]:
 
 
 def read_path_list(path: str) -> tuple[str, ...]:
-    """将 TypeFlow report 的 `read_path_list` 结果转换为稳定结构。"""
+    """Convert the TypeFlow report `read_path_list` result into a stable structure."""
 
     if path == "-":
         lines = sys.stdin.read().splitlines()
@@ -344,6 +344,6 @@ def read_path_list(path: str) -> tuple[str, ...]:
 
 
 def flatten_path_groups(path_groups: Iterable[Iterable[str]]) -> tuple[str, ...]:
-    """将 TypeFlow report 的 `flatten_path_groups` 结果转换为稳定结构。"""
+    """Convert the TypeFlow report `flatten_path_groups` result into a stable structure."""
 
     return tuple(path for group in path_groups for path in group)

@@ -1,4 +1,4 @@
-"""MIR raise 与 zero-cost cleanup lowering 的模块边界门禁。"""
+"""Module boundary gate for MIR raise and zero-cost cleanup lowering."""
 
 from __future__ import annotations
 
@@ -57,20 +57,20 @@ _REMOVED_FRAGMENTS: Final[tuple[str, ...]] = (
 
 
 def _module_path(module: str) -> Path:
-    """把模块名转换为仓库内 Python 文件路径。"""
+    """Convert a module name to its Python file path in the repository."""
 
     return _ROOT.joinpath(*module.split(".")).with_suffix(".py")
 
 
 def _tree(module: str) -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the abstract syntax tree of the target module."""
 
     path = _module_path(module)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块静态声明的 ``__all__``。"""
+    """Read the module's statically declared ``__all__``."""
 
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
@@ -85,10 +85,10 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class MirExceptionLoweringDependencyTests(unittest.TestCase):
-    """验证 raise/cleanup 职责、状态与 facade 保持单向边界。"""
+    """Verify that raise/cleanup responsibilities and state maintain a one-way boundary with facade."""
 
     def test_exception_lowering_family_has_no_import_scc(self) -> None:
-        """迁出的 contract、state、host 与职责模块不得属于非平凡 SCC。"""
+        """Extracted contract, state, host, and responsibility modules must not belong to any nontrivial SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         family = {_CONTRACT, _STATE, _HOST, *_RESPONSIBILITIES}
@@ -98,7 +98,7 @@ class MirExceptionLoweringDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_public_responsibilities_and_state_owner(self) -> None:
-        """facade 应直接组合公开职责和单一运行时状态 owner。"""
+        """facade should directly compose public responsibilities and the single runtime state owner."""
 
         tree = _tree(_FACADE)
         imports = {
@@ -115,7 +115,7 @@ class MirExceptionLoweringDependencyTests(unittest.TestCase):
         self.assertEqual(expected, imports)
 
     def test_finally_analyzer_composes_cleanup_responsibilities(self) -> None:
-        """finally analyzer 应拥有 cleanup lowering 的组合根。"""
+        """finally analyzer should own the composition root for cleanup lowering."""
 
         tree = _tree(_FINALLY_ANALYZER)
         imported = {
@@ -138,7 +138,7 @@ class MirExceptionLoweringDependencyTests(unittest.TestCase):
         )
 
     def test_responsibilities_export_public_mixins_without_back_edges(self) -> None:
-        """职责模块导出公开 mixin，且不反向导入 facade 或私有符号。"""
+        """Responsibility modules export public mixins without reverse-importing facade or private symbols."""
 
         for module, class_name in zip(_RESPONSIBILITIES, _PUBLIC_MIXINS, strict=True):
             with self.subTest(module=module):
@@ -160,7 +160,7 @@ class MirExceptionLoweringDependencyTests(unittest.TestCase):
                 self.assertEqual(set(), private_names)
 
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
-        """运行时 host 不得提供能力或进入 facade MRO。"""
+        """Runtime host must not provide capabilities or appear in the facade MRO."""
 
         capabilities = {
             name for name in ExceptionLoweringHost.__dict__ if not name.startswith("__")
@@ -170,7 +170,7 @@ class MirExceptionLoweringDependencyTests(unittest.TestCase):
         self.assertIn(ExceptionLoweringStateMixin, ExceptionLoweringMixin.__mro__)
 
     def test_target_modules_have_no_dynamic_probes_any_or_suppression(self) -> None:
-        """目标模块不得使用动态探测、Any 或文件级类型抑制。"""
+        """Target modules must not use dynamic probing, Any, or file-level type suppressions."""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
         for module in (_CONTRACT, _STATE, _HOST, *_RESPONSIBILITIES):
@@ -185,7 +185,7 @@ class MirExceptionLoweringDependencyTests(unittest.TestCase):
                 self.assertNotIn("pyright:", source)
 
     def test_target_modules_have_no_python_standard_findings(self) -> None:
-        """目标模块必须满足当前 Python 编码规范扫描。"""
+        """Target modules must pass the current Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         target = {_CONTRACT, _STATE, _HOST, *_RESPONSIBILITIES}
@@ -197,7 +197,7 @@ class MirExceptionLoweringDependencyTests(unittest.TestCase):
         self.assertEqual({}, findings)
 
     def test_private_numbered_fragments_are_removed(self) -> None:
-        """公开职责模块应完整替代 11 个私有编号 fragment。"""
+        """Public responsibility modules should completely replace the 11 private numbered fragments."""
 
         remaining = {path.name for path in (_ROOT / "cyc" / "mir").iterdir()}
         self.assertTrue(set(_REMOVED_FRAGMENTS).isdisjoint(remaining))

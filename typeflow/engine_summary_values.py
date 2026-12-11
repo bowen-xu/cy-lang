@@ -28,7 +28,7 @@ from typeflow.types import TypeKind
 
 
 class _SummaryValuesHost(Protocol):
-    """summary value materialization 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for summary value materialization."""
 
     max_variant_members: int
     _summaries: dict[FunctionKey, FunctionSummary]
@@ -119,7 +119,7 @@ class _SummaryValuesHost(Protocol):
 
 
 class SummaryValues:
-    """恢复 static container facts 并物化 summary values/lvalues。"""
+    """Recover static container facts and materialize summary values/lvalues."""
 
     def _restore_static_container_fact(
         self: _SummaryValuesHost,
@@ -130,7 +130,7 @@ class SummaryValues:
         if receiver.const_value is UNKNOWN_CONST:
             return env
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         return replace_static_container_facts(
@@ -146,11 +146,11 @@ class SummaryValues:
         lookup_env: TypeEnv | None = None,
     ) -> TypeEnv:
         possible_static_index_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._possible_static_index_values  # pyright: ignore[reportPrivateUsage]
         )
         lookup_value_field_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
         )
         current = env
@@ -173,15 +173,15 @@ class SummaryValues:
         lookup_env: TypeEnv | None = None,
     ) -> TypeEnv:
         possible_static_index_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._possible_static_index_values  # pyright: ignore[reportPrivateUsage]
         )
         lookup_value_field_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
         )
         assign_value_field_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
         )
         current = env
@@ -200,19 +200,19 @@ class SummaryValues:
         self: _SummaryValuesHost, receiver: AbstractValue
     ) -> tuple[AbstractValue, ...]:
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_list_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_list_entries(receiver)
@@ -235,15 +235,15 @@ class SummaryValues:
         index: AbstractValue,
     ) -> AbstractValue | None:
         static_list_index_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_index_value  # pyright: ignore[reportPrivateUsage]
         )
         static_tuple_index_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_index_value  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_key_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_key_value  # pyright: ignore[reportPrivateUsage]
         )
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
@@ -284,18 +284,18 @@ class SummaryValues:
         materialization_site: str | None = None,
     ) -> AbstractValue:
         materialize_summary_param_ref_read = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._materialize_summary_param_ref_read  # pyright: ignore[reportPrivateUsage]
         )
         materialize_summary_const_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._materialize_summary_const_value  # pyright: ignore[reportPrivateUsage]
         )
         param_read = materialize_summary_param_ref_read(value, key, args, env)
         if param_read is not None:
             return param_read
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         summary = summaries.get(key)
@@ -353,7 +353,7 @@ class SummaryValues:
         materialization_site: str | None = None,
     ) -> object:
         materialize_summary_return = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
         )
         return materialize_summary_const_value(

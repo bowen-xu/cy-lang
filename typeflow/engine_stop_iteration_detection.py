@@ -35,7 +35,7 @@ from typeflow.model import (
 
 
 class _StopIterationDetectionHost(Protocol):
-    """停止迭代扫描所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for StopIteration scanning."""
 
     def _is_stop_iteration_expr(self, expr: Expr) -> bool: ...
 
@@ -53,7 +53,7 @@ class _StopIterationDetectionHost(Protocol):
 
 
 class StopIterationDetection:
-    """检测 statement/expression 中显式 StopIteration raise。"""
+    """Detect explicit StopIteration raises in statements/expressions."""
 
     def _stmts_contain_stop_iteration_raise(
         self: _StopIterationDetectionHost, statements: Iterable[Stmt]
@@ -62,48 +62,48 @@ class StopIterationDetection:
             if (
                 isinstance(stmt, Raise)
                 and stmt.value is not None
-                # 跨界
+                # Cross-boundary
                 and self._is_stop_iteration_expr(stmt.value)  # pyright: ignore[reportPrivateUsage]
             ):
                 return True
-            # 跨界
+            # Cross-boundary
             if isinstance(
                 stmt, IndexAssign
-            ) and self._index_assign_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]  # 跨界 contract
+            ) and self._index_assign_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]  # Cross-boundary contract
                 stmt, None
             ):
                 return True
-            # 跨界
+            # Cross-boundary
             for expr in self._stmt_stop_iteration_effect_exprs(stmt):  # pyright: ignore[reportPrivateUsage]
-                # 跨界
+                # Cross-boundary
                 if self._expr_may_raise_stop_iteration(expr, TypeEnv()):  # pyright: ignore[reportPrivateUsage]
                     return True
             if isinstance(stmt, If):
-                # 跨界
+                # Cross-boundary
                 if self._stmts_contain_stop_iteration_raise(  # pyright: ignore[reportPrivateUsage]
                     stmt.then_body
-                    # 跨界
+                    # Cross-boundary
                 ) or self._stmts_contain_stop_iteration_raise(stmt.else_body):  # pyright: ignore[reportPrivateUsage]
                     return True
             elif isinstance(stmt, (While, For)):
-                # 跨界
+                # Cross-boundary
                 if self._stmts_contain_stop_iteration_raise(stmt.body):  # pyright: ignore[reportPrivateUsage]
                     return True
             elif isinstance(stmt, Try):
                 if (
-                    # 跨界
+                    # Cross-boundary
                     self._stmts_contain_stop_iteration_raise(stmt.try_body)  # pyright: ignore[reportPrivateUsage]
                     or any(
-                        # 跨界
+                        # Cross-boundary
                         self._stmts_contain_stop_iteration_raise(handler.body)  # pyright: ignore[reportPrivateUsage]
                         for handler in stmt.handlers
                     )
-                    # 跨界
+                    # Cross-boundary
                     or self._stmts_contain_stop_iteration_raise(stmt.finally_body)  # pyright: ignore[reportPrivateUsage]
                 ):
                     return True
             elif isinstance(stmt, Match) and any(
-                # 跨界
+                # Cross-boundary
                 self._stmts_contain_stop_iteration_raise(case.body)  # pyright: ignore[reportPrivateUsage]
                 for case in stmt.cases
             ):

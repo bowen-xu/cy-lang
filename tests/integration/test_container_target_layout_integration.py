@@ -1,4 +1,4 @@
-"""验证容器元素按目标 ABI 的实际跨度保存和复制。"""
+"""Verify that container elements are stored and copied using their actual target ABI stride."""
 
 from __future__ import annotations
 

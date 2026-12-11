@@ -1,4 +1,4 @@
-"""组合 container cleanup 的 destructor 选择与 lowering 能力。"""
+"""Combine destructor selection and lowering capabilities for container cleanup."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ else:
 __all__: list[str] = ["ContainerCleanupCodegenMixin"]
 
 
-# LLVMCodeGen 会在 composition root 提供 ContainerCleanupHost 的具体能力。
+# LLVMCodeGen provides concrete ContainerCleanupHost capabilities at the composition root.
 class ContainerCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     ContainerCleanupIteratorViewsMixin,
     ContainerCleanupFreeDispatchMixin,
@@ -53,4 +53,4 @@ class ContainerCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstractCla
     ContainerCleanupUnwindModeMixin,
     ContainerSliceCleanupCodegenMixin,
 ):
-    """组合 iterator、container free、element cleanup 与 owned destructor。"""
+    """Combine iterator, container free, element cleanup, and owned destructor helpers."""

@@ -1,4 +1,4 @@
-"""vref receiver storage 分析。"""
+"""Storage analysis for vref receivers."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionVrefReceiverAnalysisMixin:
-    """封装 iterator_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for iterator_storage_analysis."""
 
     def _effective_vref_receiver_expr(
         self: FunctionLoweringHost, expr: HirExpression

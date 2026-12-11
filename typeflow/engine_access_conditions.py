@@ -29,7 +29,7 @@ from typeflow.types import TypeKey
 
 
 class _AccessConditionsHost(Protocol):
-    """access condition refinement 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for access condition refinement."""
 
     infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
     _field_access_with_value: Callable[..., AbstractValue]
@@ -79,7 +79,7 @@ class _AccessConditionsHost(Protocol):
 
 
 class AccessConditions:
-    """根据 field/index/deref/hasattr access 做条件 refinement。"""
+    """Perform condition refinement based on field/index/deref/hasattr accesses."""
 
     def _refine_field_access_isinstance_condition(
         self: _AccessConditionsHost,
@@ -88,15 +88,15 @@ class AccessConditions:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         isinstance_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver = self.infer_expr(expr.receiver, env)
@@ -116,14 +116,14 @@ class AccessConditions:
         target: TypeSet,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage]
         isinstance_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
         )
         ref_value = self.infer_expr(expr.ref, env)
@@ -141,31 +141,31 @@ class AccessConditions:
         self: _AccessConditionsHost, expr: IsInstance, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         expand_target_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expand_target_type_set  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_isinstance_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_deref_isinstance_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_isinstance_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_field_access_isinstance_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_index_access_isinstance_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_index_access_isinstance_condition  # pyright: ignore[reportPrivateUsage]
         )
         isinstance_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         target = TypeSet.from_iterable(annotation_members(expr.type_name))
@@ -196,29 +196,29 @@ class AccessConditions:
         self: _AccessConditionsHost, expr: TypeIs, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage]
         type_is_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
         )
         refine_type_is_field_access_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_type_is_field_access_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_type_is_index_access_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_type_is_index_access_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         target = TypeSet.from_iterable(annotation_members(expr.type_name))
@@ -275,19 +275,19 @@ class AccessConditions:
         type_name: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         index_refinement_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         type_is_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_static_index_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)
@@ -324,15 +324,15 @@ class AccessConditions:
         type_name: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         type_is_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_env = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver = self.infer_expr(expr.receiver, env)
@@ -350,14 +350,14 @@ class AccessConditions:
         self: _AccessConditionsHost, receiver_expr: Expr, env: TypeEnv
     ) -> tuple[Expr | None, AbstractValue | None]:
         has_derefable_ref_type = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._has_derefable_ref_type  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage]
         if isinstance(receiver_expr, Name):
             binding = env.lookup(receiver_expr.name)
@@ -395,11 +395,11 @@ class AccessConditions:
         const_value: object = UNKNOWN_CONST,
     ) -> TypeEnv:
         static_list_index_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_list_index_value  # pyright: ignore[reportPrivateUsage]
         )
         update_static_index_fact = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
         )
         if refined_set.is_bottom:
@@ -425,7 +425,7 @@ class AccessConditions:
         const_value: object = UNKNOWN_CONST,
     ) -> TypeEnv:
         assign_ref_lvalue_target = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._assign_ref_lvalue_target  # pyright: ignore[reportPrivateUsage]
         )
         if refined_set.is_bottom:
@@ -496,23 +496,23 @@ class AccessConditions:
         self: _AccessConditionsHost, subject: Expr, attr_name: str, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         refine_hasattr_deref_condition = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_hasattr_deref_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_hasattr_field_access_condition = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_hasattr_field_access_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_hasattr_index_access_condition = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_hasattr_index_access_condition  # pyright: ignore[reportPrivateUsage]
         )
         hasattr_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(subject, Deref):
@@ -539,14 +539,14 @@ class AccessConditions:
         attr_name: str,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage]
         hasattr_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_access_env = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
         )
         ref_value = self.infer_expr(expr.ref, env)
@@ -567,19 +567,19 @@ class AccessConditions:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         index_refinement_receiver = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         hasattr_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_static_index_access_env = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)
@@ -615,15 +615,15 @@ class AccessConditions:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         hasattr_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_env = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver = self.infer_expr(expr.receiver, env)
@@ -641,7 +641,7 @@ class AccessConditions:
         self: _AccessConditionsHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         refine_hasattr_condition = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_hasattr_condition  # pyright: ignore[reportPrivateUsage]
         )
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
@@ -658,38 +658,38 @@ class AccessConditions:
     def _refine_callable_call_condition(
         self: _AccessConditionsHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage]
         callable_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._callable_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_access_env = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
         )
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_env = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
         )
         index_refinement_receiver = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         refine_static_index_access_env = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:

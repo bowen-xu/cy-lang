@@ -22,39 +22,39 @@ __all__: list[str] = [
 
 
 class TypeInferenceDeclarationHost(Protocol):
-    """声明分派所需的最小语义推断能力。"""
+    """Minimal semantic inference capabilities required for declaration dispatch."""
 
     def infer_function_declaration(self, func: HirFunction) -> None:
-        """推断函数声明。"""
+        """Infer a function declaration."""
         ...
 
     def infer_class_declaration(self, cls: HirClass) -> None:
-        """推断类声明。"""
+        """Infer a class declaration."""
         ...
 
     def infer_protocol_declaration(self, protocol: HirProtocol) -> None:
-        """推断协议声明。"""
+        """Infer a protocol declaration."""
         ...
 
     def infer_variable_declaration(self, decl: HirVarDecl) -> None:
-        """推断模块或函数中的变量声明。"""
+        """Infer a variable declaration in a module or function."""
         ...
 
 
 @dataclass(slots=True)
 class TypeInferenceDeclarationOrchestrator:
-    """拥有声明类型分派顺序，避免 composition root 直接承载分派逻辑。"""
+    """Own declaration type dispatch ordering so the composition root does not hold dispatch logic directly."""
 
     host: TypeInferenceDeclarationHost
 
     def run(self, node: HirNode) -> None:
-        """将一个声明交给其唯一的语义推断职责。"""
+        """Dispatch a declaration to its single semantic inference handler."""
 
         infer_declaration(self.host, node)
 
 
 def infer_declaration(host: TypeInferenceDeclarationHost, node: HirNode) -> None:
-    """按 HIR 声明类型分派推断，类型别名由独立预处理阶段解析。"""
+    """Dispatch inference by HIR declaration type; type aliases are resolved in a separate prepass."""
 
     if isinstance(node, HirFunction):
         host.infer_function_declaration(node)

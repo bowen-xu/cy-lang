@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for the compiler gate."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ __all__: list[str] = []
 
 
 class _CallableStorageWorkspaceState(Protocol):
-    """声明本阶段消费的探针回调、临时目录和结果映射。"""
+    """Declare the probe callbacks, temporary directory, and result map consumed by this stage."""
 
     errors: list[str]
     tmp_path: Path
@@ -26,13 +26,14 @@ class _CallableStorageWorkspaceState(Protocol):
 
 
 def run(state: _CallableStorageWorkspaceState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     try:
         state.check_vref_dynamic_return_narrowing(
             state.tmp_path / "vref-dynamic-return-isinstance",

@@ -27,7 +27,7 @@ from typeflow.types import TypeKey, TypeKind
 
 
 class _NamedCallEffectsHost(Protocol):
-    """named/type-object call effect 应用所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract for applying named and type-object call effects."""
 
     policy: TypeFlowPolicy
     functions: dict[str, list[FunctionDef]]
@@ -96,70 +96,70 @@ def _apply_type_object_static_method_layers(
     call_site: str | None,
     stop_iteration_only: bool,
 ) -> TypeEnv:
-    """遍历 type-object 的静态 method layers 并合并 summary effects。"""
+    """Traverse static method layers of a type-object and merge summary effects."""
 
     type_object_value_members = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._type_object_value_members  # pyright: ignore[reportPrivateUsage]
     )
     type_object_dispatch_classes_for_target = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage]
     )
     lookup_method_layers = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
     )
     substitute_method_for_receiver_type = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
     )
     method_expects_receiver = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
     )
     complete_call_args = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._complete_call_args  # pyright: ignore[reportPrivateUsage]
     )
     complete_call_exprs = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
     )
     function_call_narrowed_candidates = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
     )
     specialize_function = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._specialize_function  # pyright: ignore[reportPrivateUsage]
     )
     record_generic_specialization = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
     )
     method_specialization_owner = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
     )
     method_key = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._method_key  # pyright: ignore[reportPrivateUsage]
     )
     function_may_raise_stop_iteration = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
     )
     solve_static_method_summary = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage]
     )
     apply_summary_effects = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
     )
     summaries = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summaries  # pyright: ignore[reportPrivateUsage]
     )
     current = TypeEnv.unreachable()
@@ -227,7 +227,7 @@ def _apply_type_object_static_method_layers(
 
 
 class NamedCallEffects:
-    """应用 named、external 和 type-object call effects。"""
+    """Apply named, external, and type-object call effects."""
 
     def _apply_sort_key_callback_effects(
         self: _NamedCallEffectsHost,
@@ -242,23 +242,23 @@ class NamedCallEffects:
         if key is None:
             return env
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         apply_invoke_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_invoke_effects  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_value_from_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_iterable_entries(iterable)
@@ -303,23 +303,23 @@ class NamedCallEffects:
         if key is None:
             return env
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_value_from_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
         )
         apply_invoke_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_invoke_effects  # pyright: ignore[reportPrivateUsage]
         )
         if is_single_iterable:
@@ -392,35 +392,35 @@ class NamedCallEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         apply_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         normalize_builtin_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_builtin_call_expr_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         resolve_function_lookup = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage]
         )
         type_object_call_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_call_target  # pyright: ignore[reportPrivateUsage]
         )
         apply_type_object_call_effects_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage]
         )
         apply_unknown_external_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_resolved_function_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_resolved_function_call_effects_named  # pyright: ignore[reportPrivateUsage]
         )
         if not kwargs:
@@ -494,43 +494,43 @@ class NamedCallEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         complete_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_args  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
         )
         function_call_narrowed_candidates = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
         )
         specialize_function = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._specialize_function  # pyright: ignore[reportPrivateUsage]
         )
         record_generic_specialization = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
         )
         function_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         function_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_key  # pyright: ignore[reportPrivateUsage]
         )
         infer_function_candidate = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_function_candidate  # pyright: ignore[reportPrivateUsage]
         )
         apply_summary_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         current = TypeEnv.unreachable()
@@ -575,15 +575,15 @@ class NamedCallEffects:
         env: TypeEnv,
     ) -> TypeEnv:
         record_param_escape = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_escape  # pyright: ignore[reportPrivateUsage]
         )
         escape_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._escape_value  # pyright: ignore[reportPrivateUsage]
         )
         record_effect_escape_site = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_effect_escape_site  # pyright: ignore[reportPrivateUsage]
         )
         current = env
@@ -613,15 +613,15 @@ class NamedCallEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         type_object_constructible_class_names = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage]
         )
         infer_new_object_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
         )
         apply_constructor_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_constructor_effects  # pyright: ignore[reportPrivateUsage]
         )
         class_names = type_object_constructible_class_names(name, type_object)
@@ -666,19 +666,19 @@ class NamedCallEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         normalize_builtin_method_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         infer_builtin_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
         )
         normalize_builtin_method_expr_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         apply_builtin_method_iterable_consumption_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
         )
         try:

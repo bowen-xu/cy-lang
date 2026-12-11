@@ -1,4 +1,4 @@
-"""验证参数重新绑定后读取局部槽的行为。"""
+"""Verify reading local slots after parameter rebinding."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def _run(source: str, module_name: str) -> int:
 
 
 class ParameterStorageIntegrationTests(unittest.TestCase):
-    """验证普通参数、引用参数和捕获绑定的存储契约。"""
+    """Verify storage contracts for plain parameters, reference parameters, and captured bindings."""
 
     @override
     def setUp(self) -> None:

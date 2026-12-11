@@ -1,4 +1,4 @@
-"""验证递归方法推断时保留可用的返回约束。"""
+"""Verify usable return constraints are preserved during recursive method inference."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def _run(source: str, module_name: str) -> int:
 
 
 class RecursiveMethodReturnIntegrationTests(unittest.TestCase):
-    """验证正在推断的方法可由递归调用消费其声明约束。"""
+    """Verify declared constraints of a method under inference can be consumed by recursive calls."""
 
     @override
     def setUp(self) -> None:
@@ -81,7 +81,7 @@ class RecursiveMethodReturnIntegrationTests(unittest.TestCase):
                 return 0
             """
         )
-        # 互递归方法目前另受 zero-cost EH 边界限制，此处独立验证前端契约。
+        # Mutually recursive methods currently hit zero-cost EH limits separately; verify frontend contract alone here.
         with TemporaryDirectory() as directory:
             path = Path(directory) / "case.cy"
             _ = path.write_text(source, encoding="utf-8")

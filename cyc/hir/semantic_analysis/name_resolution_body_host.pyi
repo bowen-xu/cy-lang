@@ -1,4 +1,4 @@
-"""声明 body 名称解析职责依赖的静态宿主能力。"""
+"""Declare static host capabilities required by the body name resolution responsibility."""
 
 from cyc.hir.nodes import (
     HirClass,
@@ -15,7 +15,7 @@ from cyc.hir.nodes import (
 __all__: list[str] = ["BodyNameResolutionMixinBase"]
 
 class BodyNameResolutionMixinBase:
-    """声明职责模块消费的宿主能力，不提供运行时实现。"""
+    """Declare host capabilities consumed by responsibility modules without providing runtime implementations."""
 
     @property
     def _current_function(self) -> HirFunction | None: ...

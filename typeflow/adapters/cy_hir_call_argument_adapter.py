@@ -1,4 +1,4 @@
-"""适配 Cy HIR 调用参数、解包参数和泛型类名。"""
+"""Adapt Cy HIR call arguments, unpacked arguments, and generic class names."""
 
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ from typeflow.adapters.metadata import optional_attribute
 from typeflow.model import Expr, KwStarArg, StarArg
 
 
-# 仅静态继承 host contract
+# Statically inherit host contract only
 class CyHIRCallArgumentAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
-    """保留原协作类方法契约的内部实现分片。"""
+    """Internal implementation slice preserving the original collaborator method contract."""
 
     @override
     def _adapt_call_args_for_call(

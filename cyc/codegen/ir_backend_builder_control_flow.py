@@ -10,45 +10,45 @@ __all__: list[str] = ["IRBackendBuilderControlFlowProvider"]
 
 @runtime_checkable
 class IRBackendBuilderControlFlowProvider(Protocol):
-    """声明 builder 定位、basic-block 状态与控制流发射能力。"""
+    """Declare builder positioning, basic-block state, and control-flow emission capabilities."""
 
     def builder_at(self, block: object) -> object:
-        """创建定位到 block 的 builder。"""
+        """Create a builder positioned at a block."""
 
         ...
 
     def builder_position_at_end(self, builder: object, block: object) -> None:
-        """移动 builder insertion point。"""
+        """Move the builder insertion point."""
 
         ...
 
     def builder_current_block(self, builder: object) -> object:
-        """返回 builder 当前 block。"""
+        """Return the builder's current block."""
 
         ...
 
     def builder_current_function(self, builder: object) -> object:
-        """返回 builder 当前 function。"""
+        """Return the builder's current function."""
 
         ...
 
     def block_is_terminated(self, block: object) -> bool:
-        """返回 block 是否已有 terminator。"""
+        """Return whether the block has a terminator."""
 
         ...
 
     def block_is_empty(self, block: object) -> bool:
-        """返回 block 是否为空。"""
+        """Return whether the block is empty."""
 
         ...
 
     def block_name(self, block: object) -> str:
-        """返回 block 名称。"""
+        """Return the block name."""
 
         ...
 
     def builder_branch(self, builder: object, target_block: object) -> object:
-        """生成无条件 branch。"""
+        """Emit an unconditional branch."""
 
         ...
 
@@ -59,22 +59,22 @@ class IRBackendBuilderControlFlowProvider(Protocol):
         true_block: object,
         false_block: object,
     ) -> object:
-        """生成条件 branch。"""
+        """Emit a conditional branch."""
 
         ...
 
     def builder_return(self, builder: object, value: object) -> object:
-        """生成带值 return。"""
+        """Emit a return with a value."""
 
         ...
 
     def builder_return_void(self, builder: object) -> object:
-        """生成 void return。"""
+        """Emit a void return."""
 
         ...
 
     def builder_unreachable(self, builder: object) -> object:
-        """生成 unreachable。"""
+        """Emit an unreachable instruction."""
 
         ...
 
@@ -87,7 +87,7 @@ class IRBackendBuilderControlFlowProvider(Protocol):
         unwind_block: object,
         name: str = "",
     ) -> object:
-        """生成 invoke。"""
+        """Emit an invoke instruction."""
 
         ...
 
@@ -98,18 +98,18 @@ class IRBackendBuilderControlFlowProvider(Protocol):
         name: str = "",
         cleanup: bool = False,
     ) -> object:
-        """生成 landingpad。"""
+        """Emit a landingpad instruction."""
 
         ...
 
     def builder_resume(self, builder: object, value: object) -> object:
-        """生成 resume。"""
+        """Emit a resume instruction."""
 
         ...
 
     def builder_switch(
         self, builder: object, value: object, default_block: object
     ) -> object:
-        """生成 switch。"""
+        """Emit a switch instruction."""
 
         ...

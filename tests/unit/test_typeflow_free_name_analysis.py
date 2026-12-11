@@ -1,4 +1,4 @@
-"""TypeFlow 闭包自由名称分析测试。"""
+"""Tests for TypeFlow closure free-name analysis."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ class _CaptureEnvironment:
 
 
 class FreeNameAnalysisTests(unittest.TestCase):
-    """验证闭包捕获只包含真实外层依赖。"""
+    """Verify that closure captures include only genuine outer dependencies."""
 
     def test_respects_sequential_bindings_and_declarations(self) -> None:
         statements = (

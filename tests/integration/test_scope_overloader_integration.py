@@ -16,7 +16,7 @@ from tests.integration.ref_model_helpers import ir_function
 from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
 
-# 本套件的 overload 选择断言依赖 legacy typed-pointer IR 符号形状。
+# Overload resolution assertions in this suite depend on legacy typed-pointer IR symbol shapes.
 compile_file = partial(
     _compile_file,
     ir_backend_provider=create_test_ir_backend_provider(),

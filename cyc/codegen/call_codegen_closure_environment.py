@@ -1,4 +1,4 @@
-"""解析 closure capture ABI 并生成 environment storage。"""
+"""Resolve closure capture ABI and emit environment storage."""
 
 from __future__ import annotations
 
@@ -34,10 +34,10 @@ __all__: list[str] = ["CallCodegenClosureEnvironmentMixin"]
 
 
 class CallCodegenClosureEnvironmentMixin:
-    """封装 closure_metadata 相关的 LLVM 调用生成。"""
+    """Encapsulate LLVM call emission for closure_metadata."""
 
     def _closure_env_type(self: CallCodegenHost, capture_types: list[object]) -> object:
-        """构造 copy/release header 加 capture fields 的 environment layout。"""
+        """Build the environment layout with a copy/release header followed by capture fields."""
 
         return self._struct_type(
             [self._ptr_to(self._int8), self._ptr_to(self._int8), *capture_types]
@@ -49,7 +49,7 @@ class CallCodegenClosureEnvironmentMixin:
         captured_values: list[ContainerIRValueLike],
         metadata: ClosureCaptureMetadata,
     ) -> ContainerIRValueLike:
-        """分配 closure environment，并写入 lifecycle callbacks 与 captures。"""
+        """Allocate the closure environment and store lifecycle callbacks and captures."""
 
         capture_types = self._closure_capture_types(hir_func, metadata)
         if not capture_types:
@@ -141,7 +141,7 @@ class CallCodegenClosureEnvironmentMixin:
         | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike:
-        """按 capture 类型复制一个值并转换到 environment field layout。"""
+        """Copy a value according to the capture type and convert it to the environment field layout."""
 
         if isinstance(hir_type, HirFuncType):
             return self._emit_callable_copy_value(

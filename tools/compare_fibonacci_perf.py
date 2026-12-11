@@ -257,7 +257,7 @@ def inline_primitive_o0_body_summary(
     required_attrs = ("internal", "alwaysinline", "nounwind", "readnone")
 
     def definition_with_attributes(definition: str) -> str:
-        """展开 native LLVM 打印器使用的 ``attributes #N`` 引用。"""
+        """Expand ``attributes #N`` references used by the native LLVM printer."""
 
         group_match = re.search(r"#(\d+)\s*\{?\s*$", definition)
         if group_match is None:
@@ -453,12 +453,12 @@ def assert_direct_native_fibonacci_assembly(function_asm: str) -> None:
 
 
 def _run_ir_guard(cy_opt: str) -> dict[str, object]:
-    ir = _run(["./cy", "ir", cy_opt, "fibonacci.cy"])
+    ir = _run(["./cy", "ir", cy_opt, "benchmarks/fibonacci/fibonacci.cy"])
     return fibonacci_ir_guard_summary(ir, cy_opt)
 
 
 def _run_o0_inline_body_guard() -> dict[str, object]:
-    ir = _run(["./cy", "ir", "-O0", "fibonacci.cy"])
+    ir = _run(["./cy", "ir", "-O0", "benchmarks/fibonacci/fibonacci.cy"])
     return inline_primitive_o0_body_summary(ir)
 
 
@@ -467,7 +467,7 @@ def _run_native_guard(cy_opt: str) -> None:
         return
     with tempfile.TemporaryDirectory(prefix="cy-fibonacci-native-") as tmp:
         exe = Path(tmp) / "fibonacci"
-        _run_quiet(["./cy", "build", cy_opt, "fibonacci.cy", "-o", str(exe)])
+        _run_quiet(["./cy", "build", cy_opt, "benchmarks/fibonacci/fibonacci.cy", "-o", str(exe)])
         assert_direct_native_fibonacci_call(exe)
 
 
@@ -618,7 +618,7 @@ def main() -> int:
     except FileNotFoundError as exc:
         raise SystemExit(str(exc)) from exc
     cpp = _samples([str(cpp_exe)], args.runs)
-    cy = _samples(["./cy", "run", args.cy_opt, "fibonacci.cy"], args.runs)
+    cy = _samples(["./cy", "run", args.cy_opt, "benchmarks/fibonacci/fibonacci.cy"], args.runs)
 
     cpp_best = min(cpp)
     cy_best = min(cy)

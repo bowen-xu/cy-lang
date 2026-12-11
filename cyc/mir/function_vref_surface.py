@@ -1,4 +1,4 @@
-"""模块 vref 公开面准备。"""
+"""Prepare module vref public surface."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ from cyc.vref_abi import is_vref_protocol_method_name
 
 
 class FunctionVrefSurfaceMixin:
-    """封装 module_surface 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for module_surface."""
 
     def _update_vref_callable_param_abi_metadata(
         self: FunctionLoweringHost,

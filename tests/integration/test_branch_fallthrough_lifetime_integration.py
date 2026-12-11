@@ -1,4 +1,4 @@
-"""验证从分支流向后续代码的对象及其析构时机。"""
+"""Verify objects flowing from branches to subsequent code and their destruction timing."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class BranchFallthroughLifetimeTests(unittest.TestCase):
-    """后续代码仍可读取的对象应在所属作用域结束时清理。"""
+    """Objects still readable by subsequent code must be cleaned up when their owning scope exits."""
 
     def test_live_branch_object_survives_until_enclosing_scope_exit(self) -> None:
         for other_type in ("A", "B"):

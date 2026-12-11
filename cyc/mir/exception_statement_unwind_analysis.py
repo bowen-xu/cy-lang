@@ -1,4 +1,4 @@
-"""按语句类型分析 zero-cost 上下文中的异常传播。"""
+"""Analyze exception propagation in a zero-cost context by statement kind."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ __all__: list[str] = ["ExceptionStatementUnwindAnalysisMixin"]
 
 
 class ExceptionStatementUnwindAnalysisMixin:
-    """汇总单条语句及其控制流分支可能传播的异常集合。"""
+    """Summarize the set of exceptions that a statement and its control-flow branches may propagate."""
 
     def _raise_stmt_unwind_exception_names(
         self: ExceptionUnwindHost,
@@ -33,7 +33,7 @@ class ExceptionStatementUnwindAnalysisMixin:
         record_view_reraise_names: set[str],
         record_view_container_names: set[str],
     ) -> set[str] | None:
-        """分析 raise 语句的 bare、用户异常和精确异常三条路径。"""
+        """Analyze the bare, user-exception, and exact-exception paths of a raise statement."""
         if stmt.expr is None:
             return (
                 None
@@ -89,7 +89,7 @@ class ExceptionStatementUnwindAnalysisMixin:
         context: TryCallableContext,
         bare_raise_exception_names: set[str] | None,
     ) -> set[str] | None:
-        """递归扫描 if/match/loop 子体，并在条件分支后合并共同 clean proof。"""
+        """Recursively scan if/match/loop sub-bodies and merge common clean proofs after conditional branches."""
         names: set[str] = set()
         if isinstance(stmt, HirIf):
             branch_bodies = [stmt.then_body]

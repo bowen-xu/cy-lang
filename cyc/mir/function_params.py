@@ -1,4 +1,4 @@
-"""处理函数与方法参数进入 MIR 时的 ABI 和局部槽。"""
+"""Handle ABI and local slots for function and method parameters entering MIR."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ _HEAP_ITERATOR_TYPE_NAMES: frozenset[str] = frozenset(
 
 
 def _active_function(host: FunctionLoweringHost) -> MirFunction:
-    """返回当前 MIR 函数，并拒绝脱离函数上下文的参数 lowering。"""
+    """Return the current MIR function, rejecting parameter lowering outside a function context."""
 
     current = cast(MirFunction | None, host._current_func)
     if current is None:
@@ -53,7 +53,7 @@ def _active_function(host: FunctionLoweringHost) -> MirFunction:
 
 
 def _active_block(host: FunctionLoweringHost) -> MirBasicBlock:
-    """返回当前 MIR block，并拒绝脱离 block 的参数 lowering。"""
+    """Return the current MIR block, rejecting parameter lowering outside a block."""
 
     current = cast(MirBasicBlock | None, host._current_block)
     if current is None:
@@ -62,7 +62,7 @@ def _active_block(host: FunctionLoweringHost) -> MirBasicBlock:
 
 
 def _required_param_type(host: FunctionLoweringHost, param: HirParam) -> HirType:
-    """返回普通参数的解析类型，并拒绝前端遗漏的参数类型。"""
+    """Return the resolved type of a regular parameter, rejecting parameter types omitted by the frontend."""
 
     resolved_type = host._param_declared_type(param)
     if resolved_type is None:
@@ -72,7 +72,7 @@ def _required_param_type(host: FunctionLoweringHost, param: HirParam) -> HirType
 
 @dataclass(slots=True)
 class FunctionParamLoweringOrchestrator:
-    """拥有函数参数 ABI 登记与局部槽物化。"""
+    """Own function parameter ABI registration and local slot materialization."""
 
     host: FunctionLoweringHost
 
@@ -81,11 +81,11 @@ class FunctionParamLoweringOrchestrator:
         func: HirFunction,
         cls_name: str,
     ) -> None:
-        """登记方法接收者参数。
+        """Register the method receiver parameter.
 
         Args:
-            func: 当前 HIR 函数。
-            cls_name: 接收者的 class 名称。
+            func: Current HIR function.
+            cls_name: Class name of the receiver.
         """
 
         host = self.host
@@ -106,13 +106,13 @@ class FunctionParamLoweringOrchestrator:
         self,
         params: list[HirParam],
     ) -> list[tuple[HirParam, MirVar, str | None]]:
-        """创建用户参数的 MIR 入口变量。
+        """Create MIR entry variables for user parameters.
 
         Args:
-            params: 需要登记的 HIR 参数。
+            params: HIR parameters to register.
 
         Returns:
-            待物化参数槽及其 class 类型提示。
+            Pending parameter slots to materialize along with their class type hints.
         """
 
         host = self.host
@@ -167,10 +167,10 @@ class FunctionParamLoweringOrchestrator:
         self,
         pending: list[tuple[HirParam, MirVar, str | None]],
     ) -> None:
-        """将待登记参数物化为函数体局部槽。
+        """Materialize pending parameters into function-body local slots.
 
         Args:
-            pending: ``append_user_param_vars`` 返回的待处理参数。
+            pending: Pending parameters returned by ``append_user_param_vars``.
         """
 
         for param, param_var, cls_name in pending:
@@ -184,11 +184,11 @@ class FunctionParamLoweringOrchestrator:
         param: HirParam,
         param_var: MirVar,
     ) -> None:
-        """物化普通参数并登记其 cleanup ownership。
+        """Materialize a regular parameter and register its cleanup ownership.
 
         Args:
-            param: HIR 参数声明。
-            param_var: 参数入口 MIR 变量。
+            param: HIR parameter declaration.
+            param_var: Parameter entry MIR variable.
         """
 
         host = self.host
@@ -257,19 +257,19 @@ class FunctionParamLoweringOrchestrator:
         param_var: MirVar,
         cls_name: str,
     ) -> None:
-        """物化 class 参数并建立字段 cleanup 槽。
+        """Materialize a class parameter and set up field cleanup slots.
 
         Args:
-            param: HIR 参数声明。
-            param_var: 参数入口 MIR 变量。
-            cls_name: class 类型名称。
+            param: HIR parameter declaration.
+            param_var: Parameter entry MIR variable.
+            cls_name: Class type name.
         """
 
         host = self.host
         borrowed_capture = id(param) in host._capture_parameter_modes.by_value_ids
         if borrowed_capture:
-            # 按值捕获的外部 class 已由闭包环境（或外层直接调用方）持有并负责清理，
-            # 被调函数仅借用其槽位指针，避免每次调用重复拷贝或重复析构。
+            # Outer classes captured by value are already owned and cleaned up by the closure env (or direct outer caller);
+            # the callee only borrows its slot pointer to avoid redundant copies or double destruction per call.
             host._var_map[param.name] = param_var
             return
         alloc_var = MirVar(
@@ -284,7 +284,7 @@ class FunctionParamLoweringOrchestrator:
             MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
         )
         host._var_map[param.name] = alloc_var
-        # 普通按值 class 参数已在调用方实参求值点完成快照并移交所有权，直接接管。
+        # Regular by-value class params are snapshotted at the caller argument evaluation site with ownership transferred; take ownership directly.
         param_var.mark_cleanup_resource_owned("class")
         current_block.instructions.append(
             MirInstr(
@@ -296,13 +296,13 @@ class FunctionParamLoweringOrchestrator:
         host._register_initialized_class_cleanup(param.name, cls_name)
 
     def class_param_name(self, param: HirParam) -> str | None:
-        """返回参数对应的已知 class 名称。
+        """Return the known class name for a parameter.
 
         Args:
-            param: HIR 参数声明。
+            param: HIR parameter declaration.
 
         Returns:
-            可解析的 class 名称，否则为 ``None``。
+            Resolvable class name, or ``None`` otherwise.
         """
 
         host = self.host
@@ -315,20 +315,20 @@ class FunctionParamLoweringOrchestrator:
         self,
         param: HirParam,
     ) -> HirType | None:
-        """返回参数的显式或解析后类型。
+        """Return the explicit or resolved type of a parameter.
 
         Args:
-            param: HIR 参数声明。
+            param: HIR parameter declaration.
 
         Returns:
-            参数类型，前端尚未解析时为 ``None``。
+            Parameter type, or ``None`` if not yet resolved by the frontend.
         """
 
         return param.type_annotation or param.resolved_type
 
 
 class FunctionParamLoweringMixin:
-    """兼容 façade，委托函数参数 ABI 协作者。"""
+    """Compatibility facade delegating to the function parameter ABI collaborator."""
 
     def _append_method_self_param(
         self: FunctionLoweringHost,

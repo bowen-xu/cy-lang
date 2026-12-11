@@ -1,4 +1,4 @@
-"""验证拥有托管字段的 class 在返回转移、闭包捕获、递归结构与自赋值下的生命周期。"""
+"""Verify lifetime of classes with managed fields under return transfer, closure capture, recursive structures, and self-assignment."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def _run_jit_and_native(
     module_name: str,
     expected: int,
 ) -> None:
-    """在 LLJIT 与原生 O0/O2 下验证同一段源码的返回值。"""
+    """Verify the return value of the same source under LLJIT and native O0/O2."""
 
     _, ir = compile_source(source)
     jit_result = run_linked_main_result_isolated(ir, module_name=module_name)
@@ -65,10 +65,10 @@ def _run_jit_and_native(
 
 
 class ClassOwnedFieldsRecursiveLifecycleTests(unittest.TestCase):
-    """覆盖递归拥有容器字段的 class 在各边界的深复制、移动和析构契约。"""
+    """Cover deep-copy, move, and destruction contracts across boundaries for classes recursively owning container fields."""
 
     def test_direct_rvalue_return_moves_without_extra_destructor(self) -> None:
-        """直接返回匿名构造结果时应转移所有权，不产生多余拷贝与临时析构。"""
+        """Returning an anonymous construction result directly must transfer ownership without redundant copies or temporary destructions."""
 
         source = """
             destroyed: int64 = 0
@@ -108,7 +108,7 @@ class ClassOwnedFieldsRecursiveLifecycleTests(unittest.TestCase):
         _run_jit_and_native(self, source, "class_rvalue_return_move", 12)
 
     def test_direct_rvalue_return_destroyed_when_finally_overrides(self) -> None:
-        """finally 覆盖 return 时，待返回的匿名 class 临时值仍须析构。"""
+        """When finally overrides return, the pending anonymous class temporary must still be destroyed."""
 
         source = """
             destroyed: int64 = 0
@@ -140,7 +140,7 @@ class ClassOwnedFieldsRecursiveLifecycleTests(unittest.TestCase):
         _run_jit_and_native(self, source, "class_rvalue_return_finally_override", 1)
 
     def test_closure_capture_class_called_zero_and_multiple_times(self) -> None:
-        """按值捕获 class 的闭包在调用 0 次、多次及复制闭包时均保持精确析构计数。"""
+        """Closures capturing classes by value maintain exact destruction counts across 0 calls, multiple calls, and closure copies."""
 
         source = """
             destroyed: int64 = 0
@@ -167,12 +167,12 @@ class ClassOwnedFieldsRecursiveLifecycleTests(unittest.TestCase):
                 total = exercise()
                 return total + destroyed
         """
-        # total = 10 + 10 + 10 = 30；闭包环境已持有深拷贝，每次调用借用环境槽不重复拷贝/析构：
-        # destroyed = item + unused + f + g = 4，总计 34。
+        # total = 10 + 10 + 10 = 30; closure env holds deep copy, each call borrows slot without extra copy/destroy:
+        # destroyed = item + unused + f + g = 4, totaling 34.
         _run_jit_and_native(self, source, "class_closure_capture_counts", 34)
 
     def test_recursive_class_dict_field_deep_copy_isolation(self) -> None:
-        """包含自引用 dict[str, Node] 字段的 class 深复制与清理互不干扰。"""
+        """Deep copy and cleanup of classes containing self-referential dict[str, Node] fields do not interfere with each other."""
 
         source = """
             class TrieNode:
@@ -197,7 +197,7 @@ class ClassOwnedFieldsRecursiveLifecycleTests(unittest.TestCase):
         _run_jit_and_native(self, source, "class_recursive_dict_copy", 42)
 
     def test_class_owned_field_self_assignment_preserves_data(self) -> None:
-        """含托管容器字段的 class 自赋值不应提前释放底层存储。"""
+        """Self-assignment of a class with managed container fields must not prematurely free underlying storage."""
 
         source = """
             class Bag:

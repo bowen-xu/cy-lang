@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def format_command(command: Sequence[str]) -> str:
-    """提供工具层的 format_command 操作。"""
+    """Provides the format_command operation in the tools layer."""
     return " ".join(_shell_quote(part) for part in command)
 
 
@@ -31,13 +31,13 @@ def _shell_quote(part: str) -> str:
 
 
 def list_gates(gates: Sequence[TypeFlowGate]) -> None:
-    """提供工具层的 list_gates 操作。"""
+    """Provides the list_gates operation in the tools layer."""
     for gate in gates:
         print(f"{gate.name}\t{gate.category}\t{gate.description}")
 
 
 def list_presets(presets: Sequence[TypeFlowGatePreset]) -> None:
-    """提供工具层的 list_presets 操作。"""
+    """Provides the list_presets operation in the tools layer."""
     for preset in presets:
         gate_part = ",".join(preset.gates)
         category_part = ",".join(preset.categories)
@@ -46,7 +46,7 @@ def list_presets(presets: Sequence[TypeFlowGatePreset]) -> None:
 
 
 def run_gates(gates: Sequence[TypeFlowGate], *, dry_run: bool, keep_going: bool) -> int:
-    """提供工具层的 run_gates 操作。"""
+    """Provides the run_gates operation in the tools layer."""
     status = 0
     for gate in gates:
         print(f"== {gate.name} [{gate.category}]", flush=True)
@@ -62,7 +62,7 @@ def run_gates(gates: Sequence[TypeFlowGate], *, dry_run: bool, keep_going: bool)
 
 
 def run_gates_json(gates: Sequence[TypeFlowGate], *, dry_run: bool, keep_going: bool) -> int:
-    """提供工具层的 run_gates_json 操作。"""
+    """Provides the run_gates_json operation in the tools layer."""
     status = 0
     records: list[TypeFlowGateRunRecord] = []
     for gate in gates:

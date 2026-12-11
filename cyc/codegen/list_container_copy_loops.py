@@ -1,4 +1,4 @@
-"""生成 list copy 与元素 retain 循环。"""
+"""Emit the list copy and element retain loop."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ __all__: list[str] = ["ListContainerCopyLoopsMixin"]
 
 
 class ListContainerCopyLoopsMixin:
-    """生成 list clone、in-place retain 与元素 retain loop。"""
+    """Emit the list clone, in-place retain, and element retain loop."""
 
     def _emit_list_copy_value(
         self: ListContainerHost,
@@ -46,7 +46,7 @@ class ListContainerCopyLoopsMixin:
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
         | None = None,
     ) -> ContainerIRValueLike:
-        """复制 list，并 retain 新 list 拥有的每个元素。"""
+        """Clone the list and retain each element owned by the new list."""
 
         projected = projected_list_element_metadata(callable_storage_abi, None)
         elem_callable_abi = projected.elem_callable_abi or elem_callable_abi
@@ -144,7 +144,7 @@ class ListContainerCopyLoopsMixin:
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
         | None = None,
     ) -> None:
-        """原地 retain list 中每个拥有递归资源的元素。"""
+        """Retain in-place each element in the list that owns recursive resources."""
 
         projected = projected_list_element_metadata(callable_storage_abi, None)
         elem_callable_abi = projected.elem_callable_abi or elem_callable_abi
@@ -257,7 +257,7 @@ class ListContainerCopyLoopsMixin:
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
         | None = None,
     ) -> ContainerIRValueLike:
-        """创建 list clone，并逐元素建立独立 ownership。"""
+        """Create a list clone and establish independent element-wise ownership."""
 
         projected = projected_list_element_metadata(callable_storage_abi, None)
         elem_callable_abi = projected.elem_callable_abi or elem_callable_abi
@@ -380,7 +380,7 @@ class ListContainerCopyLoopsMixin:
         dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
         | None = None,
     ) -> None:
-        """生成在原 list storage 上逐元素 retain 的循环。"""
+        """Emit the loop that retains elements in-place on the original list storage."""
 
         current_func = self._current_function()
         cond_block = self._append_basic_block(current_func, f"{name}_cond")

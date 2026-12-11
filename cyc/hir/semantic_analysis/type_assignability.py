@@ -1,4 +1,4 @@
-"""实现 HIR 类型可赋值性规则。"""
+"""Implement HIR type assignability rules."""
 
 from __future__ import annotations
 
@@ -33,11 +33,11 @@ __all__: list[str] = ["TypeAssignabilityMixin"]
 
 
 class TypeAssignabilityMixin(TypeCheckMixinBase):
-    """判断推导类型是否可赋值给声明类型。"""
+    """Check whether an inferred type is assignable to a declared type."""
 
     @override
     def _check_assignable(self, declared: HirType, inferred: HirType) -> None:
-        """验证推导类型满足声明类型的赋值约束。"""
+        """Verify that an inferred type satisfies the declared type's assignment constraints."""
         declared = self._resolve_type(declared)
         inferred = self._resolve_type(inferred)
         for checker in (

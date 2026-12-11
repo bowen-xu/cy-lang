@@ -1,4 +1,4 @@
-"""外部函数依赖中的运行时容器类型来源分析。"""
+"""Runtime container type origin analysis across external function dependencies."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ __all__: list[str] = [
 
 
 class ExternalDependencyTypeHost(Protocol):
-    """外部依赖类型来源分析所需的最小 lowering 能力。"""
+    """Minimal lowering capabilities required for external dependency type origin analysis."""
 
     _canonical_type: Callable[[HirType | None], HirType | None]
     _should_externalize_imported_dependency: Callable[[HirNode], bool]
@@ -40,7 +40,7 @@ def collect_external_dependency_value_type_origins(
     host: ExternalDependencyTypeHost,
     hir_module: HirModule,
 ) -> dict[str, str]:
-    """收集外部函数运行时容器中未解析类型的来源模块。"""
+    """Collect origin modules for unresolved types inside runtime containers of external functions."""
 
     origins: dict[str, str] = {}
 
@@ -50,7 +50,7 @@ def collect_external_dependency_value_type_origins(
         origin_module: str | None,
         in_runtime_container: bool = False,
     ) -> None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         typ = host._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]
         if typ is None or origin_module is None:
             return
@@ -145,7 +145,7 @@ def collect_external_dependency_value_type_origins(
     for decl in hir_module.declarations:
         if not isinstance(decl, HirFunction):
             continue
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         _ = host._should_externalize_imported_dependency  # pyright: ignore[reportPrivateUsage]
         should_externalize = _(decl)
         if not should_externalize:

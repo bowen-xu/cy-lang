@@ -1,4 +1,4 @@
-"""TypeFlow CFG builder 的显式职责实现。"""
+"""Explicit responsibility-oriented implementation of the TypeFlow CFG builder."""
 
 from __future__ import annotations
 
@@ -61,13 +61,13 @@ __all__: list[str] = ["CFGBuilder"]
 
 
 def _never_stops(_value: Expr | Stmt) -> bool:
-    """表示当前表达式不会触发 StopIteration 分支。"""
+    """Indicate that the current expression does not trigger a StopIteration branch."""
 
     return False
 
 
 class CFGBuilder:
-    """构造独立 TypeFlow IR 的控制流图。"""
+    """Construct the control-flow graph for standalone TypeFlow IR."""
 
     def __init__(
         self,
@@ -100,7 +100,7 @@ class CFGBuilder:
         ] = exception_route or conservative_exception_route
 
     def build(self, statements: Iterable[Stmt]) -> ControlFlowGraph:
-        """提供 TypeFlow 的 build 操作。"""
+        """Provide TypeFlow's build operation."""
         entry = self._new_block()
         exits = self._build_sequence(list(statements), (entry,))
         exit_block = self._new_block()

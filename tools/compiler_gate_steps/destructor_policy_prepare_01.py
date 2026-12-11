@@ -1,4 +1,4 @@
-"""编译器 gate 的 destructor_policy 准备阶段实现。"""
+"""Preparation stage implementation for the compiler gate's destructor_policy."""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ __all__: list[str] = []
 
 
 def run(state: CompilerGateState) -> object:
-    """初始化 Python 风格 ``__del__`` 不可抛异常契约的门禁状态。
+    """Initialize gate state for the Python-style ``__del__`` noexcept contract.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。
+        Updated gate state.
     """
     state.checks = {
         "allows_direct_raise": False,

@@ -26,7 +26,7 @@ __all__: list[str] = [
 
 
 class _ListMembershipBlocks(TypedDict):
-    """list membership scan 的控制流块。"""
+    """Control-flow blocks for list membership scan."""
 
     cond: MirBasicBlock
     body: MirBasicBlock
@@ -38,7 +38,7 @@ class _ListMembershipBlocks(TypedDict):
 if TYPE_CHECKING:
 
     class ListMembershipLoweringHost(Protocol):
-        """声明 list membership fragment 消费的 lowering 能力。"""
+        """Declare lowering capabilities consumed by the list membership fragment."""
 
         @property
         def _current_func(self) -> MirFunction: ...
@@ -91,7 +91,7 @@ if TYPE_CHECKING:
 else:
 
     class ListMembershipLoweringHost:
-        """运行时空基类；静态检查阶段由 lowering contract 替代。"""
+        """Empty runtime base class; replaced by the lowering contract during static checking."""
 
 
 _ListMembershipHost = ListMembershipLoweringHost
@@ -103,10 +103,10 @@ def lower_list_membership(
     needle_expr: HirExpression,
     list_type: HirListType,
 ) -> MirVar:
-    """通过显式 host lower list membership。"""
+    """Lower list membership via an explicit host."""
 
     mixin = cast(ListMembershipLoweringMixin, cast(object, host))
-    return mixin._lower_list_membership(  # pyright: ignore[reportPrivateUsage]  # 兼容入口
+    return mixin._lower_list_membership(  # pyright: ignore[reportPrivateUsage]  # compatibility entry point
         list_expr, needle_expr, list_type
     )
 
@@ -401,34 +401,34 @@ class ListMembershipLoweringMixin:
 
 @dataclass(slots=True)
 class ListMembershipLoweringOrchestrator(ListMembershipLoweringMixin):
-    """拥有 list membership scan，并把状态访问转发到显式 lowering host。"""
+    """Own the list membership scan and forward state access to an explicit lowering host."""
 
     host: _ListMembershipHost
 
     @property
     @override
     def _current_func(self) -> MirFunction:
-        return self.host._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+        return self.host._current_func  # pyright: ignore[reportPrivateUsage]  # narrow host contract
 
     @property
     @override
     def _current_block(self) -> MirBasicBlock:
-        return self.host._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+        return self.host._current_block  # pyright: ignore[reportPrivateUsage]  # narrow host contract
 
     @_current_block.setter
     def _current_block(self, value: MirBasicBlock) -> None:
-        self.host._current_block = value  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+        self.host._current_block = value  # pyright: ignore[reportPrivateUsage]  # narrow host contract
 
     @override
     def _set_current_block(self, block: MirBasicBlock) -> None:
-        # 通过窄 host contract 切换当前 block。
+        # Switch the current block via the narrow host contract.
         self.host._set_current_block(  # pyright: ignore[reportPrivateUsage]
             block
         )
 
     @override
     def _zero_value(self, function: object, value_type: HirType | None) -> MirVar:
-        return self.host._zero_value(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+        return self.host._zero_value(  # pyright: ignore[reportPrivateUsage]  # narrow host contract
             function, value_type
         )
 
@@ -436,7 +436,7 @@ class ListMembershipLoweringOrchestrator(ListMembershipLoweringMixin):
     def _lower_expr(
         self, expression: HirExpression
     ) -> tuple[MirVar, HirType | None]:
-        return self.host._lower_expr(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+        return self.host._lower_expr(  # pyright: ignore[reportPrivateUsage]  # narrow host contract
             expression
         )
 
@@ -446,6 +446,6 @@ class ListMembershipLoweringOrchestrator(ListMembershipLoweringMixin):
         needle_expr: HirExpression,
         list_type: HirListType,
     ) -> MirVar:
-        """降低 list membership，并保持 root 只负责显式 dispatch。"""
+        """Lower list membership while keeping the root responsible only for explicit dispatch."""
 
         return self._lower_list_membership(list_expr, needle_expr, list_type)

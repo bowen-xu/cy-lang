@@ -1,4 +1,4 @@
-"""组合函数、类、协议与变量声明体的名称解析职责。"""
+"""Compose name resolution responsibilities for function, class, protocol, and variable declaration bodies."""
 
 from __future__ import annotations
 
@@ -28,4 +28,4 @@ class BodyNameResolutionMixin(
     InterfaceSignatureNameResolutionMixin,
     VariableAliasNameResolutionMixin,
 ):
-    """按既有 MRO 组合五项声明体名称解析职责。"""
+    """Compose five declaration-body name resolution responsibilities following the existing MRO."""

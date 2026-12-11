@@ -114,7 +114,7 @@ class ExceptionLoweringMixin(
     ExplicitExceptionOpsMixin,
     ScalarSlotLoweringMixin,
 ):
-    """组合 raise、unwind、catch、finally 与 payload cleanup 职责。"""
+    """Compose raise, unwind, catch, finally, and payload cleanup responsibilities."""
 
     def _bind_exception_slots(
         self,
@@ -123,7 +123,7 @@ class ExceptionLoweringMixin(
         *,
         payload_class_name: str | None,
     ) -> None:
-        """在当前 lowerer 中记录 except 绑定的 MIR slot。"""
+        """Record the MIR slot bound by except in the current lowerer."""
 
         self._exception_binding_slots.bind(
             declaration,
@@ -135,6 +135,6 @@ class ExceptionLoweringMixin(
         self,
         declaration: HirVarDecl | None,
     ) -> ExceptionObjectSlots | None:
-        """从当前 lowerer 读取 except 绑定的 MIR slot。"""
+        """Read the MIR slot bound by except from the current lowerer."""
 
         return self._exception_binding_slots.get(declaration)

@@ -1,4 +1,4 @@
-"""遍历 try body，并按已证明的 nested try 边界裁剪递归。"""
+"""Traverse the try body and prune recursion at proven nested try boundaries."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ __all__: list[str] = ["ExceptionUnwindTraversalMixin"]
 
 
 class ExceptionUnwindTraversalMixin:
-    """提供尊重 nested try unwind 证明的结构化语句遍历。"""
+    """Provide structured statement traversal that respects nested try unwind proofs."""
 
     def _walk_try_body_statements_skipping_caught_nested_try(
         self: ExceptionUnwindHost,

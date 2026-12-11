@@ -1,4 +1,4 @@
-"""实现 native IR provider 的 DWARF ``DIBuilder`` 元数据构造职责。"""
+"""Implement DWARF ``DIBuilder`` metadata construction for the native IR provider."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ __all__: list[str] = ["NativeIRProviderDebugInfoMixin"]
 
 
 def _optional_pointer(value: object | None) -> object:
-    """将可选 handle 转换为 C ABI 可空指针。"""
+    """Convert an optional handle to a nullable C ABI pointer."""
 
     if value is None:
         return ctypes.c_void_p(0)
@@ -23,7 +23,7 @@ def _optional_pointer(value: object | None) -> object:
 
 
 def _pointer_array(values: Sequence[object]) -> object | None:
-    """将 handle 序列转换为 C ABI ``void**`` 指针数组。"""
+    """Convert a sequence of handles to a C ABI ``void**`` pointer array."""
 
     if not values:
         return None
@@ -32,7 +32,7 @@ def _pointer_array(values: Sequence[object]) -> object | None:
 
 
 class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
-    """通过 ``lljit`` 窄 C ABI 提供 DWARF 编译单元、类型、位置与变量声明能力。"""
+    """Provide DWARF compile unit, type, location, and variable declaration capabilities through the narrow ``lljit`` C ABI."""
 
     def debug_builder_create(
         self,
@@ -43,7 +43,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         *,
         is_optimized: bool = False,
     ) -> NativeIRHandle:
-        """为目标 module 创建 DWARF 调试构造器与根编译单元。"""
+        """Create a DWARF debug builder and root compile unit for the target module."""
 
         return self.native_call_handle(
             "lljit_cy_ir_debug_builder_create",
@@ -57,7 +57,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         )
 
     def debug_builder_finalize(self, debug_builder: object) -> None:
-        """封口当前 module 的 ``DIBuilder`` 元数据图。"""
+        """Finalize the ``DIBuilder`` metadata graph for the current module."""
 
         self.native_call_status(
             "lljit_cy_ir_debug_builder_finalize",
@@ -65,7 +65,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         )
 
     def debug_default_file(self, debug_builder: object) -> NativeIRHandle:
-        """返回编译单元默认源文件对应的 ``DIFile`` scope。"""
+        """Return the ``DIFile`` scope for the compile unit's default source file."""
 
         return self.native_call_handle(
             "lljit_cy_ir_debug_default_file",
@@ -80,7 +80,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         filename: str,
         directory: str,
     ) -> NativeIRHandle:
-        """为指定源文件路径创建 ``DIFile`` scope。"""
+        """Create a ``DIFile`` scope for the specified source file path."""
 
         return self.native_call_handle(
             "lljit_cy_ir_debug_file",
@@ -98,7 +98,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         size_in_bits: int,
         dwarf_encoding: int,
     ) -> NativeIRHandle:
-        """创建基础标量 ``DIBasicType``。"""
+        """Create a primitive scalar ``DIBasicType``."""
 
         return self.native_call_handle(
             "lljit_cy_ir_debug_basic_type",
@@ -116,7 +116,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         pointee_type: object | None,
         name: str = "",
     ) -> NativeIRHandle:
-        """创建指针 ``DIDerivedType``；pointee 为空时表示 ``void*``。"""
+        """Create a pointer ``DIDerivedType``; a null pointee represents ``void*``."""
 
         return self.native_call_handle(
             "lljit_cy_ir_debug_pointer_type",
@@ -134,7 +134,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         element_count: int,
         ir_array_type: object,
     ) -> NativeIRHandle:
-        """按照 LLVM DataLayout 创建定长数组 ``DICompositeType``。"""
+        """Create a fixed-length array ``DICompositeType`` according to the LLVM DataLayout."""
 
         return self.native_call_handle(
             "lljit_cy_ir_debug_array_type",
@@ -156,7 +156,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         member_names: Sequence[str],
         member_types: Sequence[object],
     ) -> NativeIRHandle:
-        """按照 LLVM StructLayout 精确偏移创建结构体 ``DICompositeType``。"""
+        """Create a struct ``DICompositeType`` using exact offsets from the LLVM StructLayout."""
 
         names_tuple = tuple(member_names)
         types_tuple = tuple(member_types)
@@ -196,7 +196,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         is_local_to_unit: bool = False,
         is_optimized: bool = False,
     ) -> NativeIRHandle:
-        """创建并挂载函数 ``DISubprogram``，返回其局部词法 scope。"""
+        """Create and attach a function ``DISubprogram``, returning its local lexical scope."""
 
         params_tuple = tuple(param_types)
         return self.native_call_handle(
@@ -224,7 +224,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         line: int,
         column: int,
     ) -> None:
-        """设置 IRBuilder 当前指令源码位置；``line=0`` 表示编译器合成指令。"""
+        """Set the current instruction source location on the IRBuilder; ``line=0`` denotes a compiler-synthesized instruction."""
 
         self.native_call_status(
             "lljit_cy_ir_builder_set_debug_location",
@@ -235,7 +235,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         )
 
     def builder_clear_debug_location(self, builder: object) -> None:
-        """清空 IRBuilder 当前挂载的调试位置。"""
+        """Clear the debug location currently attached to the IRBuilder."""
 
         self.native_call_status(
             "lljit_cy_ir_builder_clear_debug_location",
@@ -255,7 +255,7 @@ class NativeIRProviderDebugInfoMixin(NativeIRProviderHost):
         *,
         arg_index_1based: int = 0,
     ) -> None:
-        """在指定基本块末尾为局部或参数栈槽插入 DWARF 变量位置声明。"""
+        """Insert a DWARF variable location declaration for a local or parameter stack slot at the end of the specified basic block."""
 
         self.native_call_status(
             "lljit_cy_ir_debug_declare_local",

@@ -1,4 +1,4 @@
-"""分析 except binding 的 record payload 字段访问。"""
+"""Analyze record payload field accesses for an except binding."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ __all__: list[str] = ["ExceptionCatchPayloadFieldAnalysisMixin"]
 
 
 class ExceptionCatchPayloadFieldAnalysisMixin:
-    """识别 zero-cost catch record 的 payload 与 type-id 只读视图。"""
+    """Identify read-only payload and type-id views of a zero-cost catch record."""
 
     def _expr_contains_record_payload_field(
         self: ExceptionAnalysisHost,

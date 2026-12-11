@@ -1,4 +1,4 @@
-"""组合 zero-cost catch 的 payload 借用安全分析职责。"""
+"""Compose payload borrow-safety analysis responsibilities for zero-cost catch blocks."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class PayloadBorrowAnalyzer:
-    """组合 payload alias 查询与递归借用求解器。"""
+    """Combine payload alias queries with the recursive borrow solver."""
 
     host: PayloadBorrowHost
     state: PayloadAliasState = field(default_factory=PayloadAliasState)
@@ -36,7 +36,7 @@ class PayloadBorrowAnalyzer:
     solver: PayloadBorrowSolver = field(init=False)
 
     def __post_init__(self) -> None:
-        """让 query 与 solver 共享同一宿主和递归状态。"""
+        """Share the same host and recursion state between the query and solver."""
 
         self.queries = PayloadAliasQueries(self.host)
         self.solver = PayloadBorrowSolver(self.queries, self.state)
@@ -48,7 +48,7 @@ class PayloadBorrowAnalyzer:
         body: list[HirStatement] | None = None,
         thrown_names: set[str] | None = None,
     ) -> bool:
-        """判断 catch return 是否能维持静态 payload 借用。"""
+        """Determine whether a catch return preserves static payload borrowing."""
 
         if self.host._zero_cost_catch_payload_class_name(caught_name) is not None:
             return True
@@ -74,7 +74,7 @@ class PayloadBorrowAnalyzer:
         aliases: set[str] | None = None,
         body: list[HirStatement] | None = None,
     ) -> bool:
-        """判断 return 是否让 payload 引用越过 catch 生命周期。"""
+        """Determine whether a return lets a payload reference outlive the catch lifetime."""
 
         return self.solver.return_escapes_payload_ref(
             stmt,
@@ -93,7 +93,7 @@ class PayloadBorrowAnalyzer:
         body: list[HirStatement] | None = None,
         visiting: set[PayloadVisitKey] | None = None,
     ) -> bool:
-        """判断语句是否以不安全方式修改 payload 引用。"""
+        """Determine whether a statement mutates a payload reference unsafely."""
 
         if (
             not caught_name
@@ -127,7 +127,7 @@ class PayloadBorrowAnalyzer:
         aliases: set[str] | None = None,
         body: list[HirStatement] | None = None,
     ) -> bool:
-        """判断语句是否把 payload 引用写入持久存储。"""
+        """Determine whether a statement writes a payload reference to persistent storage."""
 
         return self.solver.statement_stores_payload_ref(
             stmt,
@@ -146,7 +146,7 @@ class PayloadBorrowAnalyzer:
         body: list[HirStatement] | None = None,
         visiting: set[PayloadVisitKey] | None = None,
     ) -> bool:
-        """判断语句是否把 payload 引用传入不安全调用。"""
+        """Determine whether a statement passes a payload reference into an unsafe call."""
 
         return self.solver.statement_passes_payload_ref_to_call(
             stmt,
@@ -165,7 +165,7 @@ class PayloadBorrowAnalyzer:
         caught_name: str | None = None,
         visiting: set[PayloadVisitKey] | None = None,
     ) -> bool:
-        """判断语句是否越过 payload 引用的 catch 生命周期。"""
+        """Determine whether a statement outlives the catch lifetime of a payload reference."""
 
         active_visiting = self.state.visiting if visiting is None else visiting
         if not ref_alias_names and not container_alias_names:
@@ -249,7 +249,7 @@ def _payload_borrow_analyzer(
     host: PayloadBorrowHost,
     visiting: set[PayloadVisitKey] | None = None,
 ) -> PayloadBorrowAnalyzer:
-    """建立共享当前递归访问集合的分析器。"""
+    """Create an analyzer that shares the current recursive visited set."""
 
     state = PayloadAliasState(
         visiting=set() if visiting is None else visiting,
@@ -258,7 +258,7 @@ def _payload_borrow_analyzer(
 
 
 class ExceptionPayloadBorrowAnalysisMixin:
-    """向 exception lowering facade 提供 payload 借用安全分析入口。"""
+    """Provide the payload borrow-safety analysis entry point to the exception lowering facade."""
 
     def _zero_cost_catch_return_is_supported(
         self: PayloadBorrowHost,
@@ -267,7 +267,7 @@ class ExceptionPayloadBorrowAnalysisMixin:
         body: list[HirStatement],
         thrown_names: set[str] | None = None,
     ) -> bool:
-        """判断 catch 中的 return 是否保持 payload 借用安全。"""
+        """Determine whether a return inside a catch block preserves payload borrow safety."""
 
         return _payload_borrow_analyzer(self).catch_return_is_supported(
             caught_name,
@@ -284,7 +284,7 @@ class ExceptionPayloadBorrowAnalysisMixin:
         aliases: set[str] | None = None,
         body: list[HirStatement] | None = None,
     ) -> bool:
-        """判断 return 是否让 payload 引用越过 catch 生命周期。"""
+        """Determine whether a return lets a payload reference outlive the catch lifetime."""
 
         return _payload_borrow_analyzer(self).return_escapes_payload_ref(
             stmt,
@@ -303,7 +303,7 @@ class ExceptionPayloadBorrowAnalysisMixin:
         body: list[HirStatement] | None = None,
         visiting: set[PayloadVisitKey] | None = None,
     ) -> bool:
-        """判断语句是否以不安全方式修改 payload 引用。"""
+        """Determine whether a statement mutates a payload reference unsafely."""
 
         return _payload_borrow_analyzer(
             self,
@@ -324,7 +324,7 @@ class ExceptionPayloadBorrowAnalysisMixin:
         aliases: set[str] | None = None,
         body: list[HirStatement] | None = None,
     ) -> bool:
-        """判断语句是否把 payload 引用写入持久存储。"""
+        """Determine whether a statement writes a payload reference to persistent storage."""
 
         return _payload_borrow_analyzer(self).statement_stores_payload_ref(
             stmt,
@@ -343,7 +343,7 @@ class ExceptionPayloadBorrowAnalysisMixin:
         body: list[HirStatement] | None = None,
         visiting: set[PayloadVisitKey] | None = None,
     ) -> bool:
-        """判断语句是否把 payload 引用传入不安全调用。"""
+        """Determine whether a statement passes a payload reference into an unsafe call."""
 
         return _payload_borrow_analyzer(
             self,

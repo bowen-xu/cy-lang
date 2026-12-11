@@ -30,54 +30,54 @@ __all__: list[str] = ["CrefInferenceAnalyzer", "CrefInferenceHost"]
 
 
 class CrefInferenceHost(Protocol):
-    """声明 cref analyzer 所需的最小语义能力。"""
+    """Declare the minimal semantic capabilities required by the cref analyzer."""
 
     @property
     def type_error_cls(self) -> type[Exception]:
-        """返回类型错误异常类。"""
+        """Return the type error exception class."""
         ...
 
     @property
     def cref_classes(self) -> dict[str, HirClass]:
-        """返回当前模块的 class 索引。"""
+        """Return the class index of the current module."""
         ...
 
     @property
     def const_method_self(self) -> bool:
-        """返回当前方法是否为 const。"""
+        """Return whether the current method is const."""
         ...
 
     def resolve_cref_type(self, typ: HirType | None) -> HirType | None:
-        """解析 cref 相关类型。"""
+        """Resolve cref-related types."""
         ...
 
     def infer_cref_expr(self, expr: HirExpression) -> None:
-        """推断 cref 表达式。"""
+        """Infer a cref expression."""
         ...
 
     def is_none_cref_type(self, typ: HirType) -> bool:
-        """判断类型是否为 None cref。"""
+        """Check whether a type is a None cref."""
         ...
 
     def tuple_homogeneous_lvalue_type(
         self, typ: HirTupleType
     ) -> HirType | None:
-        """返回 tuple lvalue 的同质元素类型。"""
+        """Return the homogeneous element type of a tuple lvalue."""
         ...
 
     def is_cref_slice_type(self, typ: HirType | None) -> bool:
-        """判断类型是否为 cref slice。"""
+        """Check whether a type is a cref slice."""
         ...
 
 
 @dataclass(slots=True)
 class CrefInferenceAnalyzer:
-    """拥有 ``cref[T]`` 的值加载、绑定和可写目标判断。"""
+    """Own value loading, binding, and writable-target checks for ``cref[T]``."""
 
     host: CrefInferenceHost
 
     def value_type(self, typ: HirType | None) -> HirType | None:
-        """返回解除一层 ``cref`` 包装后的值类型。"""
+        """Return the value type after unwrapping one layer of ``cref``."""
 
         typ = self.host.resolve_cref_type(typ)
         if isinstance(typ, HirCrefType):
@@ -87,7 +87,7 @@ class CrefInferenceAnalyzer:
     def coerce_rvalue(
         self, expr: HirExpression, expected_type: HirType | None = None
     ) -> HirExpression:
-        """将 ``cref`` 右值转换为只读加载表达式。"""
+        """Convert a ``cref`` rvalue into a read-only load expression."""
 
         expr_type = self.host.resolve_cref_type(expr.resolved_type)
         if not isinstance(expr_type, HirCrefType):
@@ -104,7 +104,7 @@ class CrefInferenceAnalyzer:
     def bind_argument(
         self, expr: HirExpression, expected_type: HirCrefType
     ) -> HirExpression:
-        """将表达式绑定为目标 ``cref`` 参数。"""
+        """Bind an expression to a target ``cref`` parameter."""
 
         expr = self.normalize_lvalue_candidate(expr)
         expr_type = self.host.resolve_cref_type(expr.resolved_type)
@@ -128,7 +128,7 @@ class CrefInferenceAnalyzer:
         return bound
 
     def check_writable_target(self, target: HirExpression) -> None:
-        """验证赋值目标不是只读或异常状态视图。"""
+        """Validate that an assignment target is not a read-only or exception state view."""
 
         target = self.normalize_lvalue_candidate(target)
         if isinstance(target, HirSubscript) and self.is_slice_subscript(target):
@@ -162,7 +162,7 @@ class CrefInferenceAnalyzer:
             raise self.host.type_error_cls("Cannot assign through cref")
 
     def is_readonly_expr(self, expr: HirExpression) -> bool:
-        """判断表达式是否位于只读引用路径上。"""
+        """Check whether an expression lies on a read-only reference path."""
 
         if (
             isinstance(expr, HirNameRef)
@@ -182,7 +182,7 @@ class CrefInferenceAnalyzer:
         return False
 
     def is_lvalue_expr(self, expr: HirExpression) -> bool:
-        """判断表达式是否可作为地址或 ``cref`` 绑定目标。"""
+        """Check whether an expression can serve as an address or ``cref`` binding target."""
 
         expr = self.normalize_lvalue_candidate(expr)
         if isinstance(expr, HirSubscript):
@@ -204,7 +204,7 @@ class CrefInferenceAnalyzer:
         return False
 
     def normalize_lvalue_candidate(self, expr: HirExpression) -> HirExpression:
-        """展开泛型 class type-object 的下标 fallback。"""
+        """Expand the subscript fallback for a generic class type-object."""
 
         if isinstance(expr, HirGenericClassTypeObjectExpr):
             fallback = expr.subscript_fallback
@@ -217,7 +217,7 @@ class CrefInferenceAnalyzer:
         return expr
 
     def is_slice_subscript(self, expr: HirSubscript) -> bool:
-        """判断下标是否代表切片操作。"""
+        """Check whether a subscript represents a slice operation."""
 
         if isinstance(expr.index, HirSlice):
             return True
@@ -227,7 +227,7 @@ class CrefInferenceAnalyzer:
         )
 
     def is_except_binding_state_view_attr(self, expr: HirAttr) -> bool:
-        """判断属性是否为 except 绑定的只读异常状态视图。"""
+        """Check whether an attribute is a read-only exception state view bound by except."""
 
         if exception_record_field(expr.name) is None:
             return False
@@ -244,7 +244,7 @@ class CrefInferenceAnalyzer:
     def except_binding_has_object_field(
         self, except_decl: HirVarDecl, field_name: str
     ) -> bool:
-        """判断 except 绑定对应的对象是否声明了异常字段。"""
+        """Check whether the object bound by except declares an exception field."""
 
         typ = self.host.resolve_cref_type(except_decl.resolved_type)
         if typ is None:
@@ -257,7 +257,7 @@ class CrefInferenceAnalyzer:
         return False
 
     def is_exception_record_field_attr(self, expr: HirAttr) -> bool:
-        """判断属性是否为内建异常 record 的只读字段。"""
+        """Check whether an attribute is a read-only field of a built-in exception record."""
 
         if exception_record_field(expr.name) is None:
             return False

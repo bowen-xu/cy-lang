@@ -1,4 +1,4 @@
-"""生成 UTF-8 解码与 Unicode grapheme string 运算的 LLVM IR。"""
+"""Emit LLVM IR for UTF-8 decoding and Unicode grapheme string operations."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ __all__: list[str] = ["CallCodegenUnicodeOperationsMixin"]
 
 
 class CallCodegenUnicodeOperationsMixin:
-    """封装 dispatch_and_strings 相关的 LLVM 调用生成。"""
+    """Encapsulate LLVM call emission for dispatch_and_strings."""
 
     def _is_grapheme_extend_codepoint(
         self: CallCodegenHost,

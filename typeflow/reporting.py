@@ -67,7 +67,7 @@ __all__: list[str] = [
     "semantic_hir_typeflow_incremental_session",
 ]
 
-# 保持公开函数的模块身份，兼容基于限定名的诊断与序列化。
+# Preserve module identity of public functions for qualified-name diagnostics and serialization.
 for _function_name in [
     "semantic_hir_report_modules",
     "semantic_hir_module_functions",

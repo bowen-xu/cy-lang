@@ -1,4 +1,4 @@
-"""HIR 与后端共享的不可变源码坐标、区间及编码列宽转换模型。"""
+"""Immutable source locations, spans, and column-encoding conversion models shared by HIR and the backend."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ __all__: list[str] = [
 
 @runtime_checkable
 class _AntlrTokenLike(Protocol):
-    """声明 ANTLR Token 的最小行列与文本接口。"""
+    """Declare the minimal line, column, and text interface for an ANTLR Token."""
 
     line: int
     column: int
@@ -32,17 +32,17 @@ class _AntlrTokenLike(Protocol):
 
 @runtime_checkable
 class _AntlrTerminalLike(Protocol):
-    """声明 ANTLR TerminalNode 的最小符号访问接口。"""
+    """Declare the minimal symbol access interface for an ANTLR TerminalNode."""
 
     def getSymbol(self) -> _AntlrTokenLike | None:
-        """返回终端节点包装的底层词法 Token。"""
+        """Return the underlying lexical Token wrapped by the terminal node."""
 
         ...
 
 
 @runtime_checkable
 class _AntlrContextLike(Protocol):
-    """声明 ANTLR ParserRuleContext 的起止 Token 接口。"""
+    """Declare the start and stop Token interface for an ANTLR ParserRuleContext."""
 
     start: _AntlrTokenLike | None
     stop: _AntlrTokenLike | None
@@ -50,17 +50,17 @@ class _AntlrContextLike(Protocol):
 
 @runtime_checkable
 class _ProvenanceCarrier(Protocol):
-    """声明拥有 provenance.span / name_span 字段的节点最小接口。"""
+    """Declare the minimal interface for nodes with provenance.span / name_span fields."""
 
     @property
     def provenance(self) -> _SpanMutator:
-        """返回节点来源元数据对象。"""
+        """Return the node provenance metadata object."""
 
         ...
 
 
 class _SpanMutator(Protocol):
-    """声明 provenance 上可更新的区间字段。"""
+    """Declare updatable span fields on provenance."""
 
     span: SourceSpan | None
     name_span: SourceSpan | None
@@ -68,7 +68,7 @@ class _SpanMutator(Protocol):
 
 @dataclass(frozen=True, order=True, slots=True)
 class SourcePosition:
-    """表示源码中的单个坐标点（1-based 行号，0-based Unicode 码点列号）。"""
+    """Represent a single source location (1-based line number, 0-based Unicode code point column)."""
 
     line: int
     column: int
@@ -76,23 +76,23 @@ class SourcePosition:
 
 @dataclass(frozen=True, slots=True)
 class SourceSpan:
-    """表示源码中的半开区间 ``[start, end)`` 或编译器合成标记。"""
+    """Represent a half-open source span ``[start, end)`` or a compiler-synthesized marker."""
 
     start: SourcePosition
     end: SourcePosition
     is_synthetic: bool = False
 
     def contains(self, line: int, column: int) -> bool:
-        """判断指定坐标点（1-based 行，0-based 列）是否落在当前区间内。
+        """Check whether the given location (1-based line, 0-based column) falls within this span.
 
-        对零宽区间（``start == end``）允许精确命中起始点。
+        Allows an exact match at the start point for zero-width spans (``start == end``).
 
         Args:
-            line: 1-based 行号。
-            column: 0-based Unicode 码点列号。
+            line: 1-based line number.
+            column: 0-based Unicode code point column.
 
         Returns:
-            若坐标位于区间内则返回 ``True``。
+            ``True`` if the location lies within the span.
         """
         if self.is_synthetic:
             return False
@@ -102,7 +102,7 @@ class SourceSpan:
         return self.start <= probe < self.end
 
     def size_key(self) -> tuple[int, int]:
-        """返回用于比较嵌套区间精确度的跨度键（行数差，末行列跨度）。"""
+        """Return the span key used to compare precision of nested spans (line delta, end-line column delta)."""
         line_delta = max(0, self.end.line - self.start.line)
         if line_delta == 0:
             col_delta = max(0, self.end.column - self.start.column)
@@ -119,7 +119,7 @@ SYNTHETIC_SOURCE_SPAN: Final[SourceSpan] = SourceSpan(
 
 
 def _token_end_position(token: _AntlrTokenLike) -> SourcePosition:
-    """计算单个 ANTLR Token 末尾之后的半开坐标位置。"""
+    """Compute the half-open location immediately after the end of a single ANTLR Token."""
     raw_text = token.text or ""
     if not raw_text or token.line <= 0 or token.column < 0:
         return SourcePosition(line=max(1, token.line), column=max(0, token.column))
@@ -135,14 +135,14 @@ def span_from_antlr_tokens(
     start_token: object | None,
     stop_token: object | None = None,
 ) -> SourceSpan | None:
-    """从起止 ANTLR Token 构建源码区间。
+    """Build a source span from start and stop ANTLR Tokens.
 
     Args:
-        start_token: 起始词法 Token。
-        stop_token: 结束词法 Token；省略或早于起始位置时回退至起始 Token。
+        start_token: Start lexical Token.
+        stop_token: Stop lexical Token; falls back to start_token if omitted or earlier than start.
 
     Returns:
-        有效源码区间；若起始 Token 缺失或无有效行号则返回 ``None``。
+        A valid source span, or ``None`` if start_token is missing or has no valid line number.
     """
     if not isinstance(start_token, _AntlrTokenLike):
         return None
@@ -163,13 +163,13 @@ def span_from_antlr_tokens(
 
 
 def span_from_antlr_terminal(terminal: object | None) -> SourceSpan | None:
-    """从 ANTLR TerminalNode 或直接 Token 提取源码区间。
+    """Extract a source span from an ANTLR TerminalNode or a direct Token.
 
     Args:
-        terminal: ANTLR ``TerminalNode`` 或 ``Token``；允许传入列表取首项。
+        terminal: ANTLR ``TerminalNode`` or ``Token``; may be a list, from which the first item is taken.
 
     Returns:
-        对应的源码区间，不可用时返回 ``None``。
+        The corresponding source span, or ``None`` if unavailable.
     """
     candidate = terminal
     if isinstance(candidate, list):
@@ -186,13 +186,13 @@ def span_from_antlr_terminal(terminal: object | None) -> SourceSpan | None:
 
 
 def span_from_antlr_context(ctx: object | None) -> SourceSpan | None:
-    """从 ANTLR ParserRuleContext 提取覆盖起止 Token 的源码区间。
+    """Extract a source span covering the start and stop Tokens from an ANTLR ParserRuleContext.
 
     Args:
-        ctx: ANTLR 语法规则上下文。
+        ctx: ANTLR parser rule context.
 
     Returns:
-        规则节点对应的源码区间，不可用时返回 ``None``。
+        The source span for the rule node, or ``None`` if unavailable.
     """
     if not isinstance(ctx, _AntlrContextLike):
         return None
@@ -203,14 +203,14 @@ def span_between(
     start_span: SourceSpan | None,
     end_span: SourceSpan | None,
 ) -> SourceSpan | None:
-    """合并两个首尾区间的跨度，用于后缀链式表达式构造。
+    """Merge two endpoint spans for constructing postfix chained expressions.
 
     Args:
-        start_span: 左侧起始子表达式区间。
-        end_span: 右侧尾部语法单元区间。
+        start_span: Span of the left starting subexpression.
+        end_span: Span of the right trailing syntax unit.
 
     Returns:
-        覆盖从左端起点到右端终点的合并区间。
+        The merged span covering from the left start to the right end.
     """
     if start_span is None:
         return end_span
@@ -228,15 +228,15 @@ def attach_span_from_context[NodeT](
     *,
     overwrite: bool = False,
 ) -> NodeT:
-    """将语法上下文的源码区间挂载到 HIR 节点（若节点尚未拥有区间）。
+    """Attach the source span of a syntax context to an HIR node if it does not already have one.
 
     Args:
-        node: 目标 HIR 节点。
-        ctx: 来源 ANTLR 语法规则上下文。
-        overwrite: 是否强制覆盖已存在的区间。
+        node: Target HIR node.
+        ctx: Source ANTLR parser rule context.
+        overwrite: Whether to force overwriting an existing span.
 
     Returns:
-        原样返回目标节点以便链式调用。
+        The target node unchanged for chaining.
     """
     if not isinstance(node, _ProvenanceCarrier):
         return node
@@ -252,14 +252,14 @@ def attach_name_span_from_terminal[NodeT](
     node: NodeT,
     terminal: object | None,
 ) -> NodeT:
-    """将标识符 Token 的精确区间挂载到 HIR 节点的 ``provenance.name_span``。
+    """Attach the exact span of an identifier Token to the HIR node's ``provenance.name_span``.
 
     Args:
-        node: 目标声明或属性 HIR 节点。
-        terminal: 标识符对应的 ANTLR TerminalNode 或 Token。
+        node: Target declaration or attribute HIR node.
+        terminal: ANTLR TerminalNode or Token for the identifier.
 
     Returns:
-        原样返回目标节点以便链式调用。
+        The target node unchanged for chaining.
     """
     if not isinstance(node, _ProvenanceCarrier):
         return node
@@ -270,14 +270,14 @@ def attach_name_span_from_terminal[NodeT](
 
 
 def unicode_column_to_utf16_offset(line_text: str, column: int) -> int:
-    """将行内 0-based Unicode 码点列号转换为 LSP/DAP 使用的 0-based UTF-16 偏移。
+    """Convert a 0-based Unicode code point column within a line to a 0-based UTF-16 offset for LSP/DAP.
 
     Args:
-        line_text: 不含换行符的单行源码字符串。
-        column: 0-based Unicode 码点列号。
+        line_text: Single-line source string without line breaks.
+        column: 0-based Unicode code point column.
 
     Returns:
-        0-based UTF-16 code unit 偏移量。
+        0-based UTF-16 code unit offset.
     """
     clamped = max(0, min(column, len(line_text)))
     prefix = line_text[:clamped]
@@ -285,14 +285,14 @@ def unicode_column_to_utf16_offset(line_text: str, column: int) -> int:
 
 
 def utf16_offset_to_unicode_column(line_text: str, utf16_offset: int) -> int:
-    """将 LSP/DAP 的 0-based UTF-16 偏移转换为行内 0-based Unicode 码点列号。
+    """Convert an LSP/DAP 0-based UTF-16 offset to a 0-based Unicode code point column within a line.
 
     Args:
-        line_text: 不含换行符的单行源码字符串。
-        utf16_offset: 0-based UTF-16 code unit 偏移量。
+        line_text: Single-line source string without line breaks.
+        utf16_offset: 0-based UTF-16 code unit offset.
 
     Returns:
-        对应的 0-based Unicode 码点列号。
+        The corresponding 0-based Unicode code point column.
     """
     if utf16_offset <= 0:
         return 0
@@ -308,14 +308,14 @@ def utf16_offset_to_unicode_column(line_text: str, utf16_offset: int) -> int:
 
 
 def unicode_column_to_utf8_byte_column_1based(line_text: str, column: int) -> int:
-    """将 0-based Unicode 码点列号转换为 DWARF 标准使用的 1-based UTF-8 字节列号。
+    """Convert a 0-based Unicode code point column to a 1-based UTF-8 byte column as used by DWARF.
 
     Args:
-        line_text: 不含换行符的单行源码字符串。
-        column: 0-based Unicode 码点列号。
+        line_text: Single-line source string without line breaks.
+        column: 0-based Unicode code point column.
 
     Returns:
-        1-based UTF-8 字节列号。
+        1-based UTF-8 byte column.
     """
     clamped = max(0, min(column, len(line_text)))
     return len(line_text[:clamped].encode("utf-8")) + 1

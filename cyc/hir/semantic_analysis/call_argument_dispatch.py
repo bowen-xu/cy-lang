@@ -1,4 +1,4 @@
-"""运行时关键字参数与属性调用分派。"""
+"""Runtime keyword arguments and attribute call dispatch."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ __all__: list[str] = ["CallArgumentDispatchMixin"]
 
 
 class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
-    """展开运行时关键字参数并分派属性调用。"""
+    """Unpack runtime keyword arguments and dispatch an attribute call."""
 
     @override
     def _expand_runtime_kw_star_call_args_for_function(
@@ -115,7 +115,7 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
                     "call keyword unpacking with ** currently requires a dict literal "
                     + "or a dict[str, T] value for a statically known callee"
                 )
-            # 运行时 **dict 来源在源码位置单次快照到临时槽，避免重复求值或重读初始化器。
+            # Snapshot runtime **dict sources once into a temporary slot at the call site to avoid repeated evaluation or re-reading initializers.
             dict_temp = self._make_call_unpack_temp(source, source_type)
             expr.unpack_temporaries.append(dict_temp)
             temp_by_source_id[id(source)] = dict_temp

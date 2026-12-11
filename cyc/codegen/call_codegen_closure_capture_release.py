@@ -1,4 +1,4 @@
-"""生成 closure capture release callback 与 slot cleanup 的 LLVM IR。"""
+"""Generate LLVM IR for closure capture release callbacks and slot cleanup."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ __all__: list[str] = ["CallCodegenClosureCaptureReleaseMixin"]
 
 
 class CallCodegenClosureCaptureReleaseMixin:
-    """封装 closure capture release callback 与资源槽清理。"""
+    """Encapsulate closure capture release callbacks and resource slot cleanup."""
 
     def _closure_capture_release_fn(
         self: CallCodegenHost,
@@ -37,7 +37,7 @@ class CallCodegenClosureCaptureReleaseMixin:
         capture_types: list[object],
         metadata: ClosureCaptureMetadata,
     ) -> ContainerIRFunctionLike | None:
-        """返回或生成 closure captures 的 release callback。"""
+        """Return or generate the release callback for closure captures."""
 
         by_ref_ids = {id(captured) for captured in hir_func.captured_by_ref}
         releasable_captures = [
@@ -88,7 +88,7 @@ class CallCodegenClosureCaptureReleaseMixin:
         releasable_ids: set[int],
         metadata: ClosureCaptureMetadata,
     ) -> None:
-        """按 capture 声明顺序发射当前清理模式下的 release 代码。"""
+        """Emit release code under the current cleanup mode in capture declaration order."""
 
         zero = self._const_i32(0)
         for idx, captured_decl in enumerate(hir_func.captured_vars):
@@ -131,7 +131,7 @@ class CallCodegenClosureCaptureReleaseMixin:
     def _closure_capture_needs_release(
         self: CallCodegenHost, hir_type: HirType
     ) -> bool:
-        """报告 capture 类型是否拥有需 release 的资源。"""
+        """Report whether a capture type owns resources that require release."""
 
         if isinstance(hir_type, HirFuncType):
             return True

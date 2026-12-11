@@ -1,0 +1,872 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,margin=2.35cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,fit,calc}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  urlcolor=blue,
+  citecolor=blue
+}
+
+\definecolor{tfblue}{RGB}{36,92,156}
+\definecolor{tfgreen}{RGB}{36,130,94}
+\definecolor{tforange}{RGB}{180,104,28}
+\definecolor{tfgray}{RGB}{245,247,250}
+\definecolor{tfborder}{RGB}{190,198,210}
+
+\lstdefinestyle{code}{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  columns=fullflexible,
+  frame=single,
+  backgroundcolor=\color{gray!6},
+  keepspaces=true
+}
+\lstset{style=code}
+
+\newcommand{\TypeFlow}{\textsc{TypeFlow}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+
+\tikzset{
+  tfbox/.style={
+    rectangle,
+    rounded corners=2pt,
+    draw=tfborder,
+    fill=tfgray,
+    align=center,
+    minimum height=8mm,
+    text width=31mm,
+    font=\small
+  },
+  tfdecision/.style={
+    diamond,
+    aspect=2.0,
+    draw=tfborder,
+    fill=orange!8,
+    align=center,
+    text width=24mm,
+    inner sep=1pt,
+    font=\small
+  },
+  tfarrow/.style={-{Latex[length=2.2mm]}, thick, draw=tfblue},
+  tfthin/.style={-{Latex[length=1.8mm]}, draw=tfblue}
+}
+
+\title{Research Report on the \TypeFlow{} Type Inference Algorithm and Implementation}
+\author{cy-lang TypeFlow review report}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report reorganizes the implementation mechanisms of \TypeFlow{} for code review and algorithmic understanding. Unlike a plain module inventory, it uses pseudocode, flowcharts, and step-by-step examples to explain how \TypeFlow{} performs compile-time abstract execution: programs are lowered into control-flow graphs, an abstract environment is maintained at every program point, and transfer functions propagate types, storage, variant tags, container facts, references, and side effects. Control-flow merges use join operations, loops and recursion are solved via fixed points, generic calls are resolved through summaries and controlled case splitting, and incremental analysis avoids full recomputation via module revisions and summary replay. The report also clarifies the boundary between \TypeFlow{} and Cy: \TypeFlow{} is an independent algorithmic module equipped with a Cy HIR adapter, report/enforcement/apply validation, and a full gate, rather than a default drop-in replacement for Cy's current \code{TypeInferrer}.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{How to Read This Report}
+
+If your goal is to master the codebase, avoid starting from line 1 of \code{typeflow/engine.py}. Doing so immediately immerses you in builtin, container, generic, exception, and ref details and obscures the main thread. The recommended reading order is:
+
+\begin{enumerate}[label=\arabic*.]
+  \item First, understand the abstract domain: \code{TypeKey -> TypeSet -> AbstractValue -> TypeEnv}.
+  \item Next, understand control flow: how structured IR becomes a CFG, and how the CFG reaches a worklist fixed point.
+  \item Next, understand calls: how functions, methods, and constructors produce summaries, and how summaries are materialized at call sites.
+  \item Finally, examine the Cy adapter, reporting, validation, and builtin rules.
+\end{enumerate}
+
+This report follows the same order. For each core mechanism, it provides:
+
+\begin{itemize}
+  \item a simplified pseudocode listing;
+  \item a flowchart;
+  \item a small example;
+  \item the internal state transitions during that example.
+\end{itemize}
+
+\section{Core Terminology}
+
+\begin{longtable}{L{0.23\textwidth}L{0.67\textwidth}}
+\toprule
+Term & Explanation \\
+\midrule
+\textbf{Program point} & A location where static analysis stores state. Most commonly, these are the entry and exit of each basic block in the CFG, as well as return sites, escape sites, exception edges, and \code{StopIteration} splits. It is not a source line number; a single source line may generate multiple program points. In code, this corresponds to block IDs in \code{ControlFlowGraph.blocks} along with supplementary contexts such as \code{TypeFlowResult.return_site_contexts}.\\
+\textbf{Program point set $P$} & The set of all program points. When a function is lowered to a CFG, $P$ approximates all basic block IDs together with special exit, return, and escape positions. There is no explicit variable named $P$ in code; it is the analysis space jointly formed by \code{cfg.blocks.keys()}, \code{cfg.entry}, \code{cfg.exit}, and edge contexts.\\
+\textbf{Abstract value} & A static approximation of a runtime value. Rather than a concrete value, it combines a type set, storage type, constant, variant tag, object identity, container structure, and ref/lifetime facts. In code, this corresponds to \code{AbstractValue}.\\
+\textbf{Abstract environment} & All facts known to the compiler at a given program point, including variable bindings, field facts, container child facts, global/nonlocal state, and deleted/maybe-deleted regions. In code, this corresponds to \code{TypeEnv}.\\
+\textbf{Abstract environment set $E$} & The set of all possible \code{TypeEnv} instances. A transfer function takes a \code{TypeEnv} and returns a new \code{TypeEnv}. $E$ is never enumerated; it is implicitly defined by the fields and update/join operations of \code{TypeEnv}.\\
+\textbf{Transfer function} & The environment transformation performed when abstractly executing a statement or edge. Linear statements correspond to \code{_transfer_linear_stmt}, conditional/exception edges to \code{_transfer_edge} and \code{_transfer_exception_edge}, and expression inference to \code{infer_expr} and \code{_infer_*} helpers.\\
+\textbf{Join} & Merging facts at control-flow confluence. For instance, if the \code{then} branch infers \code{x:int64} and the \code{else} branch infers \code{x:str}, joining produces a storage/current candidate of \code{variant[int64,str]} for \code{x}. In code, this corresponds to \code{TypeSet.join}, \code{AbstractValue.join}, and \code{TypeEnv.join}.\\
+\textbf{Fixed point} & A stable state where continuing worklist propagation no longer changes the state at any program point. Loops, recursion, mutual recursion, and cross-module summaries all rely on fixed points rather than unbounded execution.\\
+\textbf{Storage type} & The type a declaration or container is permitted to store, answering ``what can this slot hold?'' For example, \code{x: variant[int64,str]} has storage type \code{variant[int64,str]}. In code, this corresponds to \code{AbstractValue.storage_type}.\\
+\textbf{Current type} & What a value may actually be along the current path, answering ``what can it be when execution reaches this program point?'' Represented primarily by \code{AbstractValue.type_set} and \code{VariantFact}.\\
+\textbf{Variant tag certainty} & For a variant, whether its concrete tag is statically known at the current point. For example, \code{x} may have storage \code{variant[int64,str]}, yet on the true branch of \code{isinstance(x,int64)} its current tag is definitely \code{int64}.\\
+\textbf{Summary} & An analysis summary of a function, method, or module. It records return values, parameter writes, field/index writes and deletes, global writes, escapes, consumes, and \code{StopIteration} effects. In code, this corresponds to \code{FunctionSummary} and \code{ModuleSummary}.\\
+\textbf{Lowering-readiness} & Whether inference results are safe to pass to downstream lowering. Requires no unresolved top/unknown types, no returned local refs, and no references to deallocated regions. In code, this corresponds to \code{typeflow/validation.py}.\\
+\bottomrule
+\end{longtable}
+
+\section{Overall Pipeline at a Glance}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=9mm,
+  pipebox/.style={tfbox,text width=38mm},
+  cachebox/.style={tfbox,text width=40mm}
+]
+  \node[pipebox] (source) at (0,0) {Cy HIR\\or Standalone TypeFlow IR};
+  \node[pipebox] (adapter) at (0,-1.55) {Adapter\\Type Normalization\\Sidecar Effects};
+  \node[pipebox] (cfg) at (0,-3.10) {CFGBuilder\\Basic Blocks \& Edges};
+  \node[pipebox] (engine) at (0,-4.65) {TypeFlowEngine\\Worklist Abstract Execution};
+  \node[pipebox] (validation) at (0,-6.20) {Validation\\Lowering-Readiness};
+  \node[pipebox] (report) at (0,-7.75) {Report / Suggest\\Enforce / Apply};
+  \node[cachebox] (summary) at (5.3,-4.65) {Function/Module\\Summary Cache};
+
+  \draw[tfarrow] (source) -- (adapter);
+  \draw[tfarrow] (adapter) -- (cfg);
+  \draw[tfarrow] (cfg) -- (engine);
+  \draw[tfarrow] (engine) -- (validation);
+  \draw[tfarrow] (validation) -- (report);
+  \draw[tfarrow] ($(engine.east)+(0,0.20)$) -- ($(summary.west)+(0,0.20)$);
+  \draw[tfarrow] ($(summary.west)+(0,-0.20)$) -- ($(engine.east)+(0,-0.20)$);
+\end{tikzpicture}
+\end{center}
+
+The pipeline can be viewed as four layers:
+
+\begin{enumerate}[label=\arabic*.]
+  \item \textbf{Input layer}: standalone IR or Cy semantic HIR.
+  \item \textbf{Control-flow layer}: lowers structured statements into a CFG.
+  \item \textbf{Abstract execution layer}: propagates \code{TypeEnv} over the CFG.
+  \item \textbf{Validation/integration layer}: consumes results for reporting, suggestions, enforcement, and apply validation.
+\end{enumerate}
+
+\section{Running Example: One Small Program Through the Full Algorithm}
+
+Below we use a single running example composed of two small modules, since cross-module inference requires a module boundary; however, the entire analysis centers on one entry point, \code{main}. This example exercises variant narrowing, branch join, loop fixed points, \code{StopIteration} splitting, function summaries, cross-module summaries, recursive summary fixed points, generic actual-side splitting, backward expected-type propagation, parameter-write effects, summary caching, incremental invalidation, and lowering-readiness.
+
+\begin{lstlisting}[language=Python]
+# lib.cy
+def to_int(x: variant[int64, str]) -> int64:
+    if isinstance(x, int64):
+        return x
+    return len(x)
+
+def head[T](xs: list[T]) -> T:
+    return xs[0]
+
+def call0[T](f: callable[[], T]) -> T:
+    return f()
+
+def push_score(out: list[int64], x: int64) -> int64:
+    out.append(x)
+    return x
+
+def score(xs: list[int64], n: int64) -> int64:
+    if n == 0:
+        return 0
+    return head(xs) + score(xs, n - 1)
+
+# app.cy
+from lib import to_int, head, call0, push_score, score
+
+def main(flag: bool,
+         raw: variant[int64, str],
+         boxes: variant[list[int64], list[str]],
+         stream: iter[variant[int64, str]],
+         limit: int64,
+         seen: list[int64]) -> int64:
+    v = raw
+    if flag:
+        v = to_int(v)
+    else:
+        v = "fallback"
+
+    total: int64 = call0(lambda: 0)
+
+    for item in stream:
+        x = to_int(item)
+        total = total + push_score(seen, x)
+        v = head(boxes)
+
+    return total + score(seen, limit) + to_int(v)
+\end{lstlisting}
+
+\subsection{What This Single Example Covers}
+
+\begin{longtable}{L{0.25\textwidth}L{0.63\textwidth}}
+\toprule
+Mechanism & Location in the Running Example \\
+\midrule
+Variant storage/current & \code{raw}, \code{v}, and \code{item} are or originate from \code{variant[int64,str]}.\\
+Narrowing & \code{to_int} uses \code{isinstance(x,int64)} to narrow the true edge to \code{int64} and the false edge to \code{str}.\\
+Join & After \code{if flag} in \code{main}, \code{v:int64} and \code{v:str} merge into \code{variant[int64,str]}.\\
+Loops and \code{StopIteration} & \code{for item in stream} produces both a body edge and a \code{StopIteration}/after-loop edge; the loop header converges via worklist fixed point.\\
+Cross-module summaries & \code{to_int}, \code{head}, \code{call0}, \code{push_score}, and \code{score} called by \code{main} all come from \code{lib.cy}.\\
+Recursive summaries & \code{score} calls itself recursively, using an \code{IN_PROGRESS} placeholder to reach a summary fixed point.\\
+Generic splitting & \code{head(boxes)} performs actual-side splitting on \code{variant[list[int64],list[str]]}.\\
+Expected type & \code{total:int64 = call0(lambda:0)} propagates \code{int64} backward into \code{call0}'s \code{T} and the lambda return.\\
+Parameter-write effect & The summary of \code{push_score(seen,x)} records \code{seen.append(x)} and materializes the write at the call site.\\
+Summary cache \& incrementality & \code{to_int} is called multiple times; \code{lib.cy}'s summary signature determines whether \code{app.cy} becomes dirty.\\
+Lowering-readiness & \code{main} returns \code{int64} with no unresolved unknown/top types or local ref escapes.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Step 1: Solve Summaries for \code{lib.cy}}
+
+Before analyzing \code{main} in \code{app.cy}, \TypeFlow{} obtains summaries on demand for the callees in \code{lib.cy}. Call sites do not inline callee bodies; instead, they materialize return values and effects from summaries.
+
+\begin{longtable}{L{0.18\textwidth}L{0.36\textwidth}L{0.36\textwidth}}
+\toprule
+Function & Internal Inference & Summary \\
+\midrule
+\code{to_int} & True edge: \code{x:int64}; false edge: \code{x:str}, \code{len(x):int64}. & Given \code{variant[int64,str]}, returns \code{int64}.\\
+\code{head[T]} & \code{xs:list[T]}, \code{xs[0]:T}. & Returns element type \code{T}, preserving the generic binding.\\
+\code{call0[T]} & \code{f:callable[[],T]}, invokes \code{f()}. & Returns \code{T}; if the call site provides an expected return, constrains \code{T} backward.\\
+\code{push_score} & \code{out.append(x)} writes to parameter \code{out}, then returns \code{x}. & Returns \code{int64} with effect: parameter \code{out} receives an \code{int64} write.\\
+\code{score} & Base branch returns \code{0}; recursive branch sees \code{score(list[int64],int64)} in progress. & Iterates with an \code{IN_PROGRESS} placeholder to fixed point, returning \code{int64}.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Step 2: Propagate Environments Over \code{main}'s CFG}
+
+The table below tracks key program points in \code{main}. For readability, only facts relevant to \code{v}, \code{item}, \code{x}, \code{total}, \code{seen}, and the return value are shown.
+
+\begin{longtable}{L{0.19\textwidth}L{0.35\textwidth}L{0.34\textwidth}}
+\toprule
+Program Point & Abstract Environment Fragment & Inference Action \\
+\midrule
+Entry & \code{raw:variant[int64,str]};\newline \code{boxes:}\newline \code{variant[list[int64],}\newline \code{list[str]]};\newline \code{seen:list[int64]} & Adapter normalizes types; import graph records dependency \code{app -> lib}.\\
+After \code{v=raw} & \code{v:variant[int64,str]} & Assignment copies current possible types and storage.\\
+\code{if} true exit & \code{v:int64} & Cross-module call \code{to_int(v)} returns \code{int64} via summary.\\
+\code{if} false exit & \code{v:str} & String literal infers \code{str}.\\
+\code{if} merge & \code{v:variant[int64,str]} & Both paths join, preserving both possible current types for \code{v}.\\
+After \code{call0} & \code{total:int64} & LHS annotation supplies expected return \code{int64} to RHS; \code{call0} binds \code{T=int64}, and the lambda return is checked against \code{int64}.\\
+\code{for} header iter 0 & \code{v:variant[int64,str]};\newline \code{total:int64};\newline \code{seen:list[int64]} & From pre-loop path; iterator may immediately raise \code{StopIteration}, so after-loop also receives this environment.\\
+\code{for} body & \code{item:variant[int64,str]};\newline \code{x:int64} & Body edge extracts an iterator element; \code{to_int(item)} yields \code{x:int64} via summary.\\
+After \code{push_score} & \code{total:int64};\newline \code{seen:list[int64]} & Returns \code{int64}; effect materializes \code{x:int64} as an element write into \code{seen}.\\
+After \code{head(boxes)} & \code{v:variant[int64,str]} & Actual-side split on \code{boxes}: \code{list[int64]} returns \code{int64}, \code{list[str]} returns \code{str}, then joined.\\
+\code{for} header iter 1 & \code{v:variant[int64,str]};\newline \code{total:int64};\newline \code{seen:list[int64]} & Back edge joins with iteration 0; no new types appear, so loop header reaches a fixed point.\\
+After-loop & \code{v:variant[int64,str]};\newline \code{total:int64} & \code{StopIteration} split represents normal loop exit; environment comes from the converged header.\\
+Return & \code{return:int64} & Recursive summary \code{score(seen,limit)} returns \code{int64}; \code{to_int(v)} returns \code{int64}; the sum remains \code{int64}.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Step 3: Recursion and Cross-Module Dependencies Stay on the Same Chain}
+
+\code{score} is the recursive point in this same example. When solving \code{main}'s return, the engine requires the summary of \code{score} under the current call shape:
+
+\begin{longtable}{L{0.20\textwidth}L{0.31\textwidth}L{0.37\textwidth}}
+\toprule
+Phase & Summary Cache State & Inference Action \\
+\midrule
+First need for \code{score} & Current call shape of \code{score} marked \code{IN_PROGRESS} & Binds \code{xs:list[int64]}, \code{n:int64}, and begins analyzing the body.\\
+Base branch & Return candidates include \code{int64} & \code{return 0} yields concrete \code{int64}.\\
+Recursive branch & Reads the same \code{IN_PROGRESS} key again & Does not unroll recursion depth; returns a placeholder summary.\\
+Summary join & Old and new summaries merge & \code{head(xs):int64}, base \code{int64}, and recursive placeholder join; candidates stay bounded to \code{int64}.\\
+Fixed point & Summary adds no new types & \code{score(list[int64],int64)} stabilizes to returning \code{int64}.\\
+\bottomrule
+\end{longtable}
+
+The relationship between \code{app.cy} and \code{lib.cy} sits on the same dependency chain: each cross-module call in \code{main} reads only the solved summary from \code{lib.cy}. When \code{lib.cy} changes, incremental analysis uses this import edge to decide what to recompute:
+
+\begin{longtable}{L{0.20\textwidth}L{0.34\textwidth}L{0.34\textwidth}}
+\toprule
+Phase & Cache / Dependency State & Inference Action \\
+\midrule
+Initial analysis & \code{app.cy} depends on five exported summaries of \code{lib.cy} & \code{main} does not inline \code{lib}; it materializes only returns and effects.\\
+\code{lib.to_int} body changes, summary unchanged & Module revision changes; summary signature unchanged & Existing results for \code{main} can be replayed; repeated calls to \code{to_int} still reuse the same summary.\\
+\code{push_score} effect changes & Summary signature changes & Reverse import edge marks \code{app.cy} dirty because write facts on \code{seen} may change.\\
+\code{score} return changes & Summary signature changes & \code{main}'s return depends on that summary, so the next pass re-analyzes affected call sites.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Step 4: Final Results and Validation}
+
+At the end of inference, the key conclusions for this single example are:
+
+\begin{lstlisting}
+to_int(raw/item/v)         -> int64
+head(boxes)               -> variant[int64, str]
+call0(lambda: 0)          -> int64
+push_score(seen, x)       -> int64, writes seen element int64
+score(seen, limit)        -> int64
+main(...) return          -> int64
+\end{lstlisting}
+
+The validation phase verifies whether these facts can safely pass to the backend. In this example, \code{main}'s return has no unresolved types, no top/unknown types, no returned local refs, and no values escaping from deallocated regions; thus it is lowering-ready. If Cy's current HIR still marks a site as unknown, the reporting layer classifies it as \code{typeflow_more_precise}. Under enforce/apply modes, updates still go through pending writes and re-auditing rather than unconditional rewriting.
+
+\begin{longtable}{L{0.27\textwidth}L{0.29\textwidth}L{0.34\textwidth}}
+\toprule
+Key Aspect & Site in the Example & Inference Outcome \\
+\midrule
+Abstract environment & Every program point in \code{main} & Stores type facts and effect facts, not runtime values.\\
+CFG worklist & \code{if}, \code{for}, \code{return} & Successors are re-enqueued only when a join changes their input environment.\\
+Variant \& narrowing & \code{v/raw/item} and \code{to_int} & Possible types stay as a variant; conditional edges temporarily pin concrete members.\\
+Loops \& \code{StopIteration} & \code{for item in stream} & Both body and after-loop edges propagate environments; header stops at fixed point.\\
+Generics \& expected types & \code{head}, \code{call0} & One solves \code{T} via argument split; the other derives \code{T=int64} backward from declaration.\\
+Effect materialization & \code{push_score(seen,x)} & Call site learns that an \code{int64} element was written into \code{seen}.\\
+Recursive summary & \code{score} & \code{IN_PROGRESS} placeholder lets the recursive fixed point converge to \code{int64}.\\
+Cross-module \& incremental & \code{app.cy -> lib.cy} & Unchanged summary signature replays; changes dirty dependents via reverse imports.\\
+Lowering-readiness & \code{main} return & Returns \code{int64} with no unresolved types or lifetime violations.\\
+\bottomrule
+\end{longtable}
+
+\section{Abstract Domain: What \TypeFlow{} Actually Propagates}
+
+\subsection{Core Data Structures}
+
+\begin{center}
+\begin{tikzpicture}[node distance=8mm]
+  \node[tfbox, text width=25mm] (typekey) {\code{TypeKey}\\Stable Type Identity};
+  \node[tfbox, right=of typekey, text width=28mm] (typeset) {\code{TypeSet}\\Possible Type Set};
+  \node[tfbox, right=of typeset, text width=31mm] (value) {\code{AbstractValue}\\Value-Level Facts};
+  \node[tfbox, right=of value, text width=30mm] (env) {\code{TypeEnv}\\Program-Point Env};
+  \draw[tfarrow] (typekey) -- (typeset);
+  \draw[tfarrow] (typeset) -- (value);
+  \draw[tfarrow] (value) -- (env);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Pseudocode: Joining Abstract Values}
+
+\begin{lstlisting}
+function JOIN_VALUE(a, b):
+    joined_type_set = JOIN_TYPE_SET(a.type_set, b.type_set)
+    joined_storage  = JOIN_STORAGE(a.storage_type, b.storage_type, joined_type_set)
+    joined_variant  = JOIN_VARIANT_FACT(a.variant, b.variant)
+    joined_const    = same_const(a.const, b.const) ? a.const : UNKNOWN_CONST
+    joined_refs     = union_or_conservative_join(a.refs, b.refs)
+    joined_objects  = union_or_conservative_join(a.object_facts, b.object_facts)
+    return AbstractValue(
+        type_set=joined_type_set,
+        storage_type=joined_storage,
+        variant=joined_variant,
+        const_value=joined_const,
+        ref/object/container facts=joined_refs + joined_objects
+    )
+\end{lstlisting}
+
+This pseudocode explains why \TypeFlow{}'s join is more than a simple ``union of types'': it must also reconcile constants, object identities, references, container prefixes, and lifetime risks.
+
+\subsection{Example 1: Minimal Variant Merge}
+
+Source program:
+
+\begin{lstlisting}[language=Python]
+if flag:
+    x = 1
+else:
+    x = "ok"
+return x
+\end{lstlisting}
+
+Inference trace:
+
+\begin{longtable}{L{0.16\textwidth}L{0.39\textwidth}L{0.33\textwidth}}
+\toprule
+Program Point & State of \code{x} in Environment & Explanation \\
+\midrule
+Entry & Uninitialized & \code{x} does not yet exist.\\
+\code{then} exit & \code{type_set={int64}};\newline \code{storage=int64};\newline \code{const=1} & Literal \code{1} infers \code{int64}.\\
+\code{else} exit & \code{type_set={str}};\newline \code{storage=str};\newline \code{const="ok"} & Literal \code{"ok"} infers \code{str}.\\
+\code{if} merge & \code{type_set={int64,str}};\newline \code{storage=variant[int64,str]};\newline \code{const=unknown} & Constants differ across paths and are dropped; types join into a variant.\\
+Return & \code{return=variant[int64,str]} & Return value comes from the merged \code{x}.\\
+\bottomrule
+\end{longtable}
+
+Note that the program is not executed twice; rather, abstract environments are computed along each static path and then joined.
+
+\section{CFG Worklist: How Control Flow Drives Inference}
+
+\subsection{Flowchart}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=9mm,
+  smallbox/.style={tfbox,text width=30mm},
+  widebox/.style={tfbox,text width=38mm},
+  smalldecision/.style={tfdecision,text width=22mm,aspect=1.8}
+]
+  \node[smallbox] (start) at (0,0) {Build CFG};
+  \node[smallbox] (init) at (0,-1.4) {Enqueue entry env};
+  \node[smalldecision] (empty) at (0,-3.1) {Worklist\\empty?};
+  \node[smallbox] (done) at (-3.9,-3.1) {Fixed point\\return result};
+  \node[smallbox] (pop) at (3.9,-3.1) {Pop block};
+  \node[smallbox] (transfer) at (3.9,-4.6) {Run block\\transfer};
+  \node[widebox] (edges) at (3.9,-6.1) {Compute out envs\\along successor edges};
+  \node[smalldecision] (changed) at (3.9,-7.9) {Changed\\after join?};
+  \node[smallbox] (enqueue) at (0,-7.9) {Enqueue\\changed target};
+  \node[smallbox] (next) at (0,-9.4) {Return to\\worklist check};
+
+  \draw[tfarrow] (start) -- (init);
+  \draw[tfarrow] (init) -- (empty);
+  \draw[tfarrow] (empty) -- node[above]{Yes} (done);
+  \draw[tfarrow] (empty) -- node[above]{No} (pop);
+  \draw[tfarrow] (pop) -- (transfer);
+  \draw[tfarrow] (transfer) -- (edges);
+  \draw[tfarrow] (edges) -- (changed);
+  \draw[tfarrow] (changed) -- node[above]{Yes} (enqueue);
+  \draw[tfarrow] (enqueue) -- (next);
+  \draw[tfarrow] (changed) |- node[pos=.25,right]{No} (next);
+  \draw[tfarrow] (next.east) -- ++(5.2,0) |- ($(empty.north)+(0,0.12)$) -- (empty.north);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Pseudocode}
+
+\begin{lstlisting}
+function ANALYZE_CFG(cfg, initial_env):
+    in_env[cfg.entry] = initial_env
+    worklist = [cfg.entry]
+    result = empty block result
+
+    while worklist not empty:
+        block = worklist.pop()
+        block_in = in_env[block]
+        block_out = TRANSFER_BLOCK(block, block_in)
+        result = JOIN_BLOCK_RESULT(result, block_out.abrupt_results)
+
+        for edge in cfg.successors(block):
+            edge_env = TRANSFER_EDGE(edge, block_out.normal_env)
+            target_in = JOIN_ENV(in_env[edge.target], edge_env)
+            if target_in changed:
+                in_env[edge.target] = target_in
+                worklist.push(edge.target)
+
+    return result + in_env[cfg.exit]
+\end{lstlisting}
+
+\subsection{Example 2: Loop Fixed Point}
+
+Source program:
+
+\begin{lstlisting}[language=Python]
+x = 0
+while cond:
+    x = "s"
+return x
+\end{lstlisting}
+
+Key program points:
+
+\begin{center}
+\begin{tikzpicture}[node distance=10mm]
+  \node[tfbox] (entry) {entry\\\code{x} uninitialized};
+  \node[tfbox, right=of entry] (before) {while header\\\code{x:int64}};
+  \node[tfbox, right=of before] (body) {body\\\code{x:str}};
+  \node[tfbox, below=of before, text width=40mm] (exit) {after loop\\\code{x:variant[int64,str]}};
+  \draw[tfarrow] (entry) -- node[above]{\code{x=0}} (before);
+  \draw[tfarrow] (before) -- node[above]{cond true} (body);
+  \draw[tfarrow] (body) to[bend left=25] node[above]{back edge} (before);
+  \draw[tfarrow] (before) -- node[left]{cond false} (exit);
+\end{tikzpicture}
+\end{center}
+
+Fixed-point iterations:
+
+\begin{longtable}{L{0.14\textwidth}L{0.36\textwidth}L{0.40\textwidth}}
+\toprule
+Iteration & \code{while} Header Input Environment & Explanation \\
+\midrule
+0 & \code{x:int64} & From \code{x=0}.\\
+1 & Body outputs \code{x:str} back to header; join yields \code{variant[int64,str]} & Back edge widens the header environment.\\
+2 & Body outputs \code{x:str} again; joining with \code{variant[int64,str]} produces no change & Fixed point reached.\\
+After loop & \code{x:variant[int64,str]} & Because the loop may execute 0 times or at least once.\\
+\bottomrule
+\end{longtable}
+
+This illustrates that loops are not unrolled by runtime iteration count; they iterate only until the abstract environment stabilizes.
+
+\section{Narrowing: How Context Makes a Variant Concrete}
+
+\subsection{Pseudocode: Conditional Edge Refinement}
+
+\begin{lstlisting}
+function TRANSFER_EDGE(edge, env):
+    if edge.condition is IsInstance(x, T):
+        if edge.truthy:
+            return REFINE(env, x, MEET(type(x), T))
+        else:
+            return REFINE(env, x, SUBTRACT(type(x), T))
+
+    if edge.condition is x == None:
+        ...
+
+    if edge.condition is membership or pattern:
+        ...
+
+    return env
+\end{lstlisting}
+
+\subsection{Example 3: Variant Tag Certainty}
+
+Source program:
+
+\begin{lstlisting}[language=Python]
+x: variant[int64, str] = input_value
+if isinstance(x, int64):
+    y = x + 1
+else:
+    y = len(x)
+return y
+\end{lstlisting}
+
+State transitions:
+
+\begin{longtable}{L{0.17\textwidth}L{0.39\textwidth}L{0.34\textwidth}}
+\toprule
+Location & State of \code{x} & Inference Result \\
+\midrule
+Before \code{if} & storage=\code{variant[int64,str]}, current=\code{variant[int64,str]}, tag=uncertain & \code{x} may be either member.\\
+True edge & storage remains \code{variant[int64,str]}, current=\code{int64}, tag=certain & \code{x+1} is valid, yielding \code{int64}.\\
+False edge & storage remains \code{variant[int64,str]}, current=\code{str}, tag=certain & \code{len(x)} is valid, yielding \code{int64}.\\
+Merge & \code{y:int64} & Both branches produce \code{y:int64}; no variant is needed.\\
+\bottomrule
+\end{longtable}
+
+Key takeaway: narrowing updates the current path-specific fact without altering the variable's declared storage type. Storage specifies what values may be stored; current specifies the narrowed candidates along the active path.
+
+\subsection{Invalidation Example}
+
+\begin{lstlisting}[language=Python]
+x: variant[int64, str] = input_value
+if isinstance(x, int64):
+    x = "reset"
+    y = x + 1   # must error or remain invalid
+\end{lstlisting}
+
+Upon entering the true branch, \code{x} is narrowed to \code{int64}; however, \code{x="reset"} reassigns \code{x}, invalidating the prior narrowing. After reassignment, \code{x}'s current type becomes \code{str}, so \code{x+1} cannot reuse the stale \code{int64} fact.
+
+\section{Function Summaries: Calls Are Not Simple Body Inlining}
+
+\subsection{Call Resolution Flowchart}
+
+\begin{center}
+\begin{tikzpicture}[node distance=9mm]
+  \node[tfbox] (call) {Encounter Call\\or MethodCall};
+  \node[tfbox, below=of call, text width=38mm] (args) {Infer receiver/args\\normalize kwargs\\and star args};
+  \node[tfbox, below=of args] (candidate) {Select candidate\\check arguments};
+  \node[tfbox, below=of candidate] (generic) {Bind generic\\parameters};
+  \node[tfdecision, below=of generic] (cache) {Summary\\available?};
+  \node[tfbox, right=20mm of cache] (solve) {Analyze body\\solve summary\\fixed point};
+  \node[tfbox, below=of cache] (mat) {Materialize return\\and effects};
+  \node[tfbox, below=of mat] (done) {Return value\\+ new env};
+  \draw[tfarrow] (call) -- (args);
+  \draw[tfarrow] (args) -- (candidate);
+  \draw[tfarrow] (candidate) -- (generic);
+  \draw[tfarrow] (generic) -- (cache);
+  \draw[tfarrow] (cache) -- node[above]{No} (solve);
+  \draw[tfarrow] (solve) |- (mat);
+  \draw[tfarrow] (cache) -- node[left]{Yes} (mat);
+  \draw[tfarrow] (mat) -- (done);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Pseudocode: Function Calls}
+
+\begin{lstlisting}
+function INFER_CALL(function, args, env, expected_return=None):
+    args = infer_and_complete_args(args, env)
+    bindings = solve_generics(function.params, args, expected_return)
+    key = FunctionKey(function.name, arg_storage_types(args), bindings)
+
+    summary = summary_cache.get(key)
+    if summary is missing:
+        summary = SOLVE_FUNCTION_SUMMARY(function, args, bindings)
+        summary_cache[key] = summary
+
+    result_value = substitute(summary.return_value, bindings)
+    new_env = MATERIALIZE_EFFECTS(env, args, summary.effects, summary.write_facts)
+    return result_value, new_env
+\end{lstlisting}
+
+\subsection{Example 4: Parameter-Write Effects}
+
+Source program:
+
+\begin{lstlisting}[language=Python]
+def set_first(xs: list[int64]):
+    xs[0] = 3
+
+a: list[int64] = [1, 2]
+set_first(a)
+return a[0]
+\end{lstlisting}
+
+The summary records not only \code{return=NoneType}, but also ``index 0 of parameter 0 is written with \code{int64}''. After materialization at the call site:
+
+\begin{longtable}{L{0.22\textwidth}L{0.68\textwidth}}
+\toprule
+Phase & State \\
+\midrule
+Before call & Static entries of \code{a} are \code{[1,2]}.\\
+Summary & \code{param_index_writes[(0,0)] = int64 const 3}.\\
+Call-site materialization & Maps parameter 0 to caller's \code{a} and updates \code{a[0]}.\\
+Return & \code{a[0]} infers \code{int64}, and constant \code{3} if constants are preserved.\\
+\bottomrule
+\end{longtable}
+
+This explains why \code{FunctionSummary} contains extensive parameter field/index write and delete facts.
+
+\section{Generics: Bidirectional Solving From Arguments and Context}
+
+\subsection{Backward Expected-Type Propagation}
+
+Solving generics purely from arguments in Hindley-Milner style is insufficient. \TypeFlow{} also pushes expected types downward from enclosing context.
+
+\begin{lstlisting}[language=Python]
+def use[T](f: callable[[], T]) -> T:
+    return f()
+
+x: int64 = use(lambda: 1)
+\end{lstlisting}
+
+Inference steps:
+
+\begin{enumerate}[label=\arabic*.]
+  \item The left-hand declaration supplies an expected return of \code{int64} to the RHS.
+  \item \code{use} returns \code{T}, binding \code{T=int64}.
+  \item The expected type of parameter \code{f} becomes \code{callable[[], int64]}.
+  \item The lambda body's \code{return 1} is checked against expected return \code{int64}.
+  \item \code{x} resolves to \code{int64}.
+\end{enumerate}
+
+\subsection{Actual-Side Variant Split}
+
+Invariant mutable containers are a common pitfall:
+
+\begin{lstlisting}[language=Python]
+def first[T](xs: list[T]) -> T:
+    return xs[0]
+
+v: variant[list[int64], list[str]]
+r = first(v)
+\end{lstlisting}
+
+Naively merging \code{variant[list[int64],list[str]]} into \code{list[variant[int64,str]]} would violate the invariance of \code{list[T]}. Instead, \TypeFlow{} performs controlled case splitting:
+
+\begin{lstlisting}
+function SOLVE_GENERIC_CALL_WITH_VARIANT_ACTUAL(fn, actual):
+    candidates = split_actual_side_variant(actual)
+    results = []
+    effects = []
+
+    for candidate in candidates:
+        binding = solve_generics(fn.params, candidate)
+        summary = solve_or_reuse_summary(fn, binding, candidate)
+        results.append(summary.return_value)
+        effects.append(summary.effects)
+
+    return JOIN(results), JOIN_EFFECTS(effects)
+\end{lstlisting}
+
+Internal states:
+
+\begin{longtable}{L{0.22\textwidth}L{0.26\textwidth}L{0.36\textwidth}}
+\toprule
+Candidate Branch & Generic Binding & Return \\
+\midrule
+\code{list[int64]} & \code{T=int64} & \code{int64} \\
+\code{list[str]} & \code{T=str} & \code{str} \\
+Merge & -- & \code{variant[int64,str]} \\
+\bottomrule
+\end{longtable}
+
+This mechanism now covers ordinary functions, methods, interface slot fallbacks, type-object static methods, constructors, and type-object invoke constructor surfaces.
+
+\section{Recursion and Mutual Recursion: Summary Fixed Points}
+
+Recursion cannot be unrolled indefinitely. \TypeFlow{} uses a \code{SummaryStatus.IN_PROGRESS} placeholder together with iterative summary fixed points.
+
+\begin{lstlisting}
+function SOLVE_FUNCTION_SUMMARY(fn, args):
+    key = make_key(fn, args)
+    if summary[key].status == IN_PROGRESS:
+        return placeholder_summary(key)
+
+    summary[key].status = IN_PROGRESS
+    old = bottom_summary
+
+    repeat until unchanged or iteration_limit:
+        env = bind_params(args)
+        result = analyze_function_body(fn.body, env)
+        new = extract_summary(result)
+        if new == old:
+            summary[key] = solved(new)
+            return summary[key]
+        old = JOIN_SUMMARY(old, new)
+
+    return conservative_failed_or_bounded_summary
+\end{lstlisting}
+
+Example:
+
+\begin{lstlisting}[language=Python]
+def f(n: int64):
+    if n == 0:
+        return 0
+    return f(n - 1)
+\end{lstlisting}
+
+Inference trace:
+
+\begin{longtable}{L{0.18\textwidth}L{0.72\textwidth}}
+\toprule
+Phase & Summary State \\
+\midrule
+First entry to \code{f(int64)} & Creates an \code{IN_PROGRESS} summary.\\
+Analyze base branch & Adds \code{int64} to return candidates.\\
+Analyze recursive branch & Sees \code{f(int64)} in progress; uses placeholder returning conservative candidate.\\
+Next iteration & Joins placeholder with base branch; stabilizes once no new types are added.\\
+Final & \code{return=int64}, without unrolling actual recursion depth.\\
+\bottomrule
+\end{longtable}
+
+\section{Incremental Inference: Minimizing Recomputation on Module Changes}
+
+\begin{center}
+\begin{tikzpicture}[node distance=10mm]
+  \node[tfbox] (update) {Update module};
+  \node[tfbox, below=of update] (rev) {Revision / signature\\changed?};
+  \node[tfbox, below=of rev] (dirty) {Mark dirty \&\\reverse import dependents};
+  \node[tfbox, below=of dirty] (seed) {Seed clean summaries};
+  \node[tfbox, below=of seed] (replay) {Replay previous\\specialized summaries};
+  \node[tfbox, below=of replay] (analyze) {Re-analyze required\\modules};
+  \node[tfbox, below=of analyze] (cache) {Refresh cache\\clear dirty};
+  \draw[tfarrow] (update) -- (rev);
+  \draw[tfarrow] (rev) -- (dirty);
+  \draw[tfarrow] (dirty) -- (seed);
+  \draw[tfarrow] (seed) -- (replay);
+  \draw[tfarrow] (replay) -- (analyze);
+  \draw[tfarrow] (analyze) -- (cache);
+\end{tikzpicture}
+\end{center}
+
+Example:
+
+\begin{lstlisting}
+# a.cy
+def choose(flag): ...
+
+# b.cy
+from a import choose
+def use():
+    return choose(True)
+\end{lstlisting}
+
+If the body of \code{a.choose} changes while its summary signature remains unchanged, \code{b.use} does not need full re-inference. If the summary changes, the reverse import edge marks \code{b} dirty. For previously solved specializations such as \code{choose(True)}, \code{TypeFlowIncrementalSession} attempts to replay previous function summaries so that concrete call shapes are not lost.
+
+\section{Cy Integration: Adapter, Report, Enforce, and Apply}
+
+The \TypeFlow{} core does not depend on Cy's \code{TypeInferrer}. Cy integration is confined to three layers:
+
+\begin{enumerate}[label=\arabic*.]
+  \item \textbf{Adapter}: \code{typeflow/adapters/cy_hir.py} translates semantic HIR into TypeFlow IR/definitions while recovering imports, aliases, sidecar effects, and synthetic temporaries.
+  \item \textbf{Reporting}: \code{typeflow/reporting.py} compares current HIR resolved types with TypeFlow results, classifying each site as \code{same}, \code{typeflow_more_precise}, \code{current_more_precise}, \code{policy_difference}, or \code{bug}.
+  \item \textbf{Bridge}: \code{typeflow/cy_bridge.py} provides a default-off \code{off/audit/enforce/apply} compiler-entry gate.
+\end{enumerate}
+
+Apply mode does not unconditionally overwrite HIR. It applies only \code{pending_write} entries and then re-audits until a fixed point; if any violation, manual-review item, blocked item, or iteration limit remains, it fails.
+
+\section{Lowering-Readiness: Why Final Validation Is Necessary}
+
+\TypeFlow{} may retain unknown, top, or possible-escape facts during inference, but hazards must be explicitly blocked before lowering.
+
+\begin{lstlisting}
+function VALIDATE_LOWERING_READY(env, return_value):
+    for binding in env.bindings:
+        reject if not definitely initialized
+        reject if deleted or moved
+        reject if type is top/unknown
+        reject if storage type unresolved
+        reject if value may reference deallocated region
+
+    reject return value if it may outlive local ref target
+    reject returned children/object fields with local refs
+    reject escaped values with deallocated or maybe-deallocated region
+\end{lstlisting}
+
+Example:
+
+\begin{lstlisting}[language=Python]
+def bad():
+    x = 1
+    r = ref(x)
+    return r
+\end{lstlisting}
+
+Inference may determine \code{return: ref[int64]}, yet validation detects that the return value carries a local ref target \code{x} and blocks it from entering lowering. This demonstrates that ``type inference'' and ``lowering safety'' are distinct stages.
+
+\section{Verification System}
+
+\code{tools/typeflow_gate.py} codifies multi-tier verification gates:
+
+\begin{longtable}{L{0.22\textwidth}L{0.68\textwidth}}
+\toprule
+Preset & Coverage \\
+\midrule
+\code{smoke} & HIR coverage, \code{unit-core}, and builtins/root source reports.\\
+\code{smoke-plus} & \code{smoke} plus optimization corpus and stable integration chunks.\\
+\code{source} & Checked-in Cy source report/suggest/enforce.\\
+\code{integration} & Embedded integration corpus and stable chunks.\\
+\code{integration-}\newline\code{enforce} & Selected TypeFlow-authoritative enforcement chunks.\\
+\code{integration-apply} & Pending-write apply validation chunks.\\
+\code{ci} & Full pinned pre-integration gate set.\\
+\bottomrule
+\end{longtable}
+
+Current completeness audit record: the full \code{ci} preset covers 56 gates, all passing, with \code{unit-core} at 2369 tests OK.
+
+\section{Concrete Code Review Roadmap}
+
+Review the implementation in the following order:
+
+\begin{enumerate}[label=\arabic*.]
+  \item \code{typeflow/types.py}: understand \code{TypeKey} and type syntax.
+  \item \code{typeflow/domain.py}: focus on \code{TypeSet.join}, \code{AbstractValue.join}, and \code{TypeEnv.join}.
+  \item \code{typeflow/cfg.py}: understand how \code{CFGBuilder} lowers \code{if}/\code{while}/\code{for}/\code{try}/\code{match}/\code{return}/\code{raise}.
+  \item \code{typeflow/engine.py}: start with entry point \code{analyze}, then the CFG main loop \code{analyze_cfg}, then expression and statement transfer helpers.
+  \item \code{typeflow/functions.py}: understand why \code{FunctionSummary} is structured as richly as it is.
+  \item \code{typeflow/incremental.py}: understand dirty modules, summary signatures, and summary replay.
+  \item \code{typeflow/validation.py}: understand lowering-readiness safety boundaries.
+  \item \code{typeflow/adapters/cy_hir.py}: read last, as it contains the highest density of Cy-specific details.
+\end{enumerate}
+
+\section{Conclusion}
+
+The essence of \TypeFlow{} is not ``taking the union of all types'', but performing terminating abstract execution over a finite abstract domain. It decomposes program control flow into a set of program points $P$, maintains an element of the abstract environment set $E$ at each point, models statements and edges as transfer functions, merges branches via join, refines conditions via narrowing, solves loops, recursion, and cross-module calls via fixed points, improves generic precision via expected types and actual-side splitting, and delegates lowering safety to final validation.
+
+In one equation:
+
+\[
+\begin{aligned}
+  \text{\TypeFlow}={}&
+  \text{CFG worklist}
+  + \text{rich abstract domain}\\
+  &+ \text{summary fixed point}
+  + \text{incremental replay}\\
+  &+ \text{lowering validation}.
+\end{aligned}
+\]
+
+Mastering these five components unlocks most of the complexity in the current implementation.
+
+\end{document}

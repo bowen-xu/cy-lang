@@ -31,7 +31,7 @@ from typeflow.types import (
 
 
 class _StaticMembershipHost(Protocol):
-    """静态 membership 结果分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for static membership result analysis."""
 
     max_variant_members: int
     _static_tuple_search_entries: Callable[
@@ -122,7 +122,7 @@ class _StaticMembershipHost(Protocol):
 
 
 class StaticMembership:
-    """计算 tuple/dict/static-entry membership 的确定性结果。"""
+    """Compute the deterministic result for tuple/dict/static-entry membership."""
 
     def _static_sequence_membership_result(
         self: _StaticMembershipHost,
@@ -130,33 +130,33 @@ class StaticMembership:
         container: AbstractValue,
         container_type: TypeKey,
     ) -> bool | None:
-        """计算 tuple/list/array/set 的静态 membership。"""
+        """Compute static membership for tuple/list/array/set."""
         static_tuple_search_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         static_entries_contain_type_objects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_entries_contain_type_objects  # pyright: ignore[reportPrivateUsage]
         )
         static_entries_membership_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_entries_membership_result  # pyright: ignore[reportPrivateUsage]
         )
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_set_entries_value_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_entries_value_present  # pyright: ignore[reportPrivateUsage]
         )
         static_list_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         if container_type.kind == TypeKind.TUPLE:
@@ -216,33 +216,33 @@ class StaticMembership:
         container: AbstractValue,
         container_type: TypeKey,
     ) -> bool | None:
-        """计算 dict 及其 keys/values/items view 的静态 membership。"""
+        """Compute static membership for a dict and its keys/values/items views."""
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_view_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_view_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_key_cannot_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_key_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_key_present  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_value_cannot_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_value_cannot_match  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_values_membership_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_values_membership_result  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_items_membership_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_items_membership_result  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_dict_entries(container)
@@ -275,21 +275,21 @@ class StaticMembership:
         item: AbstractValue,
         container: AbstractValue,
     ) -> bool | None:
-        """计算静态或 prefix/dynamic iterator 的 membership。"""
+        """Compute membership for a static or prefix/dynamic iterator."""
         static_iter_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_entries_membership_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_entries_membership_result  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_entries_from_sized_iterable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_iter_entries(container)
@@ -313,19 +313,19 @@ class StaticMembership:
         container_type: TypeKey,
     ) -> bool | None:
         static_sequence_membership_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_sequence_membership_result  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_membership_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_membership_result  # pyright: ignore[reportPrivateUsage]
         )
         static_range_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_range_bounds  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_membership_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_membership_result  # pyright: ignore[reportPrivateUsage]
         )
         if item.const_value is UNKNOWN_CONST and container_type.kind not in {
@@ -384,7 +384,7 @@ class StaticMembership:
         entries: tuple[AbstractValue, ...],
     ) -> bool | None:
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         possible_unknown_match = False
@@ -416,23 +416,23 @@ class StaticMembership:
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool | None:
         static_tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_tuple_pair_membership_parts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_tuple_pair_membership_parts  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_static_key_item_membership_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_static_key_item_membership_result  # pyright: ignore[reportPrivateUsage]
         )
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         item_entries = static_tuple_entries(item)
@@ -527,15 +527,15 @@ class StaticMembership:
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool | None:
         dict_item_value_may_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_item_value_may_match  # pyright: ignore[reportPrivateUsage]
         )
         dict_item_value_definitely_matches = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._dict_item_value_definitely_matches  # pyright: ignore[reportPrivateUsage]
         )
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         static_key_states: dict[object, bool | None] = {}
@@ -593,15 +593,15 @@ class StaticMembership:
         value_value: AbstractValue,
     ) -> bool | None:
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         dict_item_value_may_match = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._dict_item_value_may_match  # pyright: ignore[reportPrivateUsage]
         )
         dict_item_value_definitely_matches = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._dict_item_value_definitely_matches  # pyright: ignore[reportPrivateUsage]
         )
         if not is_static_dict_key(key_value.const_value):
@@ -652,7 +652,7 @@ class StaticMembership:
         self: _StaticMembershipHost, value: AbstractValue, value_value: AbstractValue
     ) -> bool:
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         if (

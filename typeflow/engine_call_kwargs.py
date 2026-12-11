@@ -27,7 +27,7 @@ from typeflow.model import (
 
 
 class _CallKwargsHost(Protocol):
-    """builtin call keyword layout 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for builtin call keyword layout."""
 
     def _normalize_builtin_call_keyword_aliases(
         self, name: str, kwargs: tuple[tuple[str, AliasT], ...]
@@ -49,7 +49,7 @@ class _CallKwargsHost(Protocol):
 
 
 class CallKwargs:
-    """规范化 dict/sorted/zip/print/min-max 的 builtin call kwargs。"""
+    """Normalize builtin call kwargs for dict/sorted/zip/print/min-max."""
 
     def _normalize_builtin_call_keyword_aliases(
         self, name: str, kwargs: tuple[tuple[str, ValueT], ...]
@@ -125,13 +125,13 @@ class CallKwargs:
         static_items: list[tuple[str, AbstractValue]] = []
         for name, value in kwargs:
             if name == DYNAMIC_KWARGS_NAME:
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 update_dynamic = self._dict_update_dynamic_kwargs_source  # pyright: ignore[reportPrivateUsage]
                 result.append(update_dynamic(value))
             else:
                 static_items.append((name, value))
         if static_items:
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             update_static = self._dict_update_static_kwargs_source  # pyright: ignore[reportPrivateUsage]
             result.append(update_static(static_items))
         return result
@@ -246,7 +246,7 @@ class CallKwargs:
                 + "positional arguments"
             )
         values: dict[str, Expr] = {}
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         for name, value in normalize_aliases("sorted", kwargs):
             if name not in {"obj", "key", "reverse"}:
@@ -276,7 +276,7 @@ class CallKwargs:
         if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("zip does not accept dynamic **kwargs")
         values: dict[str, AbstractValue] = {}
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         for keyword, value in normalize_aliases("zip", kwargs):
             if keyword not in {"obj", "strict"}:
@@ -290,7 +290,7 @@ class CallKwargs:
                 raise TypeFlowError("zip got multiple values for argument 'obj'")
             result.append(values["obj"])
         if "strict" in values:
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             zip_marker = self._zip_strict_marker  # pyright: ignore[reportPrivateUsage]
             result.append(zip_marker(values["strict"]))
         return result
@@ -303,7 +303,7 @@ class CallKwargs:
         if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("zip does not accept dynamic **kwargs")
         values: dict[str, Expr] = {}
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         for keyword, value in normalize_aliases("zip", kwargs):
             if keyword not in {"obj", "strict"}:
@@ -340,11 +340,11 @@ class CallKwargs:
             values[keyword] = value
         result = [*positional]
         if "sep" in values:
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             print_marker = self._print_keyword_marker  # pyright: ignore[reportPrivateUsage]
             result.append(print_marker(PRINT_SEP_MARKER, values["sep"], "print sep"))
         if "end" in values:
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             print_marker = self._print_keyword_marker  # pyright: ignore[reportPrivateUsage]
             result.append(print_marker(PRINT_END_MARKER, values["end"], "print end"))
         return result

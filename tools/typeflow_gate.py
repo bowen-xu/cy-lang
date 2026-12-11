@@ -90,7 +90,7 @@ STABLE_INTEGRATION_FILE_CORPORA = (
 
 @dataclass(frozen=True, slots=True)
 class _Arguments:
-    """承载 TypeFlow gate CLI 的已解析参数。"""
+    """Hold parsed arguments for the TypeFlow gate CLI."""
 
     gates: list[str]
     categories: list[str]
@@ -215,7 +215,7 @@ def _root_cy_paths() -> tuple[str, ...]:
 
 
 def default_gates() -> tuple[TypeFlowGate, ...]:
-    """提供工具层的 default_gates 操作。"""
+    """Provide the tooling-layer default_gates operation."""
     gates: list[TypeFlowGate] = [
         TypeFlowGate(
             "unit-core",
@@ -359,14 +359,14 @@ def default_gates() -> tuple[TypeFlowGate, ...]:
 
 
 def gate_map(gates: Iterable[TypeFlowGate] | None = None) -> dict[str, TypeFlowGate]:
-    """提供工具层的 gate_map 操作。"""
+    """Provide the tooling-layer gate_map operation."""
     return {gate.name: gate for gate in (tuple(gates) if gates is not None else default_gates())}
 
 
 def default_presets(
     gates: Sequence[TypeFlowGate] | None = None,
 ) -> tuple[TypeFlowGatePreset, ...]:
-    """提供工具层的 default_presets 操作。"""
+    """Provide the tooling-layer default_presets operation."""
     available = tuple(gates) if gates is not None else default_gates()
     all_gate_names = tuple(gate.name for gate in available)
     integration_gate_names = tuple(
@@ -459,7 +459,7 @@ def preset_map(
     presets: Iterable[TypeFlowGatePreset] | None = None,
     gates: Sequence[TypeFlowGate] | None = None,
 ) -> dict[str, TypeFlowGatePreset]:
-    """提供工具层的 preset_map 操作。"""
+    """Provide the tooling-layer preset_map operation."""
     return {
         preset.name: preset
         for preset in (tuple(presets) if presets is not None else default_presets(gates))
@@ -467,7 +467,7 @@ def preset_map(
 
 
 def _argument_parser() -> argparse.ArgumentParser:
-    """构造 TypeFlow gate CLI 参数解析器。"""
+    """Build the TypeFlow gate CLI argument parser."""
 
     parser = argparse.ArgumentParser(description="Run pinned TypeFlow verification gates.")
     _ = parser.add_argument(
@@ -512,7 +512,7 @@ def _argument_parser() -> argparse.ArgumentParser:
 def _parse_args(
     argv: Sequence[str] | None,
 ) -> tuple[_Arguments, argparse.ArgumentParser]:
-    """解析 CLI 参数并收窄 argparse 动态 namespace。"""
+    """Parse CLI arguments and narrow the dynamic argparse namespace."""
 
     parser = _argument_parser()
     namespace = parser.parse_args(argv)
@@ -538,7 +538,7 @@ def select_gates(
     presets: Sequence[str] = (),
     gates: Sequence[TypeFlowGate] | None = None,
 ) -> tuple[TypeFlowGate, ...]:
-    """提供工具层的 select_gates 操作。"""
+    """Provide the tooling-layer select_gates operation."""
     available = tuple(gates) if gates is not None else default_gates()
     if not names and not categories and not presets:
         return available
@@ -548,7 +548,7 @@ def select_gates(
     seen: set[str] = set()
 
     def add_gate(name: str) -> None:
-        """提供工具层的 add_gate 操作。"""
+        """Provide the tooling-layer add_gate operation."""
         try:
             gate = by_name[name]
         except KeyError as exc:
@@ -559,7 +559,7 @@ def select_gates(
             seen.add(gate.name)
 
     def add_category(category: str) -> None:
-        """提供工具层的 add_category 操作。"""
+        """Provide the tooling-layer add_category operation."""
         for gate in available:
             if gate.category == category and gate.name not in seen:
                 selected.append(gate)
@@ -585,10 +585,11 @@ def select_gates(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """执行命令行入口。
+    """Run the CLI entry point.
 
     Returns:
-        进程退出码。"""
+        Process exit code.
+    """
     args, parser = _parse_args(argv)
 
     gates = default_gates()

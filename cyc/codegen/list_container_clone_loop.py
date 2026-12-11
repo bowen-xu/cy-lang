@@ -1,4 +1,4 @@
-"""生成把 source list clone 到目标 list 的循环。"""
+"""Emit the loop that clones the source list into the destination list."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ __all__: list[str] = ["ListContainerCloneLoopMixin"]
 
 
 class ListContainerCloneLoopMixin:
-    """逐元素加载 source list、retain 并追加到 clone。"""
+    """Load elements from the source list, retain them, and append to the clone."""
 
     def _emit_list_clone_loop(
         self: ListContainerHost,
@@ -53,7 +53,7 @@ class ListContainerCloneLoopMixin:
         dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
         | None = None,
     ) -> None:
-        """生成从 source 到 clone 的 retained element copy loop。"""
+        """Emit the retained element copy loop from source to clone."""
 
         current_func = self._current_function()
         cond_block = self._append_basic_block(current_func, f"{name}_cond")
@@ -118,7 +118,7 @@ class ListContainerCloneLoopMixin:
         if track_state and uninit_block is not None and step_block is not None:
             _ = self._branch(step_block)
             self._position_at_end(uninit_block)
-            # 未完成槽位仅搬运原始字节并保持未初始化状态，避免 retain 或析构无效成员。
+            # Move only raw bytes for incomplete slots and keep them uninitialized to avoid retaining or destroying invalid members.
             len_fn = self._get_global("cy_list_len")
             append_fn = self._get_global("cy_list_append")
             set_init_fn = self._get_global("cy_list_elem_set_initialized")

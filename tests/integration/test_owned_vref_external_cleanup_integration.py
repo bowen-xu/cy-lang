@@ -1,4 +1,4 @@
-"""跨模块动态 owned result 字段清理。"""
+"""Cross-module field cleanup for dynamic owned results."""
 
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ def main() -> int64:
 
 
 class OwnedVrefExternalCleanupTests(unittest.TestCase):
-    """导入 class 的字段析构也由定义模块的 descriptor 表达。"""
+    """Field destruction for imported classes is also described by the defining module's descriptor."""
 
     def test_external_class_field_cleanup(self) -> None:
         cases = (

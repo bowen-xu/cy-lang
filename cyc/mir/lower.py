@@ -208,7 +208,7 @@ from cyc.mir.variants import VariantLoweringMixin
 __all__: list[str] = ["MirLowerer"]
 
 
-class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个窄 host contract 的静态 overload 由运行时显式组合
+class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static overloads from narrow host contracts are composed explicitly at runtime
     MirLoweringSessionFacade,
     CleanupLoweringMixin,
     ExceptionLoweringMixin,
@@ -236,7 +236,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         needle_expr: HirExpression,
         array_type: HirArrayType,
     ) -> MirVar:
-        """通过 array-membership collaborator lower 固定数组包含判断。"""
+        """Lower fixed-array membership checks via the array-membership collaborator."""
 
         host = cast(ArrayMembershipLoweringHost, cast(object, self))
         return lower_array_membership(host, array_expr, needle_expr, array_type)
@@ -246,7 +246,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         self,
         expr: HirCall,
     ) -> tuple[MirVar, HirType] | None:
-        """通过显式 contains collaborator 分派容器 contains 调用。"""
+        """Dispatch container contains calls via the explicit contains collaborator."""
 
         host = cast(ContainsCallLoweringHost, cast(object, self))
         return lower_builtin_contains_method_call(host, expr)
@@ -257,7 +257,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         needle_expr: HirExpression,
         list_type: HirListType,
     ) -> MirVar:
-        """通过显式 list-membership collaborator lower list membership。"""
+        """Lower list membership via the explicit list-membership collaborator."""
 
         return self._list_membership_orchestrator.lower(
             list_expr, needle_expr, list_type
@@ -268,17 +268,17 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         expr: HirExpression,
         needle_expr: HirExpression,
     ) -> MirVar:
-        """通过显式 dict-view collaborator lower membership。"""
+        """Lower membership via the explicit dict-view collaborator."""
 
         return self._dict_view_membership_orchestrator.lower(expr, needle_expr)
 
     def _is_dict_view_type(self, typ: HirType | None) -> bool:
-        """通过 dict-view collaborator 判断 view 类型。"""
+        """Check the view type via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.is_dict_view_type(typ)
 
     def _dict_view_source_expr(self, expr: HirExpression) -> HirExpression:
-        """通过 dict-view collaborator 提取 source expression。"""
+        """Extract the source expression via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.dict_view_source_expr(expr)
 
@@ -286,7 +286,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_dict_view_expr(
         self, expr: HirCall
     ) -> tuple[MirVar, HirUnresolvedType] | None:
-        """通过 dict-view collaborator lower view construction。"""
+        """Lower view construction via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.lower_dict_view_expr(expr)
 
@@ -296,67 +296,67 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         view_var: MirVar,
         view_type: HirType | None = None,
     ) -> None:
-        """通过 dict-view collaborator 初始化 view storage。"""
+        """Initialize view storage via the dict-view collaborator."""
 
         self._dict_view_orchestrator.init_dict_view_storage(expr, view_var, view_type)
 
     def _lower_dict_view_source(self, expr: HirExpression) -> MirVar:
-        """通过 dict-view collaborator lower view source。"""
+        """Lower the view source via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.lower_dict_view_source(expr)
 
     def _dict_view_storage_type(self, typ: HirType | None) -> HirType:
-        """通过 dict-view collaborator 返回 view storage type。"""
+        """Return the view storage type via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.dict_view_storage_type(typ)
 
     def _dict_view_dict_slot(
         self, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
-        """通过 dict-view collaborator 返回内部 dict slot。"""
+        """Return the inner dict slot via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.dict_view_dict_slot(view_var, view_type)
 
     def _dict_view_owned_slot(
         self, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
-        """通过 dict-view collaborator 返回 ownership slot。"""
+        """Return the ownership slot via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.dict_view_owned_slot(view_var, view_type)
 
     def _load_dict_view_dict(
         self, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
-        """通过 dict-view collaborator 读取底层 dict。"""
+        """Load the underlying dict via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.load_dict_view_dict(view_var, view_type)
 
     def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType:
-        """通过 dict-view collaborator 返回 key type。"""
+        """Return the key type via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.dict_view_key_type(view_type)
 
     def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType:
-        """通过 dict-view collaborator 返回 value type。"""
+        """Return the value type via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.dict_view_value_type(view_type)
 
     def _dict_view_iter_type(self, view_type: HirUnresolvedType) -> HirType:
-        """通过 dict-view collaborator 返回 iteration type。"""
+        """Return the iteration type via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.dict_view_iter_type(view_type)
 
     def _lower_for_dict_view(
         self, stmt: HirFor, view_type: HirUnresolvedType
     ) -> None:
-        """通过 dict-view collaborator lower direct view iteration。"""
+        """Lower direct view iteration via the dict-view collaborator."""
 
         self._dict_view_orchestrator.lower_for_dict_view(stmt, view_type)
 
     def _lower_for_enumerate_dict_view(
         self, stmt: HirFor, view_type: HirUnresolvedType
     ) -> None:
-        """通过 dict-view collaborator lower enumerate view iteration。"""
+        """Lower enumerate view iteration via the dict-view collaborator."""
 
         self._dict_view_orchestrator.lower_for_enumerate_dict_view(stmt, view_type)
 
@@ -367,7 +367,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         view_type: HirUnresolvedType,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
-        """通过 dict-view collaborator lower index loop。"""
+        """Lower an index loop via the dict-view collaborator."""
 
         self._dict_view_orchestrator.lower_dict_view_index_loop(
             stmt, dict_var, view_type, target_specs
@@ -379,7 +379,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         target_specs: list[tuple[str, HirType, str]],
         dict_var: MirVar,
     ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]:
-        """通过 dict-view collaborator 准备 loop targets。"""
+        """Prepare loop targets via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.prepare_dict_view_loop_targets(
             view_type, target_specs, dict_var
@@ -388,7 +388,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _initialize_dict_view_loop(
         self, dict_var: MirVar, int64_type: HirPrimitiveType
     ) -> tuple[MirVar, MirVar]:
-        """通过 dict-view collaborator 初始化 loop state。"""
+        """Initialize loop state via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.initialize_dict_view_loop(
             dict_var, int64_type
@@ -397,7 +397,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _create_dict_view_loop_blocks(
         self,
     ) -> tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]:
-        """通过 dict-view collaborator 创建 loop blocks。"""
+        """Create loop blocks via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.create_dict_view_loop_blocks()
 
@@ -410,7 +410,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         len_var: MirVar,
         int64_type: HirPrimitiveType,
     ) -> MirVar:
-        """通过 dict-view collaborator 发射 loop condition。"""
+        """Emit the loop condition via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.emit_dict_view_loop_condition(
             cond_block, body_block, merge_block, idx_alloc, len_var, int64_type
@@ -430,7 +430,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         iter_type: HirType,
         step_block: MirBasicBlock,
     ) -> None:
-        """通过 dict-view collaborator 发射 loop body。"""
+        """Emit the loop body via the dict-view collaborator."""
 
         self._dict_view_orchestrator.emit_dict_view_loop_body(
             stmt,
@@ -449,7 +449,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_dict_view_step(
         self, step_block: MirBasicBlock, idx_alloc: MirVar, cond_label: str
     ) -> None:
-        """通过 dict-view collaborator 发射 loop step。"""
+        """Emit the loop step via the dict-view collaborator."""
 
         self._dict_view_orchestrator.lower_dict_view_step(
             step_block, idx_alloc, cond_label
@@ -458,7 +458,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_dict_view_key(
         self, dict_var: MirVar, key_type: HirType, idx_val: MirVar
     ) -> MirVar:
-        """通过 dict-view collaborator 读取 key。"""
+        """Read a key via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.lower_dict_view_key(
             dict_var, key_type, idx_val
@@ -467,7 +467,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_dict_view_value(
         self, dict_var: MirVar, value_type: HirType, idx_val: MirVar
     ) -> MirVar:
-        """通过 dict-view collaborator 读取 value。"""
+        """Read a value via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.lower_dict_view_value(
             dict_var, value_type, idx_val
@@ -476,7 +476,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _dict_view_target_uses_clean_callable_value(
         self, view_type: HirUnresolvedType, target_type: HirType, source: str
     ) -> bool:
-        """通过 dict-view collaborator 判断 clean callable value。"""
+        """Check for a clean callable value via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.dict_view_target_uses_clean_callable_value(
             view_type, target_type, source
@@ -485,7 +485,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _dict_view_target_uses_clean_callable_list_value(
         self, view_type: HirUnresolvedType, target_type: HirType, source: str
     ) -> bool:
-        """通过 dict-view collaborator 判断 clean callable list value。"""
+        """Check for a clean callable list value via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.dict_view_target_uses_clean_callable_list_value(
             view_type, target_type, source
@@ -499,7 +499,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value_type: HirType,
         iter_type: HirType,
     ) -> MirVar:
-        """通过 dict-view collaborator 物化 items tuple。"""
+        """Materialize an items tuple via the dict-view collaborator."""
 
         return self._dict_view_orchestrator.lower_dict_view_item_tuple(
             key_var, value_var, key_type, value_type, iter_type
@@ -509,34 +509,34 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_membership_expr(
         self, expr: HirBinOp
     ) -> tuple[MirVar, HirType]:
-        """通过显式 membership collaborator 分派 in/not-in。"""
+        """Dispatch in/not-in via the explicit membership collaborator."""
 
         host = cast(MembershipExpressionLoweringHost, cast(object, self))
         return lower_membership_expr(host, expr)
 
     def _lower_positive_membership_expr(self, expr: HirBinOp) -> MirVar:
-        """通过显式 membership collaborator lower 未取反分支。"""
+        """Lower the unnegated branch via the explicit membership collaborator."""
 
         host = cast(MembershipExpressionLoweringHost, cast(object, self))
         return lower_positive_membership_expr(host, expr)
 
     def _const_bool_var(self, value: bool, name: str) -> MirVar:
-        """通过 tuple collaborator 创建当前函数的布尔常量变量。"""
+        """Create a boolean constant variable for the current function via the tuple collaborator."""
 
         return self._tuple_orchestrator.const_bool_var(value, name)
 
     def _and_bool_vars(self, left: MirVar, right: MirVar, name: str) -> MirVar:
-        """通过 tuple collaborator 合并两个布尔变量。"""
+        """Combine two boolean variables via the tuple collaborator."""
 
         return self._tuple_orchestrator.and_bool_vars(left, right, name)
 
     def _or_bool_vars(self, left: MirVar, right: MirVar, name: str) -> MirVar:
-        """通过 tuple collaborator 合并两个布尔变量的或结果。"""
+        """Combine two boolean variables with logical OR via the tuple collaborator."""
 
         return self._tuple_orchestrator.or_bool_vars(left, right, name)
 
     def _lower_tuple_operand_addr(self, expr: HirExpression) -> MirVar:
-        """通过 tuple collaborator 获取 tuple operand 地址。"""
+        """Get the tuple operand address via the tuple collaborator."""
 
         return self._tuple_orchestrator.lower_tuple_operand_addr(expr)
 
@@ -546,7 +546,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         elem_type: HirType,
         name: str,
     ) -> MirVar:
-        """通过 tuple collaborator 加载 equality comparison 的元素值。"""
+        """Load an element value for equality comparison via the tuple collaborator."""
 
         return self._tuple_orchestrator.load_tuple_equality_elem(
             elem_addr, elem_type, name
@@ -554,7 +554,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
 
     @override
     def _is_tuple_comparison_expr(self, expr: HirBinOp) -> bool:
-        """通过显式 tuple collaborator 判定 comparison 分派。"""
+        """Determine comparison dispatch via the explicit tuple collaborator."""
 
         return self._tuple_orchestrator.is_comparison(expr)
 
@@ -563,7 +563,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         self,
         expr: HirBinOp,
     ) -> tuple[MirVar, HirType | None]:
-        """通过显式 tuple collaborator lower comparison。"""
+        """Lower a comparison via the explicit tuple collaborator."""
 
         return self._tuple_orchestrator.lower_comparison(expr)
 
@@ -573,7 +573,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         expr: HirSubscript,
         tuple_type: HirTupleType,
     ) -> tuple[MirVar, HirType | None]:
-        """通过显式 tuple collaborator lower value subscript。"""
+        """Lower a value subscript via the explicit tuple collaborator."""
 
         return self._tuple_orchestrator.lower_subscript_value(expr, tuple_type)
 
@@ -582,7 +582,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         expr: HirSubscript,
         tuple_type: HirTupleType,
     ) -> MirVar:
-        """通过显式 tuple collaborator lower dynamic lvalue subscript。"""
+        """Lower a dynamic lvalue subscript via the explicit tuple collaborator."""
 
         return self._tuple_orchestrator.lower_dynamic_subscript_addr(expr, tuple_type)
 
@@ -590,7 +590,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_isinstance_expr(
         self, expr: HirIsinstance
     ) -> tuple[MirVar, HirType | None]:
-        """通过显式 reflection collaborator lower ``isinstance``。"""
+        """Lower ``isinstance`` via the explicit reflection collaborator."""
 
         return self._reflection_orchestrator.lower_isinstance_expr(expr)
 
@@ -598,7 +598,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_type_expr(
         self, expr: HirTypeExpr
     ) -> tuple[MirVar, HirType | None]:
-        """通过显式 reflection collaborator lower ``type``。"""
+        """Lower ``type`` via the explicit reflection collaborator."""
 
         return self._reflection_orchestrator.lower_type_expr(expr)
 
@@ -606,7 +606,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_hasattr_expr(
         self, expr: HirHasattr
     ) -> tuple[MirVar, HirType | None]:
-        """通过显式 reflection collaborator lower ``hasattr``。"""
+        """Lower ``hasattr`` via the explicit reflection collaborator."""
 
         return self._reflection_orchestrator.lower_hasattr_expr(expr)
 
@@ -616,7 +616,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         target_indexes: list[int],
         result_type: HirType | None,
     ) -> MirVar:
-        """通过显式 reflection collaborator 合并 variant tag 条件。"""
+        """Combine variant tag conditions via the explicit reflection collaborator."""
 
         return self._reflection_orchestrator.combine_variant_tag_matches(
             tag_var,
@@ -625,7 +625,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         )
 
     def _lower_del(self, stmt: HirDel) -> None:
-        """通过显式 lifetime collaborator lower ``del``。"""
+        """Lower ``del`` via the explicit lifetime collaborator."""
 
         self._lifetime_orchestrator.lower_del(stmt)
 
@@ -633,14 +633,14 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_new_expr(
         self, expr: HirNewExpr
     ) -> tuple[MirVar, HirType | None]:
-        """通过显式 lifetime collaborator lower ``new``。"""
+        """Lower ``new`` via the explicit lifetime collaborator."""
 
         return self._lifetime_orchestrator.lower_new_expr(expr)
 
     def _lower_new_array_expr(
         self, expr: HirNewExpr, target_type: HirArrayType
     ) -> tuple[MirVar, HirType | None]:
-        """通过 array-allocation kernel lower owning array construction。"""
+        """Lower owning array construction via the array-allocation kernel."""
 
         return LifetimeArrayAllocationKernel.lower_new_array_expr(
             cast(LifetimeLoweringHost, cast(object, self)), expr, target_type
@@ -649,7 +649,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_placement_new_array_expr(
         self, expr: HirNewExpr, target_type: HirArrayType
     ) -> tuple[MirVar, HirType | None]:
-        """通过 array-allocation kernel lower placement array construction。"""
+        """Lower placement array construction via the array-allocation kernel."""
 
         return LifetimeArrayAllocationKernel.lower_placement_new_array_expr(
             cast(LifetimeLoweringHost, cast(object, self)), expr, target_type
@@ -662,7 +662,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         _owns_storage: bool,
     ) -> NewArrayMetadata:
-        """通过 array-allocation kernel 构造 array metadata。"""
+        """Construct array metadata via the array-allocation kernel."""
 
         return LifetimeArrayAllocationKernel.new_array_meta(
             cast(LifetimeLoweringHost, cast(object, self)),
@@ -672,14 +672,14 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         )
 
     def _array_default_ctors_use_zero_cost(self, meta: NewArrayMetadata) -> bool:
-        """通过 array-allocation kernel 判断 zero-cost array constructors。"""
+        """Check for zero-cost array constructors via the array-allocation kernel."""
 
         return LifetimeArrayAllocationKernel.array_default_ctors_use_zero_cost(
             cast(LifetimeLoweringHost, cast(object, self)), meta
         )
 
     def _array_static_size_value(self, array_type: HirArrayType) -> int:
-        """通过 array-allocation kernel 读取静态 array size。"""
+        """Read the static array size via the array-allocation kernel."""
 
         return LifetimeArrayAllocationKernel.array_static_size_value(
             cast(LifetimeLoweringHost, cast(object, self)), array_type
@@ -692,7 +692,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         index: int,
         array_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> MirVar:
-        """通过 array-allocation kernel 发射 element address。"""
+        """Emit an element address via the array-allocation kernel."""
 
         return LifetimeArrayAllocationKernel.emit_array_element_addr(
             cast(LifetimeLoweringHost, cast(object, self)),
@@ -706,7 +706,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         self, target_var: MirVar, inner_type: HirType | None,
         *, clear_slot: MirVar | None = None,
     ) -> None:
-        """通过 lifetime kernel 发射 delete。"""
+        """Emit delete via the lifetime kernel."""
 
         LifetimeLoweringKernel.emit_delete(
             cast(LifetimeLoweringHost, cast(object, self)), target_var, inner_type,
@@ -716,7 +716,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _clear_deleted_name_slot(
         self, name: str, target_type: HirRefType
     ) -> None:
-        """通过 lifetime kernel 清理 deleted name slot。"""
+        """Clear the deleted name slot via the lifetime kernel."""
 
         LifetimeLoweringKernel.clear_deleted_name_slot(
             cast(LifetimeLoweringHost, cast(object, self)), name, target_type
@@ -725,7 +725,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_placement_new_object_expr(
         self, expr: HirNewExpr
     ) -> tuple[MirVar, HirType | None]:
-        """通过 lifetime kernel lower placement object。"""
+        """Lower a placement object via the lifetime kernel."""
 
         return LifetimeLoweringKernel.lower_placement_new_object_expr(
             cast(LifetimeLoweringHost, cast(object, self)), expr
@@ -734,7 +734,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_new_object_expr(
         self, expr: HirNewExpr
     ) -> tuple[MirVar, HirType | None]:
-        """通过 lifetime kernel lower object construction。"""
+        """Lower object construction via the lifetime kernel."""
 
         return LifetimeLoweringKernel.lower_new_object_expr(
             cast(LifetimeLoweringHost, cast(object, self)), expr
@@ -747,7 +747,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         owns_storage: bool,
     ) -> None:
-        """通过 lifetime kernel 发射 array default constructors。"""
+        """Emit array default constructors via the lifetime kernel."""
 
         LifetimeLoweringKernel.emit_zero_cost_array_default_ctors(
             cast(LifetimeLoweringHost, cast(object, self)),
@@ -765,7 +765,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         constructed_count: int,
         owns_storage: bool,
     ) -> MirBasicBlock:
-        """通过 lifetime kernel 构造 array cleanup landing。"""
+        """Construct an array cleanup landing via the lifetime kernel."""
 
         return LifetimeLoweringKernel.build_zero_cost_array_ctor_cleanup_landing(
             cast(LifetimeLoweringHost, cast(object, self)),
@@ -785,7 +785,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         constructed_count: int,
         owns_storage: bool,
     ) -> None:
-        """通过 lifetime kernel 写入 array cleanup。"""
+        """Write array cleanup via the lifetime kernel."""
 
         LifetimeLoweringKernel.append_array_ctor_cleanup(
             cast(LifetimeLoweringHost, cast(object, self)),
@@ -809,7 +809,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         constructed_count: int,
         owns_storage: bool,
     ) -> None:
-        """通过 lifetime kernel 重抛 array cleanup 异常。"""
+        """Rethrow an array cleanup exception via the lifetime kernel."""
 
         LifetimeLoweringKernel.append_array_ctor_cleanup_rethrow(
             cast(LifetimeLoweringHost, cast(object, self)),
@@ -826,7 +826,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
 
     @override
     def _lower_var_decl(self, decl: HirVarDecl) -> None:
-        """通过显式 variable collaborator lower 变量声明。"""
+        """Lower a variable declaration via the explicit variable collaborator."""
 
         self._variable_orchestrator.lower_var_decl(decl)
 
@@ -839,7 +839,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         force_legacy_callable_storage: bool,
         struct_hint: str | None,
     ) -> None:
-        """通过 variable kernel lower 初始化表达式。"""
+        """Lower an initializer expression via the variable kernel."""
 
         lower_var_initializer_kernel(
             cast(FunctionLoweringHost, cast(object, self)),
@@ -851,7 +851,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         )
 
     def _lower_var_redefinition(self, decl: HirVarDecl) -> bool:
-        """通过 variable kernel lower 重定义。"""
+        """Lower a redefinition via the variable kernel."""
 
         return lower_var_redefinition_kernel(
             cast(FunctionLoweringHost, cast(object, self)), decl
@@ -865,7 +865,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         start_after: HirStatement | None = None,
         redefinition_only: bool = False,
     ) -> bool:
-        """通过 variable kernel 查询后续 legacy callable 赋值。"""
+        """Query subsequent legacy callable assignments via the variable kernel."""
 
         return callable_name_has_later_legacy_assignment_kernel(
             cast(FunctionLoweringHost, cast(object, self)),
@@ -880,7 +880,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         decl: HirVarDecl,
         current_func: HirFunction | None = None,
     ) -> bool:
-        """通过 variable kernel 查询 callable 声明的后续重定义。"""
+        """Query subsequent redefinitions of a callable declaration via the variable kernel."""
 
         return callable_decl_has_later_legacy_redefinition_kernel(
             cast(FunctionLoweringHost, cast(object, self)),
@@ -893,7 +893,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         param: HirParam,
         current_func: HirFunction | None = None,
     ) -> bool:
-        """通过 variable kernel 查询 callable 参数的后续重定义。"""
+        """Query subsequent redefinitions of a callable parameter via the variable kernel."""
 
         return callable_param_has_later_legacy_redefinition_kernel(
             cast(FunctionLoweringHost, cast(object, self)),
@@ -906,7 +906,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         decl: HirVarDecl,
         decl_type: HirType | None,
     ) -> tuple[str | None, ...] | None:
-        """通过 variable kernel 查询 tuple iterator ABI。"""
+        """Query the tuple iterator ABI via the variable kernel."""
 
         return tuple_iterator_decl_callable_abis_kernel(
             cast(FunctionLoweringHost, cast(object, self)), decl, decl_type
@@ -915,14 +915,14 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _tuple_initializer_source_callable_abis(
         self, initializer: HirExpression | None
     ) -> tuple[str | None, ...] | None:
-        """通过 variable kernel 查询 tuple initializer ABI。"""
+        """Query the tuple initializer ABI via the variable kernel."""
 
         return tuple_initializer_source_callable_abis_kernel(
             cast(FunctionLoweringHost, cast(object, self)), initializer
         )
 
     def _function_alias_is_runtime_value(self, decl: HirVarDecl) -> bool:
-        """通过 variable kernel 判断 function alias 是否为运行时值。"""
+        """Determine whether a function alias is a runtime value via the variable kernel."""
 
         return function_alias_is_runtime_value_kernel(
             cast(FunctionLoweringHost, cast(object, self)), decl
@@ -930,35 +930,35 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
 
     @override
     def _function_alias_has_duck_params(self, target: HirFunction) -> bool:
-        """通过 variable kernel 判断 alias 是否含 duck 参数。"""
+        """Determine whether an alias has duck parameters via the variable kernel."""
 
         return function_alias_has_duck_params_kernel(
             cast(FunctionLoweringHost, cast(object, self)), target
         )
 
     def _lower_runtime_function_alias_decl(self, decl: HirVarDecl) -> None:
-        """通过 variable kernel lower runtime function alias。"""
+        """Lower a runtime function alias via the variable kernel."""
 
         lower_runtime_function_alias_decl_kernel(
             cast(FunctionLoweringHost, cast(object, self)), decl
         )
 
     def _is_ref_like_type(self, typ: HirType | None) -> bool:
-        """通过 variable kernel 判断引用类类型。"""
+        """Determine whether a type is a reference class type via the variable kernel."""
 
         return is_ref_like_type_kernel(cast(FunctionLoweringHost, cast(object, self)), typ)
 
     def _invalidate_match_narrowing_for_var_redefinition(
         self, decl: HirVarDecl, alloc: MirVar
     ) -> None:
-        """通过 variable kernel 失效重定义后的 match narrowing。"""
+        """Invalidate post-redefinition match narrowing via the variable kernel."""
 
         invalidate_match_narrowing_for_var_redefinition_kernel(
             cast(FunctionLoweringHost, cast(object, self)), decl, alloc
         )
 
     def _lower_ctor_var_decl(self, decl: HirVarDecl, call: HirCall) -> None:
-        """通过 variable kernel lower constructor-backed local。"""
+        """Lower a constructor-backed local via the variable kernel."""
 
         lower_ctor_var_decl_kernel(
             cast(FunctionLoweringHost, cast(object, self)), decl, call
@@ -966,7 +966,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
 
     @override
     def _is_lowerable_lvalue_expr(self, expression: HirExpression) -> bool:
-        """通过 lvalue collaborator 判断地址可用性。"""
+        """Determine address availability via the lvalue collaborator."""
 
         return self._collaborators.lvalue.is_lowerable_lvalue_expr(expression)
 
@@ -981,7 +981,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         transfer_tuple_ownership: bool = False,
         transfer_variant_ownership: bool = False,
     ) -> MirVar:
-        """通过 lvalue collaborator materialize 拥有 cleanup 的 source。"""
+        """Materialize a source that owns cleanup via the lvalue collaborator."""
 
         return self._collaborators.lvalue.materialize_owned_subscript_source(
             value,
@@ -995,21 +995,21 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_slice_index_parts(
         self, expr: HirExpression
     ) -> dict[str, MirVar | bool]:
-        """通过 lvalue collaborator lower slice index metadata。"""
+        """Lower slice index metadata via the lvalue collaborator."""
 
         return self._collaborators.lvalue.lower_slice_index_parts(expr)
 
     def _lower_slice_field(
         self, expr: HirExpression, field_name: str
     ) -> MirVar:
-        """通过 lvalue collaborator lower slice field。"""
+        """Lower a slice field via the lvalue collaborator."""
 
         return self._collaborators.lvalue.lower_slice_field(expr, field_name)
 
     def _lower_slice_bool_field(
         self, expr: HirExpression, field_name: str
     ) -> MirVar:
-        """通过 lvalue collaborator lower slice boolean field。"""
+        """Lower a slice boolean field via the lvalue collaborator."""
 
         return self._collaborators.lvalue.lower_slice_bool_field(expr, field_name)
 
@@ -1017,7 +1017,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_slice_part(
         self, expr: HirExpression | None, default_value: int
     ) -> MirVar:
-        """通过 lvalue collaborator lower slice boundary。"""
+        """Lower a slice boundary via the lvalue collaborator."""
 
         return self._collaborators.lvalue.lower_slice_part(expr, default_value)
 
@@ -1025,14 +1025,14 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_slice_subscript(
         self, expr: HirSubscript
     ) -> ExpressionLoweringResult:
-        """通过 lvalue collaborator lower list slice。"""
+        """Lower a list slice via the lvalue collaborator."""
 
         return self._collaborators.lvalue.lower_slice_subscript(expr)
 
     def _lower_slice_assign(
         self, target: HirSubscript, value: MirVar
     ) -> bool:
-        """通过 lvalue collaborator lower list slice assignment。"""
+        """Lower a list slice assignment via the lvalue collaborator."""
 
         return self._collaborators.lvalue.lower_slice_assign(target, value)
 
@@ -1040,7 +1040,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_lvalue_addr(
         self, expression: HirExpression, *, use_narrowing: bool = True
     ) -> MirVar:
-        """通过 lvalue collaborator lower addressable expression。"""
+        """Lower an addressable expression via the lvalue collaborator."""
 
         return self._collaborators.lvalue.lower_lvalue_addr(
             expression, use_narrowing=use_narrowing
@@ -1050,7 +1050,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_class_value_temp_addr(
         self, expr: HirExpression, typ: HirType | None = None
     ) -> MirVar:
-        """通过 lvalue collaborator materialize class value address。"""
+        """Materialize a class value address via the lvalue collaborator."""
 
         return self._collaborators.lvalue.lower_class_value_temp_addr(expr, typ)
 
@@ -1058,26 +1058,26 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_subscript_addr(
         self, expr: HirSubscript
     ) -> MirVar | None:
-        """通过 lvalue collaborator lower subscript address。"""
+        """Lower a subscript address via the lvalue collaborator."""
 
         return self._collaborators.lvalue.lower_subscript_addr(expr)
 
     def _lower_assign(self, stmt: HirAssign) -> None:
-        """通过显式 assignment collaborator lower 赋值。"""
+        """Lower an assignment via the explicit assignment collaborator."""
 
         self._assignment_orchestrator.lower_assign(stmt)
 
     def _lower_assignment_value(
         self, stmt: HirAssign
     ) -> tuple[MirVar, HirType | None]:
-        """通过 assignment collaborator lower 赋值右值。"""
+        """Lower an assignment rvalue via the assignment collaborator."""
 
         return self._assignment_orchestrator.lower_assignment_value(stmt)
 
     def _assignment_storage_type(
         self, target: HirExpression, target_alloc: MirVar | None
     ) -> HirType | None:
-        """通过 assignment collaborator 获取目标存储类型。"""
+        """Get the target storage type via the assignment collaborator."""
 
         return self._assignment_orchestrator.assignment_storage_type(
             target, target_alloc
@@ -1090,7 +1090,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         is_constructor_field_initializer: bool,
     ) -> None:
-        """通过 assignment collaborator 写入构造函数成员目标。"""
+        """Write to a constructor member target via the assignment collaborator."""
 
         self._assignment_orchestrator.store_constructor_member_target(
             stmt,
@@ -1099,14 +1099,14 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         )
 
     def _store_name_target(self, stmt: HirAssign, val: MirVar) -> None:
-        """通过 assignment collaborator 写入名称目标。"""
+        """Write to a name target via the assignment collaborator."""
 
         self._assignment_orchestrator.store_name_target(stmt, val)
 
     def _invalidate_match_narrowing_for_name_assignment(
         self, target: HirNameRef, alloc: MirVar
     ) -> None:
-        """通过 assignment collaborator 清理名称 narrowing。"""
+        """Clear name narrowing via the assignment collaborator."""
 
         self._assignment_orchestrator.invalidate_match_narrowing_for_name_assignment(
             target, alloc
@@ -1115,14 +1115,14 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _invalidate_match_narrowing_for_assignment_target(
         self, target: HirExpression, addr: MirVar
     ) -> None:
-        """通过 assignment collaborator 清理目标 narrowing。"""
+        """Clear target narrowing via the assignment collaborator."""
 
         self._assignment_orchestrator.invalidate_match_narrowing_for_assignment_target(
             target, addr
         )
 
     def _mark_constructor_self_field_initializer(self, stmt: HirAssign) -> bool:
-        """通过 assignment collaborator 登记构造函数字段初始化。"""
+        """Register constructor field initialization via the assignment collaborator."""
 
         return self._assignment_orchestrator.mark_constructor_self_field_initializer(
             stmt
@@ -1131,7 +1131,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _mark_constructor_self_field_runtime_initialized(
         self, stmt: HirAssign
     ) -> None:
-        """通过 assignment collaborator 登记构造函数字段状态。"""
+        """Register constructor field state via the assignment collaborator."""
 
         self._assignment_orchestrator.mark_constructor_self_field_runtime_initialized(
             stmt
@@ -1140,14 +1140,14 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _emit_constructor_self_field_overwrite_cleanup_if_needed(
         self, stmt: HirAssign
     ) -> None:
-        """通过 assignment collaborator 发射构造函数字段覆盖 cleanup。"""
+        """Emit constructor field overwrite cleanup via the assignment collaborator."""
 
         self._assignment_orchestrator.emit_constructor_self_field_overwrite_cleanup_if_needed(
             stmt
         )
 
     def _is_constructor_self_field_assign(self, stmt: HirAssign) -> bool:
-        """通过 assignment collaborator 判断构造函数字段赋值。"""
+        """Check constructor field assignment via the assignment collaborator."""
 
         return self._assignment_orchestrator.is_constructor_self_field_assign(stmt)
 
@@ -1158,7 +1158,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         is_constructor_field_initializer: bool,
         target_type_hint: HirType | None = None,
     ) -> bool:
-        """通过 assignment collaborator 处理构造函数目标写入。"""
+        """Handle writing to a constructor target via the assignment collaborator."""
 
         return self._assignment_orchestrator.emit_constructor_assignment_to_target(
             stmt,
@@ -1167,7 +1167,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         )
 
     def _assignment_target_addr(self, target: HirExpression) -> MirVar | None:
-        """通过 assignment collaborator 获取目标地址。"""
+        """Get the target address via the assignment collaborator."""
 
         return self._assignment_orchestrator.assignment_target_addr(target)
 
@@ -1178,7 +1178,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         cleanup_existing: bool = True,
     ) -> None:
-        """通过 assignment collaborator 写入已有目标。"""
+        """Write to an existing target via the assignment collaborator."""
 
         self._assignment_orchestrator.store_to_existing_target(
             target, val, cleanup_existing=cleanup_existing
@@ -1191,7 +1191,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         cleanup_existing: bool,
     ) -> None:
-        """通过 assignment collaborator 写入下标目标。"""
+        """Write to a subscript target via the assignment collaborator."""
 
         self._assignment_orchestrator.store_to_subscript_target(
             target, val, cleanup_existing=cleanup_existing
@@ -1200,28 +1200,28 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _emit_dict_set(
         self, target: HirSubscript, val: MirVar, dict_type: HirDictType
     ) -> None:
-        """通过 assignment collaborator 发射 dict 写入。"""
+        """Emit a dict write via the assignment collaborator."""
 
         self._assignment_orchestrator.emit_dict_set(target, val, dict_type)
 
     def _sync_assignment_callable_storage_metadata(
         self, target: MirVar, value: MirVar
     ) -> None:
-        """通过 assignment collaborator 同步 callable storage metadata。"""
+        """Synchronize callable storage metadata via the assignment collaborator."""
 
         self._assignment_orchestrator.sync_assignment_callable_storage_metadata(
             target, value
         )
 
     def _is_slice_assignment_target(self, target: HirSubscript) -> bool:
-        """通过 assignment collaborator 判断 slice assignment。"""
+        """Check slice assignment via the assignment collaborator."""
 
         return self._assignment_orchestrator.is_slice_assignment_target(target)
 
     def _emit_sequence_protocol_setitem(
         self, target: HirSubscript, val: MirVar
     ) -> None:
-        """通过 assignment collaborator 发射 sequence setitem。"""
+        """Emit sequence setitem via the assignment collaborator."""
 
         self._assignment_orchestrator.emit_sequence_protocol_setitem(target, val)
 
@@ -1233,26 +1233,26 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         cleanup_existing: bool = True,
     ) -> None:
-        """通过 assignment collaborator 向地址写入。"""
+        """Write to an address via the assignment collaborator."""
 
         self._assignment_orchestrator.store_to_addr(
             address, val, target_type, cleanup_existing=cleanup_existing
         )
 
     def _assign_target_alloc(self, target: HirNameRef) -> MirVar | None:
-        """通过 assignment collaborator 读取名称目标槽位。"""
+        """Read the name target slot via the assignment collaborator."""
 
         return self._assignment_orchestrator.assign_target_alloc(target)
 
     def _required_target_type(self, target: HirExpression) -> HirType:
-        """通过 assignment collaborator 获取目标类型。"""
+        """Get the target type via the assignment collaborator."""
 
         return self._assignment_orchestrator.required_target_type(target)
 
     def _emit_destructor_for_address(
         self, addr: MirVar, typ: HirType | None
     ) -> None:
-        """通过 assignment collaborator 发射覆盖析构。"""
+        """Emit overwrite destruction via the assignment collaborator."""
 
         active_func = cast(MirFunction | None, self._current_func)
         if active_func is not None:
@@ -1264,7 +1264,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _emit_assignment_tuple_destructor(
         self, addr: MirVar, tuple_type: HirTupleType
     ) -> None:
-        """通过 assignment collaborator 发射 tuple 覆盖析构。"""
+        """Emit tuple overwrite destruction via the assignment collaborator."""
 
         self._assignment_orchestrator.emit_assignment_tuple_destructor(
             addr, tuple_type
@@ -1273,7 +1273,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _emit_assignment_array_destructor(
         self, addr: MirVar, array_type: HirArrayType
     ) -> None:
-        """通过 assignment collaborator 发射 array 覆盖析构。"""
+        """Emit array overwrite destruction via the assignment collaborator."""
 
         self._assignment_orchestrator.emit_assignment_array_destructor(
             addr, array_type
@@ -1286,7 +1286,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         container_type: HirListType | HirDictType | HirSetType,
         kind: Literal["list", "dict", "set"],
     ) -> None:
-        """通过 assignment collaborator 发射容器覆盖析构。"""
+        """Emit container overwrite destruction via the assignment collaborator."""
 
         self._assignment_orchestrator.emit_assignment_container_destructor(
             addr, storage_type, container_type, kind
@@ -1298,7 +1298,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         storage_type: HirType,
         callable_type: HirFuncType,
     ) -> None:
-        """通过 assignment collaborator 发射 callable 覆盖析构。"""
+        """Emit callable overwrite destruction via the assignment collaborator."""
 
         self._assignment_orchestrator.emit_assignment_callable_destructor(
             addr, storage_type, callable_type
@@ -1307,64 +1307,64 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_tuple_destructure(
         self, stmt: HirAssign, val: MirVar, val_type: HirType | None
     ) -> None:
-        """通过 assignment collaborator lower tuple 解构。"""
+        """Lower tuple destructuring via the assignment collaborator."""
 
         self._assignment_orchestrator.lower_tuple_destructure(stmt, val, val_type)
 
     def _ensure_destructure_target_storage(
         self, target: HirExpression, elem_type: HirType
     ) -> None:
-        """通过 assignment collaborator 建立解构目标槽位。"""
+        """Set up destructuring target slots via the assignment collaborator."""
 
         self._assignment_orchestrator.ensure_destructure_target_storage(
             target, elem_type
         )
 
     def _store_destructured_value(self, target: HirExpression, val: MirVar) -> None:
-        """通过 assignment collaborator 写入解构元素。"""
+        """Write a destructured element via the assignment collaborator."""
 
         self._assignment_orchestrator.store_destructured_value(target, val)
 
     def _lower_ref_ptr_arith(
         self, stmt: HirAssign, alloc: MirVar, val: MirVar
     ) -> None:
-        """通过 assignment collaborator lower ref 指针算术。"""
+        """Lower ref pointer arithmetic via the assignment collaborator."""
 
         self._assignment_orchestrator.lower_ref_ptr_arith(stmt, alloc, val)
 
     @override
     def _lower_for(self, stmt: HirFor) -> None:
-        """通过显式 loop collaborator lower for。"""
+        """Lower for via the explicit loop collaborator."""
 
         self._loop_orchestrator.lower_for(stmt)
 
     @override
     def _lower_try(self, stmt: HirTry) -> None:
-        """通过显式 exception collaborator lower try。"""
+        """Lower try via the explicit exception collaborator."""
 
         self._exception_orchestrator.lower_try(stmt)
 
     @override
     def _lower_raise(self, stmt: HirRaise) -> None:
-        """通过显式 exception collaborator lower raise。"""
+        """Lower raise via the explicit exception collaborator."""
 
         self._exception_orchestrator.lower_raise(stmt)
 
     @override
     def _emit_pending_destructors(self) -> None:
-        """通过显式 cleanup-scope collaborator 发射函数尾 cleanup。"""
+        """Emit function-tail cleanup via the explicit cleanup-scope collaborator."""
 
         self._cleanup_scope_orchestrator.emit_pending_destructors()
 
     @override
     def _enter_scope(self) -> None:
-        """通过显式 cleanup-scope collaborator 进入 lexical scope。"""
+        """Enter a lexical scope via the explicit cleanup-scope collaborator."""
 
         self._cleanup_scope_orchestrator.enter_scope()
 
     @override
     def _leave_scope(self) -> None:
-        """通过显式 cleanup-scope collaborator 离开 lexical scope。"""
+        """Exit a lexical scope via the explicit cleanup-scope collaborator."""
 
         self._cleanup_scope_orchestrator.leave_scope()
 
@@ -1374,7 +1374,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         merge_label: str,
         continue_label: str,
     ) -> CleanupLoopInfo:
-        """通过显式 cleanup-scope collaborator 创建 loop metadata。"""
+        """Create loop metadata via the explicit cleanup-scope collaborator."""
 
         return self._cleanup_scope_orchestrator.loop_info(
             merge_label,
@@ -1383,7 +1383,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
 
     @override
     def _emit_control_flow_cleanup(self, loop_info: CleanupLoopInfo) -> None:
-        """通过显式 cleanup-scope collaborator 发射 loop-exit cleanup。"""
+        """Emit loop-exit cleanup via the explicit cleanup-scope collaborator."""
 
         self._cleanup_scope_orchestrator.emit_control_flow_cleanup(loop_info)
 
@@ -1394,7 +1394,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         active_unwind: bool = False,
     ) -> None:
-        """通过显式 cleanup-scope collaborator 清理编译器临时值。"""
+        """Clean up compiler temporaries via the explicit cleanup-scope collaborator."""
 
         self._cleanup_scope_orchestrator.emit_temp_cleanup_entries(
             entries, active_unwind=active_unwind
@@ -1402,29 +1402,29 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
 
     @override
     def _emit_single_temp_cleanup(self, temp_name: str) -> None:
-        """通过显式 cleanup-scope collaborator 清理单个临时值。"""
+        """Clean up a single temporary value via the explicit cleanup-scope collaborator."""
 
         self._cleanup_scope_orchestrator.emit_single_temp_cleanup(temp_name)
 
     def _lower_if(self, stmt: HirIf) -> None:
-        """通过显式 control-flow collaborator lower if。"""
+        """Lower if via the explicit control-flow collaborator."""
 
         self._control_flow_orchestrator.lower_if(stmt)
 
     def _lower_match(self, stmt: HirMatch) -> None:
-        """通过显式 control-flow collaborator lower match。"""
+        """Lower match via the explicit control-flow collaborator."""
 
         self._control_flow_orchestrator.lower_match(stmt)
 
     def _lower_match_subject_slot(self, stmt: HirMatch) -> tuple[MirVar, HirType]:
-        """通过 control-flow collaborator 建立 match subject 槽位。"""
+        """Set up the match subject slot via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_match_subject_slot(stmt)
 
     def _match_case_is_statically_unreachable(
         self, subject_type: HirType, case: HirMatchCase
     ) -> bool:
-        """通过 control-flow collaborator 判断 match case 可达性。"""
+        """Check match case reachability via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.match_case_is_statically_unreachable(
             subject_type, case
@@ -1437,7 +1437,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_slot: MirVar,
         subject_type: HirType,
     ) -> None:
-        """通过 control-flow collaborator lower match case body。"""
+        """Lower the match case body via the control-flow collaborator."""
 
         self._control_flow_orchestrator.lower_match_case_body(
             stmt, case, subject_slot, subject_type
@@ -1446,12 +1446,12 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _match_case_narrowed_subject_name(
         self, case: HirMatchCase
     ) -> str | None:
-        """通过 control-flow collaborator 查询 narrowing 绑定名。"""
+        """Query the narrowing binding name via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.match_case_narrowed_subject_name(case)
 
     def _match_pattern_bind_names(self, case: HirMatchCase) -> list[str]:
-        """通过 control-flow collaborator 收集 pattern 绑定名。"""
+        """Collect pattern binding names via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.match_pattern_bind_names(case)
 
@@ -1461,7 +1461,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         case: HirMatchCase,
         narrowed_var: MirVar | None,
     ) -> None:
-        """通过 control-flow collaborator 压入 match narrowing。"""
+        """Push match narrowing via the control-flow collaborator."""
 
         self._control_flow_orchestrator.push_match_case_narrowing(
             stmt, case, narrowed_var
@@ -1473,7 +1473,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         case: HirMatchCase,
     ) -> MirVar:
-        """通过 control-flow collaborator lower match case condition。"""
+        """Lower a match case condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_match_case_condition(
             subject_slot, subject_type, case
@@ -1486,7 +1486,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_expr: HirNameRef,
         case: HirMatchCase,
     ) -> MirVar:
-        """通过 control-flow collaborator lower literal match condition。"""
+        """Lower a literal match condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_literal_match_case_condition(
             subject_slot, subject_type, subject_expr, case
@@ -1499,7 +1499,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         literal_expr: HirExpression,
         subject_expr: HirNameRef | None = None,
     ) -> MirVar:
-        """通过 control-flow collaborator lower literal pattern condition。"""
+        """Lower a literal pattern condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_literal_pattern_condition(
             value_addr,
@@ -1514,7 +1514,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         case: HirMatchCase,
     ) -> MirVar:
-        """通过 control-flow collaborator lower tuple match condition。"""
+        """Lower a tuple match condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_tuple_match_case_condition(
             subject_slot, subject_type, case
@@ -1526,7 +1526,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         case: HirMatchCase,
     ) -> MirVar:
-        """通过 control-flow collaborator lower class match condition。"""
+        """Lower a class match condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_class_match_case_condition(
             subject_slot, subject_type, case
@@ -1535,7 +1535,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _tuple_match_case_type(
         self, subject_type: HirType, case: HirMatchCase
     ) -> HirTupleType | None:
-        """通过 control-flow collaborator 解析 tuple match 类型。"""
+        """Resolve the tuple match type via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.tuple_match_case_type(subject_type, case)
 
@@ -1545,7 +1545,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         tuple_type: HirTupleType,
     ) -> MirVar:
-        """通过 control-flow collaborator 取得 tuple match 地址。"""
+        """Get the tuple match address via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.tuple_match_subject_addr(
             subject_slot, subject_type, tuple_type
@@ -1554,7 +1554,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _class_match_case_type(
         self, subject_type: HirType, case: HirMatchCase
     ) -> HirUnresolvedType | None:
-        """通过 control-flow collaborator 解析 class match 类型。"""
+        """Resolve the class match type via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.class_match_case_type(subject_type, case)
 
@@ -1564,7 +1564,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         class_type: HirUnresolvedType,
     ) -> MirVar:
-        """通过 control-flow collaborator 取得 class match 地址。"""
+        """Get the class match address via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.class_match_subject_addr(
             subject_slot, subject_type, class_type
@@ -1573,7 +1573,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _class_pattern_type_matches(
         self, subject_type: HirType, pattern_type: HirType
     ) -> bool:
-        """通过 control-flow collaborator 判断 class pattern 类型。"""
+        """Determine the class pattern type via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.class_pattern_type_matches(
             subject_type, pattern_type
@@ -1582,7 +1582,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _class_variant_member_indexes(
         self, subject_type: HirVariantType, class_type: HirUnresolvedType
     ) -> list[int]:
-        """通过 control-flow collaborator 返回 class variant 成员索引。"""
+        """Return the class variant member index via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.class_variant_member_indexes(
             subject_type, class_type
@@ -1594,7 +1594,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         actual_type: HirType,
         pattern_type: HirUnresolvedType,
     ) -> MirVar:
-        """通过 control-flow collaborator 调整 class pattern 地址。"""
+        """Adjust the class pattern address via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.adjust_class_pattern_addr(
             class_addr, actual_type, pattern_type
@@ -1603,7 +1603,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _vref_extract_type_check_meta(
         self, inner_type: HirType, class_type: HirUnresolvedType
     ) -> VrefExtractTypeCheckMetadata:
-        """通过 control-flow collaborator 返回 vref 类型检查 metadata。"""
+        """Return vref type-check metadata via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.vref_extract_type_check_meta(
             inner_type, class_type
@@ -1612,7 +1612,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _class_match_needs_vref_runtime_type_check(
         self, subject_type: HirType, class_type: HirUnresolvedType
     ) -> bool:
-        """通过 control-flow collaborator 判断 vref 类型检查需求。"""
+        """Determine whether a vref type check is required via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.class_match_needs_vref_runtime_type_check(
             subject_type, class_type
@@ -1624,7 +1624,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         class_type: HirUnresolvedType,
     ) -> MirVar:
-        """通过 control-flow collaborator 降低 vref 类型条件。"""
+        """Lower a vref type condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_class_match_vref_runtime_type_condition(
             subject_slot, subject_type, class_type
@@ -1637,7 +1637,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         class_type: HirUnresolvedType,
         case: HirMatchCase,
     ) -> MirVar:
-        """通过 control-flow collaborator 降低 vref class pattern 条件。"""
+        """Lower a vref class pattern condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_vref_runtime_class_pattern_condition(
             subject_slot, subject_type, class_type, case
@@ -1649,7 +1649,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         class_type: HirUnresolvedType,
     ) -> MirVar | None:
-        """通过 control-flow collaborator 降低 class variant tag 条件。"""
+        """Lower a class variant tag condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_class_match_variant_tag_condition(
             subject_slot, subject_type, class_type
@@ -1661,7 +1661,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         class_type: HirUnresolvedType,
         case: HirMatchCase,
     ) -> MirVar:
-        """通过 control-flow collaborator 降低 class pattern 字段条件。"""
+        """Lower class pattern field conditions via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_class_pattern_condition(
             class_addr, class_type, case
@@ -1670,14 +1670,14 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _class_match_field_type(
         self, class_type: HirUnresolvedType, field_case: HirMatchCase
     ) -> HirType:
-        """通过 control-flow collaborator 解析 class 字段类型。"""
+        """Resolve the class field type via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.class_match_field_type(
             class_type, field_case
         )
 
     def _class_match_field_cases(self, case: HirMatchCase) -> list[HirMatchCase]:
-        """通过 control-flow collaborator 收集 class 字段 pattern。"""
+        """Collect class field patterns via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.class_match_field_cases(case)
 
@@ -1689,7 +1689,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         field_type: HirType,
         prefix: str,
     ) -> MirVar:
-        """通过 control-flow collaborator 取得 class 字段地址。"""
+        """Get the class field address via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.class_field_addr(
             class_addr, class_type, field_name, field_type, prefix
@@ -1701,7 +1701,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value_type: HirType,
         subcase: HirMatchCase,
     ) -> MirVar:
-        """通过 control-flow collaborator 降低递归 subpattern 条件。"""
+        """Lower a recursive subpattern condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_match_subpattern_condition(
             value_addr, value_type, subcase
@@ -1710,7 +1710,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_type_subpattern_condition(
         self, value_addr: MirVar, value_type: HirType, pattern_type: HirType
     ) -> MirVar:
-        """通过 control-flow collaborator 降低 type subpattern 条件。"""
+        """Lower a type subpattern condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_type_subpattern_condition(
             value_addr, value_type, pattern_type
@@ -1719,7 +1719,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _bind_tuple_pattern_values(
         self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
     ) -> None:
-        """通过 control-flow collaborator 绑定 tuple pattern。"""
+        """Bind a tuple pattern via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_tuple_pattern_values(
             tuple_addr, tuple_type, case
@@ -1728,7 +1728,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _bind_tuple_rest_pattern_value(
         self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
     ) -> None:
-        """通过 control-flow collaborator 绑定 tuple rest。"""
+        """Bind tuple rest via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_tuple_rest_pattern_value(
             tuple_addr, tuple_type, case
@@ -1737,7 +1737,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _bind_tuple_pattern_value(
         self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
     ) -> None:
-        """通过 control-flow collaborator 绑定 tuple pattern 值。"""
+        """Bind a tuple pattern value via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_tuple_pattern_value(
             tuple_addr, tuple_type, case
@@ -1746,7 +1746,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _bind_class_pattern_values(
         self, class_addr: MirVar, class_type: HirUnresolvedType, case: HirMatchCase
     ) -> None:
-        """通过 control-flow collaborator 绑定 class pattern 值。"""
+        """Bind a class pattern value via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_class_pattern_values(
             class_addr, class_type, case
@@ -1755,7 +1755,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _bind_match_subpattern_value(
         self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
     ) -> None:
-        """通过 control-flow collaborator 绑定递归 subpattern 值。"""
+        """Bind a recursive subpattern value via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_match_subpattern_value(
             value_addr, value_type, subcase
@@ -1764,7 +1764,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _bind_tuple_subpattern_values(
         self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
     ) -> None:
-        """通过 control-flow collaborator 绑定 tuple subpattern。"""
+        """Bind a tuple subpattern via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_tuple_subpattern_values(
             value_addr, value_type, subcase
@@ -1773,7 +1773,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _bind_class_subpattern_values(
         self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
     ) -> None:
-        """通过 control-flow collaborator 绑定 class subpattern。"""
+        """Bind a class subpattern via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_class_subpattern_values(
             value_addr, value_type, subcase
@@ -1782,7 +1782,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _bind_scalar_match_pattern_value(
         self, value_addr: MirVar, bind_type: HirType, bind_name: str
     ) -> None:
-        """通过 control-flow collaborator 绑定 scalar pattern。"""
+        """Bind a scalar pattern via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_scalar_match_pattern_value(
             value_addr, bind_type, bind_name
@@ -1795,7 +1795,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         bind_type: HirType,
         bind_name: str,
     ) -> None:
-        """通过 control-flow collaborator 绑定 variant scalar pattern。"""
+        """Bind a variant scalar pattern via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_variant_scalar_match_pattern_value(
             value_addr, value_type, bind_type, bind_name
@@ -1804,7 +1804,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _load_tuple_match_element(
         self, tuple_addr: MirVar, elem_type: HirType, index: int
     ) -> MirVar:
-        """通过 control-flow collaborator 加载 tuple 元素。"""
+        """Load a tuple element via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.load_tuple_match_element(
             tuple_addr, elem_type, index
@@ -1813,7 +1813,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_tuple_pattern_condition(
         self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
     ) -> MirVar:
-        """通过 control-flow collaborator 降低 tuple pattern 条件。"""
+        """Lower a tuple pattern condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_tuple_pattern_condition(
             tuple_addr, tuple_type, case
@@ -1825,7 +1825,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         tuple_type: HirTupleType,
     ) -> MirVar | None:
-        """通过 control-flow collaborator 降低 tuple variant tag 条件。"""
+        """Lower a tuple variant tag condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_tuple_match_variant_tag_condition(
             subject_slot, subject_type, tuple_type
@@ -1838,7 +1838,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         index: int,
         element_case: HirMatchCase,
     ) -> MirVar:
-        """通过 control-flow collaborator 降低 tuple 元素条件。"""
+        """Lower a tuple element condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_tuple_match_element_condition(
             tuple_addr, elem_type, index, element_case
@@ -1851,7 +1851,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         literal_expr: HirExpression,
         literal_type: HirType,
     ) -> MirVar:
-        """通过 control-flow collaborator 降低 variant literal 条件。"""
+        """Lower a variant literal condition via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_variant_literal_pattern_condition(
             value_addr, variant_type, literal_expr, literal_type
@@ -1860,7 +1860,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _literal_match_variant_member_indexes(
         self, subject_type: HirVariantType, literal_type: HirType
     ) -> list[int]:
-        """通过 control-flow collaborator 返回 literal variant 成员索引。"""
+        """Return the literal variant member index via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.literal_match_variant_member_indexes(
             subject_type, literal_type
@@ -1873,7 +1873,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         case: HirMatchCase,
     ) -> MirVar | None:
-        """通过 control-flow collaborator 建立 narrowed subject。"""
+        """Establish a narrowed subject via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.bind_match_case_narrowed_subject(
             stmt, subject_slot, subject_type, case
@@ -1886,7 +1886,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         case: HirMatchCase,
     ) -> None:
-        """通过 control-flow collaborator 绑定 match case value。"""
+        """Bind a match case value via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_match_case_value(
             stmt, subject_slot, subject_type, case
@@ -1898,7 +1898,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         case: HirMatchCase,
     ) -> None:
-        """通过 control-flow collaborator 绑定 tuple pattern 子值。"""
+        """Bind tuple pattern sub-values via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_tuple_match_case_values(
             subject_slot, subject_type, case
@@ -1910,7 +1910,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         case: HirMatchCase,
     ) -> None:
-        """通过 control-flow collaborator 绑定 class pattern 字段。"""
+        """Bind class pattern fields via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_class_match_case_values(
             subject_slot, subject_type, case
@@ -1923,7 +1923,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         case: HirMatchCase,
     ) -> None:
-        """通过 control-flow collaborator 绑定 tuple match case 整体值。"""
+        """Bind the overall tuple match case value via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_match_tuple_case_value(
             stmt, subject_slot, subject_type, case
@@ -1932,37 +1932,37 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _bind_match_class_case_value(
         self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
     ) -> None:
-        """通过 control-flow collaborator 绑定 class match case 整体值。"""
+        """Bind the overall class match case value via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_match_class_case_value(
             subject_slot, subject_type, case
         )
 
     def _lower_while(self, stmt: HirWhile) -> None:
-        """通过显式 control-flow collaborator lower while。"""
+        """Lower while via the explicit control-flow collaborator."""
 
         self._control_flow_orchestrator.lower_while(stmt)
 
     def _lower_break(self) -> None:
-        """通过显式 control-flow collaborator lower break。"""
+        """Lower break via the explicit control-flow collaborator."""
 
         self._control_flow_orchestrator.lower_break()
 
     def _lower_continue(self) -> None:
-        """通过显式 control-flow collaborator lower continue。"""
+        """Lower continue via the explicit control-flow collaborator."""
 
         self._control_flow_orchestrator.lower_continue()
 
     @override
     def _ensure_i1(self, value: MirVar) -> MirVar:
-        """通过 control-flow collaborator 将值收窄为 i1。"""
+        """Narrow a value to i1 via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.ensure_i1(value)
 
     def _lower_if_body(
         self, body: list[HirStatement], *, isolated: bool = False
     ) -> None:
-        """通过 control-flow collaborator 降低 if body。"""
+        """Lower an if body via the control-flow collaborator."""
 
         self._control_flow_orchestrator.lower_if_body(body, isolated=isolated)
 
@@ -1972,7 +1972,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         truthy: bool,
     ) -> None:
-        """通过 control-flow collaborator 压入条件 narrowing。"""
+        """Push conditional narrowing via the control-flow collaborator."""
 
         self._control_flow_orchestrator.push_if_condition_narrowings(
             conditions, truthy=truthy
@@ -1984,7 +1984,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         truthy: bool,
     ) -> None:
-        """通过 control-flow collaborator 压入 isinstance narrowing。"""
+        """Push isinstance narrowing via the control-flow collaborator."""
 
         self._control_flow_orchestrator.push_if_isinstance_narrowing(
             condition, truthy=truthy
@@ -1996,7 +1996,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         truthy: bool,
     ) -> dict[str, MirVar | None] | None:
-        """通过 control-flow collaborator 计算 isinstance narrowing。"""
+        """Compute isinstance narrowing via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.if_isinstance_narrowing(
             condition, truthy=truthy
@@ -2008,7 +2008,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         truthy: bool,
     ) -> MirVar | None:
-        """通过 control-flow collaborator 降低 isinstance variant narrowing。"""
+        """Lower isinstance variant narrowing via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_if_isinstance_narrowed_var(
             condition, truthy=truthy
@@ -2020,7 +2020,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_value: MirVar,
         bind_type: HirVariantType,
     ) -> MirVar:
-        """通过 control-flow collaborator 降低 variant 子集绑定值。"""
+        """Lower a variant subset binding value via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_variant_subset_binding_value(
             subject_type, subject_value, bind_type
@@ -2038,7 +2038,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         target_index: int,
         member_type: HirType,
     ) -> None:
-        """通过 control-flow collaborator 发射 variant subset case。"""
+        """Emit a variant subset case via the control-flow collaborator."""
 
         self._control_flow_orchestrator.emit_variant_subset_binding_case(
             subject_type=subject_type,
@@ -2054,7 +2054,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_match_binding_subject_addr(
         self, subject_slot: MirVar, bind_type: HirType, case: HirMatchCase
     ) -> MirVar | None:
-        """通过 control-flow collaborator 复用 match subject 地址。"""
+        """Reuse the match subject address via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_match_binding_subject_addr(
             subject_slot, bind_type, case
@@ -2067,7 +2067,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         bind_type: HirType,
         case: HirMatchCase,
     ) -> MirVar | None:
-        """通过 control-flow collaborator 取得 match member 地址。"""
+        """Obtain the match member address via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_match_binding_addr(
             stmt, subject_slot, bind_type, case
@@ -2076,7 +2076,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_match_binding_value(
         self, stmt: HirMatch, subject_value: MirVar, bind_type: HirType
     ) -> MirVar:
-        """通过 control-flow collaborator 转换 match binding 值。"""
+        """Convert a match binding value via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_match_binding_value(
             stmt, subject_value, bind_type
@@ -2085,7 +2085,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_match_binding_value_for_subject_type(
         self, subject_type: HirType, subject_value: MirVar, bind_type: HirType
     ) -> MirVar:
-        """通过 control-flow collaborator 按 subject 类型转换 binding 值。"""
+        """Convert a binding value by subject type via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.lower_match_binding_value_for_subject_type(
             subject_type, subject_value, bind_type
@@ -2094,7 +2094,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _match_binding_callable_storage_metadata(
         self, bind_type: HirType
     ) -> dict[str, object]:
-        """通过 control-flow collaborator 返回 callable storage metadata。"""
+        """Return callable storage metadata via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.match_binding_callable_storage_metadata(
             bind_type
@@ -2103,41 +2103,41 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _mark_match_binding_clean_callable_value(
         self, var: MirVar, bind_type: HirType
     ) -> None:
-        """通过 control-flow collaborator 标记 clean callable binding。"""
+        """Mark a clean callable binding via the control-flow collaborator."""
 
         self._control_flow_orchestrator.mark_match_binding_clean_callable_value(
             var, bind_type
         )
 
     def _lower_static_condition_effects(self, expression: HirExpression) -> None:
-        """通过 control-flow collaborator 降低静态条件副作用。"""
+        """Lower static condition side effects via the control-flow collaborator."""
 
         self._control_flow_orchestrator.lower_static_condition_effects(expression)
 
     def _preallocate_variant_union_locals(self, statement: HirStatement) -> None:
-        """通过 control-flow collaborator 预分配 variant union 局部槽。"""
+        """Preallocate a variant union local slot via the control-flow collaborator."""
 
         self._control_flow_orchestrator.preallocate_variant_union_locals(statement)
 
     def _preallocate_type_object_union_locals(
         self, statement: HirStatement
     ) -> None:
-        """通过 control-flow collaborator 预分配 type-object union 局部槽。"""
+        """Preallocate a type-object union local slot via the control-flow collaborator."""
 
         self._control_flow_orchestrator.preallocate_type_object_union_locals(statement)
 
     def _lower_static_true_while(self, statement: HirWhile) -> None:
-        """通过 control-flow collaborator 降低静态真 while。"""
+        """Lower a statically true while loop via the control-flow collaborator."""
 
         self._control_flow_orchestrator.lower_static_true_while(statement)
 
     def _static_condition_bool(self, expression: HirExpression) -> bool | None:
-        """通过 control-flow collaborator 查询静态条件值。"""
+        """Query a static condition value via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.static_condition_bool(expression)
 
     def _static_isinstance_bool(self, expression: HirExpression) -> bool | None:
-        """通过 control-flow collaborator 查询静态 isinstance 值。"""
+        """Query a static isinstance value via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.static_isinstance_bool(expression)
 
@@ -2146,56 +2146,56 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         subject_type: HirType,
         target_type: HirType,
     ) -> bool | None:
-        """通过 control-flow collaborator 查询静态类型匹配。"""
+        """Query a static type match via the control-flow collaborator."""
 
         return self._control_flow_orchestrator.static_type_matches_isinstance(
             subject_type, target_type
         )
 
     def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
-        """通过显式 module-global collaborator 收集全局声明。"""
+        """Collect global declarations via the explicit module-global collaborator."""
 
         return self._global_variable_orchestrator.collect_module_globals(hir_module)
 
     def _collect_module_global_decls(
         self, hir_module: HirModule
     ) -> list[HirVarDecl]:
-        """通过显式 module-global collaborator 收集声明闭包。"""
+        """Collect declaration closures via the explicit module-global collaborator."""
 
         return self._global_variable_orchestrator.collect_module_global_decls(
             hir_module
         )
 
     def _emit_module_global_initializers(self) -> None:
-        """通过显式 module-global collaborator 发射初始化。"""
+        """Emit initialization via the explicit module-global collaborator."""
 
         self._global_variable_orchestrator.emit_module_global_initializers()
 
     def _emit_module_global_finalizers(self) -> None:
-        """通过显式 module-global collaborator 发射终结 cleanup。"""
+        """Emit finalization cleanup via the explicit module-global collaborator."""
 
         self._global_variable_orchestrator.emit_module_global_finalizers()
 
     @override
     def _module_global_for_decl(self, declaration: HirVarDecl) -> MirVar | None:
-        """通过显式 module-global collaborator 查找 global storage。"""
+        """Look up global storage via the explicit module-global collaborator."""
 
         return self._global_variable_orchestrator.module_global_for_decl(declaration)
 
     def _module_global_for_name(self, name: str) -> MirVar | None:
-        """通过显式 module-global collaborator 按名称查找 global storage。"""
+        """Look up global storage by name via the explicit module-global collaborator."""
 
         return self._global_variable_orchestrator.module_global_for_name(name)
 
     def _module_global_callable_abi(self, decl: HirVarDecl) -> str | None:
-        """通过显式 module-global collaborator 查询 callable ABI。"""
+        """Query callable ABI via the explicit module-global collaborator."""
 
         return self._global_variable_orchestrator.module_global_callable_abi(decl)
 
     def _module_global_cleanup_eh_region(
         self, name: str
     ) -> AbstractContextManager[None]:
-        """通过显式 module-global collaborator 创建 cleanup region。"""
+        """Create a cleanup region via the explicit module-global collaborator."""
 
         return self._global_variable_orchestrator.module_global_cleanup_eh_region(name)
 
@@ -2206,7 +2206,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         index: int,
         name: str,
     ) -> MirVar:
-        """通过显式 tuple collaborator 投影元素地址。"""
+        """Project an element address via the explicit tuple collaborator."""
 
         return self._tuple_orchestrator.tuple_elem_addr(
             tuple_ptr,
@@ -2219,7 +2219,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         self,
         tuple_type: HirTupleType,
     ) -> HirType | None:
-        """通过显式 tuple collaborator 查询同构 lvalue 元素类型。"""
+        """Query the homogeneous lvalue element type via the explicit tuple collaborator."""
 
         return self._tuple_orchestrator.homogeneous_lvalue_type(tuple_type)
 
@@ -2230,7 +2230,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         collection_type: HirDictType | HirSetType,
         result_type: HirType,
     ) -> MirVar:
-        """通过显式 contains collaborator lower dict/set membership。"""
+        """Lower dict/set membership through the explicit contains collaborator."""
 
         host = cast(ContainsCallLoweringHost, cast(object, self))
         return lower_hash_container_contains(
@@ -2240,27 +2240,27 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _direct_constructor_call(
         self, expr: HirExpression | None
     ) -> HirCall | None:
-        """通过显式 constructor collaborator 解析 direct constructor call。"""
+        """Resolve a direct constructor call through the explicit constructor collaborator."""
 
         host = cast(ConstructorCallLoweringHost, cast(object, self))
         return direct_constructor_call(host, expr)
 
     @override
     def _resolved_constructor_for_call(self, call: HirCall) -> HirFunction | None:
-        """通过显式 constructor collaborator 解析构造器。"""
+        """Resolve a constructor through the explicit constructor collaborator."""
 
         host = cast(ConstructorCallLoweringHost, cast(object, self))
         return resolved_constructor_for_call(host, call)
 
     @override
     def _constructor_class_for_call(self, call: HirCall) -> HirClass | None:
-        """通过显式 constructor collaborator 解析静态 class。"""
+        """Resolve a static class through the explicit constructor collaborator."""
 
         host = cast(ConstructorCallLoweringHost, cast(object, self))
         return constructor_class_for_call(host, call)
 
     def _constructor_name(self, class_name: str, ctor: HirFunction | None) -> str:
-        """通过显式 constructor collaborator 生成 ABI symbol 名。"""
+        """Generate an ABI symbol name through the explicit constructor collaborator."""
 
         host = cast(ConstructorCallLoweringHost, cast(object, self))
         return constructor_name(host, class_name, ctor)
@@ -2269,7 +2269,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _lower_constructor_arg_exprs(
         self, ctor: HirFunction | None, call: HirCall
     ) -> list[MirVar]:
-        """通过显式 constructor collaborator lower 构造参数。"""
+        """Lower constructor arguments through the explicit constructor collaborator."""
 
         host = cast(ConstructorCallLoweringHost, cast(object, self))
         return lower_constructor_arg_exprs(host, ctor, call)
@@ -2284,7 +2284,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         args: list[MirVar],
         unwind_label: str | None = None,
     ) -> None:
-        """通过显式 constructor collaborator emit call/invoke。"""
+        """Emit a call/invoke through the explicit constructor collaborator."""
 
         host = cast(ConstructorCallLoweringHost, cast(object, self))
         emit_constructor_call(
@@ -2297,7 +2297,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         )
 
     def _constructor_call_needs_owned_arg_cleanup(self) -> bool:
-        """通过显式 constructor collaborator 查询 owned-argument cleanup。"""
+        """Query owned-argument cleanup through the explicit constructor collaborator."""
 
         host = cast(ConstructorCallLoweringHost, cast(object, self))
         return constructor_call_needs_owned_arg_cleanup(host)
@@ -2309,7 +2309,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         index: int,
         array_callable_storage_abi: CallableStorageAbi | None,
     ) -> MirVar:
-        """通过 array-membership collaborator load 一个数组元素。"""
+        """Load an array element through the array-membership collaborator."""
 
         host = cast(ArrayMembershipLoweringHost, cast(object, self))
         return lower_array_membership_elem(
@@ -2321,13 +2321,13 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         )
 
     def _or_array_membership_bool(self, left: MirVar, right: MirVar) -> MirVar:
-        """通过 array-membership collaborator 合并包含结果。"""
+        """Merge membership results through the array-membership collaborator."""
 
         host = cast(ArrayMembershipLoweringHost, cast(object, self))
         return or_array_membership_bool(host, left, right)
 
     def _const_array_membership_bool(self, value: bool) -> MirVar:
-        """通过 array-membership collaborator 生成布尔常量。"""
+        """Create a boolean constant through the array-membership collaborator."""
 
         host = cast(ArrayMembershipLoweringHost, cast(object, self))
         return const_array_membership_bool(host, value)
@@ -2338,7 +2338,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         needle_expr: HirExpression,
         tuple_type: HirTupleType,
     ) -> MirVar:
-        """通过 tuple-membership collaborator lower tuple 包含判断。"""
+        """Lower tuple membership checks through the tuple-membership collaborator."""
 
         host = cast(TupleMembershipLoweringHost, cast(object, self))
         return lower_tuple_membership(host, tuple_expr, needle_expr, tuple_type)
@@ -2350,7 +2350,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         elem_type: HirType,
         index: int,
     ) -> MirVar:
-        """通过 tuple-membership collaborator lower 一个元素比较。"""
+        """Lower an element comparison through the tuple-membership collaborator."""
 
         host = cast(TupleMembershipLoweringHost, cast(object, self))
         return lower_tuple_membership_elem(host, tuple_ptr, needle_var, elem_type, index)
@@ -2358,24 +2358,24 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _tuple_membership_elem_comparable(
         self, value_type: HirType | None, elem_type: HirType
     ) -> bool:
-        """通过 tuple-membership collaborator 检查元素可比较性。"""
+        """Check element comparability through the tuple-membership collaborator."""
 
         host = cast(TupleMembershipLoweringHost, cast(object, self))
         return tuple_membership_elem_comparable(host, value_type, elem_type)
 
     def _lower_sequence_protocol_membership(self, expr: HirBinOp) -> MirVar:
-        """通过 sequence-membership collaborator lower protocol membership。"""
+        """Lower protocol membership through the sequence-membership collaborator."""
 
         host = cast(SequenceMembershipLoweringHost, cast(object, self))
         return lower_sequence_protocol_membership(host, expr)
 
     def _set_sequence_membership_block(self, block: MirBasicBlock) -> None:
-        """通过窄 host contract 更新 sequence membership 当前 block。"""
+        """Update the current sequence-membership block through the narrow host contract."""
 
         self._set_current_block(block)
 
     def _emit_class_assign_for_decl(self, decl: HirVarDecl, target: MirVar) -> bool:
-        """通过 class-assignment collaborator 处理声明初始化。"""
+        """Handle declaration initialization through the class-assignment collaborator."""
 
         host = cast(ClassAssignLoweringHost, cast(object, self))
         return emit_class_assign_for_decl(host, decl, target)
@@ -2383,7 +2383,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _emit_class_assign(
         self, owner: ClassAssignmentOwner, target: MirVar
     ) -> bool:
-        """通过 class-assignment collaborator 发出 assignment hook。"""
+        """Emit an assignment hook through the class-assignment collaborator."""
 
         host = cast(ClassAssignLoweringHost, cast(object, self))
         return emit_class_assign(host, owner, target)
@@ -2394,7 +2394,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         target: MirVar,
         sources: list[MirVar],
     ) -> bool:
-        """通过 class-assignment collaborator 使用已 lower 的源变量。"""
+        """Consume the lowered source variable through the class-assignment collaborator."""
 
         host = cast(ClassAssignLoweringHost, cast(object, self))
         return emit_class_assign_from_vars(host, owner, target, sources)
@@ -2402,13 +2402,13 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _emit_class_assign_call(
         self, assign_func: HirFunction, args: list[MirVar]
     ) -> bool:
-        """通过 class-assignment collaborator 发出 call/invoke。"""
+        """Emit a call/invoke through the class-assignment collaborator."""
 
         host = cast(ClassAssignLoweringHost, cast(object, self))
         return emit_class_assign_call(host, assign_func, args)
 
     def _class_assign_callee(self, func: HirFunction) -> str:
-        """返回 class assignment lowered symbol。"""
+        """Return the lowered symbol for class assignment."""
 
         host = cast(ClassAssignLoweringHost, cast(object, self))
         return class_assign_callee(host, func)
@@ -2416,7 +2416,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     @property
     @override
     def _module_session(self) -> MirLoweringModuleSession:
-        """返回当前 lowering session 的模块状态。"""
+        """Return the module state for the current lowering session."""
 
         return self._session.module
 
@@ -2427,7 +2427,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     @property
     @override
     def _function_context(self) -> MirFunctionContextState:
-        """返回当前 lowering session 的函数状态。"""
+        """Return the function state for the current lowering session."""
 
         return self._session.function
 
@@ -2438,7 +2438,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     @property
     @override
     def _analysis_state(self) -> MirLoweringAnalysisState:
-        """返回当前 lowering session 的分析状态。"""
+        """Return the analysis state for the current lowering session."""
 
         return self._session.analysis
 
@@ -2449,7 +2449,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     @property
     @override
     def _callable_storage_state(self) -> MirCallableStorageState:
-        """返回当前 lowering session 的 callable-storage 状态。"""
+        """Return the callable-storage state for the current lowering session."""
 
         return self._session.callable_storage
 
@@ -2460,7 +2460,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     @property
     @override
     def _loop_state(self) -> MirLoopState:
-        """返回当前 lowering session 的循环状态。"""
+        """Return the loop state for the current lowering session."""
 
         return self._session.loop
 
@@ -2471,7 +2471,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     @property
     @override
     def _exception_state(self) -> MirExceptionLoweringState:
-        """返回当前 lowering session 的异常状态。"""
+        """Return the exception state for the current lowering session."""
 
         return self._session.exception
 
@@ -2482,7 +2482,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     @property
     @override
     def _cleanup_state(self) -> MirCleanupLoweringState:
-        """返回当前 lowering session 唯一拥有的 cleanup 状态。"""
+        """Return the cleanup state uniquely owned by the current lowering session."""
 
         return self._session.cleanup
 
@@ -2512,7 +2512,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
 
     @property
     def _collaborators(self) -> MirLoweringCollaborators:
-        """返回当前 lowering session 唯一拥有的 collaborator bundle。"""
+        """Return the collaborator bundle uniquely owned by the current lowering session."""
 
         return cast(MirLoweringCollaborators, self._session.collaborators)
 
@@ -2600,15 +2600,15 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         # the delegated property remains valid throughout MRO construction.
         self._session = MirLoweringSession.create()
         super().__init__()
-        # Step 1：先校验 ownership/ABI/unwind 能力，避免缺失 mixin 时静默选择不安全默认值。
+        # Step 1: Validate ownership/ABI/unwind capabilities first to avoid silent unsafe defaults when mixins are missing.
         validate_mir_lowering_capabilities(self)
-        # 保持 session owner identity；初始化阶段由 EH mixin 写入的临时 state
-        # 在能力校验后统一清空，但不再替换 composition root 持有的 session 对象。
+        # Preserve session owner identity; temporary state written by EH mixins during initialization
+        # is cleared together after capability validation, without replacing the session object held by the composition root.
         self._session.reset()
         self._externalize_imported_dependencies = externalize_imported_dependencies
-        # 函数/block/变量由 function context 统一拥有；feature fragment 只消费
-        # 已进入 lowering 后的非空视图，快照仍显式保留这个生命周期边界。
-        # 模块级声明、nested function 与 ABI 索引由 ``_module_session`` 持有。
+        # Functions, blocks, and variables are owned by function context; feature fragments only consume
+        # non-null views once lowering starts, and snapshots explicitly preserve this lifetime boundary.
+        # Module-level declarations, nested functions, and ABI indices are held by ``_module_session``.
         self._saved_internal_module_state = None
         # All collaborators are owned by one explicit bundle.  The root keeps
         # compatibility aliases below, but construction and lifetime ownership
@@ -2628,19 +2628,19 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
                 cleanup=cast(CleanupLoweringContext, cast(object, self)),
             )
         )
-        # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
-        # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
+        # Effects stay fixed once HIR semantic resolution completes; cache root queries by function identity
+        # to avoid re-traversing the same call graph across eligibility and lowering consumers.
 
     @override
     def lower_module(self, hir_module: HirModule) -> MirModule:
-        """通过显式 module orchestrator lower 完整 HIR 模块。"""
+        """Lower an entire HIR module through the explicit module orchestrator."""
 
         return MirModuleLoweringOrchestrator(
             cast(FunctionLoweringHost, cast(object, self))
         ).run(hir_module)
 
     def _lower_stmt(self, stmt: HirStatement) -> None:
-        """把 statement 分派给稳定的语句/finally 协作者。"""
+        """Dispatch a statement to the stable statement/finally collaborator."""
 
         self._statement_finally_orchestrator.lower_stmt(stmt)
 
@@ -2649,19 +2649,19 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         target_check_label: str | None = None,
     ) -> None:
-        """发射当前作用域的 finally body。"""
+        """Emit the finally body for the current scope."""
 
         self._statement_finally_orchestrator.emit_active_finally_bodies(
             target_check_label=target_check_label
         )
 
     def _emit_finally_body(self, frame_or_body: FinallyFrame | FinallyBody) -> None:
-        """在隔离 scope 中发射一个 finally body。"""
+        """Emit a finally body in an isolated scope."""
 
         self._statement_finally_orchestrator.emit_finally_body(frame_or_body)
 
     def _lower_return(self, stmt: HirReturn) -> None:
-        """把 return 分派给返回值所有权协作者。"""
+        """Dispatch return handling to the return-value ownership collaborator."""
 
         self._return_dispatch_orchestrator.lower(stmt)
 
@@ -2673,7 +2673,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value_type: HirType | None,
         mir_function: MirFunction,
     ) -> MirVar:
-        """准备满足函数 ABI 的返回值。"""
+        """Prepare a return value satisfying the function ABI."""
 
         return self._return_dispatch_orchestrator.prepare_value(
             source_expr=source_expr,
@@ -2690,7 +2690,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value_type: HirType | None,
         mir_function: MirFunction,
     ) -> MirVar | None:
-        """物化已有独立所有权的直接返回值。"""
+        """Materialize a direct return value that already has independent ownership."""
 
         return self._return_dispatch_orchestrator.materialize_direct_value(
             source_expr=source_expr,
@@ -2704,7 +2704,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """准备 array 返回值。"""
+        """Prepare an array return value."""
 
         return self._return_dispatch_orchestrator.prepare_array_value(
             value,
@@ -2716,7 +2716,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """准备 callable 返回值。"""
+        """Prepare a callable return value."""
 
         return self._container_return_orchestrator.prepare_callable_value(
             value,
@@ -2728,7 +2728,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """准备 list 返回值。"""
+        """Prepare a list return value."""
 
         return self._container_return_orchestrator.prepare_list_value(
             value,
@@ -2740,7 +2740,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """准备 dict 返回值。"""
+        """Prepare a dict return value."""
 
         return self._container_return_orchestrator.prepare_dict_value(
             value,
@@ -2752,7 +2752,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """准备 set 返回值。"""
+        """Prepare a set return value."""
 
         return self._container_return_orchestrator.prepare_set_value(
             value,
@@ -2764,7 +2764,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """准备 tuple 返回值。"""
+        """Prepare a tuple return value."""
 
         return self._aggregate_return_orchestrator.prepare_tuple_value(
             value,
@@ -2776,7 +2776,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """准备 variant 返回值。"""
+        """Prepare a variant return value."""
 
         return self._aggregate_return_orchestrator.prepare_variant_value(
             value,
@@ -2788,7 +2788,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         *,
         moved_class_temp: MirVar | None = None,
     ) -> bool:
-        """发射 return 路径的退出 cleanup。"""
+        """Emit exit cleanup on the return path."""
 
         active_func = cast(MirFunction | None, self._current_func)
         if active_func is not None:
@@ -2801,7 +2801,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         )
 
     def _append_method_self_param(self, func: HirFunction, cls_name: str) -> None:
-        """登记 method receiver 参数。"""
+        """Register the method receiver parameter."""
 
         self._function_param_orchestrator.append_method_self_param(func, cls_name)
 
@@ -2809,7 +2809,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         self,
         params: list[HirParam],
     ) -> list[tuple[HirParam, MirVar, str | None]]:
-        """创建用户参数的 MIR 入口变量。"""
+        """Create MIR entry variables for user parameters."""
 
         return self._function_param_orchestrator.append_user_param_vars(params)
 
@@ -2817,7 +2817,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         self,
         pending: list[tuple[HirParam, MirVar, str | None]],
     ) -> None:
-        """物化参数局部槽。"""
+        """Materialize a local slot for a parameter."""
 
         self._function_param_orchestrator.materialize_param_slots(pending)
 
@@ -2826,7 +2826,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         param: HirParam,
         param_var: MirVar,
     ) -> None:
-        """物化普通参数局部槽。"""
+        """Materialize a local slot for a regular parameter."""
 
         self._function_param_orchestrator.materialize_plain_param(param, param_var)
 
@@ -2836,7 +2836,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         param_var: MirVar,
         cls_name: str,
     ) -> None:
-        """物化 class 参数局部槽。"""
+        """Materialize a local slot for a class parameter."""
 
         self._function_param_orchestrator.materialize_class_param(
             param,
@@ -2845,12 +2845,12 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         )
 
     def _class_param_name(self, param: HirParam) -> str | None:
-        """返回参数的 class 提示名称。"""
+        """Return the class hint name of a parameter."""
 
         return self._function_param_orchestrator.class_param_name(param)
 
     @override
     def _param_declared_type(self, param: HirParam) -> HirType | None:
-        """返回参数的声明类型。"""
+        """Return the declared type of a parameter."""
 
         return self._function_param_orchestrator.param_declared_type(param)

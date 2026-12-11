@@ -230,7 +230,7 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
         return [target] if target is not None else []
 
     def _check_for_target_redefinitions(self, target_decls: list[HirVarDecl]) -> None:
-        """校验函数作用域下 for 目标覆盖已有变量时的只读与类型相容性。"""
+        """Validate immutability and type compatibility when a for target overwrites an existing variable in function scope."""
 
         for target_decl in target_decls:
             if not target_decl.is_redefinition:

@@ -1,4 +1,4 @@
-"""Assignment lowering 的目标存储职责分片。"""
+"""Target storage responsibility slice for assignment lowering."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ def _store_to_list_elem_addr(
     val: MirVar,
     target_type: HirType,
 ) -> None:
-    """带 list 槽位初始化状态保护的元素覆盖写入。"""
+    """Overwrite-write a list element guarded by slot initialization state."""
 
     ref_host = cast(RefOwnerTrackingHost, cast(object, host))
     staging_host = cast(OwnedAssignmentStagingHost, cast(object, host))
@@ -164,7 +164,7 @@ def _emit_indexed_flag_ptr(
     index_operand: MirOperand,
     prefix: str,
 ) -> MirVar:
-    """生成数组元素或局部类字段初始化标记的地址。"""
+    """Emit the address of an array element or local class field initialization flag."""
 
     flag_ptr = host._current_func.new_var(prefix)
     flag_ptr.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
@@ -183,7 +183,7 @@ def _local_field_guard_flag_operand(
     host: AssignmentLoweringHost,
     target: HirExpression,
 ) -> tuple[MirVar, MirOperand] | None:
-    """解析受逐字段保护的局部 class 字段的 ``(flags_alloc, field_idx)``。"""
+    """Resolve ``(flags_alloc, field_idx)`` for a per-field guarded local class field."""
 
     if not isinstance(target, HirAttr) or not isinstance(target.obj, HirNameRef):
         return None
@@ -201,7 +201,7 @@ def _local_field_guard_flag_operand(
 
 
 class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
-    """降低 assignment 目标定址、覆盖清理与写入。"""
+    """Lower assignment target addressing, overwrite cleanup, and store."""
 
     @override
     def _emit_constructor_assignment_to_target(

@@ -1,4 +1,4 @@
-"""分析 try/except/finally 组合结构与 cleanup 临时值。"""
+"""Analyze combined try/except/finally structures and cleanup temporaries."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ __all__: list[str] = ["ExceptionTryFinallyShapeAnalysisMixin"]
 
 
 class ExceptionTryFinallyShapeAnalysisMixin:
-    """提供组合 try/finally 的结构归一化与 cleanup 检查。"""
+    """Provide structural normalization and cleanup checks for combined try/finally."""
 
     def _try_except_finally_supports_zero_cost_fast_path(
         self: ExceptionFinallyHost,

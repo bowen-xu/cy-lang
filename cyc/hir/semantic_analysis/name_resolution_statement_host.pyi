@@ -1,4 +1,4 @@
-"""声明 statement 名称解析职责依赖的静态宿主能力。"""
+"""Declare static host capabilities required by the statement name resolution responsibility."""
 
 from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.nodes import (
@@ -29,7 +29,7 @@ type _TypeObjectWrites = dict[str, list[tuple[HirVarDecl, HirType]]]
 type _TypeObjectBranches = list[_TypeObjectWrites]
 
 class StatementNameResolutionMixinBase:
-    """声明 statement 职责消费的宿主能力，不提供运行时实现。"""
+    """Declare host capabilities consumed by the statement role without runtime implementation."""
 
     @property
     def _current_function(self) -> HirFunction | None: ...

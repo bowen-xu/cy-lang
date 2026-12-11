@@ -1,4 +1,4 @@
-"""验证 class 复制 hook 在重推断后按当前类型重新绑定。"""
+"""Verify that class copy hooks rebind to the current type after re-inference."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def main() -> int64:
 
 
 class ClassAssignReinferenceTests(unittest.TestCase):
-    """验证参数和局部声明各自恢复有效 hook。"""
+    """Verify that parameters and local declarations each restore valid hooks."""
 
     def test_parameter_and_initializer_hooks_are_rebound_after_reset(self) -> None:
         with tempfile.TemporaryDirectory() as directory_name:

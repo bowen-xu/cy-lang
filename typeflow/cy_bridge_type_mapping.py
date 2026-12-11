@@ -1,4 +1,4 @@
-"""将 TypeFlow 类型与 bootstrap 结果映射回 Cy semantic HIR。"""
+"""Map TypeFlow types and bootstrap results back to Cy semantic HIR."""
 
 from __future__ import annotations
 
@@ -169,7 +169,7 @@ def apply_cy_typeflow_local_variant_bootstrap(
     *,
     local_candidates: tuple[object, ...] | None = None,
 ) -> tuple[CyTypeFlowReturnBootstrapDecision, ...]:
-    """提供 Cy TypeFlow bridge 的 apply_cy_typeflow_local_variant_bootstrap 操作。"""
+    """Provide the apply_cy_typeflow_local_variant_bootstrap operation for the Cy TypeFlow bridge."""
     decisions: list[CyTypeFlowReturnBootstrapDecision] = []
     for index, decl in enumerate(
         local_candidates or cy_typeflow_local_var_decls(function), start=1
@@ -210,13 +210,13 @@ def apply_cy_typeflow_local_variant_bootstrap(
 
 
 def cy_hir_type_from_typeflow_type(value: TypeKey | str) -> HirType:
-    """提供 TypeFlow 的 cy_hir_type_from_typeflow_type 操作。"""
+    """Provide the cy_hir_type_from_typeflow_type operation for TypeFlow."""
     typ = parse_type(value)
     return cy_hir_type_from_type_key(typ)
 
 
 def cy_hir_type_from_type_key(typ: TypeKey) -> HirType:
-    """提供 Cy TypeFlow bridge 的 cy_hir_type_from_type_key 操作。"""
+    """Provide the cy_hir_type_from_type_key operation for the Cy TypeFlow bridge."""
     from cyc.hir.nodes import (
         HirArrayType,
         HirCrefType,
@@ -318,7 +318,7 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> HirType:
 
 
 def single_inner(typ: TypeKey) -> HirType:
-    """提供 Cy TypeFlow bridge 的 single_inner 操作。"""
+    """Provide the single_inner operation for the Cy TypeFlow bridge."""
     if len(typ.args) != 1:
         raise CyTypeFlowBridgeError(
             f"{typ.kind.value} TypeFlow type expects 1 argument: {typ}"
@@ -331,7 +331,7 @@ def cy_hir_class_type_from_type_key(
     generic_class_type: Callable[..., HirType],
     unresolved_type: Callable[..., HirType],
 ) -> HirType:
-    """提供 Cy TypeFlow bridge 的 cy_hir_class_type_from_type_key 操作。"""
+    """Provide the cy_hir_class_type_from_type_key operation for the Cy TypeFlow bridge."""
     name = typ.name or ""
     if not name:
         raise CyTypeFlowBridgeError(f"class TypeFlow type is missing a name: {typ}")

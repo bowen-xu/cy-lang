@@ -1151,7 +1151,7 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
                     and node.name in policy_names
                     and rel != "cyc/mir/exception_context.py"
                 ):
-                    # Protocol 中的 `...` 只是能力声明，不是重复的策略实现。
+                    # `...` in a Protocol is only a capability declaration, not a duplicate strategy implementation.
                     is_contract_stub = (
                         len(node.body) == 1
                         and isinstance(node.body[0], ast.Expr)

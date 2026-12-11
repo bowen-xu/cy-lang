@@ -40,7 +40,7 @@ from typeflow.types import (
 
 
 class _TypeObjectBuiltinsHost(Protocol):
-    """type-object constructor、len 和 iterator metadata 所需的宿主契约。"""
+    """Host contract required for type-object constructor, len, and iterator metadata."""
 
     max_variant_members: int
     _summaries: dict[FunctionKey, FunctionSummary]
@@ -103,7 +103,7 @@ class _TypeObjectBuiltinsHost(Protocol):
 
 
 class TypeObjectBuiltins:
-    """推导 type-object constructors、len 和 iterator metadata。"""
+    """Infer type-object constructors, len, and iterator metadata."""
 
     def _dict_constructor_storage_types(
         self: _TypeObjectBuiltinsHost,
@@ -112,7 +112,7 @@ class TypeObjectBuiltins:
         fallback_value: TypeKey,
     ) -> tuple[TypeKey, TypeKey]:
         dict_constructor_pair_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_constructor_pair_type  # pyright: ignore[reportPrivateUsage]
         )
         if source.storage_type is None:
@@ -147,11 +147,11 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, typ: TypeKey
     ) -> tuple[TypeKey, TypeKey] | None:
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         dict_constructor_pair_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_constructor_pair_type  # pyright: ignore[reportPrivateUsage]
         )
         if is_ref_like_type(typ):
@@ -198,11 +198,11 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, source: AbstractValue
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
         static_or_dynamic_sized_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_pair_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_pair_values  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_or_dynamic_sized_iterable_entries(source, "dict constructor")
@@ -228,11 +228,11 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, value: AbstractValue
     ) -> tuple[AbstractValue, AbstractValue] | None:
         static_tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_tuple_entries(value)
@@ -288,7 +288,7 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, value: AbstractValue, value_type: TypeKey
     ) -> AbstractValue | None:
         infer_class_str_like_overload = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_class_str_like_overload  # pyright: ignore[reportPrivateUsage]
         )
         return infer_class_str_like_overload("str", "__str__", value, value_type)
@@ -301,23 +301,23 @@ class TypeObjectBuiltins:
         value_type: TypeKey,
     ) -> AbstractValue | None:
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         narrow_args_for_params = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         solve_method_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         receiver = value.with_type_set(
@@ -348,7 +348,7 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, name: str, env: TypeEnv
     ) -> AbstractValue | None:
         is_type_object_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
         )
         binding = env.lookup(name)
@@ -375,19 +375,19 @@ class TypeObjectBuiltins:
         call_site: str | None = None,
     ) -> AbstractValue:
         type_object_constructible_primitive_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_constructible_primitive_types  # pyright: ignore[reportPrivateUsage]
         )
         infer_type_object_primitive_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_type_object_primitive_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         type_object_constructible_class_names = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage]
         )
         infer_new_object_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
         )
         result = AbstractValue.bottom()
@@ -417,15 +417,15 @@ class TypeObjectBuiltins:
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> AbstractValue:
         infer_str_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_str_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_none_type_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_none_type_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_direct_primitive_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_direct_primitive_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         if kwargs:
@@ -442,11 +442,11 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, _name: str, type_object: AbstractValue
     ) -> tuple[TypeKey, ...]:
         type_object_value_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_value_members  # pyright: ignore[reportPrivateUsage]
         )
         primitive_zero_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_zero_const  # pyright: ignore[reportPrivateUsage]
         )
         result: list[TypeKey] = []
@@ -462,7 +462,7 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, typ: TypeKey
     ) -> AbstractValue:
         primitive_zero_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_zero_const  # pyright: ignore[reportPrivateUsage]
         )
         return AbstractValue.of_type(
@@ -488,27 +488,27 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, name: str, type_object: AbstractValue
     ) -> tuple[str, ...]:
         type_object_value_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_value_members  # pyright: ignore[reportPrivateUsage]
         )
         primitive_zero_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_zero_const  # pyright: ignore[reportPrivateUsage]
         )
         is_interface_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_interface_type  # pyright: ignore[reportPrivateUsage]
         )
         type_object_dispatch_classes_for_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage]
         )
         constructible_class_name_for_type_object_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._constructible_class_name_for_type_object_target  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_names: list[str] = []
@@ -551,11 +551,11 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, target: TypeKey, class_def: ClassDef
     ) -> str:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         if (
@@ -567,11 +567,11 @@ class TypeObjectBuiltins:
 
     def _supports_len(self: _TypeObjectBuiltinsHost, typ: TypeKey) -> bool:
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         supports_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._supports_len  # pyright: ignore[reportPrivateUsage]
         )
         if is_ref_like_type(typ):
@@ -601,27 +601,27 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, value: AbstractValue, typ: TypeKey
     ) -> int | None:
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_set_entry_maybe_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_entry_maybe_present  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_view_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_view_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_len_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
         )
         static_range_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_range_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind == TypeKind.TUPLE:
@@ -675,7 +675,7 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, value: AbstractValue
     ) -> int | None:
         static_iter_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_iter_entries(value)
@@ -699,23 +699,23 @@ class TypeObjectBuiltins:
         self: _TypeObjectBuiltinsHost, value: AbstractValue
     ) -> object:
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_prefix_tail_child_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
         )
         iter_prefix_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_prefix_const  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_iterable_entries(value)

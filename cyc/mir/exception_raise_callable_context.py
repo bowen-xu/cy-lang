@@ -1,4 +1,4 @@
-"""维护 raise lowering 所需的 clean callable 与 catch 临时上下文。"""
+"""Maintain clean callables and catch temporary contexts required for raise lowering."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ __all__: list[str] = ["ExceptionRaiseCallableContextMixin"]
 
 
 class ExceptionRaiseCallableContextMixin:
-    """为 raise 构造与 catch cleanup 提供 callable 上下文。"""
+    """Provide callable context for raise construction and catch cleanup."""
 
     def _normalized_clean_callable_context(
         self: ExceptionLoweringHost,

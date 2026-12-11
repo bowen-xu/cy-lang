@@ -1,4 +1,4 @@
-"""组合 statement 级名称解析职责。"""
+"""Compose statement-level name-resolution responsibilities."""
 
 from __future__ import annotations
 
@@ -32,4 +32,4 @@ class StatementNameResolutionMixin(
     MatchBindingNameResolutionMixin,
     StatementScopeNameResolutionMixin,
 ):
-    """按既有 MRO 组合 statement 名称解析职责。"""
+    """Compose statement name-resolution responsibilities preserving existing MRO."""

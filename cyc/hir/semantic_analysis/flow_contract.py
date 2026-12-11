@@ -1,4 +1,4 @@
-"""HIR 控制流推断的状态模型与宿主能力契约。"""
+"""State model and host capability contracts for HIR control-flow inference."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ __all__: list[str] = ["FlowInferenceContext", "FlowState"]
 
 @dataclass(slots=True)
 class FlowState:
-    """保存一个控制流位置的确定赋值、删除与析构接收者状态。"""
+    """Store definite-assignment, deletion, and destructor receiver state at a control-flow point."""
 
     assigned: set[str]
     deleted_refs: set[str]
@@ -34,11 +34,11 @@ class FlowState:
 
     @classmethod
     def empty(cls: type[FlowState]) -> FlowState:
-        """创建不包含任何已知事实的控制流状态。"""
+        """Create a control-flow state with no known facts."""
         return cls(set(), set(), set(), set())
 
     def clone(self: FlowState) -> FlowState:
-        """返回与当前快照互不共享可变集合的副本。"""
+        """Return a copy of the snapshot that shares no mutable collections with the original."""
         return FlowState(
             set(self.assigned),
             set(self.deleted_refs),
@@ -51,7 +51,7 @@ class FlowState:
         cls: type[FlowState],
         states: Sequence[FlowState],
     ) -> FlowState:
-        """计算所有可达分支共同成立的控制流事实。"""
+        """Compute control-flow facts that hold across all reachable branches."""
         if not states:
             return cls.empty()
         result = states[0].clone()
@@ -66,7 +66,7 @@ class FlowState:
 
 
 class FlowInferenceContext(Protocol):
-    """声明 flow fragments 从语义推断宿主消费的强类型能力。"""
+    """Declare strongly typed capabilities consumed by flow fragments from the semantic inference host."""
 
     @property
     def _assigned(self) -> set[str]: ...

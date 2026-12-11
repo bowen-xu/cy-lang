@@ -1,4 +1,4 @@
-"""将 Cy ``HirType`` 与存储槽布局映射为与 ABI 内存逐字节对齐的 DWARF ``DIType``。"""
+"""Map Cy ``HirType`` and storage slot layouts to byte-accurate ABI-aligned DWARF ``DIType`` nodes."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ _DW_ATE_UNSIGNED: int = 0x07
 
 @dataclass(frozen=True, slots=True)
 class DebugInfoCodegenCallbacks:
-    """向 DWARF 发射器暴露 ``LLVMCodeGen`` 所需的窄类型与指令构造回调。"""
+    """Expose narrow type and instruction-building callbacks from ``LLVMCodeGen`` to the DWARF emitter."""
 
     llvm_type: Callable[[HirType | None], object]
     struct_type: Callable[[list[object]], object]
@@ -76,7 +76,7 @@ class DebugInfoCodegenCallbacks:
 
 
 class DwarfTypeBuilder:
-    """负责单个编译单元内的 ``DIType`` 构造、缓存与递归类引用环破除。"""
+    """Construct and cache ``DIType`` nodes within a compile unit while breaking recursive class reference cycles."""
 
     _backend: IRBackendDebugInfoProvider
     _callbacks: DebugInfoCodegenCallbacks
@@ -97,7 +97,7 @@ class DwarfTypeBuilder:
         default_source_path: str,
         file_scope_resolver: Callable[[str], object],
     ) -> None:
-        """初始化绑定至当前编译单元 ``DIBuilder`` 的类型构造器。"""
+        """Initialize the type builder bound to the current compile unit's ``DIBuilder``."""
 
         self._backend = backend
         self._callbacks = callbacks
@@ -116,7 +116,7 @@ class DwarfTypeBuilder:
         storage_value: object,
         function: MirFunction,
     ) -> object:
-        """结合 ``MirVar`` 语义类型与实际 ``alloca`` 存储形态解析准确的 ``DIType``。"""
+        """Resolve the exact ``DIType`` from both the ``MirVar`` semantic type and its actual ``alloca`` storage form."""
 
         allocated_ir_type = optional_pointer_pointee(ir_value_type(storage_value))
         allocated_is_pointer = (
@@ -162,7 +162,7 @@ class DwarfTypeBuilder:
         return self.int64_di()
 
     def di_type_for_hir_type(self, hir_type: HirType | None) -> object | None:
-        """递归将 Cy ``HirType`` 映射为与 ABI 内存布局逐字节对齐的 DWARF ``DIType``。"""
+        """Recursively map a Cy ``HirType`` to a DWARF ``DIType`` byte-aligned with its ABI memory layout."""
 
         if hir_type is None:
             return None
@@ -231,7 +231,7 @@ class DwarfTypeBuilder:
         return result
 
     def di_type_for_class(self, class_name: str) -> object:
-        """按类有序字段布局构造 ``DICompositeType``，遇到循环引用时回退为指针。"""
+        """Build a ``DICompositeType`` from ordered class field layouts, falling back to a pointer on reference cycles."""
 
         cache_key = f"class:{class_name}"
         cached = self._di_type_cache.get(cache_key)
@@ -273,7 +273,7 @@ class DwarfTypeBuilder:
             self._active_classes.discard(class_name)
 
     def int64_di(self) -> object:
-        """返回 ``int64`` 基础 ``DIBasicType``。"""
+        """Return the ``int64`` ``DIBasicType``."""
 
         res = self._di_type_for_primitive(PrimitiveKind.INT64)
         if res is None:

@@ -1,4 +1,4 @@
-"""Native IR provider 职责模块共享的空运行时宿主。"""
+"""Empty runtime host shared by native IR provider responsibility modules."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["NativeIRProviderHost"]
 
 
 class NativeIRProviderHost:
-    """仅作为静态类型宿主；运行时不提供或遮蔽任何 capability。"""
+    """Serves only as a static typing host; provides or shadows no capabilities at runtime."""

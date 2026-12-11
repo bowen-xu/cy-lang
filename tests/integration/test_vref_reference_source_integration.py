@@ -1,4 +1,4 @@
-"""验证 vref 从引用来源构造时借用真实对象地址。"""
+"""Verify constructing a vref from a reference source borrows the real object address."""
 
 from __future__ import annotations
 
@@ -96,7 +96,7 @@ def main() -> int64:
 
 
 class VrefReferenceSourceTests(unittest.TestCase):
-    """引用变量槽和其指向的对象地址必须保持区分。"""
+    """The reference variable slot and the address of the object it points to must remain distinct."""
 
     def test_sources_preserve_referent_address_and_lifetime(self) -> None:
         with tempfile.TemporaryDirectory() as directory_name:

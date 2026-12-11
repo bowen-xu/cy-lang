@@ -1,4 +1,4 @@
-"""追踪 payload borrow 引用与容器的局部 alias 传播。"""
+"""Track local alias propagation for payload borrow references and containers."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ __all__: list[str] = ["PayloadBorrowAliasAnalysisMixin"]
 
 
 class PayloadBorrowAliasAnalysisMixin:
-    """封装 payload ref/container alias 的顺序传播分析。"""
+    """Encapsulate sequential propagation analysis for payload ref/container aliases."""
 
     if TYPE_CHECKING:
 
@@ -37,7 +37,7 @@ class PayloadBorrowAliasAnalysisMixin:
             *,
             visiting: set[PayloadVisitKey],
         ) -> bool:
-            """判断表达式是否直接返回 payload-ref 容器。"""
+            """Determine whether an expression directly returns a payload-ref container."""
             _ = (expr, ref_alias_names, container_alias_names, caught_name, visiting)
             raise NotImplementedError
 
@@ -50,7 +50,7 @@ class PayloadBorrowAliasAnalysisMixin:
         until_stmt: HirStatement | None = None,
         visiting: set[PayloadVisitKey] | None = None,
     ) -> tuple[set[str], set[str]]:
-        """收集 payload 引用及其容器别名的传播状态。"""
+        """Collect propagation state for payload references and their container aliases."""
 
         if not payload_ref_names:
             return (set(), set())

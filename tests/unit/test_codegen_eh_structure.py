@@ -1,4 +1,4 @@
-"""Codegen zero-cost EH 职责模块的静态结构测试。"""
+"""Static structure tests for codegen zero-cost EH responsibility modules."""
 
 from __future__ import annotations
 
@@ -34,10 +34,10 @@ _RESPONSIBILITY_TYPES: Final[frozenset[str]] = frozenset(
 
 
 class CodegenEHStructureTests(unittest.TestCase):
-    """验证 EH facade、责任闭包与 runtime host 的单向边界。"""
+    """Verifies unidirectional boundaries across the EH facade, responsibility closures, and runtime host."""
 
     def test_facade_only_composes_public_responsibility_types(self) -> None:
-        """确认 facade 仅组合公开 EH responsibility mixin。"""
+        """Ensures the facade composes only public EH responsibility mixins."""
 
         tree = ast.parse(
             _FACADE_PATH.read_text(encoding="utf-8"),
@@ -59,7 +59,7 @@ class CodegenEHStructureTests(unittest.TestCase):
         self.assertEqual(set(), facade_methods)
 
     def test_responsibility_modules_do_not_import_each_other(self) -> None:
-        """确认四个 EH 责任闭包仅经 host contract 协作。"""
+        """Ensures the four EH responsibility closures collaborate only via the host contract."""
 
         for module_name in _RESPONSIBILITY_MODULES:
             module_path = _ROOT / Path(*module_name.split(".")).with_suffix(".py")
@@ -76,7 +76,7 @@ class CodegenEHStructureTests(unittest.TestCase):
             self.assertEqual(set(), sibling_imports, module_name)
 
     def test_runtime_host_does_not_shadow_composite_capabilities(self) -> None:
-        """确认 runtime host 不提供会改变 MRO 行为的 method。"""
+        """Ensures the runtime host provides no methods that alter MRO behavior."""
 
         tree = ast.parse(
             _HOST_PATH.read_text(encoding="utf-8"),
@@ -91,7 +91,7 @@ class CodegenEHStructureTests(unittest.TestCase):
         self.assertNotIn(EHCodegenHost, EHCodegenMixin.__bases__)
 
     def test_eh_facade_is_not_in_an_import_scc(self) -> None:
-        """确认 EH facade 不属于非平凡 import SCC。"""
+        """Ensures the EH facade is not part of a nontrivial import SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         facade_sccs = tuple(

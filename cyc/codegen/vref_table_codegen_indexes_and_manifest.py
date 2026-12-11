@@ -1,4 +1,4 @@
-"""生成 vref/type-object descriptor indexes 与 module manifest。"""
+"""Emit vref/type-object descriptor indexes and the module manifest."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ __all__: list[str] = ["VrefTableCodegenIndexesAndManifestMixin"]
 
 
 class VrefTableCodegenIndexesAndManifestMixin:
-    """生成 descriptor indexes 与 interface ABI module manifest。"""
+    """Emit descriptor indexes and the interface ABI module manifest."""
 
     def _emit_type_object_result_layout_index(
         self: VrefTableCodegenHost,
@@ -33,7 +33,7 @@ class VrefTableCodegenIndexesAndManifestMixin:
         count_symbol: str,
         linkage: str,
     ) -> None:
-        """生成 result-layout descriptors 的有序索引。"""
+        """Emit the ordered index of result-layout descriptors."""
 
         descriptor_values = [descriptors[name] for name in sorted(descriptors)]
         if not descriptor_values:
@@ -58,7 +58,7 @@ class VrefTableCodegenIndexesAndManifestMixin:
         count_symbol: str,
         linkage: str,
     ) -> None:
-        """生成 descriptor 指针数组与对应 count global。"""
+        """Emit the descriptor pointer array and its corresponding count global."""
 
         if self._find_global(index_symbol) is not None:
             return
@@ -76,7 +76,7 @@ class VrefTableCodegenIndexesAndManifestMixin:
         self._set_initializer(count, self._const_i64(len(descriptors)))
 
     def _emit_interface_abi_module_manifest(self: VrefTableCodegenHost) -> None:
-        """生成当前 module 的 interface ABI manifest。"""
+        """Emit the interface ABI manifest for the current module."""
 
         module_name = self._module_name or "module"
         symbol = module_interface_abi_manifest_symbol(module_name)
@@ -121,7 +121,7 @@ class VrefTableCodegenIndexesAndManifestMixin:
         self: VrefTableCodegenHost,
         manifest: VrefTableIRValueLike,
     ) -> None:
-        """生成 module manifest 的内部与外部索引。"""
+        """Emit internal and external indexes for the module manifest."""
 
         manifest_ptr_type = self._ptr_to(self._interface_abi_module_manifest_type)
         self._emit_descriptor_index_globals(
@@ -146,7 +146,7 @@ class VrefTableCodegenIndexesAndManifestMixin:
     def _global_as_i8_ptr(
         self: VrefTableCodegenHost, symbol: str
     ) -> VrefTableIRValueLike:
-        """将已生成 global 转为 erased pointer，缺失时返回 null。"""
+        """Cast an emitted global to an erased pointer, or return null if absent."""
 
         global_value = self._find_global(symbol)
         if not self._is_global_variable_value(global_value):
@@ -157,7 +157,7 @@ class VrefTableCodegenIndexesAndManifestMixin:
         self: VrefTableCodegenHost,
         function_name: str,
     ) -> VrefTableIRValueLike:
-        """返回已声明 function 的 erased pointer。"""
+        """Return the erased pointer of a declared function."""
 
         fn = self._func_cache.get(function_name)
         if fn is None:

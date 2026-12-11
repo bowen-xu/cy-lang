@@ -27,7 +27,7 @@ from typeflow.types import (
 
 
 class _RefAndIteratorValuesHost(Protocol):
-    """声明 reference-like/iterator value 分析所需的最小宿主协作面。"""
+    """Declare the minimal host interface required for reference-like/iterator value analysis."""
 
     max_variant_members: int
     _is_ref_like_type: Callable[..., bool]
@@ -65,13 +65,13 @@ class _RefAndIteratorValuesHost(Protocol):
 
 
 class RefAndIteratorValues:
-    """读取 reference-like value、iterator element 和 next values。"""
+    """Read reference-like value, iterator element, and next values."""
 
     def _deref_storage_value(
         self: _RefAndIteratorValuesHost, ref_value: AbstractValue
     ) -> AbstractValue:
         is_ref_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         result = TypeSet.bottom()
@@ -119,7 +119,7 @@ class RefAndIteratorValues:
         if value.type_set.is_bottom:
             return False
         is_ref_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         return all(is_ref_like(member) for member in value.type_set.members)
@@ -151,15 +151,15 @@ class RefAndIteratorValues:
         env: TypeEnv | None = None,
     ) -> AbstractValue:
         is_ref_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         reject_deallocated = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         read_lvalue = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_lvalue_target  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top or value.type_set.is_bottom:
@@ -213,11 +213,11 @@ class RefAndIteratorValues:
         env: TypeEnv | None = None,
     ) -> AbstractValue:
         reject_deallocated = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         read_lvalue = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_lvalue_target  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top or value.type_set.is_bottom:
@@ -304,19 +304,19 @@ class RefAndIteratorValues:
         self: _RefAndIteratorValuesHost, value: AbstractValue
     ) -> TypeSet:
         is_ref_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         sequence_elements = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iterator_elements = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterator_protocol_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top:
@@ -403,11 +403,11 @@ class RefAndIteratorValues:
         receiver_type: TypeKey,
     ) -> TypeSet | None:
         infer_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_len  # pyright: ignore[reportPrivateUsage]
         )
         infer_getitem = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_getitem  # pyright: ignore[reportPrivateUsage]
         )
         if infer_len(receiver, receiver_type) is None:
@@ -422,11 +422,11 @@ class RefAndIteratorValues:
         receiver_type: TypeKey,
     ) -> TypeSet | None:
         iter_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage]
         )
         next_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterator_next_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iterator = iter_value(receiver, receiver_type)
@@ -448,19 +448,19 @@ class RefAndIteratorValues:
         receiver_type: TypeKey,
     ) -> AbstractValue | None:
         dispatch_classes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_method  # pyright: ignore[reportPrivateUsage]
         )
         narrow_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         solve_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         narrowed_receiver = receiver.with_type_set(
@@ -489,35 +489,35 @@ class RefAndIteratorValues:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         dispatch_classes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         prepare_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
         )
         function_may_raise = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         method_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_key  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         solve_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         apply_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
         )
         current = env
@@ -557,7 +557,7 @@ class RefAndIteratorValues:
         iterator_type: TypeKey,
     ) -> TypeSet | None:
         infer_next = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_iterator_next_value  # pyright: ignore[reportPrivateUsage]
         )
         value = infer_next(iterator, iterator_type)
@@ -570,27 +570,27 @@ class RefAndIteratorValues:
         env: TypeEnv | None = None,
     ) -> AbstractValue | None:
         read_ref_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         dispatch_classes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_method  # pyright: ignore[reportPrivateUsage]
         )
         narrow_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         solve_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         read_item = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_sequence_item_value  # pyright: ignore[reportPrivateUsage]
         )
         narrowed_iterator = iterator.with_type_set(

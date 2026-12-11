@@ -1,4 +1,4 @@
-"""Native IR provider 模块边界的静态回归测试。"""
+"""Static regression tests for Native IR provider module boundaries."""
 
 from __future__ import annotations
 
@@ -26,10 +26,10 @@ _PUBLIC_IMPLEMENTATION_MODULES: tuple[str, ...] = (
 
 
 class NativeIRProviderStructureTests(unittest.TestCase):
-    """验证 provider family 保持单向依赖和显式 handle API。"""
+    """Verify that the provider family maintains unidirectional dependencies and an explicit handle API."""
 
     def test_public_provider_responsibilities_do_not_import_facade(self) -> None:
-        """公开职责实现保持到 typed host/runtime 的单向依赖。"""
+        """Public responsibility implementations maintain unidirectional dependencies on the typed host/runtime."""
 
         implementation_paths = tuple(
             _CODEGEN_ROOT / filename for filename in _PUBLIC_IMPLEMENTATION_MODULES
@@ -56,13 +56,13 @@ class NativeIRProviderStructureTests(unittest.TestCase):
         )
 
     def test_private_numbered_provider_fragments_are_removed(self) -> None:
-        """旧编号 fragment 与私有 core 不再形成跨模块依赖。"""
+        """Legacy numbered fragments and private core no longer form cross-module dependencies."""
 
         self.assertEqual(list(_CODEGEN_ROOT.glob("_native_ir_provider_*_01.py")), [])
         self.assertFalse((_CODEGEN_ROOT / "_native_ir_provider_core.py").exists())
 
     def test_provider_facade_imports_only_public_responsibility_modules(self) -> None:
-        """Facade 只组合公开职责模块。"""
+        """Facade composes only public responsibility modules."""
 
         facade_path = _CODEGEN_ROOT / "native_ir_provider.py"
         tree = ast.parse(
@@ -82,7 +82,7 @@ class NativeIRProviderStructureTests(unittest.TestCase):
         )
 
     def test_provider_host_is_runtime_empty(self) -> None:
-        """Typed host 不得在运行时遮蔽 facade MRO capability。"""
+        """Typed host must not shadow facade MRO capabilities at runtime."""
 
         runtime_members = {
             name for name in NativeIRProviderHost.__dict__ if not name.startswith("__")
@@ -90,13 +90,13 @@ class NativeIRProviderStructureTests(unittest.TestCase):
         self.assertEqual(runtime_members, set())
 
     def test_native_provider_structurally_satisfies_backend_contract(self) -> None:
-        """Facade 无需继承 Protocol 也满足完整 provider contract。"""
+        """Facade satisfies the full provider contract without inheriting from Protocol."""
 
         provider = NativeIRProviderSkeleton.__new__(NativeIRProviderSkeleton)
         self.assertIsInstance(provider, IRBackendProvider)
 
     def test_native_handle_builder_methods_are_declared_explicitly(self) -> None:
-        """Handle 快捷 API 仍由类定义显式声明。"""
+        """Handle shortcut APIs remain explicitly declared in class definitions."""
 
         expected_methods = {
             "add",
@@ -122,7 +122,7 @@ class NativeIRProviderStructureTests(unittest.TestCase):
         self.assertLessEqual(expected_methods, NativeIRHandle.__dict__.keys())
 
     def test_native_provider_does_not_override_attribute_lookup(self) -> None:
-        """Provider 不通过 attribute lookup fallback 猜测 capability。"""
+        """Provider does not guess capabilities via attribute lookup fallback."""
 
         self.assertNotIn("__getattribute__", NativeIRProviderSkeleton.__dict__)
         self.assertNotIn(

@@ -26,7 +26,7 @@ __all__: list[str] = ["ArrayIteratorLoopLoweringMixin"]
 if TYPE_CHECKING:
 
     class _ArrayIteratorLoopHost(LoweringHost, Protocol):
-        """声明 array iterator fragment 消费的宿主能力。"""
+        """Declare host capabilities consumed by the array iterator fragment."""
 
         _current_func: MirFunction
         @property
@@ -92,7 +92,7 @@ if TYPE_CHECKING:
 else:
 
     class _ArrayIteratorLoopHost:
-        """运行时空基类；静态检查阶段由 loop contract 替代。"""
+        """Empty runtime base class; replaced by the loop contract during static checking."""
 
 
 class ArrayIteratorLoopLoweringMixin:
@@ -102,20 +102,20 @@ class ArrayIteratorLoopLoweringMixin:
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # 兼容属性 setter contract 的参数名
+        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # Keep property setter contract parameter name
 
     def _lower_for_array_iterator(
         self: _ArrayIteratorLoopHost,
         stmt: HirFor,
         iterator_type: HirType,
     ) -> None:
-        iter_var, _ = self._lower_expr(stmt.iterable)  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        value_type = self._array_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        self._lower_array_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        iter_var, _ = self._lower_expr(stmt.iterable)  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        value_type = self._array_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        self._lower_array_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             stmt,
             iterator_type,
             iter_var,
-            self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+            self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
                 stmt.targets,
                 value_type,
                 "for over array iterator expects one target or tuple-arity targets",
@@ -131,9 +131,9 @@ class ArrayIteratorLoopLoweringMixin:
             raise TypeError("enumerate(array iterator) expects two targets")
         if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
             raise TypeError("enumerate(array iterator) requires a call source")
-        iter_var, _ = self._lower_expr(stmt.iterable.args[0])  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        iter_var, _ = self._lower_expr(stmt.iterable.args[0])  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._lower_array_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._lower_array_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             stmt,
             iterator_type,
             iter_var,
@@ -141,7 +141,7 @@ class ArrayIteratorLoopLoweringMixin:
                 (stmt.targets[0], int64_type, "index"),
                 (
                     stmt.targets[1],
-                    self._array_iterator_value_type(iterator_type),  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+                    self._array_iterator_value_type(iterator_type),  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
                     "value",
                 ),
             ],
@@ -154,14 +154,14 @@ class ArrayIteratorLoopLoweringMixin:
         iter_var: MirVar,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
-        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        elem_type = self._array_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        elem_type = self._array_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, _ in target_specs:
-            old_binding, alloc = self._bind_loop_target(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+            old_binding, alloc = self._bind_loop_target(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
                 target_name, target_type
             )
             old_bindings.append((target_name, old_binding))
@@ -171,11 +171,11 @@ class ArrayIteratorLoopLoweringMixin:
         if any(source == "index" for _, _, source in target_specs):
             enum_index_alloc = mf.new_var("array_iter_enum_idx_addr")
             enum_index_alloc.type = int64_type
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
                 MirInstr(opcode=Opcode.ALLOCA, dest=enum_index_alloc)
             )
-            zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+            zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
                 MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="var", value=zero),
@@ -187,33 +187,33 @@ class ArrayIteratorLoopLoweringMixin:
         body_block = mf.new_block("for_array_iter_body")
         step_block = mf.new_block("for_array_iter_step")
         merge_block = mf.new_block("for_array_iter_merge")
-        self._loop_stack.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-            self._loop_info(merge_block.label, step_block.label)  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._loop_stack.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+            self._loop_info(merge_block.label, step_block.label)  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
         )
 
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        array_addr = self._array_iterator_array_slot(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        array_addr = self._array_iterator_array_slot(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             iter_var, iterator_type
         )
         array_var = mf.new_var("array_iter_array")
-        array_var.type = self._array_iterator_array_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        self._copy_callable_storage_abi(array_var, array_addr)  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        array_var.type = self._array_iterator_array_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        self._copy_callable_storage_abi(array_var, array_addr)  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=array_var,
                 lhs=MirOperand(kind="var", value=array_addr),
             )
         )
-        idx_addr = self._array_iterator_index_slot(iter_var)  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        idx_addr = self._array_iterator_index_slot(iter_var)  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
         idx_val = mf.new_var("array_iter_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=idx_val,
@@ -222,32 +222,32 @@ class ArrayIteratorLoopLoweringMixin:
         )
         cond_val = mf.new_var("array_iter_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             MirInstr(
                 opcode=Opcode.CMP_LT,
                 dest=cond_val,
                 lhs=MirOperand(kind="var", value=idx_val),
                 rhs=MirOperand(
                     kind="const",
-                    value=self._array_iterator_size(iterator_type),  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+                    value=self._array_iterator_size(iterator_type),  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
                     type=int64_type,
                 ),
             )
         )
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=cond_val),
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
         )
 
-        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
         if enum_index_alloc is not None:
-            enum_idx = self._load_int64(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+            enum_idx = self._load_int64(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
                 enum_index_alloc, "array_iter_enum_idx"
             )
             for target_name, _, source in target_specs:
                 if source == "index":
-                    self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+                    self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
                         MirInstr(
                             opcode=Opcode.STORE,
                             lhs=MirOperand(kind="var", value=enum_idx),
@@ -259,12 +259,12 @@ class ArrayIteratorLoopLoweringMixin:
 
         elem_addr = mf.new_var("array_iter_elem")
         elem_addr.type = elem_type
-        _ = self._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        _ = self._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             elem_addr,
             elem_type,
             array_var,
         )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=elem_addr,
@@ -274,55 +274,55 @@ class ArrayIteratorLoopLoweringMixin:
         )
         elem_val = mf.new_var("array_iter_value")
         elem_val.type = elem_type
-        _ = self._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        _ = self._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             elem_val,
             elem_type,
             array_var,
         )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=elem_val,
                 lhs=MirOperand(kind="var", value=elem_addr),
             )
         )
-        self._increment_int64_slot(idx_addr, "array_iter_idx")  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._increment_int64_slot(idx_addr, "array_iter_idx")  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             target_specs, target_allocs, elem_val, elem_type
         )
 
-        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
         for child in stmt.body:
-            self._lower_stmt(child)  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+            self._lower_stmt(child)  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=step_block.label),
             )
 
-        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
         if enum_index_alloc is not None:
-            self._increment_int64_slot(enum_index_alloc, "array_iter_enum_idx")  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+            self._increment_int64_slot(enum_index_alloc, "array_iter_enum_idx")  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
         for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+            self._restore_loop_target(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
                 target_name, old_binding
             )
 
     def _array_iterator_array_slot(
         self: _ArrayIteratorLoopHost, iter_var: MirVar, iterator_type: HirType
     ) -> MirVar:
-        slot = self._current_func.new_var("array_iter_array_slot")  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        slot.type = HirRefType(inner=self._array_iterator_array_type(iterator_type))  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        self._copy_callable_storage_abi(slot, iter_var)  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        slot = self._current_func.new_var("array_iter_array_slot")  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        slot.type = HirRefType(inner=self._array_iterator_array_type(iterator_type))  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        self._copy_callable_storage_abi(slot, iter_var)  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -335,9 +335,9 @@ class ArrayIteratorLoopLoweringMixin:
     def _array_iterator_index_slot(
         self: _ArrayIteratorLoopHost, iter_var: MirVar
     ) -> MirVar:
-        slot = self._current_func.new_var("array_iter_index_slot")  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        slot = self._current_func.new_var("array_iter_index_slot")  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 array-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow array-iterator host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,

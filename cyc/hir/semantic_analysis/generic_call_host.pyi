@@ -1,4 +1,4 @@
-"""声明泛型调用职责依赖的最小静态宿主能力。"""
+"""Declare minimal static host capabilities required by the generic call responsibility."""
 
 from collections.abc import Mapping, Sequence
 from typing import overload
@@ -15,7 +15,7 @@ from cyc.hir.type_nodes import HirNode, HirType
 __all__: list[str] = ["GenericCallInferenceMixinBase"]
 
 class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
-    """声明泛型调用职责消费的宿主状态与协作能力。"""
+    """Declare host state and collaboration capabilities consumed by the generic call responsibility."""
 
     @property
     def _current_class(self) -> HirClass | None: ...

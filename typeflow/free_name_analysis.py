@@ -1,4 +1,4 @@
-"""TypeFlow 闭包捕获所需的自由名称分析。"""
+"""Free-name analysis for TypeFlow closure capture."""
 
 from __future__ import annotations
 
@@ -70,15 +70,15 @@ def free_names_in_statements(
     bound: Iterable[str] = (),
     globals_: Iterable[str] = (),
 ) -> frozenset[str]:
-    """返回语句序列引用但未在当前闭包内绑定的名称。
+    """Return names referenced by the statement sequence but not bound within the current closure.
 
     Args:
-        statements: 待分析的 TypeFlow 语句。
-        bound: 进入语句序列前已经在闭包内绑定的名称。
-        globals_: 明确声明为模块全局的名称。
+        statements: TypeFlow statements to analyze.
+        bound: Names already bound in the closure before entering the statement sequence.
+        globals_: Names explicitly declared as module globals.
 
     Returns:
-        闭包必须从外层环境捕获的名称集合。
+        Set of names that the closure must capture from enclosing scopes.
     """
 
     return frozenset(
@@ -91,7 +91,7 @@ def free_names_in_statements(
 
 
 def bound_names_after_statement(statement: Stmt) -> frozenset[str]:
-    """返回语句执行后在当前词法作用域新增绑定的名称。"""
+    """Return names newly bound in the current lexical scope after executing the statement."""
 
     return frozenset(_statement_bound_names(statement))
 
@@ -558,7 +558,7 @@ def _free_names_in_call_parts(
 
 
 def kwstar_value(expr: Expr) -> Expr:
-    """提供 TypeFlow 的 kwstar_value 操作。"""
+    """Provide the TypeFlow kwstar_value operation."""
     if isinstance(expr, KwStarArg):
         return expr.value
     return expr

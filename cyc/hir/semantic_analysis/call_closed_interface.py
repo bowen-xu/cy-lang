@@ -1,4 +1,4 @@
-"""closed interface ABI 参数检查与 variant coercion。"""
+"""Closed interface ABI parameter checks and variant coercion."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ __all__: list[str] = ["ClosedInterfaceCallMixin"]
 
 
 class ClosedInterfaceCallMixin(CallExpressionInferenceMixinBase):
-    """封装 closed interface 参数的 ABI 检查、匹配和 variant 装箱。"""
+    """Encapsulate ABI checking, matching, and variant boxing for closed interface arguments."""
 
     @override
     def _check_interface_call_args_closed_abi(

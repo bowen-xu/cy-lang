@@ -1,4 +1,4 @@
-"""声明 class layout codegen fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by class layout codegen fragments."""
 
 from collections.abc import Iterable
 from typing import Protocol
@@ -11,7 +11,7 @@ __all__: list[str] = ["ClassCodegenHost"]
 
 
 class ClassCodegenHost(Protocol):
-    """声明 class layout 所需的 HIR metadata 与 LLVM type provider。"""
+    """Declare HIR metadata and LLVM type providers required for class layout."""
 
     _callable_abi_metadata: MirCallableAbiMetadata
     @property

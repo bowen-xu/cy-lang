@@ -10,19 +10,19 @@ __all__: list[str] = ["IRBackendConstantProvider"]
 
 @runtime_checkable
 class IRBackendConstantProvider(Protocol):
-    """声明 constant 与 constant-expression 构造能力。"""
+    """Declare constant and constant-expression construction capability."""
 
     def bitcast_value(self, value: object, target_type: object) -> object:
-        """创建 constant bitcast。"""
+        """Create a constant bitcast."""
 
         ...
 
     def gep_value(self, value: object, indices: Sequence[object]) -> object:
-        """创建 constant GEP。"""
+        """Create a constant GEP."""
 
         ...
 
     def constant(self, typ: object, value: object) -> object:
-        """创建 backend constant。"""
+        """Create a backend constant."""
 
         ...

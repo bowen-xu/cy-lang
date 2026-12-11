@@ -34,7 +34,7 @@ _JoinSummaryDeletes = Callable[..., SummaryDeleteState]
 
 @dataclass(frozen=True, slots=True)
 class SummaryIterationCallbacks:
-    """保存一次 summary iteration 的分析、归一化与 effect 合并协作。"""
+    """Store analysis, normalization, and effect-merging collaborators for a summary iteration."""
 
     analysis: SummaryAnalysisCallbacks
     normalize_return: _NormalizeSummaryReturn
@@ -59,7 +59,7 @@ def compose_summary_iteration(
     join_return_field_writes: _JoinReturnFieldWrites,
     callbacks: SummaryIterationCallbacks,
 ) -> FunctionSummary:
-    """执行一次 summary 分析并构造下一轮快照。"""
+    """Run one summary analysis pass and build the next-round snapshot."""
 
     result, function_base_env, effect_context = analyze_summary_iteration(
         function=function,
@@ -121,7 +121,7 @@ def build_summary_iteration(
     effect_subset: Callable[[EffectSet, EffectSet], bool],
     join_return_field_writes: _JoinReturnFieldWrites,
 ) -> FunctionSummary:
-    """构造一次 summary iteration 的 effect 与下一轮快照。"""
+    """Build effects and the next-round snapshot for a summary iteration."""
 
     inferred_effects = effect_context.effects.join(
         EffectSet(deletes_params=delete_state.current_param_deletes)

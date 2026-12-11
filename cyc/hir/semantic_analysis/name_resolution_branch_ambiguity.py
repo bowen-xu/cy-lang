@@ -1,4 +1,4 @@
-"""名称解析控制流的分支读写歧义检查。"""
+"""Branch read/write ambiguity checks for name resolution control flow."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = ["BranchAmbiguityNameResolutionMixin"]
 
 
 class BranchAmbiguityNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
-    """检查不同控制流分支之间的外层读取与局部写入歧义。"""
+    """Check ambiguity between outer reads and local writes across different control-flow branches."""
 
     @override
     def _check_try_outer_read_local_write_ambiguity(

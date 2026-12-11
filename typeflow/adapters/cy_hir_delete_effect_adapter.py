@@ -1,4 +1,4 @@
-"""适配 Cy HIR 删除、索引标记与返回字段写入 effect。"""
+"""Adapt Cy HIR deletion, index markers, and return-field write effects."""
 
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ from typeflow.adapters.metadata import (
 from typeflow.model import Name
 
 
-# 仅静态继承 host contract
+# Statically inherit host contract only
 class CyHIRDeleteEffectAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
-    """保留原协作类方法契约的内部实现分片。"""
+    """Internal implementation slice preserving the original collaborator method contract."""
 
     @override
     def _adapt_param_index_deletes(

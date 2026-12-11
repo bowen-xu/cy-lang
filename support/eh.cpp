@@ -8,7 +8,8 @@
 
 namespace {
 
-// 仅用于跨越无法扩展签名的间接 void(ptr) 回调边界传递活动异常清理模式。
+// Used solely to propagate active-unwind cleanup mode across indirect void(ptr)
+// callback boundaries whose signatures cannot be extended.
 thread_local int64_t cy_active_unwind_depth = 0;
 
 constexpr int64_t kCyCleanupInlineCap = 8;
@@ -88,8 +89,8 @@ __attribute__((noreturn)) void cy_rethrow(void *)
 
 __attribute__((noreturn)) void cy_terminate(void *exception_object)
 {
-    // 在调用 std::terminate 前绑定当前异常，使 terminate handler 中的
-    // std::current_exception() 指向触发终止的二次异常。
+    // Bind the current exception before calling std::terminate so that
+    // std::current_exception() in the terminate handler refers to the secondary exception.
     if (exception_object)
     {
         __cxa_begin_catch(exception_object);
@@ -150,8 +151,9 @@ int64_t cy_cleanup_stack_push(
     auto *stack = static_cast<cy_cleanup_stack *>(stack_raw);
     if (owns_heap == 0 && ptr != nullptr)
     {
-        // 外层作用域局部槽被覆盖写入时，cy_cleanup_stack_destroy_slot 保留其非活动占位；
-        // 重新压栈时在原槽位原位激活，避免被推到内层 while/try 的 mark 之上提前析构。
+        // When an outer-scope local slot is overwritten, cy_cleanup_stack_destroy_slot
+        // keeps its inactive placeholder; re-pushing reactivates it in place so it is not
+        // pushed above an inner while/try mark and destroyed prematurely.
         for (int64_t i = stack->len - 1; i >= 0; --i)
         {
             cy_cleanup_entry &existing = stack->entries[i];
@@ -224,7 +226,8 @@ void cy_cleanup_stack_deactivate(void *stack_raw, int64_t slot_id)
         return;
     }
     stack->entries[slot_id].flags &= ~kCyCleanupFlagActive;
-    // 所有权已转移/撤销的槽位不得再被后续同地址临时存储原位复用。
+    // Slots whose ownership was transferred or revoked must not be reused in place by
+    // later temporaries at the same address.
     stack->entries[slot_id].ptr = nullptr;
 }
 
@@ -254,7 +257,8 @@ void cy_cleanup_stack_destroy_slot(
     {
         return;
     }
-    // 析构开始前先撤销活动标记，防止析构抛异常或重入导致重复析构。
+    // Clear the active flag before destruction starts to prevent double destruction if
+    // the destructor throws or re-enters.
     entry.flags &= ~kCyCleanupFlagActive;
     void *ptr = entry.ptr;
     bool owns_heap = (entry.flags & kCyCleanupFlagOwnsHeap) != 0;

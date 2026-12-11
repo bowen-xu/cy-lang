@@ -30,20 +30,20 @@ __all__ = [
 
 
 class HIRProvenanceContract(Protocol):
-    """描述 HIR 节点的来源顺序元数据。"""
+    """Describe source-order metadata for HIR nodes."""
 
     module_order: int | None
     class_member_order: int | None
 
 
 class HIRMetadataContract(Protocol):
-    """描述 HIR 模块提供给 TypeFlow 的元数据。"""
+    """Describe metadata provided by an HIR module to TypeFlow."""
 
     typeflow_report_modules: tuple[object, ...]
 
 
 class HIRModuleContract(Protocol):
-    """描述 reporting 所需的 HIR 模块字段。"""
+    """Describe HIR module fields required by reporting."""
 
     name: str
     declarations: Iterable[object]
@@ -52,7 +52,7 @@ class HIRModuleContract(Protocol):
 
 
 class HIRFunctionContract(Protocol):
-    """描述 reporting 所需的 HIR 函数字段。"""
+    """Describe HIR function fields required by reporting."""
 
     name: str
     source_name: str
@@ -65,7 +65,7 @@ class HIRFunctionContract(Protocol):
 
 
 class HIRClassContract(Protocol):
-    """描述 reporting 所需的 HIR 类字段。"""
+    """Describe HIR class fields required by reporting."""
 
     name: str
     members: Iterable[object]
@@ -74,19 +74,19 @@ class HIRClassContract(Protocol):
 
 
 class HIRReturnContract(Protocol):
-    """描述 HIR 返回语句的值字段。"""
+    """Describe the value field of an HIR return statement."""
 
     value: object | None
 
 
 class HIRResolvedValueContract(Protocol):
-    """描述可携带 resolved type 的 HIR 表达式。"""
+    """Describe an HIR expression capable of carrying a resolved type."""
 
     resolved_type: object | None
 
 
 class HIRIfContract(Protocol):
-    """描述 HIR 条件语句的分支体。"""
+    """Describe the branch bodies of an HIR conditional statement."""
 
     then_body: Iterable[object]
     elif_clauses: Iterable[tuple[object, Iterable[object]]]
@@ -94,25 +94,25 @@ class HIRIfContract(Protocol):
 
 
 class HIRLoopContract(Protocol):
-    """描述 HIR 循环语句的循环体。"""
+    """Describe the loop body of an HIR loop statement."""
 
     body: Iterable[object]
 
 
 class HIRMatchContract(Protocol):
-    """描述 HIR match 语句的 case 集合。"""
+    """Describe the case collection of an HIR match statement."""
 
     cases: Iterable[object]
 
 
 class HIRMatchCaseContract(Protocol):
-    """描述 HIR match case 的语句体。"""
+    """Describe the statement body of an HIR match case."""
 
     body: Iterable[object]
 
 
 class HIRTryContract(Protocol):
-    """描述 HIR try 语句的 body、except 和 finally。"""
+    """Describe the body, except, and finally blocks of an HIR try statement."""
 
     body: Iterable[object]
     except_clauses: Iterable[tuple[str, str | None, Iterable[object]]]
@@ -120,38 +120,38 @@ class HIRTryContract(Protocol):
 
 
 class HIRVarDeclContract(Protocol):
-    """描述 HIR 局部变量声明的筛选字段。"""
+    """Describe the filter fields of an HIR local variable declaration."""
 
     type_annotation: object | None
     initializer: object | None
 
 
 class HIRAdapterContract(Protocol):
-    """描述 reporting 调用的 HIR 到 TypeFlow 适配能力。"""
+    """Describe the HIR-to-TypeFlow adaptation capabilities for reporting calls."""
 
     def adapt_param(self, node: object) -> FunctionParam:
-        """将 HIR 参数转换为 TypeFlow 参数。"""
+        """Convert an HIR parameter into a TypeFlow parameter."""
         ...
 
     def adapt_stmts(self, nodes: Iterable[object]) -> list[Stmt]:
-        """将 HIR 语句转换为 TypeFlow 语句。"""
+        """Convert an HIR statement into a TypeFlow statement."""
         ...
 
     def adapt_module(self, node: object) -> ModuleDef:
-        """将 HIR 模块转换为 TypeFlow 模块。"""
+        """Convert an HIR module into a TypeFlow module."""
         ...
 
     def adapt_classes(self, node: object) -> Iterable[ClassDef]:
-        """返回模块中的 TypeFlow 类定义。"""
+        """Return the TypeFlow class definitions in the module."""
         ...
 
     def adapt_protocols(self, node: object) -> Iterable[InterfaceDef]:
-        """返回模块中的 TypeFlow 协议定义。"""
+        """Return the TypeFlow protocol definitions in the module."""
         ...
 
 
 class HIRAnnotationTargetContract(Protocol):
-    """描述 TypeFlow enforcement 允许写回的 HIR 注解字段。"""
+    """Describe the HIR annotation fields writable by TypeFlow enforcement."""
 
     resolved_type: object | None
     return_type: object | None
@@ -159,7 +159,7 @@ class HIRAnnotationTargetContract(Protocol):
 
 
 def has_resolved_type(value: object | None) -> bool:
-    """判断外部 HIR 表达式是否提供非空 resolved type。"""
+    """Return whether an external HIR expression provides a non-empty resolved type."""
     if value is None:
         return False
     try:

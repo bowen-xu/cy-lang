@@ -1,4 +1,4 @@
-"""验证容器内聚合成员析构抛异常时的 Python unraisable 报告与递归 cleanup。"""
+"""Verify Python unraisable reporting and recursive cleanup when aggregate member destructors inside containers raise exceptions."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class AggregateContainerUnwindIntegrationTests(unittest.TestCase):
-    """验证 tuple 和 array 的剩余成员及外层对象均按顺序析构且异常不逃逸。"""
+    """Verify that remaining members and outer objects of tuple and array are destroyed in order without exceptions escaping."""
 
     def test_tuple_in_list_cleans_remaining_fields(self) -> None:
         _, ir = compile_source("""

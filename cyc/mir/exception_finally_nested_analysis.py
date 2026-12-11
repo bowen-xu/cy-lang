@@ -1,4 +1,4 @@
-"""Exception lowering 的 finally_fast_path 职责分片 8。"""
+"""Responsibility slice 8 of finally_fast_path for exception lowering."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from cyc.hir.nodes import (
 
 
 class ExceptionFinallyNestedAnalysisMixin:
-    """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior for finally_fast_path."""
 
     def _walk_statements_skipping_supported_nested_try(
         self: ExceptionFinallyHost,

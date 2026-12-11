@@ -23,7 +23,7 @@ def map_summary_object_ids(
     args: list[AbstractValue],
     materialization_site: str | None,
 ) -> tuple[frozenset[str], frozenset[str], bool]:
-    """将 summary 参数/返回对象 ID 映射到调用方 ownership。"""
+    """Map summary parameter/return object IDs to caller ownership."""
 
     mapped_ids: set[str] = set()
     mapped_contained_object_ids: set[str] = set()
@@ -79,7 +79,7 @@ def map_summary_reference_targets(
     frozenset[tuple[object, ...]],
     bool,
 ]:
-    """将 summary local/ref targets 映射到调用方引用与 lvalue 目标。"""
+    """Map summary local/ref targets to caller reference and lvalue targets."""
 
     mapped_local_ref_targets: set[str] = set()
     changed = False

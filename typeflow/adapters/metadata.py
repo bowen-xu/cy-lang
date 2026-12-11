@@ -1,4 +1,4 @@
-"""Cy HIR 动态元数据的集中兼容边界。"""
+"""Centralized compatibility boundary for Cy HIR dynamic metadata."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def metadata_sequence(value: object, owner: object) -> tuple[object, ...]:
 def metadata_tuple(
     value: object, size: Literal[2], owner: object
 ) -> tuple[object, object]:
-    """验证并返回二元 metadata。"""
+    """Validate and return 2-tuple metadata."""
 
     raise NotImplementedError
 
@@ -31,7 +31,7 @@ def metadata_tuple(
 def metadata_tuple(
     value: object, size: Literal[3], owner: object
 ) -> tuple[object, object, object]:
-    """验证并返回三元 metadata。"""
+    """Validate and return 3-tuple metadata."""
 
     raise NotImplementedError
 
@@ -40,7 +40,7 @@ def metadata_tuple(
 def metadata_tuple(
     value: object, size: Literal[4], owner: object
 ) -> tuple[object, object, object, object]:
-    """验证并返回四元 metadata。"""
+    """Validate and return 4-tuple metadata."""
 
     raise NotImplementedError
 
@@ -49,7 +49,7 @@ def metadata_tuple(
 def metadata_tuple(
     value: object, size: Literal[5], owner: object
 ) -> tuple[object, object, object, object, object]:
-    """验证并返回五元 metadata。"""
+    """Validate and return 5-tuple metadata."""
 
     raise NotImplementedError
 
@@ -66,19 +66,20 @@ def metadata_tuple(value: object, size: int, owner: object) -> tuple[object, ...
 def optional_attribute(
     node: object, name: str, default: object | None = None
 ) -> object | None:
-    """读取外部 HIR 的可选字段。
+    """Read an optional field from external HIR.
 
     Args:
-        node: 外部 HIR 节点或元数据对象。
-        name: 允许读取的字段名。
-        default: 字段不存在时返回的默认值。
+        node: External HIR node or metadata object.
+        name: Allowed field name to read.
+        default: Default value returned when the field is absent.
 
     Returns:
-        字段值，或字段不存在时的默认值。
+        The field value, or the default value if the field does not exist.
 
     Note:
-        Cy HIR 在不同语义阶段和兼容版本中可能提供不同的可选字段；所有
-        动态访问集中在此 adapter 边界，TypeFlow 核心只消费已转换的值。
+        Cy HIR may provide different optional fields across semantic phases and
+        compatibility versions; all dynamic access is centralized at this adapter
+        boundary so the TypeFlow core consumes only converted values.
     """
 
     try:

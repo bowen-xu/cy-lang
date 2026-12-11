@@ -1,4 +1,4 @@
-"""生成 iterator 与 dict view 的容器 cleanup。"""
+"""Generate container cleanup for iterators and dict views."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ __all__: list[str] = ["ContainerCleanupIteratorViewsMixin"]
 
 
 def _normalize_heap_iterator_type(hir_type: HirType) -> HirUnresolvedType:
-    """将 ``*.iterator.storage`` 规范化为对应的 ``*.iterator`` 类型。"""
+    """Normalize ``*.iterator.storage`` to the corresponding ``*.iterator`` type."""
 
     if not isinstance(hir_type, HirUnresolvedType):
         raise TypeError(f"Expected heap iterator type, got: {hir_type}")
@@ -55,10 +55,10 @@ def _normalize_heap_iterator_type(hir_type: HirType) -> HirUnresolvedType:
 
 
 class ContainerCleanupIteratorViewsMixin:
-    """释放 iterator 与 dict view 拥有的 runtime container。"""
+    """Free the runtime container owned by iterators and dict views."""
 
     def _emit_dict_view_free(self: ContainerCleanupHost, instr: MirInstr) -> None:
-        """按 ownership slot 释放 dict view 持有的 dict。"""
+        """Free the dict held by a dict view via its ownership slot."""
 
         metadata = optional_container_cleanup_metadata(
             instr.rhs.value if instr.rhs is not None else None
@@ -101,7 +101,7 @@ class ContainerCleanupIteratorViewsMixin:
     def _is_heap_iterator_type(
         self: ContainerCleanupHost, hir_type: HirType | None
     ) -> bool:
-        """判断给定 HIR 类型是否为堆分配引用计数迭代器。"""
+        """Check whether the given HIR type is a heap-allocated reference-counted iterator."""
 
         return is_heap_iterator_type(hir_type)
 
@@ -110,7 +110,7 @@ class ContainerCleanupIteratorViewsMixin:
         iter_ptr: ContainerIRValueLike,
         hir_type: HirType,
     ) -> ContainerIRValueLike:
-        """对非空堆分配 iterator 控制块递增引用计数并返回原句柄（共享游标）。"""
+        """Increment the reference count of a non-null heap-allocated iterator control block and return the original handle (shared cursor)."""
 
         normalized = _normalize_heap_iterator_type(hir_type)
         iterator_layout = iterator_type_layout(normalized)
@@ -139,7 +139,7 @@ class ContainerCleanupIteratorViewsMixin:
         hir_type: HirType,
         source_var: MirVar | None = None,
     ) -> ContainerIRValueLike:
-        """在值边界移动自有 iterator 所有权或递增共享引用计数。"""
+        """Move owned iterator ownership or increment the shared reference count at value boundaries."""
 
         if (
             source_var is not None
@@ -153,7 +153,7 @@ class ContainerCleanupIteratorViewsMixin:
     def _emit_iterator_copy(
         self: ContainerCleanupHost, instr: MirInstr
     ) -> None:
-        """降低 ``ITERATOR_COPY``：递增引用计数并将结果标记为已拥有所有权。"""
+        """Lower ``ITERATOR_COPY``: increment the reference count and mark the result as owned."""
 
         if instr.dest is None or instr.lhs is None:
             raise TypeError("ITERATOR_COPY requires destination and source operands")
@@ -176,7 +176,7 @@ class ContainerCleanupIteratorViewsMixin:
         metadata: ContainerCleanupMetadata | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike:
-        """返回带引用计数释放与容器析构的 ``void(i8*)`` iterator 析构包装器。"""
+        """Return a ``void(i8*)`` iterator destructor wrapper with reference-count release and container destruction."""
 
         normalized = _normalize_heap_iterator_type(hir_type)
         iterator_layout = iterator_type_layout(normalized)
@@ -237,7 +237,7 @@ class ContainerCleanupIteratorViewsMixin:
             _ = self._cbranch(is_live, release_block, done_block)
 
             self._position_at_end(release_block)
-            # 先清空槽位再递减引用计数，确保异常路径不重复释放同一槽。
+            # Clear the slot before decrementing the refcount so exception paths cannot double-free the same slot.
             _ = self._store(self._null(ptr_type), slot)
             rc_slot = self._iterator_slot(typed_iter, 3, "iter_rc")
             rc = self._load(rc_slot, name="iter_rc")
@@ -251,7 +251,7 @@ class ContainerCleanupIteratorViewsMixin:
             self._position_at_end(destroy_block)
             container = self._load_iterator_container(typed_iter)
             owned = self._load_iterator_i64_slot(typed_iter, 2, "iter_owned")
-            # 先释放控制块本身，避免底层容器析构抛异常时泄漏控制块。
+            # Free the control block first to avoid leaking it if underlying container destruction raises.
             dealloc = self._get_global("cy_dealloc")
             _ = self._call(
                 dealloc,
@@ -278,7 +278,7 @@ class ContainerCleanupIteratorViewsMixin:
         return wrapper
 
     def _emit_iterator_free(self: ContainerCleanupHost, instr: MirInstr) -> None:
-        """按引用计数释放 iterator 控制块，并在最后一个 owner 退出时释放拥有的容器。"""
+        """Release the iterator control block by reference count and free the owned container when the last owner exits."""
 
         metadata = optional_container_cleanup_metadata(
             instr.rhs.value if instr.rhs is not None else None
@@ -306,7 +306,7 @@ class ContainerCleanupIteratorViewsMixin:
         lhs_var: MirVar | None,
         iter_ptr: ContainerIRValueLike,
     ) -> bool:
-        """判断 cleanup operand 是否仍是保存 iterator value 的 stack slot。"""
+        """Check whether the cleanup operand is still a stack slot holding the iterator value."""
 
         lhs_type = cast(object, lhs_var.type) if lhs_var is not None else None
         if isinstance(lhs_type, HirType) and any(
@@ -328,7 +328,7 @@ class ContainerCleanupIteratorViewsMixin:
         self: ContainerCleanupHost,
         iter_ptr: ContainerIRValueLike,
     ) -> ContainerIRValueLike:
-        """读取 iterator storage 持有的 runtime container pointer。"""
+        """Read the runtime container pointer held by iterator storage."""
 
         return self._load_iterator_raw_slot(iter_ptr, 0, "iterator_container")
 
@@ -338,7 +338,7 @@ class ContainerCleanupIteratorViewsMixin:
         index: int,
         name: str,
     ) -> ContainerIRValueLike:
-        """读取 iterator storage 的 ``i64`` slot。"""
+        """Read the ``i64`` slot of iterator storage."""
 
         slot = self._iterator_slot(iter_ptr, index, name)
         return self._load(slot, name=name)
@@ -349,7 +349,7 @@ class ContainerCleanupIteratorViewsMixin:
         index: int,
         name: str,
     ) -> ContainerIRValueLike:
-        """读取 iterator storage 的 raw pointer slot。"""
+        """Read the raw pointer slot of iterator storage."""
 
         slot = self._iterator_slot(iter_ptr, index, name)
         return self._load(slot, name=name)
@@ -360,7 +360,7 @@ class ContainerCleanupIteratorViewsMixin:
         index: int,
         name: str,
     ) -> ContainerIRValueLike:
-        """返回 iterator ABI storage 的指定字段地址。"""
+        """Return the address of the specified field in iterator ABI storage."""
 
         return self._gep(
             iter_ptr,
@@ -372,7 +372,7 @@ class ContainerCleanupIteratorViewsMixin:
         self: ContainerCleanupHost,
         iterator_type: ContainerCleanupIteratorType,
     ) -> tuple[CleanupContainerKind, HirType]:
-        """返回 iterator 拥有的 runtime container 种类与 HIR 类型。"""
+        """Return the kind and HIR type of the runtime container owned by an iterator."""
 
         if self._is_codegen_iterator_type(iterator_type, "list.iterator"):
             if iterator_type.inner is None:
@@ -394,7 +394,7 @@ class ContainerCleanupIteratorViewsMixin:
         self: ContainerCleanupHost,
         iterator_type: ContainerCleanupIteratorType,
     ) -> HirDictType:
-        """返回 dict iterator/view layout 对应的 dict HIR 类型。"""
+        """Return the dict HIR type corresponding to a dict iterator/view layout."""
 
         if iterator_type.key is None or iterator_type.value is None:
             raise TypeError("dict iterator cleanup requires key/value types")
@@ -405,7 +405,7 @@ class ContainerCleanupIteratorViewsMixin:
         iterator_type: HirType,
         name: str,
     ) -> bool:
-        """判断 HIR 类型是否为指定 codegen iterator 类型。"""
+        """Check whether an HIR type is the specified codegen iterator type."""
 
         return (
             isinstance(iterator_type, HirUnresolvedType) and iterator_type.name == name
@@ -415,7 +415,7 @@ class ContainerCleanupIteratorViewsMixin:
         self: ContainerCleanupHost,
         view_type: ContainerCleanupIteratorType,
     ) -> ContainerCleanupIteratorType:
-        """返回 dict view cleanup 使用的显式 storage HIR layout。"""
+        """Return the explicit storage HIR layout used by dict view cleanup."""
 
         if view_type.name not in {"dict.values", "dict.items"}:
             raise TypeError(f"Unsupported dict view cleanup type: {view_type}")
@@ -429,7 +429,7 @@ class ContainerCleanupIteratorViewsMixin:
         self: ContainerCleanupHost,
         iterator_type: ContainerCleanupIteratorType,
     ) -> ContainerCleanupIteratorType:
-        """返回 iterator cleanup 使用的显式 storage HIR layout。"""
+        """Return the explicit storage HIR layout used by iterator cleanup."""
 
         return ContainerCleanupIteratorType(
             name=f"{iterator_type.name}.storage",

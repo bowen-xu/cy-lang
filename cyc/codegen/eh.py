@@ -1,4 +1,4 @@
-"""组合 MIR zero-cost EH 的 LLVM codegen 职责。"""
+"""Compose LLVM codegen responsibilities for MIR zero-cost EH."""
 
 from __future__ import annotations
 
@@ -18,4 +18,4 @@ class EHCodegenMixin(
     EHInvokeResolutionMixin,
     EHPersonalityAndLandingPadMixin,
 ):
-    """组合 EH terminator、catch、invoke 与 personality codegen。"""
+    """Compose EH terminator, catch, invoke, and personality codegen."""

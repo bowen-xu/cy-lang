@@ -1,4 +1,4 @@
-"""编译器 gate 的 destructor_policy 薄包装与外部不抛契约验证阶段。"""
+"""Verification stage for the compiler gate's destructor_policy thin wrapper and external noexcept contract."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def _has_invoke(ir: str, symbol: str) -> bool:
 
 
 class _DestructorPolicyWorkspaceState(Protocol):
-    """声明本阶段的 destructor source probe 和 IR evidence 状态。"""
+    """Declare destructor source probe and IR evidence state for this stage."""
 
     tmp: str
     tmp_path: Path
@@ -77,13 +77,13 @@ def _check_unraisable_wrapper(ir: str, class_name: str, caller_name: str) -> boo
 
 
 def run(state: _DestructorPolicyWorkspaceState) -> object:
-    """验证可能抛异常的 ``__del__`` 生成薄包装且对外保持不抛调用契约。
+    """Verify that a potentially throwing ``__del__`` emits a thin wrapper while preserving an external noexcept call contract.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。
+        Updated gate state.
     """
     state.tmp_path = Path(state.tmp)
 

@@ -1,4 +1,4 @@
-"""class interface 方法槽特化。"""
+"""Class interface method slot specialization."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ __all__: list[str] = ["ProtocolClassSpecializationMixin"]
 
 
 class ProtocolClassSpecializationMixin(ProtocolInferenceMixinBase):
-    """按 interface 方法槽约束特化 class 方法。"""
+    """Specializes class methods according to interface method slot constraints."""
 
     @override
     def _instantiate_method_for_interface_slot(

@@ -1,4 +1,4 @@
-"""MIR variant lowering family 的模块边界门禁。"""
+"""Module boundary gate for the MIR variant lowering family."""
 
 from __future__ import annotations
 
@@ -49,20 +49,20 @@ _LEGACY_MODULES: Final[tuple[str, ...]] = (
 
 
 def _module_path(module: str) -> Path:
-    """把模块名转换为仓库内 Python 文件路径。"""
+    """Convert a module name into a repository Python file path."""
 
     return _ROOT.joinpath(*module.split(".")).with_suffix(".py")
 
 
 def _tree(module: str) -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the abstract syntax tree of the target module."""
 
     path = _module_path(module)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块静态声明的 ``__all__``。"""
+    """Read the statically declared ``__all__`` from the module."""
 
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
@@ -77,10 +77,10 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class MirVariantDependencyTests(unittest.TestCase):
-    """验证 variant facade、职责模块与静态 host 保持单向依赖。"""
+    """Verify that the variant facade, responsibility modules, and static host maintain unidirectional dependencies."""
 
     def test_variant_family_has_no_import_scc(self) -> None:
-        """variant family 的任一模块都不得属于非平凡 SCC。"""
+        """No module in the variant family may belong to a nontrivial SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
@@ -90,7 +90,7 @@ class MirVariantDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_exactly_seven_public_responsibilities(self) -> None:
-        """facade 只组合七个公开 variant lowering 职责。"""
+        """The facade composes only the seven public variant lowering responsibilities."""
 
         imports = {
             (node.module, alias.name)
@@ -102,7 +102,7 @@ class MirVariantDependencyTests(unittest.TestCase):
         self.assertEqual(expected, imports)
 
     def test_fragments_export_mixins_without_facade_back_edges(self) -> None:
-        """职责模块导出公开 mixin，且不反向导入 facade 或私有名称。"""
+        """Responsibility modules export public mixins without reverse-importing the facade or private names."""
 
         for module, class_name in zip(_FRAGMENTS, _PUBLIC_MIXINS, strict=True):
             with self.subTest(module=module):
@@ -131,7 +131,7 @@ class MirVariantDependencyTests(unittest.TestCase):
                 self.assertEqual(set(), private_modules)
 
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
-        """运行时 host 不进入 MRO，也不得遮蔽完整 lowerer 能力。"""
+        """The runtime host does not enter the MRO and must not shadow full lowerer capabilities."""
 
         runtime_capabilities = {
             name for name in VariantLoweringHost.__dict__ if not name.startswith("__")
@@ -144,7 +144,7 @@ class MirVariantDependencyTests(unittest.TestCase):
         )
 
     def test_family_has_no_dynamic_probes_any_or_suppression(self) -> None:
-        """target family 不得恢复动态字段探测、宽泛 Any 或文件级抑制。"""
+        """The target family must not reintroduce dynamic field probing, broad Any, or file-level suppressions."""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
         for module in (_FACADE, _CONTRACT, _HOST, *_FRAGMENTS):
@@ -160,7 +160,7 @@ class MirVariantDependencyTests(unittest.TestCase):
                 self.assertNotIn("pyright:", source)
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """variant family 必须满足当前 Python 编码规范扫描。"""
+        """The variant family must pass the current Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
@@ -172,7 +172,7 @@ class MirVariantDependencyTests(unittest.TestCase):
         self.assertEqual({}, findings)
 
     def test_legacy_private_fragment_paths_are_removed(self) -> None:
-        """七个旧私有 variant fragment 文件必须全部移除。"""
+        """All seven legacy private variant fragment files must be removed."""
 
         mir_dir = _ROOT / "cyc" / "mir"
         remaining = [name for name in _LEGACY_MODULES if (mir_dir / name).exists()]

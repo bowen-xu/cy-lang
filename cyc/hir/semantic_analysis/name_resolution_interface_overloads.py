@@ -1,4 +1,4 @@
-"""校验 class interface overload 的闭合 ABI 签名。"""
+"""Validate closed ABI signatures for class interface overloads."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ def _message(*parts: str) -> str:
 
 
 class InterfaceOverloadNameResolutionMixin(BodyNameResolutionMixinBase):
-    """验证本地与继承的 interface overload 签名集合。"""
+    """Verify local and inherited interface overload signature sets."""
 
     @override
     def _validate_class_interface_overloads(self, cls: HirClass) -> None:

@@ -1,4 +1,4 @@
-"""组合 vref witness wrapper 的 identity、解析、签名与 emission 能力。"""
+"""Compose identity, resolution, signature, and emission capabilities for vref witness wrappers."""
 
 from __future__ import annotations
 
@@ -38,4 +38,4 @@ class VrefWrapperCodegenMixin(
     VrefWrapperCodegenTypeKeysAndConstantsMixin,
     _VrefWrapperCodegenHostBase,
 ):
-    """组合 interface identity、wrapper emission 与实际方法匹配。"""
+    """Compose interface identity, wrapper emission, and concrete method matching."""

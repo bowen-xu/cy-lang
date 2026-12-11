@@ -1,4 +1,4 @@
-"""构造 callable、tuple、variant 与 exception state 的 LLVM ABI layout。"""
+"""Construct LLVM ABI layouts for callables, tuples, variants, and exception states."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ __all__: list[str] = ["LLVMTypeCodegenCallableAndAggregateAbiMixin"]
 
 
 class LLVMTypeCodegenCallableAndAggregateAbiMixin:
-    """维护 callable 与 aggregate 在 legacy/clean ABI 下的 LLVM layout。"""
+    """Maintain LLVM layouts for callables and aggregates under legacy and clean ABIs."""
 
     def _llvm_legacy_exception_state_type(
         self: LLVMTypeCodegenHost,
@@ -185,7 +185,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         ]
         | None = None,
     ) -> object:
-        """按 callable storage metadata 选择 variant 成员的 LLVM 类型。"""
+        """Select the LLVM type of a variant member based on callable storage metadata."""
 
         if isinstance(
             value_type, HirFuncType
@@ -233,7 +233,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         value_type: HirType,
         metadata: VariantInstructionMetadata,
     ) -> object:
-        """从 MIR metadata 解析 variant 成员 LLVM storage 类型。"""
+        """Resolve the LLVM storage type of a variant member from MIR metadata."""
 
         return self._llvm_variant_member_value_type(
             value_type,
@@ -250,7 +250,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         value_type: HirType,
         callable_storage_abi: CallableStorageAbi | None,
     ) -> object:
-        """从 recursive ABI 解析 variant 成员 LLVM storage 类型。"""
+        """Resolve the LLVM storage type of a variant member from the recursive ABI."""
 
         return self._llvm_variant_member_value_type(
             value_type,
@@ -265,7 +265,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
         | None = None,
     ) -> object:
-        """构造保持 tag+max-payload ABI 的 variant LLVM struct 类型。"""
+        """Construct a variant LLVM struct type preserving the tag+max-payload ABI."""
 
         original_members = variant_members(hir_type)
         normalized_type = normalize_variant_type(hir_type)
@@ -302,8 +302,8 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         hir_type: HirType | None,
         callable_storage_abi: CallableStorageAbi | None,
     ) -> object:
-        # iterator 等派生 MIR value 可能只保留完整 HIR type；此时从类型恢复
-        # clean ABI，不能退回已经删除的 legacy callable layout。
+        # Derived MIR values such as iterators may only keep a full HIR type; recover
+        # the clean ABI from it instead of falling back to the removed legacy callable layout.
         if callable_storage_abi is None:
             callable_storage_abi = clean_callable_storage_abi_for_type(hir_type)
             if callable_storage_abi is None:
@@ -317,7 +317,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
             isinstance(hir_type, (HirRefType, HirCrefType))
             and callable_storage_abi.kind != "ref"
         ):
-            # 某些 MIR ref value 直接携带 inner container ABI。
+            # Some MIR ref values directly carry the inner container ABI.
             inner_type = self._llvm_type_for_callable_storage_abi(
                 hir_type.inner,
                 callable_storage_abi,
@@ -369,16 +369,16 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         *,
         name: str,
     ) -> tuple[ContainerIRValueLike, object]:
-        """为 opaque callable code pointer 恢复间接调用所需的函数类型。"""
+        """Recover the function type required for indirect calls to an opaque callable code pointer."""
 
         function_type = self._llvm_clean_function_type(hir_type)
         pointer_value = cast(LLVMValueLike, code_pointer)
         try:
             pointee = pointer_value.type.pointee
         except AttributeError:
-            # Native opaque pointer 可能合法地没有 pointee metadata；此时按已解析
-            # HIR callable signature 在 provider 边界补回类型，
-            # 不猜测 LLVM 内部状态。
+            # Native opaque pointers may validly lack pointee metadata; reconstruct the type
+            # at the provider boundary from the resolved HIR callable signature
+            # without guessing internal LLVM state.
             pointee = None
         if pointee is not None and self._is_function_type(pointee):
             return cast(ContainerIRValueLike, code_pointer), pointee

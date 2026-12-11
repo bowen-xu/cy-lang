@@ -1,4 +1,4 @@
-"""声明 memory fragments 的静态 composite host capability。"""
+"""Declare static composite host capabilities for memory fragments."""
 
 from collections.abc import Iterable
 from typing import Protocol
@@ -19,7 +19,7 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar
 __all__: list[str] = ["MemoryCodegenMixinBase"]
 
 class MemoryCodegenMixinBase(Protocol):
-    """声明 memory fragments 依赖的 host capability，不参与运行时 MRO。"""
+    """Declare host capabilities required by memory fragments without participating in runtime MRO."""
 
     _int64: object
     _int32: object

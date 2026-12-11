@@ -1,4 +1,4 @@
-"""以类型分析和真实 IR 检查外部容器元素的来源传播。"""
+"""Verify provenance propagation of external container elements using type analysis and real IR."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ __all__: list[str] = [
 
 
 class _CompileExternalized(Protocol):
-    """描述 gate 编译外部依赖时使用的入口。"""
+    """Describe the entry point used by the gate when compiling external dependencies."""
 
     def __call__(
         self,
@@ -46,7 +46,7 @@ class _CompileExternalized(Protocol):
 
 
 class _OriginProbeHost:
-    """为独立 HIR 来源分析提供恒等类型规范化。"""
+    """Provide identity type normalization for standalone HIR provenance analysis."""
 
     @staticmethod
     def _canonical_type(typ: HirType | None) -> HirType | None:
@@ -58,10 +58,10 @@ class _OriginProbeHost:
 
 
 def external_origin_runtime_container_only() -> bool:
-    """检查来源分析只收集外部运行时容器内的命名值类型。
+    """Verify that provenance analysis collects only named value types inside external runtime containers.
 
     Returns:
-        当来源集合与正负例预期完全一致时返回 True。
+        True when the provenance set matches all positive and negative expectations.
     """
 
     external = HirFunction(
@@ -117,14 +117,14 @@ def external_origin_runtime_container_only() -> bool:
 def external_origin_reaches_cleanup(
     root: Path, compile_file: _CompileExternalized
 ) -> bool:
-    """编译不同模块与类型名，验证外部析构符号被声明和调用。
+    """Compile distinct modules and type names to verify that external destructor symbols are declared and called.
 
     Args:
-        root: 项目根目录，用于解析编译时依赖。
-        compile_file: 支持外部依赖独立编译的 gate 编译入口。
+        root: Project root directory used to resolve compile-time dependencies.
+        compile_file: Gate compilation entry point supporting separate compilation of external dependencies.
 
     Returns:
-        当各组外部析构符号均被声明并调用、且没有本地定义时返回 True。
+        True when all external destructor symbols are declared and called with no local definitions.
     """
 
     with tempfile.TemporaryDirectory(prefix="cy_external_origin_") as directory:

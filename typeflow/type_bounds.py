@@ -1,4 +1,4 @@
-"""TypeFlow 类型上界的无状态合并规则。"""
+"""Stateless join rules for TypeFlow upper type bounds."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ __all__: list[str] = ["join_top_bounds"]
 
 
 def join_top_bounds(left: TypeKey | None, right: TypeKey | None) -> TypeKey | None:
-    """合并两个兼容的类型上界。"""
+    """Join two compatible upper type bounds."""
 
     if left == right:
         return left

@@ -1,4 +1,4 @@
-"""生成 UTF-8 解码与字节边界校验的 LLVM IR。"""
+"""Emit LLVM IR for UTF-8 decoding and byte boundary validation."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ __all__: list[str] = ["CallCodegenUtf8OperationsMixin"]
 
 
 class CallCodegenUtf8OperationsMixin:
-    """封装 UTF-8 codepoint 解码与校验。"""
+    """Encapsulate UTF-8 codepoint decoding and validation."""
 
     def _decode_utf8_codepoint(
         self: CallCodegenHost,
@@ -18,7 +18,7 @@ class CallCodegenUtf8OperationsMixin:
         length: ContainerIRValueLike,
         name: str,
     ) -> tuple[ContainerIRValueLike, ContainerIRValueLike]:
-        """解码一个已范围检查位置上的 UTF-8 codepoint 与 byte width。"""
+        """Decode a UTF-8 codepoint and byte width at a bounds-checked position."""
 
         first = self._load_str_byte_i64(ptr, index, f"{name}_b0")
         is_ascii = self._icmp_unsigned(

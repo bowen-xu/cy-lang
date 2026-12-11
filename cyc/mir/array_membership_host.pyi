@@ -1,4 +1,4 @@
-"""声明 array membership lowering 依赖的宿主能力。"""
+"""Declare host capabilities required by array membership lowering."""
 
 from typing import Protocol
 
@@ -9,7 +9,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 __all__: list[str] = ["ArrayMembershipLoweringHost"]
 
 class ArrayMembershipLoweringHost(Protocol):
-    """声明 array 元素地址、表达式与 callable metadata 能力。"""
+    """Declare array element-address, expression, and callable metadata capabilities."""
 
     @property
     def _current_block(self) -> MirBasicBlock: ...

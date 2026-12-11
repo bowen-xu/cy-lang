@@ -1,5 +1,5 @@
 # Cy built-in time module
 
 def time() -> float64:
-    """返回当前时间的时间戳，单位为秒"""
+    """Return the current timestamp in seconds."""
     return _time()

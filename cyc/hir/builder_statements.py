@@ -145,7 +145,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         return stmts
 
     def visitStmt(self, ctx: CyParser.StmtContext) -> HirNode | None:
-        """分派一条函数体语句。"""
+        """Dispatch a function-body statement."""
 
         if ctx.simple_stmt():
             return self.visit(self._required_context(ctx.simple_stmt(), "simple_stmt"))
@@ -161,7 +161,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         return None
 
     def visitSimple_stmt(self, ctx: CyParser.Simple_stmtContext) -> HirNode | None:
-        """构造无嵌套 block 的简单语句。"""
+        """Construct a simple statement without nested blocks."""
 
         if ctx.RETURN() is not None:
             return self._visit_return_stmt(ctx)
@@ -217,7 +217,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         self,
         ctx: CyParser.Top_level_exec_stmtContext,
     ) -> HirNode | None:
-        """构造模块入口中的可执行语句。"""
+        """Construct an executable statement in a module entry point."""
 
         if ctx.top_level_simple_stmt():
             simple_ctx = self._required_context(
@@ -239,7 +239,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         self,
         ctx: CyParser.Top_level_simple_stmtContext,
     ) -> HirNode | None:
-        """构造模块入口中的简单语句。"""
+        """Construct a simple statement in a module entry point."""
 
         if ctx.RETURN() is not None:
             return self._visit_return_stmt(ctx)
@@ -302,7 +302,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         return HirExprStmt(expr=self._visit_expression(exprs, "expression statement"))
 
     def visitVar_decl(self, ctx: CyParser.Var_declContext) -> HirVarDecl:
-        """构造局部变量声明。"""
+        """Construct a local variable declaration."""
 
         name = _text(ctx.NAME())
         type_ann = self._visit_type(ctx.type_expr()) if ctx.type_expr() else None
@@ -320,7 +320,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
     def visitType_alias_decl(
         self, ctx: CyParser.Type_alias_declContext
     ) -> HirTypeAlias:
-        """构造局部类型别名声明。"""
+        """Construct a local type alias declaration."""
 
         alias = HirTypeAlias(
             name=_text(ctx.NAME()),
@@ -330,7 +330,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         return attach_span_from_context(alias, ctx)
 
     def visitConst_decl(self, ctx: CyParser.Const_declContext) -> HirVarDecl:
-        """构造只读局部常量声明。"""
+        """Construct a read-only local constant declaration."""
 
         name = _text(ctx.NAME())
         inner = (
@@ -378,7 +378,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         )
 
     def visitIf_stmt(self, ctx: CyParser.If_stmtContext) -> HirIf:
-        """构造 if 主分支；elif/else 由 block 合并阶段处理。"""
+        """Construct the primary if branch; elif/else branches are handled during block merging."""
 
         return HirIf(
             cond=self._visit_expression(ctx.expr(), "if condition"),
@@ -386,19 +386,19 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         )
 
     def visitMatch_stmt(self, ctx: CyParser.Match_stmtContext) -> HirMatch:
-        """构造 match 主体及按源码顺序排列的 case。"""
+        """Construct a match statement body and its cases in source order."""
 
         host = cast(MatchStatementBuilderHost, cast(object, self))
         return build_match_statement(host, ctx)
 
     def visitCase_clause(self, ctx: CyParser.Case_clauseContext) -> HirMatchCase:
-        """构造一条 match case 及其嵌套模式。"""
+        """Construct a match case and its nested pattern."""
 
         host = cast(MatchStatementBuilderHost, cast(object, self))
         return build_match_case(host, ctx)
 
     def visitWhile_stmt(self, ctx: CyParser.While_stmtContext) -> HirWhile:
-        """构造 while 循环。"""
+        """Construct a while loop."""
 
         return HirWhile(
             cond=self._visit_expression(ctx.expr(), "while condition"),
@@ -406,7 +406,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         )
 
     def visitFor_stmt(self, ctx: CyParser.For_stmtContext) -> HirFor:
-        """构造 for 循环与解构目标名称。"""
+        """Construct a for loop and its destructuring target names."""
 
         target_list = ctx.target_list()
         raw_targets = cast(
@@ -435,7 +435,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         return for_node
 
     def visitTry_stmt(self, ctx: CyParser.Try_stmtContext) -> HirTry:
-        """构造 try/except/finally 语句。"""
+        """Construct a try/except/finally statement."""
 
         except_contexts = cast(
             CyParser.Except_clauseContext
@@ -485,7 +485,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             stmts[-1].else_body = else_node.else_body
 
     def visitElif_stmt(self, ctx: CyParser.Elif_stmtContext) -> HirIf:
-        """构造等待与前置 if 合并的 elif 分支。"""
+        """Construct an elif branch pending merge with a preceding if."""
 
         node = HirIf(
             cond=self._visit_expression(ctx.expr(), "elif condition"),
@@ -498,13 +498,13 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         self,
         ctx: CyParser.Else_stmtContext,
     ) -> _ElsePlaceholder:
-        """构造等待与前置 if 合并的 else 分支。"""
+        """Construct an else branch pending merge with a preceding if."""
 
         return _ElsePlaceholder(else_body=self._visit_block(ctx.block()))
 
     @override
     def visitLiteral(self, ctx: CyParser.LiteralContext) -> HirLiteral:
-        """构造 primitive 字面量。"""
+        """Construct a primitive literal."""
 
         if ctx.INTEGER():
             return attach_span_from_context(
@@ -571,7 +571,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
 
     @override
     def visitList_literal(self, ctx: CyParser.List_literalContext) -> HirListLiteral:
-        """构造列表字面量。"""
+        """Construct a list literal."""
 
         elements: list[HirExpression] = [
             self._visit_expression(e, "list element") for e in self._expr_list(ctx)
@@ -580,7 +580,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
 
     @override
     def visitTuple_literal(self, ctx: CyParser.Tuple_literalContext) -> HirTupleLiteral:
-        """构造元组字面量。"""
+        """Construct a tuple literal."""
 
         elements: list[HirExpression] = [
             self._visit_expression(e, "tuple element") for e in self._expr_list(ctx)

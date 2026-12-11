@@ -27,14 +27,14 @@ from typeflow.types import (
 
 
 class _InvokeAnalysisHost(Protocol):
-    """invoke 分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for invoke analysis."""
 
     max_variant_members: int
     policy: TypeFlowPolicy
     _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
 
     def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
-        """推导调用表达式的抽象值。"""
+        """Infer the abstract value of a call expression."""
 
         ...
 
@@ -145,7 +145,7 @@ class _InvokeAnalysisHost(Protocol):
 
 
 class InvokeAnalysis:
-    """推导 callable invoke、参数期望和非 callable 诊断。"""
+    """Infer callable invoke, argument expectations, and non-callable diagnostics."""
 
     def _infer_callable_id_invoke(
         self: _InvokeAnalysisHost,
@@ -159,30 +159,30 @@ class InvokeAnalysis:
         call_site: str | None,
         expected_return: str | None,
     ) -> AbstractValue:
-        """推导带 callable-id 的 lambda/closure invoke。"""
+        """Infer lambda/closure invoke with callable-id."""
 
         lambda_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_defs  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_args  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
         )
         infer_callable_candidate = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage]
         )
         infer_callable_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_callable_storage  # pyright: ignore[reportPrivateUsage]
         )
         infer_mixed_type_object_invoke_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_mixed_type_object_invoke_members  # pyright: ignore[reportPrivateUsage]
         )
         result = AbstractValue.bottom()
@@ -254,23 +254,23 @@ class InvokeAnalysis:
         self: _InvokeAnalysisHost, expr: Invoke, env: TypeEnv
     ) -> AbstractValue:
         infer_call_args_and_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage]
         )
         infer_kwarg_unpacks = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage]
         )
         kwarg_unpack_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage]
         )
         infer_invoke_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
         )
         callable_value = self.infer_expr(expr.callable_expr, env)
-        dereferenced = self._infer_ambiguous_invoke_deref(expr, callable_value, env)  # pyright: ignore[reportPrivateUsage]  # 窄类型流宿主契约
+        dereferenced = self._infer_ambiguous_invoke_deref(expr, callable_value, env)  # pyright: ignore[reportPrivateUsage]  # Narrow type-flow host contract
         if dereferenced is not None:
             return dereferenced
         args, arg_exprs = infer_call_args_and_exprs(expr.args, env)
@@ -302,24 +302,24 @@ class InvokeAnalysis:
             or value.type_set.is_bottom
         ):
             return None
-        resolve_type = self._resolve_callable_signature_type  # pyright: ignore[reportPrivateUsage]  # 保留外层 variant，避免误判为直接引用
+        resolve_type = self._resolve_callable_signature_type  # pyright: ignore[reportPrivateUsage]  # Preserve outer variant to avoid misidentifying as direct reference
         resolved_types = TypeSet.from_iterable(
             resolve_type(member) for member in value.type_set.members
         )
         resolved_value = replace(
             value, type_set=resolved_types, current_type=resolved_types.singleton
         )
-        if not self._has_derefable_ref_type(resolved_value):  # pyright: ignore[reportPrivateUsage]  # 窄类型流宿主契约
+        if not self._has_derefable_ref_type(resolved_value):  # pyright: ignore[reportPrivateUsage]  # Narrow type-flow host contract
             return None
         return resolved_value
 
     def _infer_ambiguous_invoke_deref(
         self: _InvokeAnalysisHost, expr: Invoke, value: AbstractValue, env: TypeEnv
     ) -> AbstractValue | None:
-        resolved_value = self._ambiguous_invoke_ref_value(expr, value)  # pyright: ignore[reportPrivateUsage]  # 窄类型流宿主契约
+        resolved_value = self._ambiguous_invoke_ref_value(expr, value)  # pyright: ignore[reportPrivateUsage]  # Narrow type-flow host contract
         if resolved_value is None:
             return None
-        return self._deref_value(resolved_value, env)  # pyright: ignore[reportPrivateUsage]  # 保留引用目标与所有权 metadata
+        return self._deref_value(resolved_value, env)  # pyright: ignore[reportPrivateUsage]  # Preserve reference target and ownership metadata
 
     def _infer_invoke_with_values(
         self: _InvokeAnalysisHost,
@@ -334,31 +334,31 @@ class InvokeAnalysis:
         expected_return: str | None = None,
     ) -> AbstractValue:
         non_callable_invoke_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._non_callable_invoke_members  # pyright: ignore[reportPrivateUsage]
         )
         is_type_object_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_type_object_call_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage]
         )
         type_object_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_value_name  # pyright: ignore[reportPrivateUsage]
         )
         infer_mixed_type_object_invoke_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_mixed_type_object_invoke_members  # pyright: ignore[reportPrivateUsage]
         )
         infer_callable_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_callable_storage  # pyright: ignore[reportPrivateUsage]
         )
         infer_callable_id_invoke = (
-            # 窄职责协作者
+            # Narrow-responsibility collaborator
             self._infer_callable_id_invoke  # pyright: ignore[reportPrivateUsage]
         )
         invalid_members = non_callable_invoke_members(callable_value)
@@ -427,51 +427,51 @@ class InvokeAnalysis:
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
         projected_positional_arg_count = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_count  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         is_type_object_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
         )
         type_object_constructor_expected_annotations_for_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_constructor_expected_annotations_for_value  # pyright: ignore[reportPrivateUsage]
         )
         type_object_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_value_name  # pyright: ignore[reportPrivateUsage]
         )
         lambda_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_defs  # pyright: ignore[reportPrivateUsage]
         )
         call_layout_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._call_layout_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         callable_signature_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
         )
         callable_generic_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         bind_callable_generic_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage]
         )
         substitute_callable_type_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage]
         )
         positional_count = projected_positional_arg_count(expr.args)
@@ -554,7 +554,7 @@ class InvokeAnalysis:
         self: _InvokeAnalysisHost, callable_value: AbstractValue
     ) -> tuple[TypeKey, ...]:
         callable_signature_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
         )
         if callable_value.type_set.is_top or callable_value.type_set.is_bottom:

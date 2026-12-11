@@ -1,4 +1,4 @@
-"""Hash iterator lowering 的共享静态规格。"""
+"""Shared static specification for hash iterator lowering."""
 
 from dataclasses import dataclass
 
@@ -10,7 +10,7 @@ __all__: list[str] = ["HashIteratorSpec"]
 
 @dataclass(frozen=True)
 class HashIteratorSpec:
-    """描述 hash iterator lowering 需要的静态规格。"""
+    """Describe the static specification required by hash iterator lowering."""
 
     prefix: str
     collection_type: HirType

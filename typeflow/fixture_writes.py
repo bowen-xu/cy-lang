@@ -1,4 +1,4 @@
-"""fixtures 的第 4 个函数职责分片。"""
+"""Function responsibility shard 4 for fixtures."""
 
 from __future__ import annotations
 

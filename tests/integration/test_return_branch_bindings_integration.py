@@ -1,4 +1,4 @@
-"""验证函数退出路径和后续路径上的局部绑定。"""
+"""Verify local bindings along function exit paths and subsequent paths."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ReturnBranchBindingTests(unittest.TestCase):
-    """仅对不能到达后继的声明建立独立绑定。"""
+    """Create independent bindings only for declarations that cannot reach successors."""
 
     def _assert_execution(
         self,

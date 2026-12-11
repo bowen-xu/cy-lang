@@ -49,15 +49,15 @@ from cyc.hir.source_location import (
 if TYPE_CHECKING:
 
     class _CyVisitorBase:
-        """静态 visitor 最小表面，避免生成 visitor 的 None stub 污染 builder。"""
+        """Minimal static visitor surface to prevent generated visitor None stubs from polluting the builder."""
 
         def visit(self, _tree: ParserRuleContext) -> HirNode | None:
-            """访问单个 CST 节点。"""
+            """Visit a single CST node."""
 
             ...
 
         def visitChildren(self, _node: ParserRuleContext) -> HirNode | None:
-            """访问 CST 节点的直接子节点。"""
+            """Visit the direct children of a CST node."""
 
             ...
 
@@ -68,52 +68,52 @@ __all__: list[str] = ["HirBuilder"]
 
 
 class _NameContext(Protocol):
-    """声明可提供 NAME token 的 ANTLR context。"""
+    """Declare an ANTLR context that provides a NAME token."""
 
     def NAME(self) -> TerminalNode | list[TerminalNode] | None:
-        """返回当前规则的名称 token。"""
+        """Return the name token of the current rule."""
 
         ...
 
 
 class _ExpressionContext(Protocol):
-    """声明可提供 expression 子规则的 ANTLR context。"""
+    """Declare an ANTLR context that provides an expression subrule."""
 
     def expr(self) -> ParserRuleContext | list[ParserRuleContext] | None:
-        """返回当前规则的 expression 子节点。"""
+        """Return the expression child node of the current rule."""
 
         ...
 
 
 class _BlockContext(Protocol):
-    """声明可提供 block 子规则的 ANTLR context。"""
+    """Declare an ANTLR context that provides a block subrule."""
 
     def block(self) -> ParserRuleContext | list[ParserRuleContext] | None:
-        """返回当前规则的 block 子节点。"""
+        """Return the block child node of the current rule."""
 
         ...
 
 
 class _DecoratorContext(Protocol):
-    """声明可提供 decorator 子规则的 ANTLR context。"""
+    """Declare an ANTLR context that provides a decorator subrule."""
 
     def decorator(self) -> list[CyParser.DecoratorContext]:
-        """返回当前规则的 decorator 子节点。"""
+        """Return the decorator child node of the current rule."""
 
         ...
 
 
 class _TextNode(Protocol):
-    """声明 ANTLR token/tree 节点的文本读取能力。"""
+    """Declare text-reading capability for an ANTLR token/tree node."""
 
     def getText(self) -> str:
-        """返回节点对应的源码文本。"""
+        """Return the source text corresponding to the node."""
 
         ...
 
 
 def _text(node: object) -> str:
-    """读取 ANTLR 节点文本，隔离生成 stub 的不完整类型表面。"""
+    """Read ANTLR node text, isolating the incomplete type surface of generated stubs."""
 
     return cast(_TextNode, node).getText()
 
@@ -143,13 +143,13 @@ class HirBuilder(
 
     @property
     def lambda_functions(self) -> tuple[HirFunction, ...]:
-        """返回构建期间生成的 lambda 辅助函数。"""
+        """Return the lambda helper functions generated during construction."""
 
         return tuple(self._lambdas)
 
     @override
     def visit(self, tree: ParserRuleContext) -> HirNode | None:
-        """访问 CST 节点并在返回 HIR 节点尚未标记位置时自动补齐源码区间。"""
+        """Visit a CST node and automatically populate the source span if the returned HIR node lacks location info."""
 
         node = super().visit(tree)
         if isinstance(node, HirNode):
@@ -216,7 +216,7 @@ class HirBuilder(
     # ============================================================
 
     def visitModule(self, ctx: CyParser.ModuleContext) -> HirModule:
-        """把模块 CST 转换为顶层 HIR 声明与合成入口函数。"""
+        """Convert a module CST into top-level HIR declarations and a synthesized entry function."""
 
         # Top-level executable statements are normalized into a synthetic main.
         # That keeps later phases focused on functions, not raw module bodies.
@@ -276,14 +276,14 @@ class HirBuilder(
         self,
         ctx: CyParser.Top_level_stmtContext,
     ) -> HirNode | None:
-        """分派一条顶层声明或可执行语句。"""
+        """Dispatch a top-level declaration or executable statement."""
 
         return self.visitChildren(ctx)
 
     def visitDecorated_top_level_stmt(
         self, ctx: CyParser.Decorated_top_level_stmtContext
     ) -> HirNode | None:
-        """构造带 decorator 的顶层 import 或函数声明。"""
+        """Construct a decorated top-level import or function declaration."""
 
         decorator_calls = self._decorator_calls(ctx)
         decorators = [d.name for d in decorator_calls]
@@ -297,7 +297,7 @@ class HirBuilder(
         return None
 
     def visitImport_stmt(self, ctx: CyParser.Import_stmtContext) -> HirImport:
-        """构造不带 decorator 的 import 声明。"""
+        """Construct an undecorated import declaration."""
 
         return self._visit_import_like(ctx, [], [])
 
@@ -305,7 +305,7 @@ class HirBuilder(
         self,
         ctx: CyParser.Top_level_var_declContext,
     ) -> HirVarDecl:
-        """构造模块顶层变量声明。"""
+        """Construct a module top-level variable declaration."""
 
         name = _text(ctx.NAME())
         type_ann = self._visit_type(ctx.type_expr()) if ctx.type_expr() else None
@@ -325,7 +325,7 @@ class HirBuilder(
         self,
         ctx: CyParser.Top_level_type_alias_declContext,
     ) -> HirTypeAlias:
-        """构造模块顶层类型别名声明。"""
+        """Construct a module top-level type alias declaration."""
 
         name = _text(ctx.NAME())
         alias = HirTypeAlias(
@@ -421,7 +421,7 @@ class HirBuilder(
 
     @override
     def visitFunc_def(self, ctx: CyParser.Func_defContext) -> HirFunction:
-        """构造函数声明及其 decorator、泛型和参数。"""
+        """Construct a function declaration with its decorators, generics, and parameters."""
 
         decorator_calls = self._decorator_calls(ctx)
         return self._visit_function_like(
@@ -587,7 +587,7 @@ class HirBuilder(
         return attach_span_from_context(assoc, decl_ctx)
 
     def visitClass_def(self, ctx: CyParser.Class_defContext) -> HirClass:
-        """构造类声明、继承类型与成员列表。"""
+        """Construct a class declaration with its base types and member list."""
 
         name = self._name_text(ctx, 0)
         decorator_calls = self._decorator_calls(ctx)

@@ -1,4 +1,4 @@
-"""分析用户异常 payload 引用是否越过 zero-cost catch 生命周期。"""
+"""Analyze whether user exception payload references outlive the zero-cost catch lifetime."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ __all__: list[str] = ["ExceptionPayloadEscapeAnalysisMixin"]
 
 
 class ExceptionPayloadEscapeAnalysisMixin:
-    """汇总 payload 引用逃逸、可变使用与持久化存储风险。"""
+    """Aggregate payload reference escape, mutable use, and persistent storage risks."""
 
     def _function_has_unsupported_user_exception_payload_ref_escape(
         self: ExceptionAnalysisHost,

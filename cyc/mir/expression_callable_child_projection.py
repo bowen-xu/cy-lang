@@ -1,4 +1,4 @@
-"""Expression helper 的递归 callable child ABI 投影。"""
+"""Recursive callable child ABI projection for expression helpers."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ __all__: list[str] = ["ExpressionCallableChildProjectionMixin"]
 def _preferred[ValueT](
     projected: ValueT | None, fallback: ValueT | None
 ) -> ValueT | None:
-    """优先返回递归 ABI 投影，否则保留 legacy 兼容字段。"""
+    """Return the recursive ABI projection first, or preserve legacy compatibility fields."""
 
     return projected if projected is not None else fallback
 
@@ -38,7 +38,7 @@ class ExpressionCallableChildProjectionMixin(
     _ExpressionCallableChildProjectionHostBase,
     ABC,
 ):
-    """投影 list、dict、set、array、tuple 与 variant 的 child ABI。"""
+    """Project child ABIs for list, dict, set, array, tuple, and variant."""
 
     def _has_registered_cleanup_owner(
         self, variable_name: str

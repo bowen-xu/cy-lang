@@ -1,4 +1,4 @@
-"""Attribute call 的 vref dispatch 与 primitive 方法 lowering。"""
+"""Vref dispatch and primitive method lowering for attribute calls."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ __all__: list[str] = ["AttributeCallVrefAndPrimitiveLoweringMixin"]
 
 
 class AttributeCallVrefAndPrimitiveLoweringMixin:
-    """降低 clean-vref 间接调用与 primitive 内建方法。"""
+    """Lower clean-vref indirect calls and primitive built-in methods."""
 
     def _lower_vref_method_call(
         self: AttributeCallLoweringContext,

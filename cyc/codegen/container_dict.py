@@ -1,4 +1,4 @@
-"""组合 dict container codegen 的公开职责模块。"""
+"""Compose the public responsibility modules for dict container codegen."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ else:
 __all__: list[str] = ["DictContainerCodegenMixin"]
 
 
-# 组合 facade 的 host 由 composition root 提供。
+# Host for the composed facade, provided by the composition root.
 class DictContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     DictContainerInstructionDispatchMixin,
     DictContainerMetadataAndTypesMixin,
@@ -35,4 +35,4 @@ class DictContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     DictContainerRuntimeOperationsMixin,
     _DictContainerHostBase,
 ):
-    """组合 dict instruction、metadata/type、retain/copy 与 runtime 写入。"""
+    """Compose dict instructions, metadata/types, retain/copy, and runtime writes."""

@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ __all__: list[str] = []
 
 
 class _CallableStoragePrepareProbeState(Protocol):
-    """声明本阶段的探针回调、执行边界和 IR evidence 映射。"""
+    """Declare the probe callbacks, execution boundaries, and IR evidence mapping for this stage."""
 
     errors: list[str]
     link_support_into_module: Callable[[object], object]
@@ -64,13 +64,14 @@ class _CallableStoragePrepareProbeState(Protocol):
 
 
 def run(state: _CallableStoragePrepareProbeState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     state.type_object_constructor_tuple_callable_param_ir_checks = dict(
         state.type_object_constructor_cref_array_callable_param_ir_checks
     )
@@ -166,7 +167,7 @@ def run(state: _CallableStoragePrepareProbeState) -> object:
     )
 
     def has_clean_callable_invoke(ir: str, callable_arg: int) -> bool:
-        """提供工具层的 has_clean_callable_invoke 操作。"""
+        """Provide the tool-layer has_clean_callable_invoke operation."""
         return (
             re.search(
                 r'(?:call|invoke)\s+i64\s+%"?(?:invoke_)?callable_code[^"\s(]*"?\('
@@ -182,7 +183,7 @@ def run(state: _CallableStoragePrepareProbeState) -> object:
     def check_type_object_static_return_narrowing(
         case_dir: Path, source: str, *, callable_arg: int, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 check_type_object_static_return_narrowing 操作。"""
+        """Provide the tool-layer check_type_object_static_return_narrowing operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
@@ -217,7 +218,7 @@ def run(state: _CallableStoragePrepareProbeState) -> object:
     def check_vref_dynamic_return_narrowing(
         case_dir: Path, source: str, *, callable_arg: int, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 check_vref_dynamic_return_narrowing 操作。"""
+        """Provide the tool-layer check_vref_dynamic_return_narrowing operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
@@ -247,7 +248,7 @@ def run(state: _CallableStoragePrepareProbeState) -> object:
     def check_variant_method_return_binding(
         case_dir: Path, source: str, *, callable_arg: int, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 check_variant_method_return_binding 操作。"""
+        """Provide the tool-layer check_variant_method_return_binding operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
@@ -281,7 +282,7 @@ def run(state: _CallableStoragePrepareProbeState) -> object:
         target: dict[str, bool],
         dispatch_kind: str,
     ) -> None:
-        """提供工具层的 check_top_level_callable_return_immediate_call 操作。"""
+        """Provide the tool-layer check_top_level_callable_return_immediate_call operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
@@ -326,7 +327,7 @@ def run(state: _CallableStoragePrepareProbeState) -> object:
     def check_type_object_constructor_cref_array_callable_param(
         case_dir: Path, source: str, *, target: dict[str, bool], detail_name: str
     ) -> None:
-        """提供工具层的 check_type_object_constructor_cref_array_callable_param 操作。"""
+        """Provide the tool-layer check_type_object_constructor_cref_array_callable_param operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
@@ -364,7 +365,7 @@ def run(state: _CallableStoragePrepareProbeState) -> object:
     def check_type_object_constructor_callable_param(
         case_dir: Path, source: str, *, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 check_type_object_constructor_callable_param 操作。"""
+        """Provide the tool-layer check_type_object_constructor_callable_param operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "case.cy"
         _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")

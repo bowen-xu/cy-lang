@@ -1,4 +1,4 @@
-"""验证 heap class 与 array 使用目标 ABI 的真实分配大小。"""
+"""Verify that heap class and array allocations use the true target-ABI allocation size."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 def _instrument_allocation(ir: str, llvm_type: str) -> str:
-    """替换测试程序的 allocator，执行后检查传给真实 allocator 的字节数。"""
+    """Replace the test program's allocator and inspect the byte count passed to the real allocator after execution."""
     definition = "define i64 @main()"
     call = "call ptr @cy_alloc("
     dealloc = "call void @cy_dealloc("
@@ -69,7 +69,7 @@ def _assert_allocation(
 ) -> None:
     _, ir = compile_source(source)
     if has_field_access:
-        # 使用实际字段或元素 GEP 确认 oracle 与源码生成的 storage 类型一致。
+        # Use actual field or element GEP to confirm the oracle and source-generated storage types match.
         assert f"getelementptr {llvm_type}, ptr %" in ir
     instrumented = _instrument_allocation(ir, llvm_type)
     for opt_level in (0, 2):

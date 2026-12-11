@@ -1,8 +1,8 @@
-"""运行时为空的 constructor inference 静态宿主边界。"""
+"""Empty-at-runtime static host boundary for constructor inference."""
 
 __all__: list[str] = ["ConstructorInferenceHost"]
 
 
 class ConstructorInferenceHost:
-    """仅提供类型检查时的 constructor inference 能力声明。"""
+    """Declare constructor inference capabilities for type-checking only."""
 

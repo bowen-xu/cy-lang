@@ -1,4 +1,4 @@
-"""Python 结构规范审计器的单元测试。"""
+"""Unit tests for the Python structural standard auditor."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tools.python_coding_standard_audit import (
 
 
 class PythonCodingStandardAuditTests(unittest.TestCase):
-    """验证规范库存和只减不增 policy。"""
+    """Verify the standard inventory and ratchet-only policy."""
 
     def test_scanner_finds_updated_standard_violations(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

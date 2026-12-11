@@ -26,7 +26,7 @@ if TYPE_CHECKING:
         VrefTableCodegenHost,
         Protocol,
     ):
-        """声明 vref 指令分片消费的组合 codegen 能力。"""
+        """Declare composite codegen capabilities consumed by vref instruction fragments."""
 
         _int1: object
 
@@ -108,7 +108,7 @@ if TYPE_CHECKING:
         def _vref_table_type_id(self, vtable: object, *, name: str) -> object: ...
 
     class _VrefCodegenHostBase(_VrefCodegenHost, Protocol):
-        """让 vref mixin 在静态检查期直接继承其组合契约。"""
+        """Allow vref mixins to directly inherit their composition contract during static checking."""
 
 else:
     _VrefCodegenHost = object
@@ -123,7 +123,7 @@ __all__: list[str] = ["VrefCodegenHost", "VrefCodegenMixin"]
 
 
 def _metadata_hir_type(meta: dict[str, object], key: str) -> HirType | None:
-    """读取 MIR vref payload 中已由 lowering 固定的 HIR type。"""
+    """Read the HIR type fixed during lowering from the MIR vref payload."""
 
     value = meta.get(key)
     if value is None or isinstance(value, HirType):
@@ -132,7 +132,7 @@ def _metadata_hir_type(meta: dict[str, object], key: str) -> HirType | None:
 
 
 def _instruction_metadata(instr: MirInstr) -> dict[str, object]:
-    """读取 vref 指令的结构化 MIR metadata。"""
+    """Read structured MIR metadata of a vref instruction."""
 
     if instr.rhs is None or not isinstance(instr.rhs.value, dict):
         return {}
@@ -141,7 +141,7 @@ def _instruction_metadata(instr: MirInstr) -> dict[str, object]:
 
 
 def _vref_call_arguments(meta: dict[str, object]) -> tuple[MirVar, ...]:
-    """读取动态 vref 调用中已解析的 MIR 参数变量。"""
+    """Read resolved MIR argument variables in a dynamic vref call."""
 
     raw_values = meta.get("args", ())
     if not isinstance(raw_values, (list, tuple)):
@@ -154,7 +154,7 @@ def _vref_call_arguments(meta: dict[str, object]) -> tuple[MirVar, ...]:
     return cast(tuple[MirVar, ...], values)
 
 
-# vref 宿主由组合根提供完整实现。
+# The vref host is fully implemented by the composition root.
 class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     VrefTableCodegenMixin,
     _VrefCodegenHostBase,

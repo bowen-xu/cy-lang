@@ -1,4 +1,4 @@
-"""组合 HIR 控制流状态、可达性、循环与异常分支推断。"""
+"""Compose HIR control-flow state, reachability, loop, and exception-branch inference."""
 
 from __future__ import annotations
 
@@ -21,4 +21,4 @@ class FlowInferenceMixin(
     ForTryFlowInferenceMixin,
     ABC,
 ):
-    """组合 flow 状态、分支、循环、可达性与 try 推断职责。"""
+    """Compose flow state, branching, loop, reachability, and try inference responsibilities."""

@@ -1,4 +1,4 @@
-"""适配 Cy HIR 声明 effect 与返回值来源路径。"""
+"""Adapt Cy HIR declaration effects and return-value origin paths."""
 
 from __future__ import annotations
 
@@ -21,11 +21,11 @@ from typeflow.adapters.metadata import (
 from typeflow.functions import EffectSet
 
 
-# 仅静态继承 host contract
+# Statically inherit host contract only.
 class CyHIRReturnEffectAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
-    """保留原协作类方法契约的内部实现分片。"""
+    """Internal implementation slice preserving the original collaborator method contract."""
 
     @override
     def _adapt_declared_effects(

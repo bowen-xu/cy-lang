@@ -1,4 +1,4 @@
-"""定义异常控制流分析跨职责共享的强类型状态。"""
+"""Define strongly typed state shared across exception control-flow analysis responsibilities."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ type ExceptionClause = tuple[str, str | None, list[HirStatement]]
 
 
 class CleanCallableAnalysisOptions(TypedDict):
-    """定义递归 unwind helper 可选消费的 callable 证明集合。"""
+    """Define the set of callable proofs optionally consumed by recursive unwind helpers."""
 
     clean_callable_names: NotRequired[set[str] | None]
     clean_callable_list_names: NotRequired[set[str] | None]
@@ -37,7 +37,7 @@ class CleanCallableAnalysisOptions(TypedDict):
 
 
 class BodyUnwindAnalysisOptions(CleanCallableAnalysisOptions):
-    """补充 body unwind 对 reraise 与 record-view 路径证明的输入。"""
+    """Provide additional reraise and record-view path proof inputs for body unwind analysis."""
 
     bare_raise_exception_names: NotRequired[set[str] | None]
     record_view_reraise_names: NotRequired[set[str] | None]
@@ -45,21 +45,21 @@ class BodyUnwindAnalysisOptions(CleanCallableAnalysisOptions):
 
 
 class ExceptionUnwindAnalysisState(set[int]):
-    """维护一次 unwind 查询的递归访问集与 callable 静态目标作用域。"""
+    """Maintain the recursive visiting set and static callable-target scopes for an unwind query."""
 
     __slots__: tuple[str, ...] = ("clean_static_target_stack",)
 
     clean_static_target_stack: list[Mapping[str, HirFunction]]
 
     def __init__(self, visiting_ids: set[int] | None = None) -> None:
-        """从已有递归访问集建立一次独立的 unwind 查询状态。"""
+        """Build an independent unwind query state from an existing recursive visiting set."""
 
         super().__init__(set() if visiting_ids is None else visiting_ids)
         self.clean_static_target_stack = []
 
     @property
     def visiting_ids(self) -> set[int]:
-        """返回兼容既有 set-based 分析入口的递归访问集。"""
+        """Return a recursive visiting set compatible with legacy set-based analysis entrypoints."""
 
         return self
 
@@ -68,7 +68,7 @@ class ExceptionUnwindAnalysisState(set[int]):
         cls,
         visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> ExceptionUnwindAnalysisState:
-        """复用当前查询状态，或在旧分析入口处包装 visiting IDs。"""
+        """Reuse the current query state or wrap visiting IDs at legacy analysis entrypoints."""
 
         if isinstance(visiting, ExceptionUnwindAnalysisState):
             return visiting
@@ -79,7 +79,7 @@ class ExceptionUnwindAnalysisState(set[int]):
         self,
         targets: Mapping[str, HirFunction],
     ) -> Generator[None]:
-        """在递归分析一个 callable target 时压入对应的实参绑定。"""
+        """Push argument bindings when recursively analyzing a callable target."""
 
         self.clean_static_target_stack.append(targets)
         try:
@@ -88,7 +88,7 @@ class ExceptionUnwindAnalysisState(set[int]):
             _ = self.clean_static_target_stack.pop()
 
     def clean_static_target(self, name: str) -> HirFunction | None:
-        """读取最内层 callable 参数对应的静态函数目标。"""
+        """Look up the static function target for the innermost callable parameter."""
 
         if not self.clean_static_target_stack:
             return None

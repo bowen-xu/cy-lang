@@ -1,4 +1,4 @@
-"""验证堆分配保存迭代器的共享游标、引用计数所有权、逃逸返回与异常清理。"""
+"""Verify shared cursor, refcount ownership, escaping returns, and exception cleanup for heap-allocated saved iterators."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def _run_jit_and_native(
     expected_code: int,
     expected_stderr: str = "",
 ) -> None:
-    """在 LLJIT 与原生 O0/O2 下验证返回值与 stderr 一致。"""
+    """Verify matching return values and stderr across LLJIT and native O0/O2."""
 
     _, ir = compile_source(source)
     jit_result = run_linked_main_result_isolated(ir, module_name=module_name)
@@ -69,7 +69,7 @@ def _run_jit_and_native(
 
 
 class SharedIteratorOwnershipIntegrationTests(unittest.TestCase):
-    """覆盖 list/set/dict 及其 view 迭代器的共享所有权与异常清理契约。"""
+    """Cover shared ownership and exception cleanup contracts for list/set/dict and their view iterators."""
 
     def test_alias_copy_self_assign_and_shared_cursor_for_temp_and_borrowed_list(
         self,
@@ -242,7 +242,7 @@ class SharedIteratorOwnershipIntegrationTests(unittest.TestCase):
                 # 10+20+30 + 5+6 = 71
                 return total
         """
-        # 仅保留合法 Cy 语法（去掉上面未使用的 make_direct_iter 注解）
+        # Keep valid Cy syntax only (remove unused make_direct_iter annotation above).
         clean_source = """
             def make_owned_list_iter():
                 return iter([10, 20, 30])

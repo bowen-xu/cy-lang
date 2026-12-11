@@ -33,7 +33,7 @@ from typeflow.types import (
 
 
 class _SequenceValuesHost(Protocol):
-    """sequence 静态值与 getitem effect 推导所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for inferring static sequence values and getitem effects."""
 
     max_variant_members: int
     policy: TypeFlowPolicy
@@ -91,7 +91,7 @@ class _SequenceValuesHost(Protocol):
 
 
 class SequenceValues:
-    """推导 tuple/list/set 静态 index、pop 和 entries values。"""
+    """Infer static index, pop, and entries values for tuple/list/set."""
 
     def _dict_possible_read_value(
         self: _SequenceValuesHost,
@@ -101,7 +101,7 @@ class SequenceValues:
         key_value: AbstractValue | None = None,
     ) -> AbstractValue:
         static_dict_possible_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_possible_values  # pyright: ignore[reportPrivateUsage]
         )
         possible = static_dict_possible_values(receiver, key_value)
@@ -131,11 +131,11 @@ class SequenceValues:
         self: _SequenceValuesHost, receiver: AbstractValue, position: int
     ) -> AbstractValue | None:
         static_tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_tuple_entries(receiver)
@@ -179,11 +179,11 @@ class SequenceValues:
         self: _SequenceValuesHost, receiver: AbstractValue, typ: TypeKey
     ) -> tuple[AbstractValue, ...] | None:
         static_tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_tuple_entries(receiver)
@@ -216,11 +216,11 @@ class SequenceValues:
         self: _SequenceValuesHost, receiver: AbstractValue, index: AbstractValue
     ) -> AbstractValue | None:
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_list_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_list_entries(receiver)
@@ -249,15 +249,15 @@ class SequenceValues:
         element_type: str,
     ) -> AbstractValue:
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_list_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_list_entries(receiver)
@@ -306,7 +306,7 @@ class SequenceValues:
         self: _SequenceValuesHost, receiver: AbstractValue, element_type: str
     ) -> AbstractValue:
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_list_entries(receiver)
@@ -418,11 +418,11 @@ class SequenceValues:
         | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]
     ):
         static_list_prefix_tail_child_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_const  # pyright: ignore[reportPrivateUsage]
         )
         tail_facts = static_list_prefix_tail_child_facts(receiver)
@@ -472,11 +472,11 @@ class SequenceValues:
         env: TypeEnv | None = None,
     ) -> AbstractValue | None:
         infer_sequence_getitem_raw = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_getitem_raw  # pyright: ignore[reportPrivateUsage]
         )
         read_sequence_item_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_sequence_item_value  # pyright: ignore[reportPrivateUsage]
         )
         raw = infer_sequence_getitem_raw(receiver, receiver_type, index, env)
@@ -490,31 +490,31 @@ class SequenceValues:
         env: TypeEnv | None = None,
     ) -> AbstractValue | None:
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_getitem_raw = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_getitem_raw  # pyright: ignore[reportPrivateUsage]
         )
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_method  # pyright: ignore[reportPrivateUsage]
         )
         narrow_args_for_params = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         solve_method_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         if is_ref_like_type(receiver_type):
@@ -559,39 +559,39 @@ class SequenceValues:
         env: TypeEnv | None,
     ) -> bool:
         is_builtin_indexable_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage]
         )
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         sequence_getitem_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         value_may_support_index_access = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_may_support_index_access  # pyright: ignore[reportPrivateUsage]
         )
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         prepare_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
         )
         function_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         if receiver.type_set.is_top:
@@ -652,55 +652,55 @@ class SequenceValues:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         apply_unknown_external_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         is_builtin_indexable_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage]
         )
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         apply_sequence_getitem_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage]
         )
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         prepare_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
         )
         function_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         arg_storage_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._arg_storage_signature  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         solve_method_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         apply_summary_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
         )
         if receiver.type_set.is_top:

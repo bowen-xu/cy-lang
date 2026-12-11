@@ -1,4 +1,4 @@
-"""按 HIR storage 类型选择 cleanup destructor。"""
+"""Select a cleanup destructor by HIR storage type."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ __all__: list[str] = ["ContainerCleanupDestructorSelectionMixin"]
 
 
 class ContainerCleanupDestructorSelectionMixin:
-    """按 resolved HIR storage 类型选择唯一 cleanup destructor。"""
+    """Select the unique cleanup destructor for a resolved HIR storage type."""
 
     def _cleanup_fn_for_type(
         self: ContainerCleanupHost,
@@ -45,7 +45,7 @@ class ContainerCleanupDestructorSelectionMixin:
         | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike | None:
-        """返回与 HIR storage layout 及 callable ABI 匹配的 destructor。"""
+        """Return a destructor matching the HIR storage layout and callable ABI."""
 
         if isinstance(hir_type, HirFuncType):
             return self._callable_dtor_for_type(

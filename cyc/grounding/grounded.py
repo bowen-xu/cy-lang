@@ -19,21 +19,21 @@ __all__: list[str] = [
 
 
 class GroundedFunctionKind(str, Enum):
-    """描述 grounded 符号由运行时提供还是由 LLVM inline。"""
+    """Describe whether a grounded symbol is runtime-provided or LLVM-inlined."""
 
     RUNTIME = "runtime"
     INLINE_PRIMITIVE = "inline_primitive"
 
 
 class InlinePolicy(str, Enum):
-    """描述 inline primitive 是否必须始终内联。"""
+    """Describe whether an inline primitive must always be inlined."""
 
     NORMAL = "normal"
     ALWAYS = "always"
 
 
 class Purity(str, Enum):
-    """描述 grounded 函数的 LLVM 纯度属性。"""
+    """Describe the LLVM purity attributes of a grounded function."""
 
     UNKNOWN = "unknown"
     READNONE = "readnone"
@@ -85,14 +85,14 @@ class GroundedFunction:
     purity: Purity = Purity.UNKNOWN
 
     def __post_init__(self) -> None:
-        """将单个参数名规范化为参数元组。"""
+        """Normalize a single parameter name into a parameter tuple."""
 
         if isinstance(self.params, str):
             object.__setattr__(self, "params", (self.params,))
 
 
 def inline_primitive_opcode(grounded: GroundedFunction) -> str | None:
-    """返回 grounded inline primitive 对应的稳定 opcode 名称。"""
+    """Return the stable opcode name corresponding to a grounded inline primitive."""
 
     if grounded.kind != GroundedFunctionKind.INLINE_PRIMITIVE:
         return None
@@ -106,17 +106,16 @@ def inline_primitive_opcode(grounded: GroundedFunction) -> str | None:
 
 
 def is_supported_inline_primitive(grounded: GroundedFunction) -> bool:
-    """判断 grounded 函数是否具有受支持的 inline primitive opcode。"""
+    """Check whether a grounded function has a supported inline primitive opcode."""
 
     return inline_primitive_opcode(grounded) is not None
 
 
 @dataclass(frozen=True)
 class GroundedPrimitiveType:
-    """
-    基本类型的接口。
-    每个基本类型都需要声明其在C中的类型名称，以及其magic functions（如__str__）对应的GroundedFunction名称，
-    以便编译器在需要调用这些方法时能够正确地生成调用代码。
+    """Interface for primitive types.
+    Each primitive type must declare its C type name and the GroundedFunction names corresponding to its magic functions (such as __str__),
+    so the compiler can emit the appropriate call code when these methods are invoked.
     """
 
     name: str

@@ -1,4 +1,4 @@
-"""迭代器元素投影分析。"""
+"""Iterator element projection analysis."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionIteratorProjectionAnalysisMixin:
-    """封装 iterator_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for iterator_storage_analysis."""
 
     def _expr_is_clean_callable_tuple_iterator_value(
         self: FunctionLoweringHost,

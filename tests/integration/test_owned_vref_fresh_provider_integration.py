@@ -1,4 +1,4 @@
-"""验证 fresh capability 跨 IR/object 的绑定与旧调用方兼容。"""
+"""Verify fresh capability binding across IR/object boundaries and backward compatibility with legacy callers."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def main() -> int64:
 
 
 def _caller_without_own_capability(ir: str) -> tuple[str, str]:
-    """模拟 caller 仅知道 provider 的旧 constructor 符号。"""
+    """Simulate a caller that only knows the provider's legacy constructor symbol."""
     match = re.search(
         r"(?m)^define\s+[^@\n]*void\s+@(?P<name>__cy_type_object_constructor_box_\w+_fresh_v1)\(",
         ir,
@@ -89,7 +89,7 @@ def _caller_without_own_capability(ir: str) -> tuple[str, str]:
 
 
 class OwnedVrefFreshProviderTests(unittest.TestCase):
-    """分离 object 的 provider 表提供实际构造与析构描述。"""
+    """Provider table in a separate object supplies actual construction and destruction descriptors."""
 
     @unittest.skipUnless(sys.platform == "darwin", "需要 macOS 动态链接")
     def test_interposed_old_helper_does_not_select_provider_fresh_helper(self) -> None:

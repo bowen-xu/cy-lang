@@ -1,4 +1,4 @@
-"""Expression helper 的 callable 签名 metadata 推导。"""
+"""Callable signature metadata inference for expression helpers."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from cyc.mir.expression_helper_host import ExpressionHelperHost
 
 
 class ExpressionSignatureMetadataMixin:
-    """封装 signature_metadata 相关的 MIR helper。"""
+    """Encapsulate MIR helpers related to signature_metadata."""
 
     def _expr_storage_type_hint(self: ExpressionHelperHost, expr: HirExpression) -> HirType | None:
         typ = expr.resolved_type

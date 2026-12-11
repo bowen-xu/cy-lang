@@ -48,7 +48,7 @@ __all__: list[str] = []
 
 @dataclass(frozen=True, slots=True)
 class ExceptionAbiAuditArguments:
-    """exception ABI audit CLI 的显式参数模型。"""
+    """Explicit argument model for the exception ABI audit CLI."""
 
     root: Path
     cy_file: list[Path] | None
@@ -63,7 +63,7 @@ class ExceptionAbiAuditArguments:
 
 
 def _parse_args(argv: list[str] | None) -> ExceptionAbiAuditArguments:
-    """解析 exception ABI audit CLI 参数。"""
+    """Parse exception ABI audit CLI arguments."""
 
     parser = argparse.ArgumentParser()
     _ = parser.add_argument(
@@ -150,10 +150,11 @@ def _parse_args(argv: list[str] | None) -> ExceptionAbiAuditArguments:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """执行命令行入口。
+    """Run the CLI entry point.
 
     Returns:
-        进程退出码。"""
+        Process exit code.
+    """
     args = _parse_args(argv)
     try:
         source_budget = parse_source_residual_budget(args.source_budget)

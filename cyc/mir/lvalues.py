@@ -352,8 +352,8 @@ class LvalueLoweringMixin:
             callee_type = self._canonical_type(expr.callee.resolved_type)
             if isinstance(callee_type, (HirRefType, HirCrefType)):
                 ref_var, _ = self._lower_expr(expr.callee)
-                # 地址复用同一个 SSA 值，但下游消费的是 pointee 的类型和 ABI；
-                # 使用独立 metadata 视图，避免回写并污染引用值本身。
+                # Reuse the same SSA value for the address, while downstream consumes the pointee type and ABI;
+                # Use a separate metadata view to avoid mutating and polluting the reference value itself.
                 address = copy.copy(ref_var)
                 address.type = expr.resolved_type
                 if (
@@ -560,14 +560,14 @@ class LvalueLoweringMixin:
 
 @dataclass(slots=True)
 class LvalueLoweringOrchestrator:
-    """通过显式 host 拥有 lvalue 地址与切片 lowering。"""
+    """Own lvalue address and slice lowering via an explicit host."""
 
     host: LvalueLoweringHost
 
     def is_lowerable_lvalue_expr(self, expression: HirExpression) -> bool:
-        """判断表达式是否可作为地址。"""
+        """Check whether an expression is addressable."""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._is_lowerable_lvalue_expr  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, expression)
 
@@ -581,9 +581,9 @@ class LvalueLoweringOrchestrator:
         transfer_tuple_ownership: bool = False,
         transfer_variant_ownership: bool = False,
     ) -> MirVar:
-        """为拥有 cleanup 的 subscript source 创建临时槽。"""
+        """Create a temporary slot for a subscript source that requires cleanup."""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._materialize_owned_subscript_source  # pyright: ignore[reportPrivateUsage]
         return lower(
             self.host,
@@ -600,7 +600,7 @@ class LvalueLoweringOrchestrator:
     ) -> ExpressionLoweringResult:
         """lower list slice subscript。"""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._lower_slice_subscript  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, expr)
 
@@ -609,7 +609,7 @@ class LvalueLoweringOrchestrator:
     ) -> dict[str, MirVar | bool]:
         """lower slice index metadata。"""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._lower_slice_index_parts  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, expr)
 
@@ -618,7 +618,7 @@ class LvalueLoweringOrchestrator:
     ) -> MirVar:
         """lower slice integer field。"""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._lower_slice_field  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, expr, field_name)
 
@@ -627,7 +627,7 @@ class LvalueLoweringOrchestrator:
     ) -> MirVar:
         """lower slice boolean field。"""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._lower_slice_bool_field  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, expr, field_name)
 
@@ -636,7 +636,7 @@ class LvalueLoweringOrchestrator:
     ) -> MirVar:
         """lower slice boundary。"""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._lower_slice_part  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, expr, default_value)
 
@@ -645,7 +645,7 @@ class LvalueLoweringOrchestrator:
     ) -> bool:
         """lower list slice assignment。"""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._lower_slice_assign  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, target, value)
 
@@ -654,16 +654,16 @@ class LvalueLoweringOrchestrator:
     ) -> MirVar:
         """lower addressable HIR expression。"""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._lower_lvalue_addr  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, expression, use_narrowing=use_narrowing)
 
     def lower_class_value_temp_addr(
         self, expr: HirExpression, typ: HirType | None = None
     ) -> MirVar:
-        """为 class value materialize 一个可寻址临时槽。"""
+        """Materialize an addressable temporary slot for a class value."""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._lower_class_value_temp_addr  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, expr, typ)
 
@@ -672,6 +672,6 @@ class LvalueLoweringOrchestrator:
     ) -> MirVar | None:
         """lower subscript address。"""
 
-        # 使用静态 kernel，避免恢复 root MRO。
+        # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._lower_subscript_addr  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, expr)

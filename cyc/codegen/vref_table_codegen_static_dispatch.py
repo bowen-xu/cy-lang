@@ -1,4 +1,4 @@
-"""生成 type-object table scan 与 static-call dispatch IR。"""
+"""Emit type-object table scan and static-call dispatch IR."""
 
 from __future__ import annotations
 
@@ -26,12 +26,12 @@ __all__: list[str] = ["VrefTableCodegenStaticDispatchMixin"]
 
 
 class VrefTableCodegenStaticDispatchMixin:
-    """生成 static witness table 的选择与调用。"""
+    """Emit selection and invocation for a static witness table."""
 
     def _emit_type_object_table_dispatch(
         self: VrefTableCodegenHost, instr: MirInstr
     ) -> None:
-        """根据 runtime type id 跳转到 MIR 已固定的 dispatch case。"""
+        """Branch to the MIR-fixed dispatch case by runtime type id."""
 
         type_id = self._get_operand(mir_instruction_lhs(instr))
         meta = dispatch_payload(instr)
@@ -121,7 +121,7 @@ class VrefTableCodegenStaticDispatchMixin:
     def _emit_type_object_static_call(
         self: VrefTableCodegenHost, instr: MirInstr
     ) -> None:
-        """按 runtime type id 调用 static witness function。"""
+        """Invoke the static witness function by runtime type id."""
 
         destination = mir_instruction_dest(instr)
         type_id = self._get_operand(mir_instruction_lhs(instr))
@@ -340,7 +340,7 @@ class VrefTableCodegenStaticDispatchMixin:
         callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
     ) -> VrefTableIRValueLike:
-        """将 MIR dispatch 参数转换为 table function ABI value。"""
+        """Convert a MIR dispatch argument to a table function ABI value."""
 
         if isinstance(argument, MirVar):
             value = self._get_operand(MirOperand(kind="var", value=argument))
@@ -361,7 +361,7 @@ class VrefTableCodegenStaticDispatchMixin:
         callable_abi: str | None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> object:
-        """返回 type-object static/constructor 参数的 LLVM ABI 类型。"""
+        """Return the LLVM ABI type of a type-object static/constructor parameter."""
 
         if callable_storage_abi is not None or callable_abi == "clean":
             storage_abi = callable_storage_abi or clean_callable_storage_abi_for_type(
@@ -376,7 +376,7 @@ class VrefTableCodegenStaticDispatchMixin:
         hir_type: HirType | None,
         callable_storage_abi: CallableStorageAbi | None,
     ) -> object:
-        """返回 type-object static call 返回值的 LLVM ABI 类型。"""
+        """Return the LLVM ABI type of a type-object static call return value."""
 
         return self._llvm_type_for_callable_storage_abi(
             hir_type,
@@ -387,7 +387,7 @@ class VrefTableCodegenStaticDispatchMixin:
         self: VrefTableCodegenHost,
         hir_type: HirType | None,
     ) -> object:
-        """返回 variant constructor result 的 LLVM callable storage 类型。"""
+        """Return the LLVM callable storage type for a variant constructor result."""
 
         return self._llvm_type_for_callable_storage_abi(
             hir_type,

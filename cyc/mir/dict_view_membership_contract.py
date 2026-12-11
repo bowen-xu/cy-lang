@@ -1,4 +1,4 @@
-"""Dict-view membership lowering 的共享控制流 contract。"""
+"""Shared control-flow contract for dict-view membership lowering."""
 
 from dataclasses import dataclass
 
@@ -9,7 +9,7 @@ __all__: list[str] = ["DictViewMembershipBlocks"]
 
 @dataclass(slots=True)
 class DictViewMembershipBlocks:
-    """保存一次 dict-view membership 扫描的控制流 block。"""
+    """Hold the control-flow blocks for a single dict-view membership scan."""
 
     cond: MirBasicBlock
     body: MirBasicBlock

@@ -1,4 +1,4 @@
-"""验证跨控制流使用的局部存储支配所有访问。"""
+"""Verify that local storage used across control flow dominates all accesses."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class LocalStorageDominanceIntegrationTests(unittest.TestCase):
-    """验证循环中的局部绑定可在后续控制流重新赋值。"""
+    """Verify that local bindings inside loops can be reassigned in subsequent control flow."""
 
     @override
     def setUp(self) -> None:
@@ -66,7 +66,7 @@ class LocalStorageDominanceIntegrationTests(unittest.TestCase):
                 return after_loop * 10 + destroyed
             """
         )
-        # 第 2、3 轮覆盖旧值各析构 1 次（循环后 destroyed == 2）；末轮对象在 run 返回时析构（返回后 == 3）。
+        # Overwriting old values in iters 2 and 3 destroys 1 each (destroyed == 2 after loop); final object destroys on run return (== 3).
         self.assertEqual(
             jit_execute(link_support_into_module(ir), "loop_local_cleanup"), 23
         )

@@ -1,4 +1,4 @@
-"""Assignment lowering fragments 共享的类型契约与 MIR payload 模型。"""
+"""Shared type contracts and MIR payload models for assignment lowering fragments."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ __all__: list[str] = [
 
 
 class TupleDestroyMetadata(TypedDict):
-    """描述 tuple 覆盖赋值前的递归析构 metadata。"""
+    """Describe recursive destruction metadata before overwriting a tuple."""
 
     tuple_type: HirTupleType
     callable_storage_abi: CallableStorageAbi | None
@@ -71,7 +71,7 @@ class TupleDestroyMetadata(TypedDict):
 
 
 class ArrayCleanupMetadata(TypedDict):
-    """描述 array 覆盖赋值前的元素清理范围。"""
+    """Describe element cleanup scope before overwriting an array."""
 
     array_type: HirArrayType
     callable_storage_abi: CallableStorageAbi | None
@@ -81,7 +81,7 @@ class ArrayCleanupMetadata(TypedDict):
 
 
 class CallableFreeMetadata(TypedDict):
-    """描述 callable value 释放时的静态 HIR 类型。"""
+    """Describe the static HIR type when releasing a callable value."""
 
     type: HirType
     active_unwind: NotRequired[bool]
@@ -89,7 +89,7 @@ class CallableFreeMetadata(TypedDict):
 
 @dataclass(frozen=True, slots=True)
 class DictSetPayload:
-    """封装 dict assignment 的固定字段与 callable metadata 扩展。"""
+    """Encapsulate fixed fields and callable metadata extensions for dict assignment."""
 
     key_type: HirType
     value_type: HirType
@@ -99,7 +99,7 @@ class DictSetPayload:
     callable_metadata: CallableStorageMetadata
 
     def as_metadata(self) -> dict[str, object]:
-        """返回 MIR DICT_SET 消费的稳定 metadata 字典。"""
+        """Return the stable metadata dictionary consumed by MIR DICT_SET."""
 
         return {
             "key_type": self.key_type,
@@ -112,16 +112,16 @@ class DictSetPayload:
 
 
 def callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:
-    """把 MIR 兼容字段收窄为递归 callable storage ABI。
+    """Narrow the MIR compatibility field to recursive callable storage ABI.
 
     Args:
-        variable: 携带存储 ABI metadata 的 MIR 变量。
+        variable: MIR variable carrying storage ABI metadata.
 
     Returns:
-        经过运行时收窄的 ABI metadata；无 metadata 时返回 ``None``。
+        Runtime-narrowed ABI metadata, or ``None`` if absent.
 
     Raises:
-        TypeError: 兼容字段不是约定的 metadata 类型。
+        TypeError: If the compatibility field is not the expected metadata type.
     """
 
     value = cast(object, variable.callable_storage_abi)
@@ -131,13 +131,13 @@ def callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:
 
 
 def resolved_sequence_setitem(target: HirSubscript) -> HirFunction | None:
-    """把 HIR subscript 的兼容字段收窄为已解析 setitem 函数。
+    """Narrow the HIR subscript compatibility field to a resolved setitem function.
 
     Args:
-        target: 已经语义分析的下标赋值目标。
+        target: Semantically analyzed subscript assignment target.
 
     Returns:
-        HIR 阶段解析出的 ``__setitem__`` 函数；不适用时返回 ``None``。
+        The ``__setitem__`` function resolved at HIR, or ``None`` if not applicable.
     """
 
     resolved = cast(object, target.resolved_setitem)
@@ -147,7 +147,7 @@ def resolved_sequence_setitem(target: HirSubscript) -> HirFunction | None:
 if TYPE_CHECKING:
 
     class AssignmentLoweringHost(Protocol):
-        """声明 assignment fragments 从宿主 lowerer 消费的强类型能力。"""
+        """Declare strongly typed capabilities consumed by assignment fragments from the host lowerer."""
 
         @property
         def _current_func(self) -> MirFunction: ...
@@ -590,4 +590,4 @@ if TYPE_CHECKING:
 else:
 
     class AssignmentLoweringHost:
-        """提供不影响 lowerer MRO 的运行时空基类。"""
+        """Provide a runtime empty base class that does not affect the lowerer MRO."""

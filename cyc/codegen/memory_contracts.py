@@ -1,4 +1,4 @@
-"""定义 memory codegen fragments 的静态 capability 与 metadata 契约。"""
+"""Define static capability and metadata contracts for memory codegen fragments."""
 
 from __future__ import annotations
 
@@ -31,30 +31,30 @@ __all__: list[str] = [
 
 
 class IRValueLike(Protocol):
-    """声明 memory lowering 消费的 backend value 最小接口。"""
+    """Declare the minimal backend value interface consumed by memory lowering."""
 
     type: object
     name: str
 
 
 class IRIntegerTypeLike(Protocol):
-    """声明 integer type 的 ABI width 接口。"""
+    """Declare the ABI width interface for an integer type."""
 
     width: int
 
 
 class IRPointerTypeLike(Protocol):
-    """声明 provider 已传播 pointee metadata 时的 pointer 接口。"""
+    """Declare the pointer interface when the provider propagates pointee metadata."""
 
     @property
     def pointee(self) -> object:
-        """返回 Cy producer 传播的 pointee 类型。"""
+        """Return the pointee type propagated by the Cy producer."""
 
         ...
 
 
 class SliceConstructorMetadata(TypedDict, total=False):
-    """描述 ``SLICE_NEW`` 的固定 MIR payload。"""
+    """Describe the fixed MIR payload for ``SLICE_NEW``."""
 
     start: MirVar
     stop: MirVar
@@ -65,7 +65,7 @@ class SliceConstructorMetadata(TypedDict, total=False):
 
 
 class TupleChildCallableMetadata(TypedDict):
-    """描述 tuple child 已解析的 callable storage metadata。"""
+    """Describe resolved callable storage metadata for a tuple child."""
 
     callable_storage_abi: CallableStorageAbi | None
     callable_abi: str | None
@@ -83,35 +83,36 @@ class _ClassBaseAddressMetadata(TypedDict, total=False):
 
 @dataclass(frozen=True, slots=True)
 class ClassBaseAddressLayout:
-    """保存 ``CLASS_BASE_ADDR`` 已解析的源类型与目标类型。"""
+    """Store the resolved source and target types for ``CLASS_BASE_ADDR``."""
 
     actual_type: HirType | None
     target_type: HirType | None
 
 
 def ir_value_type(value: object) -> object:
-    """返回已经由 backend capability 确认为 IR value 的类型。"""
+    """Return the type of a value already verified as an IR value by backend capability."""
 
     return cast(IRValueLike, value).type
 
 
 def ir_integer_width(typ: object) -> int:
-    """返回已经由 backend capability 确认为 integer type 的位宽。"""
+    """Return the bit width of a type already verified as an integer type by backend capability."""
 
     return cast(IRIntegerTypeLike, typ).width
 
 
 def ir_pointer_pointee(typ: object) -> object:
-    """返回必须携带 Cy pointee metadata 的 pointer 类型目标。"""
+    """Return the pointee type of a pointer that must carry Cy pointee metadata."""
 
     return cast(IRPointerTypeLike, typ).pointee
 
 
 def optional_ir_pointer_pointee(typ: object) -> object | None:
-    """读取 opaque pointer 可选的 Cy pointee metadata。
+    """Read optional Cy pointee metadata from an opaque pointer.
 
-    Native provider 的合法 opaque pointer 会通过 ``AttributeError`` 表示 metadata
-    未传播；调用方应使用已经解析的 HIR/MIR layout 恢复该信息。
+    Valid opaque pointers from the native provider raise ``AttributeError`` when
+    metadata is not propagated; callers should recover it from the resolved
+    HIR/MIR layout.
     """
 
     try:
@@ -121,7 +122,7 @@ def optional_ir_pointer_pointee(typ: object) -> object | None:
 
 
 def required_dest(instruction: MirInstr) -> MirVar:
-    """返回 memory instruction 必需的目标变量。"""
+    """Return the required destination variable of a memory instruction."""
 
     if instruction.dest is None:
         raise TypeError(f"{instruction.opcode.name} requires a destination variable")
@@ -129,7 +130,7 @@ def required_dest(instruction: MirInstr) -> MirVar:
 
 
 def required_lhs(instruction: MirInstr) -> MirOperand:
-    """返回 memory instruction 必需的左操作数。"""
+    """Return the required left operand of a memory instruction."""
 
     if instruction.lhs is None:
         raise TypeError(f"{instruction.opcode.name} requires a left operand")
@@ -137,7 +138,7 @@ def required_lhs(instruction: MirInstr) -> MirOperand:
 
 
 def required_rhs(instruction: MirInstr) -> MirOperand:
-    """返回 memory instruction 必需的右操作数。"""
+    """Return the required right operand of a memory instruction."""
 
     if instruction.rhs is None:
         raise TypeError(f"{instruction.opcode.name} requires a right operand")
@@ -145,7 +146,7 @@ def required_rhs(instruction: MirInstr) -> MirOperand:
 
 
 def mir_var_from_operand(operand: MirOperand | None) -> MirVar | None:
-    """返回 ``var`` operand 携带的 MIR variable。"""
+    """Return the MIR variable carried by a ``var`` operand."""
 
     if operand is None or operand.kind != "var":
         return None
@@ -156,7 +157,7 @@ def mir_var_from_operand(operand: MirOperand | None) -> MirVar | None:
 
 
 def constant_index(operand: MirOperand | None, *, default: int = 0) -> int:
-    """返回 GEP constant operand 的整数索引。"""
+    """Return the integer index of a GEP constant operand."""
 
     if operand is None:
         return default
@@ -167,7 +168,7 @@ def constant_index(operand: MirOperand | None, *, default: int = 0) -> int:
 
 
 def slice_constructor_metadata(operand: MirOperand | None) -> SliceConstructorMetadata:
-    """解析 ``SLICE_NEW`` 的 typed payload。"""
+    """Parse the typed payload for ``SLICE_NEW``."""
 
     if operand is None:
         return SliceConstructorMetadata()
@@ -178,7 +179,7 @@ def slice_constructor_metadata(operand: MirOperand | None) -> SliceConstructorMe
 
 
 def class_base_address_layout(operand: MirOperand | None) -> ClassBaseAddressLayout:
-    """解析 ``CLASS_BASE_ADDR`` 的 typed payload。"""
+    """Parse the typed payload for ``CLASS_BASE_ADDR``."""
 
     if operand is None:
         return ClassBaseAddressLayout(None, None)

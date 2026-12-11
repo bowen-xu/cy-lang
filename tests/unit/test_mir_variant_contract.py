@@ -1,4 +1,4 @@
-"""MIR variant typed boundary adapter 测试。"""
+"""Tests for the MIR variant typed boundary adapter."""
 
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ from cyc.mir.variant_contract import (
 
 
 class MirVariantContractTests(unittest.TestCase):
-    """验证 HIR 中性节点在 MIR 边界被显式校验并收窄。"""
+    """Verify that HIR neutral nodes are explicitly validated and narrowed at the MIR boundary."""
 
     def test_valid_dispatch_cases_preserve_original_objects(self) -> None:
-        """合法分支应保留原对象身份与顺序。"""
+        """Valid arms should preserve their original object identity and order."""
 
         value_type = HirPrimitiveType(PrimitiveKind.INT64)
         function = HirFunction("run")
@@ -63,7 +63,7 @@ class MirVariantContractTests(unittest.TestCase):
         )
 
     def test_unresolved_dispatch_nodes_are_rejected(self) -> None:
-        """未解析为函数或类的中性节点必须在 MIR 边界失败。"""
+        """Neutral nodes not resolved to a function or class must fail at the MIR boundary."""
 
         value_type = HirPrimitiveType(PrimitiveKind.INT64)
         unresolved = HirNode()

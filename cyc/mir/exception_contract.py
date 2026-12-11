@@ -1,4 +1,4 @@
-"""异常纯分析与 zero-cost EH 共享的数据契约。"""
+"""Shared data contracts between pure exception analysis and zero-cost EH."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ RECORD_ONLY_BINDING_FIELDS = frozenset({"message", "type_id"})
 
 
 class ExceptBindingUseKind(Enum):
-    """描述 except binding 在 catch body 中的最强使用方式。"""
+    """Describe the strongest usage pattern of an except binding in a catch body."""
 
     UNUSED = "unused"
     ZERO_COST_RECORD_VIEW = "zero_cost_record_view"
@@ -30,7 +30,7 @@ class ExceptBindingUseKind(Enum):
 
 
 class CleanCallableAnalysisContext(TypedDict):
-    """保存 try/catch callable storage 分析所需的命名集合。"""
+    """Store the name sets required for try/catch callable storage analysis."""
 
     clean_callable_names: set[str]
     clean_callable_list_names: set[str]
@@ -47,7 +47,7 @@ class CleanCallableAnalysisContext(TypedDict):
 
 
 class ZeroCostSupportContext(TypedDict):
-    """保存 zero-cost support helper 消费的标准化命名集合。"""
+    """Store normalized name sets consumed by zero-cost support helpers."""
 
     callable: set[str]
     callable_list: set[str]
@@ -67,7 +67,7 @@ class ZeroCostSupportContext(TypedDict):
 
 @dataclass(slots=True)
 class TryCallableContext:
-    """维护一条 try/catch 控制流路径上的 callable storage 证明。"""
+    """Maintain callable storage proofs along a try/catch control-flow path."""
 
     clean_callable_names: set[str]
     clean_callable_list_names: set[str]
@@ -88,7 +88,7 @@ class TryCallableContext:
         clean_context: CleanCallableAnalysisContext,
         legacy_callable_boundary_names: set[str] | None,
     ) -> TryCallableContext:
-        """从标准化结果建立独立的可变路径状态。"""
+        """Create an independent mutable path state from normalized results."""
 
         legacy_names = (
             clean_context["legacy_callable_boundary_names"]
@@ -121,7 +121,7 @@ class TryCallableContext:
         )
 
     def copy(self) -> TryCallableContext:
-        """复制路径状态，防止分支证明泄漏到兄弟路径。"""
+        """Clone path state to prevent branch proofs from leaking into sibling paths."""
 
         return TryCallableContext.from_normalized_context(
             self.as_support_kwargs(),
@@ -129,7 +129,7 @@ class TryCallableContext:
         )
 
     def as_support_kwargs(self) -> CleanCallableAnalysisContext:
-        """复制为 support 判定 API 的关键字参数。"""
+        """Copy into keyword arguments for the support predicate API."""
 
         return {
             "clean_callable_names": set(self.clean_callable_names),
@@ -157,7 +157,7 @@ class TryCallableContext:
         }
 
     def as_mutable_support_kwargs(self) -> CleanCallableAnalysisContext:
-        """返回可由当前递归分支原地推进的命名集合。"""
+        """Return name sets that the current recursive branch can advance in place."""
 
         return {
             "clean_callable_names": self.clean_callable_names,
@@ -177,7 +177,7 @@ class TryCallableContext:
         }
 
     def retain_common_proofs(self, paths: Sequence[TryCallableContext]) -> None:
-        """仅保留所有后继路径都成立的 callable storage 证明。"""
+        """Retain only callable storage proofs that hold across all successor paths."""
 
         self.clean_callable_names.intersection_update(
             *(path.clean_callable_names for path in paths)
@@ -217,7 +217,7 @@ class TryCallableContext:
         )
 
     def as_zero_cost_support_context(self) -> ZeroCostSupportContext:
-        """返回 exception-effect support helper 使用的短键上下文。"""
+        """Return the short-key context used by exception-effect support helpers."""
 
         return {
             "callable": self.clean_callable_names,

@@ -1,4 +1,4 @@
-"""实现 native IR provider 的 context、资源与 C ABI 调用生命周期。"""
+"""Implement context, resource, and C ABI invocation lifecycle for the native IR provider."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ _DESTROY_SYMBOLS: Mapping[NativeIRKind, NativeIRSymbol] = {
 
 
 def _pointer_address(result: object) -> int:
-    """把 ctypes pointer 或整数结果收窄为稳定地址。"""
+    """Narrow a ctypes pointer or integer result to a stable address."""
 
     if isinstance(result, ctypes.c_void_p):
         return 0 if result.value is None else result.value
@@ -55,7 +55,7 @@ def _pointer_address(result: object) -> int:
 
 
 class NativeIRProviderRuntimeMixin:
-    """拥有单个 native LLVM context 及其全部 opaque handle。"""
+    """Own a single native LLVM context and all of its opaque handles."""
 
     _bindings: LLJITNativeBindings
     _probe_report: NativeIRProbeReport
@@ -69,7 +69,7 @@ class NativeIRProviderRuntimeMixin:
         *,
         probe_report: Mapping[str, object] | None = None,
     ) -> None:
-        """创建 provider 独占的 native context 与资源登记表。"""
+        """Create the provider-exclusive native context and resource registry."""
 
         self._bindings = load_lljit_native_bindings(NATIVE_IR_SYMBOLS)
         self._probe_report = (
@@ -88,17 +88,17 @@ class NativeIRProviderRuntimeMixin:
         self._closed = False
 
     def cache_key(self) -> str:
-        """返回 native producer 的稳定编译缓存标识。"""
+        """Return the stable compilation cache identifier for the native producer."""
 
         return "native-ir-provider"
 
     def probe_report(self) -> NativeIRProbeReport:
-        """返回与当前 provider 创建时绑定的 probe 快照。"""
+        """Return the probe snapshot bound when this provider was created."""
 
         return self._probe_report.copy()
 
     def close(self) -> None:
-        """按创建逆序释放 handles，并最终销毁其唯一 context。"""
+        """Release handles in reverse creation order and finally destroy its sole context."""
 
         if self._closed:
             return
@@ -113,8 +113,8 @@ class NativeIRProviderRuntimeMixin:
         )
         self._closed = True
 
-    def __del__(self) -> None:  # pragma: no cover - 仅用于解释器关闭期兜底。
-        """在显式 close 遗漏时尽力释放 native context。"""
+    def __del__(self) -> None:  # pragma: no cover - Best-effort fallback during interpreter shutdown only.
+        """Best-effort release of the native context if explicit close was omitted."""
 
         try:
             self.close()
@@ -132,7 +132,7 @@ class NativeIRProviderRuntimeMixin:
         supports_add_case: bool = False,
         constant: object = UNKNOWN_CONSTANT_VALUE,
     ) -> NativeIRHandle:
-        """调用返回 handle 的 C ABI，并登记其 provider ownership。"""
+        """Invoke a handle-returning C ABI function and register its provider ownership."""
 
         self._require_open()
         error = ctypes.c_void_p()
@@ -165,7 +165,7 @@ class NativeIRProviderRuntimeMixin:
         symbol: NativeIRSymbol,
         *arguments: object,
     ) -> None:
-        """调用返回成功标记的 C ABI，并统一消费 native error。"""
+        """Invoke a status-returning C ABI function and uniformly consume any native error."""
 
         self._require_open()
         error = ctypes.c_void_p()
@@ -178,7 +178,7 @@ class NativeIRProviderRuntimeMixin:
         symbol: NativeIRSymbol,
         *arguments: object,
     ) -> int:
-        """调用返回 owned uint64 result struct 的 C ABI。"""
+        """Invoke a C ABI function returning an owned uint64 result struct."""
 
         result = cast(NativeU64Result, self.native_call_raw(symbol, *arguments))
         if not result.ok:
@@ -190,7 +190,7 @@ class NativeIRProviderRuntimeMixin:
         symbol: NativeIRSymbol,
         *arguments: object,
     ) -> bool:
-        """调用无需 error out 参数的 native predicate。"""
+        """Invoke a native predicate that requires no error out parameter."""
 
         return bool(self.native_call_raw(symbol, *arguments))
 
@@ -199,7 +199,7 @@ class NativeIRProviderRuntimeMixin:
         symbol: NativeIRSymbol,
         *arguments: object,
     ) -> str:
-        """调用返回 owned string result 的 C ABI。"""
+        """Invoke a C ABI function returning an owned string result."""
 
         return self._bindings.take_string_result(
             self.native_call_raw(symbol, *arguments)
@@ -210,17 +210,17 @@ class NativeIRProviderRuntimeMixin:
         symbol: NativeIRSymbol,
         *arguments: object,
     ) -> object:
-        """调用不遵循 handle/status 形态的固定白名单 C ABI。"""
+        """Invoke a fixed allowlisted C ABI function that does not follow the handle/status pattern."""
 
         return self._bindings.function(symbol)(*arguments)
 
     def native_error_message(self, error: object) -> str:
-        """读取并销毁 native error handle。"""
+        """Read and destroy a native error handle."""
 
         return self._bindings.take_error_message(error)
 
     def native_context_address(self) -> int:
-        """返回当前 provider 独占且仍有效的 context 地址。"""
+        """Return the still-valid context address owned exclusively by this provider."""
 
         self._require_open()
         return self._context
@@ -232,7 +232,7 @@ class NativeIRProviderRuntimeMixin:
         kind: NativeIRKind,
         class_names: NativeIRClassNames | None = None,
     ) -> NativeIRHandle:
-        """把不带 error-out 的 raw pointer 结果登记为 owned handle。"""
+        """Register a raw pointer result without error-out as an owned handle."""
 
         address = _pointer_address(result)
         if not address:
@@ -247,7 +247,7 @@ class NativeIRProviderRuntimeMixin:
         return self._track_address(address, kind, resolved_class_names)
 
     def cached_global(self, module: object, name: str) -> NativeIRHandle | None:
-        """返回 module/name 对应且保留 Cy metadata 的已登记 handle。"""
+        """Return the registered handle for module/name preserving Cy metadata."""
 
         return self._global_handles.get((require_native_ir_handle(module).ptr, name))
 
@@ -257,19 +257,19 @@ class NativeIRProviderRuntimeMixin:
         name: str,
         value: NativeIRHandle,
     ) -> None:
-        """登记 module/name 对应的 metadata-preserving handle。"""
+        """Register a metadata-preserving handle for module/name."""
 
         self._global_handles[(require_native_ir_handle(module).ptr, name)] = value
 
     def value_name(self, value: NativeIRHandle) -> str:
-        """返回 native value 名称。"""
+        """Return the native value name."""
 
         return self.native_call_string(
             "lljit_cy_ir_value_name", native_ir_pointer(value)
         )
 
     def set_value_name(self, value: NativeIRHandle, name: str) -> None:
-        """更新 native value 名称。"""
+        """Update the native value name."""
 
         self.native_call_status(
             "lljit_cy_ir_value_set_name",
@@ -278,7 +278,7 @@ class NativeIRProviderRuntimeMixin:
         )
 
     def function_is_declaration(self, value: NativeIRHandle) -> bool:
-        """返回 native function 是否仅为声明。"""
+        """Return whether the native function is a declaration only."""
 
         return self.native_call_predicate(
             "lljit_cy_ir_function_is_declaration",
@@ -286,7 +286,7 @@ class NativeIRProviderRuntimeMixin:
         )
 
     def value_type(self, value: NativeIRHandle) -> NativeIRHandle:
-        """查询并追踪 native value 的类型 handle。"""
+        """Query and track the type handle of a native value."""
 
         return self.native_call_handle(
             "lljit_cy_ir_value_type",
@@ -296,7 +296,7 @@ class NativeIRProviderRuntimeMixin:
         )
 
     def type_int_width(self, typ: NativeIRHandle) -> int:
-        """返回 native integer type 位宽。"""
+        """Return the bit width of a native integer type."""
 
         return self.native_call_u64(
             "lljit_cy_ir_type_int_width",
@@ -304,7 +304,7 @@ class NativeIRProviderRuntimeMixin:
         )
 
     def type_pointee_type(self, typ: NativeIRHandle) -> NativeIRHandle:
-        """返回 pointer 携带的 Cy pointee metadata。"""
+        """Return the Cy pointee metadata carried by the pointer."""
 
         self._require_open()
         error = ctypes.c_void_p()
@@ -314,13 +314,13 @@ class NativeIRProviderRuntimeMixin:
         )
         address = _pointer_address(result)
         if not address:
-            # provider 与 handle 均有效时，空结果只表示 opaque pointer 未携带 metadata。
+            # When both provider and handle are valid, an empty result only means the opaque pointer carries no metadata.
             _ = self._bindings.take_error_message(error)
             raise NativeIRMetadataUnavailableError("pointee")
         return self._track_address(address, "type", self._type_class_names(address))
 
     def type_elements(self, typ: NativeIRHandle) -> tuple[NativeIRHandle, ...]:
-        """返回 array 或 literal struct 的元素 metadata。"""
+        """Return the element metadata of an array or literal struct."""
 
         pointer = native_ir_pointer(typ)
         if not (

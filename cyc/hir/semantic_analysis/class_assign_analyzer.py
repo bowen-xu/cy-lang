@@ -28,43 +28,43 @@ __all__: list[str] = [
 
 
 class ClassAssignInferenceHost(Protocol):
-    """声明 class-value assignment analyzer 所需的最小语义能力。"""
+    """Declare the minimal semantic capabilities required by the class-value assignment analyzer."""
 
     @property
     def type_error_cls(self) -> type[Exception]:
-        """返回类型错误异常类。"""
+        """Return the type error exception class."""
         ...
 
     @property
     def assign_classes(self) -> dict[str, HirClass]:
-        """返回当前模块的 class 索引。"""
+        """Return the class index of the current module."""
         ...
 
     def resolve_assign_type(self, typ: HirType | None) -> HirType | None:
-        """解析 class assignment 目标类型。"""
+        """Resolve class assignment target type."""
         ...
 
     def check_assign_target_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查 assignment 参数的可赋值性。"""
+        """Check assignability of assignment arguments."""
         ...
 
     def complete_assign_call_args(
         self, call: HirCall, func: HirFunction, *, skip_self: bool = False
     ) -> None:
-        """补全并 coercion assignment 调用参数。"""
+        """Complete and coerce assignment call arguments."""
         ...
 
 
 @dataclass(slots=True)
 class ClassAssignInferenceAnalyzer:
-    """拥有 class value 初始化与赋值的 ``__assign__`` overload 解析。"""
+    """Owns ``__assign__`` overload resolution for class value initialization and assignment."""
 
     host: ClassAssignInferenceHost
 
     def resolve_initializer(self, decl: HirVarDecl) -> None:
-        """为 class value 初始化解析并记录 ``__assign__`` 调用。"""
+        """Resolve and record ``__assign__`` call for class value initialization."""
 
         clear_resolved_class_assignment(decl)
         if decl.initializer is None:
@@ -102,7 +102,7 @@ class ClassAssignInferenceAnalyzer:
         decl.class_assign_arguments = fake_call.args
 
     def resolve_assignment(self, stmt: HirAssign) -> None:
-        """为 class value 赋值解析并记录 ``__assign__`` 调用。"""
+        """Resolve and record ``__assign__`` call for class value assignment."""
 
         clear_resolved_class_assignment(stmt)
         if (
@@ -141,7 +141,7 @@ class ClassAssignInferenceAnalyzer:
         stmt.class_assign_arguments = fake_call.args
 
     def assignment_target_type(self, target: HirExpression) -> HirType | None:
-        """返回 class assignment 目标的声明或推断类型。"""
+        """Return the declared or inferred type of a class assignment target."""
 
         if isinstance(target, HirNameRef):
             resolved = target.resolved_def
@@ -150,7 +150,7 @@ class ClassAssignInferenceAnalyzer:
         return target.resolved_type
 
     def resolve_class_value_param_assign(self, func: HirFunction) -> None:
-        """为 class value 参数解析 ``cref`` 形式的 ``__assign__``。"""
+        """Resolve the ``cref`` form of ``__assign__`` for a class value argument."""
 
         for param in func.params:
             clear_resolved_class_assignment(param)
@@ -173,7 +173,7 @@ class ClassAssignInferenceAnalyzer:
                 skip_self=True,
             )
             if assign_func is not None:
-                # 复制源已由 MIR 参数槽提供，只保存其后实际缺省的表达式。
+                # Copy source is already provided by the MIR parameter slot; store only trailing defaulted expressions.
                 source = HirNameRef(name=param.name)
                 source.resolved_type = HirCrefType(inner=param_type)
                 call = HirCall(
@@ -184,7 +184,7 @@ class ClassAssignInferenceAnalyzer:
                 param.class_assign_arguments = call.args[1:]
 
     def is_constructor_initializer(self, expr: HirExpression) -> bool:
-        """判断表达式是否为同名 class 构造初始化。"""
+        """Return whether an expression is a constructor initialization of the same class."""
 
         return (
             isinstance(expr, HirCall)
@@ -193,7 +193,7 @@ class ClassAssignInferenceAnalyzer:
         )
 
     def is_constructor_for_class(self, expr: HirExpression, cls: HirClass) -> bool:
-        """判断表达式是否构造指定 class。"""
+        """Return whether an expression constructs the specified class."""
 
         return (
             self.is_constructor_initializer(expr)
@@ -203,7 +203,7 @@ class ClassAssignInferenceAnalyzer:
         )
 
     def class_for_assign_target(self, typ: HirType | None) -> HirClass | None:
-        """从目标类型解析可执行 class assignment 的 class。"""
+        """Resolve the class capable of performing class assignment from the target type."""
 
         typ = self.host.resolve_assign_type(typ)
         if isinstance(typ, HirUnresolvedType):

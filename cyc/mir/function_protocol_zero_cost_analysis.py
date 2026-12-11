@@ -1,4 +1,4 @@
-"""协议与迭代器 zero-cost 分析。"""
+"""Zero-cost analysis for protocols and iterators."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionProtocolZeroCostAnalysisMixin:
-    """封装 zero_cost_support 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for zero_cost_support."""
 
     def _class_field_clean_callable_dict_value_abi(
         self: FunctionLoweringHost,

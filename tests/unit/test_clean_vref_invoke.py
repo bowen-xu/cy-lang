@@ -1,4 +1,4 @@
-"""clean-vref 间接调用 MIR 发射测试。"""
+"""MIR emission tests for clean-vref indirect calls."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar, Opcode
 
 @dataclass(frozen=True)
 class _InvokeRecord:
-    """保存测试观察到的 zero-cost invoke 参数。"""
+    """Stores the zero-cost invoke arguments observed during testing."""
 
     callee: MirOperand
     args: tuple[MirVar, ...]
@@ -29,7 +29,7 @@ class _InvokeRecord:
 
 
 class _RecordingCleanVrefLowerer(CleanVrefInvokeMixin):
-    """提供 clean-vref 发射器所需的最小 lowering 上下文。"""
+    """Provides the minimal lowering context required by the clean-vref emitter."""
 
     def __init__(self, *, unwind_label: str | None) -> None:
         self._unwind_label = unwind_label
@@ -77,7 +77,7 @@ class _RecordingCleanVrefLowerer(CleanVrefInvokeMixin):
 
 
 class CleanVrefInvokeTests(unittest.TestCase):
-    """验证 sequence/iterator 共享的 clean-vref ABI 发射不变量。"""
+    """Verifies shared clean-vref ABI emission invariants for sequence/iterator."""
 
     def test_emitter_extracts_receiver_and_method_before_invoke(self) -> None:
         lowerer = _RecordingCleanVrefLowerer(unwind_label="catch")

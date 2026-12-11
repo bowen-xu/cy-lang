@@ -1,4 +1,4 @@
-"""验证导入的泛型模板经语义复制后仍保持来源身份。"""
+"""Verify that imported generic templates preserve their origin identity after semantic cloning."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ _CLASS = (
 
 
 class GenericTemplateSourceIdentityTests(unittest.TestCase):
-    """源身份可比较模板，但不能把不同来源或具体实例视为相同。"""
+    """Origin identity allows comparing templates, but different origins or concrete instantiations must not be treated as equal."""
 
     def test_imported_template_survives_generic_caller_copy(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

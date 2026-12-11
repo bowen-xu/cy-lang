@@ -1,4 +1,4 @@
-"""将 Cy HIR 模块、导入、类和协议集合适配为 TypeFlow 模型。"""
+"""Adapt Cy HIR modules, imports, classes, and protocol collections into TypeFlow models."""
 
 from __future__ import annotations
 
@@ -26,11 +26,11 @@ from typeflow.functions import ModuleDef
 from typeflow.model import Stmt
 
 
-# 仅静态继承 host contract
+# Statically inherit host contract only.
 class CyHIRModuleAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
-    """保留原协作类方法契约的内部实现分片。"""
+    """Internal implementation slice preserving the original collaborator method contract."""
 
     def __init__(self: _CyHIRAdapterHost) -> None:
         if cy is None:
@@ -41,7 +41,7 @@ class CyHIRModuleAdapter(  # pyright: ignore[reportImplicitAbstractClass]
 
     @override
     def adapt_module_body(self: _CyHIRAdapterHost, nodes: object) -> list[Stmt]:
-        """提供 TypeFlow 的 adapt_module_body 操作。"""
+        """Provide the adapt_module_body operation for TypeFlow."""
         if isinstance(nodes, cy.HirModule):
             nodes = nodes.body or nodes.declarations
         if not isinstance(nodes, list):
@@ -69,7 +69,7 @@ class CyHIRModuleAdapter(  # pyright: ignore[reportImplicitAbstractClass]
 
     @override
     def adapt_module(self: _CyHIRAdapterHost, node: object) -> ModuleDef:
-        """提供 TypeFlow 的 adapt_module 操作。"""
+        """Provide the adapt_module operation for TypeFlow."""
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = node.body or node.declarations
@@ -199,7 +199,7 @@ class CyHIRModuleAdapter(  # pyright: ignore[reportImplicitAbstractClass]
 
     @override
     def adapt_classes(self: _CyHIRAdapterHost, node: object) -> tuple[ClassDef, ...]:
-        """提供 TypeFlow 的 adapt_classes 操作。"""
+        """Provide the adapt_classes operation for TypeFlow."""
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = self._module_class_protocol_items(node)
@@ -213,7 +213,7 @@ class CyHIRModuleAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     def adapt_protocols(
         self: _CyHIRAdapterHost, node: object
     ) -> tuple[InterfaceDef, ...]:
-        """提供 TypeFlow 的 adapt_protocols 操作。"""
+        """Provide the adapt_protocols operation for TypeFlow."""
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = self._module_class_protocol_items(node)

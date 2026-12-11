@@ -1,4 +1,4 @@
-"""TypeFlow 方法调用图与 Tarjan SCC 审计测试。"""
+"""Tests for TypeFlow method call graph and Tarjan SCC auditing."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from tools.typeflow_method_dependency_audit import audit_typeflow_method_depende
 
 
 class TypeFlowMethodDependencyAuditTests(unittest.TestCase):
-    """验证方法图按真实调用关系识别职责边界。"""
+    """Verify that the method graph identifies responsibility boundaries by actual call relationships."""
 
     def test_detects_recursive_and_cross_owner_edges(self) -> None:
         with TemporaryDirectory() as directory:
@@ -47,7 +47,7 @@ class TypeFlowMethodDependencyAuditTests(unittest.TestCase):
 
         self.assertGreater(len(result.nodes), 500)
         # Collaborator extraction removes the former dense self-call graph；
-        # 剩余同 owner 边仍证明审计覆盖真实方法调用，跨 owner 边则必须完全清零。
+        # Remaining same-owner edges still prove the audit covers real method calls, while cross-owner edges must be zero.
         self.assertGreater(len(result.edges), 0)
         self.assertEqual((), result.cross_owner_edges)
 

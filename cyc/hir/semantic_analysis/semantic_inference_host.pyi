@@ -1,4 +1,4 @@
-"""声明语义推断职责共用的最小静态宿主能力。"""
+"""Declare minimal static host capabilities shared by semantic inference roles."""
 
 from typing import overload
 
@@ -11,7 +11,7 @@ __all__: list[str] = ["SemanticInferenceHostBase"]
 
 
 class SemanticInferenceHostBase:
-    """声明多个语法职责共同消费的语义推断入口。"""
+    """Declare semantic inference entry points shared across multiple syntax roles."""
 
     @property
     def _module(self) -> HirModule | None: ...

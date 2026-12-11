@@ -1,4 +1,4 @@
-"""声明 match control-flow lowering 消费的宿主能力。"""
+"""Declare host capabilities consumed by match control-flow lowering."""
 
 from cyc.hir.nodes import (
     HirExpression,
@@ -23,7 +23,7 @@ from cyc.mir.match_pattern_contract import VrefExtractTypeCheckMetadata
 __all__: list[str] = ["MatchControlFlowHost"]
 
 class MatchControlFlowHost:
-    """声明完整 MIR lowerer 向 match control flow 提供的能力。"""
+    """Declare capabilities provided by the full MIR lowerer to match control flow."""
 
     @property
     def _current_func(self) -> MirFunction: ...

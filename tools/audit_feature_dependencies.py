@@ -1,4 +1,4 @@
-"""审计编译器阶段对 HIR 语义实现的穿透依赖。"""
+"""Audit compiler stages for leaky dependencies on HIR semantic implementations."""
 
 from __future__ import annotations
 
@@ -28,26 +28,26 @@ _FORBIDDEN_PREFIX: Final[str] = "cyc.hir.semantic_analysis"
 
 @dataclass(frozen=True, slots=True)
 class ForbiddenFeatureImport:
-    """表示下层导入 HIR semantic-analysis 具体实现的位置。"""
+    """Represent a site where a lower layer imports a concrete HIR semantic-analysis implementation."""
 
     path: str
     line: int
     target: str
 
     def as_json(self) -> dict[str, object]:
-        """返回稳定的机器可读报告。"""
+        """Return a stable machine-readable report."""
 
         return {"path": self.path, "line": self.line, "target": self.target}
 
 
 def audit_forbidden_feature_imports(root: Path) -> tuple[ForbiddenFeatureImport, ...]:
-    """扫描 MIR/codegen 对 HIR semantic-analysis 实现的直接导入。
+    """Scan MIR/codegen for direct imports of HIR semantic-analysis implementations.
 
     Args:
-        root: 仓库根目录。
+        root: Repository root directory.
 
     Returns:
-        按路径、行号和目标排序的违规导入。
+        Violating imports sorted by path, line number, and target.
     """
 
     findings: list[ForbiddenFeatureImport] = []
@@ -79,7 +79,7 @@ def _import_target(node: ast.AST) -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """运行 feature-import 审计并输出 JSON。"""
+    """Run the feature-import audit and emit JSON."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     _ = parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])

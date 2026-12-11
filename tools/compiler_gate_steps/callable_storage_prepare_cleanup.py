@@ -12,15 +12,15 @@ def callable_cleanup_helpers_require_explicit_clean(
     codegen_calls_source: str,
     codegen_container_cleanup_source: str,
 ) -> bool:
-    """验证 callable copy/free/destructor helper 均使用显式 clean ABI。
+    """Verify that callable copy/free/destructor helpers all use explicit clean ABI.
 
     Args:
-        method_source: 从 gate 源码中读取单一方法实现的 reader。
-        codegen_calls_source: callable copy/free helper 所在源码。
-        codegen_container_cleanup_source: callable destructor helper 所在源码。
+        method_source: Reader that extracts a single method implementation from gate source.
+        codegen_calls_source: Source containing callable copy/free helpers.
+        codegen_container_cleanup_source: Source containing the callable destructor helper.
 
     Returns:
-        三个 helper 均满足显式 clean ABI 时返回 True。
+        True if all three helpers satisfy explicit clean ABI.
     """
 
     copy_source = method_source(codegen_calls_source, "_emit_callable_copy_value")

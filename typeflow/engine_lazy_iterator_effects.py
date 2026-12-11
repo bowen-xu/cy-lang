@@ -16,7 +16,7 @@ from typeflow.model import Expr
 
 
 class _LazyIteratorEffectsHost(Protocol):
-    """lazy iterator effect 应用所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for applying lazy iterator effects."""
 
     max_variant_members: int
 
@@ -62,7 +62,7 @@ class _LazyIteratorEffectsHost(Protocol):
 
 
 class LazyIteratorEffects:
-    """应用 lazy iterator pending/current/remaining group effects。"""
+    """Apply pending/current/remaining group effects for a lazy iterator."""
 
     def _apply_lazy_iterator_next_normal_effect(
         self: _LazyIteratorEffectsHost,
@@ -70,25 +70,25 @@ class LazyIteratorEffects:
         effect: LazyIteratorEffect,
         env: TypeEnv,
     ) -> TypeEnv:
-        """应用一次普通 next 的 pending/current 参数组 effect。"""
+        """Apply pending/current argument group effects for a normal next step."""
         current_batch = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_current_arg_group_batch  # pyright: ignore[reportPrivateUsage]
         )
         apply_batch = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage]
         )
         apply_effect = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
         )
         after_pending = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage]
         )
         current_groups = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_current_arg_groups  # pyright: ignore[reportPrivateUsage]
         )
         batch = current_batch(effect)
@@ -133,25 +133,25 @@ class LazyIteratorEffects:
         effect: LazyIteratorEffect,
         env: TypeEnv,
     ) -> TypeEnv:
-        """应用一次 next 的 StopIteration-only 分支并合并可达状态。"""
+        """Apply the StopIteration-only branch of a next step and merge reachable states."""
         current_batch = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_current_arg_group_batch  # pyright: ignore[reportPrivateUsage]
         )
         apply_batch = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage]
         )
         apply_effect = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
         )
         after_pending = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage]
         )
         current_groups = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_current_arg_groups  # pyright: ignore[reportPrivateUsage]
         )
         batch = current_batch(effect)
@@ -238,11 +238,11 @@ class LazyIteratorEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         stop_effect = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_next_stop_effect  # pyright: ignore[reportPrivateUsage]
         )
         normal_effect = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_next_normal_effect  # pyright: ignore[reportPrivateUsage]
         )
         if stop_iteration_only:
@@ -298,23 +298,23 @@ class LazyIteratorEffects:
         env: TypeEnv,
     ) -> TypeEnv:
         remaining_batches = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_remaining_arg_group_batches  # pyright: ignore[reportPrivateUsage]
         )
         apply_batch = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage]
         )
         apply_effect = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
         )
         after_pending = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage]
         )
         next_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
         )
         branch = TypeEnv.unreachable()
@@ -362,23 +362,23 @@ class LazyIteratorEffects:
         env: TypeEnv,
     ) -> TypeEnv:
         all_batches = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_all_arg_group_batches  # pyright: ignore[reportPrivateUsage]
         )
         apply_batch = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage]
         )
         apply_effect = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
         )
         after_pending = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage]
         )
         next_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
         )
         branch = TypeEnv.unreachable()
@@ -423,23 +423,23 @@ class LazyIteratorEffects:
         env: TypeEnv,
     ) -> TypeEnv:
         remaining_batches = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_remaining_arg_group_batches  # pyright: ignore[reportPrivateUsage]
         )
         apply_batch = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage]
         )
         apply_effect = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
         )
         after_pending = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage]
         )
         next_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
         )
         branch = TypeEnv.unreachable()

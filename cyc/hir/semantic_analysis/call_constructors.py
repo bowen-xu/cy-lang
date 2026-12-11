@@ -1,4 +1,4 @@
-"""类构造函数调用的解析与析构边界检查。"""
+"""Class constructor call resolution and destructor boundary checks."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ __all__: list[str] = ["CallConstructorResolutionMixin"]
 
 
 class CallConstructorResolutionMixin(CallExpressionInferenceMixinBase):
-    """解析类构造函数并验证析构函数中的调用边界。"""
+    """Resolve class constructors and validate call boundaries inside destructors."""
 
     @override
     def _infer_constructor_call_expr(self, expr: HirCall, target: HirClass) -> None:

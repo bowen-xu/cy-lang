@@ -13,7 +13,7 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 if TYPE_CHECKING:
 
     class _ContainerSliceCleanupHost(ContainerCleanupHost, Protocol):
-        """声明 list slice cleanup 所需的额外 provider 能力。"""
+        """Declare additional provider capabilities required for list slice cleanup."""
 
         _int1: object
         _int64: object
@@ -49,7 +49,7 @@ else:
 __all__: list[str] = ["ContainerSliceCleanupCodegenMixin"]
 
 
-# LLVMCodeGen 会在运行时装配完整 host；这里仅声明静态协作契约。
+# LLVMCodeGen assembles the full host at runtime; declare only the static contract here.
 class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     _ContainerSliceCleanupHost,
 ):
@@ -219,7 +219,7 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
         _ = self._cbranch(is_step_one, contiguous_block, stepped_block)
 
         self._position_at_end(contiguous_block)
-        # 运行时在 stop < start 时插入而不移除元素；cleanup 必须使用同一空区间。
+        # Runtime inserts without removing when stop < start; cleanup must use the same empty range.
         self._emit_slice_dtor_index_loop(
             list_ptr,
             norm_start,
@@ -390,7 +390,7 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
         _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
-        # 切片替换析构前先标记槽位退出完整态，避免析构抛异常后外层 cleanup 重复析构。
+        # Mark slot out of initialized state before slice-replace destruction to prevent double-destroy on throw.
         was_init = self._call(
             begin_destroy_fn, [list_ptr, idx], name=f"{name}_elem_state"
         )

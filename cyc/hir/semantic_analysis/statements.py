@@ -125,7 +125,7 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                     raise self._type_error_cls(
                         "Cannot mix bare return and value return in an inferred-return function"
                     )
-                # 通过 statement host property 更新返回类型。
+                # Update the return type via the statement host property.
                 self._current_return_type = (  # pyright: ignore[reportUnannotatedClassAttribute]
                     numeric_return_target
                     or storage_return_target
@@ -136,7 +136,7 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                 and return_constraint is None
                 and self._is_none_type(cast(HirType, stmt.value.resolved_type))
             ):
-                # 无显式约束时才拒绝混合返回；有约束时交由目标类型验证 None。
+                # Reject mixed returns only without an explicit constraint; otherwise let the target type validate None.
                 raise self._type_error_cls(
                     "Cannot mix bare return and value return in an inferred-return function"
                 )
@@ -169,11 +169,11 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
             )
 
     def _set_inferred_return_none_seen(self, value: bool) -> None:
-        """通过 statement host contract 更新 bare-return 状态。"""
+        """Update bare-return state via the statement host contract."""
 
-        # 该属性由 state facade 提供，保持唯一 owner。
+        # Provided by the state facade to maintain a single owner.
         (
-            # 通过 state facade 的属性 setter 写入返回状态。
+            # Write return state via the state facade property setter.
             self._infer_current_return_none_seen  # pyright: ignore[reportUnannotatedClassAttribute]
         ) = value
 

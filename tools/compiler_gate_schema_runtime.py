@@ -58,10 +58,10 @@ def _run_compiler_gate_schema_validator(
 
 
 class _SchemaValidator(Protocol):
-    """单个 gate schema module 的显式验证器 contract。"""
+    """Explicit validator contract for a single gate schema module."""
 
     def validate(self, summary: dict[str, object]) -> str | None:
-        """验证一个 gate summary section。"""
+        """Validate a gate summary section."""
 
         ...
 
@@ -94,12 +94,12 @@ def _failing_bool_checks(checks: dict[str, object]) -> list[str]:
 
 
 def failing_strict_true_checks(checks: dict[str, object]) -> list[str]:
-    """返回未严格为 True 的检查项名称。"""
+    """Return check names whose values are not strictly True."""
     return sorted(name for name, value in checks.items() if value is not True)
 
 
 def summary_schema_error(name: str, summary: dict[str, object] | None) -> str | None:
-    """返回 gate summary schema 的校验错误。"""
+    """Return validation errors for the gate summary schema."""
     if summary is None:
         return f"{name} summary JSON was not loaded"
     validators = _COMPILER_GATE_SCHEMA_VALIDATORS.get(name)
@@ -115,7 +115,7 @@ def summary_schema_error(name: str, summary: dict[str, object] | None) -> str | 
 
 
 def is_positive_finite_number(value: object) -> TypeGuard[int | float]:
-    """判断值是否为正的有限数值。"""
+    """Return whether a value is a positive finite number."""
     return (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
@@ -125,7 +125,7 @@ def is_positive_finite_number(value: object) -> TypeGuard[int | float]:
 
 
 def validate_fibonacci_timing_section(value: object, path: str) -> str | None:
-    """校验 Fibonacci timing section 的摘要结构。"""
+    """Validate the summary structure of the Fibonacci timing section."""
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
     value_map = object_map(cast(object, value))
@@ -173,7 +173,7 @@ def validate_fibonacci_timing_section(value: object, path: str) -> str | None:
 
 
 def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
-    """校验 Fibonacci LLVM IR guard 的摘要结构。"""
+    """Validate the summary structure of the Fibonacci LLVM IR guard."""
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
     value_map = object_map(cast(object, value))
@@ -253,7 +253,7 @@ def validate_fibonacci_ir_guard(value: object, path: str) -> str | None:
 
 
 def validate_fibonacci_o0_inline_body_guard(value: object, path: str) -> str | None:
-    """校验 Fibonacci O0 inline body guard 的摘要结构。"""
+    """Validate the summary structure of the Fibonacci O0 inline body guard."""
     if not isinstance(value, dict):
         return f"fibonacci summary JSON is missing object field: {path}"
     value_map = object_map(cast(object, value))
@@ -324,7 +324,7 @@ def _read_summary(path: Path) -> tuple[dict[str, object] | None, str | None]:
         return None, f"summary JSON is invalid: {path}: {exc}"
 
 
-def _run_command(  # pyright: ignore[reportUnusedFunction] 由 compiler_runtime_optimization_gate 兼容导出
+def _run_command(  # pyright: ignore[reportUnusedFunction] Re-exported for compatibility by compiler_runtime_optimization_gate
     name: str, command: list[str], summary_path: Path, *, cwd: Path
 ) -> GateCommandResult:
     result = subprocess.run(

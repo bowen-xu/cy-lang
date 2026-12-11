@@ -1,4 +1,4 @@
-"""解析 Cy HIR 调用、函数值和编译期别名。"""
+"""Resolve Cy HIR calls, function values, and compile-time aliases."""
 
 from __future__ import annotations
 
@@ -65,11 +65,11 @@ def _is_bound_value_index_chain(node: object) -> bool:
     )
 
 
-# 仅静态继承 host contract
+# Statically inherit host contract only
 class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
-    """保留原协作类方法契约的内部实现分片。"""
+    """Internal implementation slice preserving the original collaborator method contract."""
 
     @override
     def _adapt_call(self: _CyHIRAdapterHost, node: HirCall) -> Expr:
@@ -254,7 +254,7 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
                 resolved_type,
                 (cy.HirRefType, cy.HirCrefType, cy.HirVrefType, cy.HirUrefType),
             )
-        # bootstrap 早于表达式推断，只使用名称绑定后的显式声明类型。
+        # Bootstrap runs before expression inference; use only explicit types after name binding.
         declaration = optional_attribute(node.callee, "resolved_def")
         if not isinstance(declaration, (cy.HirVarDecl, cy.HirParam)):
             return False

@@ -1,4 +1,4 @@
-"""定义构造表达式 lowering 的稳定数据契约。"""
+"""Define stable data contracts for constructor-expression lowering."""
 
 from __future__ import annotations
 
@@ -28,14 +28,14 @@ def shared_non_none_value(
     values: Iterable[_MetadataItem],
     selector: Callable[[_MetadataItem], _MetadataValue | None],
 ) -> _MetadataValue | None:
-    """返回所有输入共有的非空 metadata 值。
+    """Return the non-empty metadata value shared by all inputs.
 
     Args:
-        values: 按源码顺序产生的 MIR metadata 值。
-        selector: 从单个输入提取待比较字段的纯函数。
+        values: MIR metadata values produced in source order.
+        selector: Pure function that extracts the field to compare from a single input.
 
     Returns:
-        所有输入字段相同且非空时返回该字段，否则返回 ``None``。
+        The shared field value if non-empty and identical across all inputs; otherwise ``None``.
     """
 
     iterator = iter(values)
@@ -52,7 +52,7 @@ def shared_non_none_value(
 
 @dataclass(slots=True)
 class DictLiteralMetadata:
-    """维护 dict value 的 clean callable 候选与最终兼容字段。"""
+    """Maintain clean callable candidates and final compatibility fields for dict values."""
 
     allows_direct_callable: bool
     value_list_element_callable_abi: str | None
@@ -65,7 +65,7 @@ class DictLiteralMetadata:
     def allows_clean_lowering(
         self, value_storage_abi: CallableStorageAbi | None
     ) -> bool:
-        """判断 value expression 是否可在 clean callable context 中降低。"""
+        """Determine whether a value expression can be lowered in a clean callable context."""
 
         return (
             (value_storage_abi is not None and value_storage_abi.has_clean_callable())
@@ -83,7 +83,7 @@ class DictLiteralMetadata:
         )
 
     def as_legacy_fields(self) -> CallableStorageMetadata:
-        """返回 MIR/codegen 兼容层仍消费的固定字段。"""
+        """Return fixed fields still consumed by the MIR/codegen compatibility layer."""
 
         return {
             "value_callable_abi": self.value_callable_abi,
@@ -103,7 +103,7 @@ class DictLiteralMetadata:
 
 @dataclass(slots=True)
 class ListLiteralMetadata:
-    """维护 list element 的递归 clean callable 候选与最终兼容字段。"""
+    """Maintain recursive clean callable candidates and final compatibility fields for list elements."""
 
     allows_direct_callable: bool
     element_list_element_callable_abi: str | None
@@ -129,7 +129,7 @@ class ListLiteralMetadata:
         self,
         element_storage_abi: CallableStorageAbi | None,
     ) -> bool:
-        """判断 element expression 是否可在 clean callable context 中降低。"""
+        """Determine whether an element expression can be lowered in a clean callable context."""
 
         return (
             (
@@ -156,7 +156,7 @@ class ListLiteralMetadata:
         )
 
     def as_legacy_fields(self) -> CallableStorageMetadata:
-        """返回 MIR/codegen 兼容层仍消费的固定字段。"""
+        """Return fixed fields still consumed by the MIR/codegen compatibility layer."""
 
         return {
             "elem_callable_abi": self.element_callable_abi,

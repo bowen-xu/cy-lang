@@ -1,4 +1,4 @@
-"""验证泛型实例的默认实参按具体类型替换，且模板保持独立。"""
+"""Verify that default arguments of generic instances are substituted with concrete types while templates remain independent."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 
 class GenericDefaultTypeSubstitutionTests(unittest.TestCase):
-    """覆盖函数、方法、多实例、调用展开和缓存中的模板。"""
+    """Cover templates across functions, methods, multiple instantiations, call expansion, and caching."""
 
     def _run_source(self, source: str) -> None:
         with tempfile.TemporaryDirectory() as tmp:

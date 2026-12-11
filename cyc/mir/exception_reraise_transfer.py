@@ -1,4 +1,4 @@
-"""Exception lowering 的 zero_cost_lowering 职责分片 4。"""
+"""Zero-cost lowering responsibility slice 4 for exception lowering."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ from cyc.mir.ir import (
 
 
 class ExceptionReraiseTransferMixin:
-    """封装 zero_cost_lowering 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior related to zero_cost_lowering."""
 
     def _lower_except_binding_reraise(
         self: ExceptionLoweringHost, stmt: HirRaise
@@ -355,7 +355,7 @@ class ExceptionReraiseTransferMixin:
                     self._emit_cleanup_range(0, len(self._cleanup_vars))
                 self._emit_constructor_initialized_fields_cleanup()
             else:
-                # 异常由当前函数内 try/except/finally 接管：仅清理编译器临时值，用户变量保持存活。
+                # Exception handled by enclosing try/except/finally: clean up only compiler temporaries; keep user variables alive.
                 self._emit_temp_cleanup_entries(
                     self._cleanup_vars[start:], active_unwind=False
                 )

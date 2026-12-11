@@ -36,50 +36,50 @@ __all__: list[str] = [
 
 
 class ControlFlowStaticConditionHost(Protocol):
-    """声明静态条件分析需要的只读类型查询能力。"""
+    """Declare read-only type query capabilities required by static condition analysis."""
 
     def _canonical_type(self, typ: HirType | None) -> HirType | None:
-        """返回类型规范化后的表示。"""
+        """Return the normalized representation of the type."""
 
         ...
 
     def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:
-        """返回已登记的 match narrowing storage。"""
+        """Return the registered match narrowing storage."""
 
         ...
 
     def _is_runtime_protocol_type(self, typ: HirType | None) -> bool:
-        """判断类型是否为运行时协议。"""
+        """Return whether the type is a runtime protocol."""
 
         ...
 
     def _type_satisfies_runtime_protocol(
         self, actual: HirType | None, protocol_type: HirType
     ) -> bool:
-        """判断实际类型是否满足运行时协议。"""
+        """Return whether the actual type satisfies the runtime protocol."""
 
         ...
 
     def _is_subclass_name(self, cls_name: str, base_name: str) -> bool:
-        """判断类名是否为目标类的子类。"""
+        """Return whether the class name is a subclass of the target class."""
 
         ...
 
     def _type_satisfies_runtime_class_interface(
         self, actual: HirType | None, interface_type: HirType
     ) -> bool | None:
-        """判断实际类型是否满足运行时 class interface。"""
+        """Return whether the actual type satisfies the runtime class interface."""
 
         ...
 
     def _is_runtime_class_interface_type(self, typ: HirType | None) -> bool:
-        """判断类型是否为运行时 class interface。"""
+        """Return whether the type is a runtime class interface."""
 
         ...
 
     @property
     def _classes(self) -> dict[str, object]:
-        """返回可用于名称存在性检查的 class 索引。"""
+        """Return the class index used for name existence checks."""
 
         ...
 
@@ -89,9 +89,9 @@ def _runtime_class_interface_match(
     subject_type: HirType,
     target_type: HirType,
 ) -> bool | None:
-    """通过 host contract 查询运行时 class interface。"""
+    """Query the runtime class interface via the host contract."""
 
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     _ = host._type_satisfies_runtime_class_interface  # pyright: ignore[reportPrivateUsage]
     return _(subject_type, target_type)
 
@@ -99,7 +99,7 @@ def _runtime_class_interface_match(
 def static_condition_bool(
     host: ControlFlowStaticConditionHost, expr: HirExpression
 ) -> bool | None:
-    """分析条件表达式的静态真假；无法证明时返回 ``None``。"""
+    """Analyze the static truth value of a condition expression; return ``None`` if unprovable."""
 
     isinstance_value = static_isinstance_bool(host, expr)
     if isinstance_value is not None:
@@ -129,11 +129,11 @@ def static_condition_bool(
 def static_isinstance_bool(
     host: ControlFlowStaticConditionHost, expr: HirExpression
 ) -> bool | None:
-    """分析 ``isinstance`` 条件的静态真假。"""
+    """Analyze the static truthiness of an ``isinstance`` condition."""
 
     if not isinstance(expr, HirIsinstance):
         return None
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     subject_type = host._canonical_type(  # pyright: ignore[reportPrivateUsage]
         expr.expr.resolved_type
     )
@@ -147,16 +147,16 @@ def static_type_matches_isinstance(
     subject_type: HirType,
     target_type: HirType,
 ) -> bool | None:
-    """判断两个已解析类型在运行时 ``isinstance`` 下的静态关系。"""
+    """Determine the static relationship between two resolved types under runtime ``isinstance``."""
 
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     canonical_subject_type = host._canonical_type(  # pyright: ignore[reportPrivateUsage]
         subject_type
     )
     if canonical_subject_type is None:
         return None
     if isinstance(canonical_subject_type, (HirRefType, HirCrefType)):
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         inner_type = host._canonical_type(  # pyright: ignore[reportPrivateUsage]
             canonical_subject_type.inner
         )
@@ -174,7 +174,7 @@ def static_type_matches_isinstance(
                 saw_static = True
         return False if saw_static else None
 
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     canonical_target_type = host._canonical_type(  # pyright: ignore[reportPrivateUsage]
         target_type
     )
@@ -187,26 +187,26 @@ def static_type_matches_isinstance(
         return subject_type.kind == target_type.kind
     if (
         isinstance(subject_type, HirUnresolvedType)
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         and host._is_runtime_protocol_type(  # pyright: ignore[reportPrivateUsage]
             target_type
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         and subject_type.name in host._classes  # pyright: ignore[reportPrivateUsage]
     ):
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         return host._type_satisfies_runtime_protocol(  # pyright: ignore[reportPrivateUsage]
             subject_type, target_type
         )
     if (
         isinstance(subject_type, HirUnresolvedType)
         and isinstance(target_type, HirUnresolvedType)
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         and subject_type.name in host._classes  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         and target_type.name in host._classes  # pyright: ignore[reportPrivateUsage]
     ):
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         if host._is_subclass_name(  # pyright: ignore[reportPrivateUsage]
             subject_type.name, target_type.name
         ):
@@ -219,11 +219,11 @@ def static_type_matches_isinstance(
         return False
     if (
         isinstance(subject_type, HirUnresolvedType)
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         and host._is_runtime_class_interface_type(  # pyright: ignore[reportPrivateUsage]
             target_type
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         and subject_type.name in host._classes  # pyright: ignore[reportPrivateUsage]
     ):
         return _runtime_class_interface_match(host, subject_type, target_type)
@@ -231,13 +231,13 @@ def static_type_matches_isinstance(
 
 
 def _is_dynamic_subject_type(typ: HirType) -> bool:
-    """判断 ``isinstance`` subject 是否仍需运行时判定。"""
+    """Determine whether the ``isinstance`` subject still requires a runtime check."""
 
     return isinstance(typ, HirVrefType) or is_variant_family_type(typ)
 
 
 def is_negative_constant(expr: HirExpression) -> bool:
-    """判断表达式是否为编译期负数常量。"""
+    """Return whether the expression is a compile-time negative constant."""
 
     if isinstance(expr, HirLiteral):
         return isinstance(expr.value, (int, float)) and expr.value < 0
@@ -247,7 +247,7 @@ def is_negative_constant(expr: HirExpression) -> bool:
 
 
 def is_zero_constant(expr: HirExpression) -> bool:
-    """判断表达式是否为编译期零常量。"""
+    """Return whether the expression is a compile-time zero constant."""
 
     if isinstance(expr, HirLiteral):
         return expr.value == 0
@@ -257,7 +257,7 @@ def is_zero_constant(expr: HirExpression) -> bool:
 
 
 def is_positive_constant(expr: HirExpression) -> bool:
-    """判断表达式是否为编译期正数常量。"""
+    """Return whether the expression is a compile-time positive constant."""
 
     if isinstance(expr, HirLiteral):
         return isinstance(expr.value, (int, float)) and expr.value > 0
@@ -267,7 +267,7 @@ def is_positive_constant(expr: HirExpression) -> bool:
 
 
 def predeclared_variant_union_decls(stmt: HirStatement) -> list[HirVarDecl]:
-    """按声明顺序返回去重后的 variant-union 预声明。"""
+    """Return deduplicated variant-union forward declarations in declaration order."""
 
     declarations: list[HirVarDecl] = []
     seen: set[int] = set()

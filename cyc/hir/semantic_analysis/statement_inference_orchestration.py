@@ -32,59 +32,59 @@ __all__ = ["StatementInferenceAnalyzer", "StatementInferenceHost"]
 
 
 class StatementInferenceHost(Protocol):
-    """声明 statement inference 所需的最小外部语义能力。"""
+    """Declare the minimal external semantic capabilities required by statement inference."""
 
     @property
     def statement_inference_assigned(self) -> set[str]:
-        """声明 statement inference 所需的 assigned 宿主能力。"""
+        """Declare the assigned host capability required by statement inference."""
 
         ...
 
     @statement_inference_assigned.setter
     def statement_inference_assigned(self, value: set[str]) -> None:
-        """声明 statement inference 所需的 assigned 宿主能力。"""
+        """Declare the assigned host capability required by statement inference."""
 
         ...
 
     @property
     def statement_inference_classes(self) -> dict[str, HirClass]:
-        """声明 statement inference 所需的 classes 宿主能力。"""
+        """Declare the classes host capability required by statement inference."""
 
         ...
 
     @statement_inference_classes.setter
     def statement_inference_classes(self, value: dict[str, HirClass]) -> None:
-        """声明 statement inference 所需的 classes 宿主能力。"""
+        """Declare the classes host capability required by statement inference."""
 
         ...
 
     @property
     def statement_inference_current_function(self) -> HirFunction | None:
-        """声明 statement inference 所需的 current function 宿主能力。"""
+        """Declare the current function host capability required by statement inference."""
 
         ...
 
     @statement_inference_current_function.setter
     def statement_inference_current_function(self, value: HirFunction | None) -> None:
-        """声明 statement inference 所需的 current function 宿主能力。"""
+        """Declare the current function host capability required by statement inference."""
 
         ...
 
     @property
     def statement_inference_current_return_closed_abi(self) -> bool:
-        """声明 statement inference 所需的 current return closed abi 宿主能力。"""
+        """Declare the current return closed abi host capability required by statement inference."""
 
         ...
 
     @statement_inference_current_return_closed_abi.setter
     def statement_inference_current_return_closed_abi(self, value: bool) -> None:
-        """声明 statement inference 所需的 current return closed abi 宿主能力。"""
+        """Declare the current return closed abi host capability required by statement inference."""
 
         ...
 
     @property
     def statement_inference_current_return_constraint_type(self) -> HirType | None:
-        """声明 statement inference 所需的 current return constraint type 宿主能力。"""
+        """Declare the current return constraint type host capability required by statement inference."""
 
         ...
 
@@ -92,49 +92,49 @@ class StatementInferenceHost(Protocol):
     def statement_inference_current_return_constraint_type(
         self, value: HirType | None
     ) -> None:
-        """声明 statement inference 所需的 current return constraint type 宿主能力。"""
+        """Declare the current return constraint type host capability required by statement inference."""
 
         ...
 
     @property
     def statement_inference_current_return_type(self) -> HirType | None:
-        """声明 statement inference 所需的 current return type 宿主能力。"""
+        """Declare the current return type host capability required by statement inference."""
 
         ...
 
     @statement_inference_current_return_type.setter
     def statement_inference_current_return_type(self, value: HirType | None) -> None:
-        """声明 statement inference 所需的 current return type 宿主能力。"""
+        """Declare the current return type host capability required by statement inference."""
 
         ...
 
     @property
     def statement_inference_infer_current_return_type(self) -> bool:
-        """声明 statement inference 所需的 infer current return type 宿主能力。"""
+        """Declare the infer current return type host capability required by statement inference."""
 
         ...
 
     @statement_inference_infer_current_return_type.setter
     def statement_inference_infer_current_return_type(self, value: bool) -> None:
-        """声明 statement inference 所需的 infer current return type 宿主能力。"""
+        """Declare the infer current return type host capability required by statement inference."""
 
         ...
 
     @property
     def statement_inference_infer_current_return_none_seen(self) -> bool:
-        """声明 statement inference 所需的 infer current return none seen 宿主能力。"""
+        """Declare the infer current return none seen host capability required by statement inference."""
 
         ...
 
     @statement_inference_infer_current_return_none_seen.setter
     def statement_inference_infer_current_return_none_seen(self, value: bool) -> None:
-        """声明 statement inference 所需的 infer current return none seen 宿主能力。"""
+        """Declare the infer current return none seen host capability required by statement inference."""
 
         ...
 
     @property
     def statement_inference_match_narrowing_stack(self) -> list[dict[str, HirType]]:
-        """声明 statement inference 所需的 match narrowing stack 宿主能力。"""
+        """Declare the match narrowing stack host capability required by statement inference."""
 
         ...
 
@@ -142,40 +142,40 @@ class StatementInferenceHost(Protocol):
     def statement_inference_match_narrowing_stack(
         self, value: list[dict[str, HirType]]
     ) -> None:
-        """声明 statement inference 所需的 match narrowing stack 宿主能力。"""
+        """Declare the match narrowing stack host capability required by statement inference."""
 
         ...
 
     def statement_inference_type_error_cls(self) -> type[Exception]:
-        """声明 statement inference 所需的 type error cls 宿主能力。"""
+        """Declare the type error cls host capability required by statement inference."""
 
         ...
 
     def statement_inference_box_closed_interface_variant_expr(
         self, expected: HirVariantType, arg: HirExpression
     ) -> HirExpression:
-        """声明 statement inference 所需的 box closed interface variant expr 宿主能力。"""
+        """Declare the box closed interface variant expr host capability required by statement inference."""
 
         ...
 
     def statement_inference_box_variant_expr(
         self, target_type: HirType, value: HirExpression
     ) -> HirVariantConsExpr:
-        """声明 statement inference 所需的 box variant expr 宿主能力。"""
+        """Declare the box variant expr host capability required by statement inference."""
 
         ...
 
     def statement_inference_check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """声明 statement inference 所需的 check assignable 宿主能力。"""
+        """Declare the check assignable host capability required by statement inference."""
 
         ...
 
     def statement_inference_check_explicit_numeric_conversion_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """为 statement inference 协作者提供显式能力。"""
+        """Provide explicit capabilities for statement inference collaborators."""
 
         ...
 
@@ -186,172 +186,172 @@ class StatementInferenceHost(Protocol):
         *,
         context: str = "assignment",
     ) -> None:
-        """声明 statement inference 所需的 check function value runtime escape 宿主能力。"""
+        """Declare the check function value runtime escape host capability required by statement inference."""
 
         ...
 
     def statement_inference_check_protocol_return_value(
         self, protocol_type: HirType, expr: HirExpression
     ) -> None:
-        """声明 statement inference 所需的 check protocol return value 宿主能力。"""
+        """Declare the check protocol return value host capability required by statement inference."""
 
         ...
 
     def statement_inference_check_simple_slice_assignment(
         self, expr: HirSlice
     ) -> None:
-        """声明 statement inference 所需的 check simple slice assignment 宿主能力。"""
+        """Declare the check simple slice assignment host capability required by statement inference."""
 
         ...
 
     def statement_inference_check_writable_target(self, target: HirExpression) -> None:
-        """声明 statement inference 所需的 check writable target 宿主能力。"""
+        """Declare the check writable target host capability required by statement inference."""
 
         ...
 
     def statement_inference_closed_interface_value_mismatch(
         self, expected: HirType, actual: HirType
     ) -> str | None:
-        """声明 statement inference 所需的 closed interface value mismatch 宿主能力。"""
+        """Declare the closed interface value mismatch host capability required by statement inference."""
 
         ...
 
     def statement_inference_coerce_protocol_value(
         self, expected_type: HirType, expr: HirExpression
     ) -> HirExpression:
-        """声明 statement inference 所需的 coerce protocol value 宿主能力。"""
+        """Declare the coerce protocol value host capability required by statement inference."""
 
         ...
 
     def statement_inference_coerce_storage_value(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """声明 statement inference 所需的 coerce storage value 宿主能力。"""
+        """Declare the coerce storage value host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_expr(self, expr: HirExpression) -> None:
-        """声明 statement inference 所需的 infer expr 宿主能力。"""
+        """Declare the infer expr host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_for_stmt_flow(self, stmt: HirFor) -> None:
-        """声明 statement inference 所需的 infer for stmt flow 宿主能力。"""
+        """Declare the infer for stmt flow host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_function(self, func: HirFunction) -> None:
-        """声明 statement inference 所需的 infer function 宿主能力。"""
+        """Declare the infer function host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_if_stmt(self, stmt: HirIf) -> None:
-        """声明 statement inference 所需的 infer if stmt 宿主能力。"""
+        """Declare the infer if stmt host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_match_stmt(self, stmt: HirMatch) -> None:
-        """声明 statement inference 所需的 infer match stmt 宿主能力。"""
+        """Declare the infer match stmt host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_raise_stmt(self, stmt: HirRaise) -> None:
-        """声明 statement inference 所需的 infer raise stmt 宿主能力。"""
+        """Declare the infer raise stmt host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_slice(self, expr: HirSlice) -> None:
-        """声明 statement inference 所需的 infer slice 宿主能力。"""
+        """Declare the infer slice host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_storage_expr(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """声明 statement inference 所需的 infer storage expr 宿主能力。"""
+        """Declare the infer storage expr host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_try_stmt(self, stmt: HirTry) -> None:
-        """声明 statement inference 所需的 infer try stmt 宿主能力。"""
+        """Declare the infer try stmt host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_var_decl(self, decl: HirVarDecl) -> None:
-        """声明 statement inference 所需的 infer var decl 宿主能力。"""
+        """Declare the infer var decl host capability required by statement inference."""
 
         ...
 
     def statement_inference_infer_while_stmt(self, stmt: HirWhile) -> None:
-        """声明 statement inference 所需的 infer while stmt 宿主能力。"""
+        """Declare the infer while stmt host capability required by statement inference."""
 
         ...
 
     def statement_inference_interface_callable_label(
         self, func: HirFunction | None
     ) -> str:
-        """声明 statement inference 所需的 interface callable label 宿主能力。"""
+        """Declare the interface callable label host capability required by statement inference."""
 
         ...
 
     def statement_inference_is_none_type(self, typ: HirType) -> bool:
-        """声明 statement inference 所需的 is none type 宿主能力。"""
+        """Declare the is none type host capability required by statement inference."""
 
         ...
 
     def statement_inference_is_numeric_primitive_type(
         self, typ: HirType | None
     ) -> bool:
-        """声明 statement inference 所需的 is numeric primitive type 宿主能力。"""
+        """Declare the is numeric primitive type host capability required by statement inference."""
 
         ...
 
     def statement_inference_is_protocol_type(self, typ: HirType) -> bool:
-        """声明 statement inference 所需的 is protocol type 宿主能力。"""
+        """Declare the is protocol type host capability required by statement inference."""
 
         ...
 
     def statement_inference_is_slice_type(self, typ: HirType | None) -> bool:
-        """声明 statement inference 所需的 is slice type 宿主能力。"""
+        """Declare the is slice type host capability required by statement inference."""
 
         ...
 
     def statement_inference_is_variant_target(self, typ: HirType) -> bool:
-        """声明 statement inference 所需的 is variant target 宿主能力。"""
+        """Declare the is variant target host capability required by statement inference."""
 
         ...
 
     def statement_inference_mark_deleted_ref_name(self, target: HirExpression) -> None:
-        """声明 statement inference 所需的 mark deleted ref name 宿主能力。"""
+        """Declare the mark deleted ref name host capability required by statement inference."""
 
         ...
 
     def statement_inference_mark_ref_reassigned(self, name: str) -> None:
-        """声明 statement inference 所需的 mark ref reassigned 宿主能力。"""
+        """Declare the mark ref reassigned host capability required by statement inference."""
 
         ...
 
     def statement_inference_normalize_lvalue_candidate(
         self, expr: HirExpression
     ) -> HirExpression:
-        """声明 statement inference 所需的 normalize lvalue candidate 宿主能力。"""
+        """Declare the normalize lvalue candidate host capability required by statement inference."""
 
         ...
 
     def statement_inference_protocol_storage_type(self, typ: HirType) -> HirType:
-        """声明 statement inference 所需的 protocol storage type 宿主能力。"""
+        """Declare the protocol storage type host capability required by statement inference."""
 
         ...
 
     def statement_inference_record_external_class_field(
         self, cls: HirClass, name: str, typ: HirType
     ) -> HirType:
-        """声明 statement inference 所需的 record external class field 宿主能力。"""
+        """Declare the record external class field host capability required by statement inference."""
 
         ...
 
     def statement_inference_resolve_class_assignment(self, stmt: HirAssign) -> None:
-        """声明 statement inference 所需的 resolve class assignment 宿主能力。"""
+        """Declare the resolve class assignment host capability required by statement inference."""
 
         ...
 
@@ -361,33 +361,33 @@ class StatementInferenceHost(Protocol):
         expr: HirSubscript,
         value: HirExpression,
     ) -> HirFunction | None:
-        """声明 statement inference 所需的 resolve sequence setitem 宿主能力。"""
+        """Declare the resolve sequence setitem host capability required by statement inference."""
 
         ...
 
     def statement_inference_resolve_type_alias(self, alias: HirTypeAlias) -> None:
-        """声明 statement inference 所需的 resolve type alias 宿主能力。"""
+        """Declare the resolve type alias host capability required by statement inference."""
 
         ...
 
     def statement_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
-        """声明 statement inference 所需的 resolve type 宿主能力。"""
+        """Declare the resolve type host capability required by statement inference."""
 
         ...
 
     def statement_inference_set_inferred_return_none_seen(self, value: bool) -> None:
-        """声明 statement inference 所需的 set inferred return none seen 宿主能力。"""
+        """Declare the set inferred return none seen host capability required by statement inference."""
 
         ...
 
     def statement_inference_storage_type_context(self, typ: HirType) -> HirType:
-        """声明 statement inference 所需的 storage type context 宿主能力。"""
+        """Declare the storage type context host capability required by statement inference."""
 
         ...
 
 
 class StatementInferenceAnalyzer(StatementInferenceMixin):
-    """拥有 return、assignment、delete 与 statement dispatch 的职责闭包。"""
+    """Responsibility closure owning return, assignment, delete, and statement dispatch."""
 
     _host: StatementInferenceHost
     _type_error_cls: type[Exception]
@@ -716,6 +716,6 @@ class StatementInferenceAnalyzer(StatementInferenceMixin):
         return self._host.statement_inference_storage_type_context(typ)
 
     def infer_stmt(self, stmt: HirStatement) -> None:
-        """推断 statement。"""
+        """Infer a statement."""
 
         self._infer_stmt(stmt)

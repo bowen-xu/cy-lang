@@ -1,4 +1,4 @@
-"""IR factory 模块依赖方向的静态回归测试。"""
+"""Static regression tests for IR factory module dependency directions."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ _LEGACY_PRIVATE_FILES = tuple(
 
 
 def _imported_modules(path: Path) -> frozenset[str]:
-    """返回目标 codegen 模块的绝对导入名称集合。"""
+    """Return the set of absolute import names in the target codegen module."""
 
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     modules: set[str] = set()
@@ -41,7 +41,7 @@ def _imported_modules(path: Path) -> frozenset[str]:
 
 
 class IRFactoryStructureTests(unittest.TestCase):
-    """验证 factory facade 与 capability 实现保持单向依赖。"""
+    """Verify that the factory facade and capability implementations maintain unidirectional dependencies."""
 
     def test_capabilities_are_public_modules_without_legacy_private_twins(self) -> None:
         for filename in _CAPABILITY_FILES:

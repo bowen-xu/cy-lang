@@ -27,7 +27,7 @@ _T = TypeVar("_T")
 
 class _GetTextNode(Protocol):
     def getText(self) -> str:
-        """返回 parser 节点源码文本。"""
+        """Return the source text of a parser node."""
 
         ...
 
@@ -35,13 +35,13 @@ class _GetTextNode(Protocol):
 class _TextAttributeNode(Protocol):
     @property
     def text(self) -> str:
-        """返回 token 文本。"""
+        """Return the token text."""
 
         ...
 
 
 def _required(value: _T | None) -> _T:
-    """返回 grammar 保证存在的 accessor 结果。"""
+    """Return the accessor result guaranteed by the grammar."""
 
     if value is None:
         raise RuntimeError("required match-pattern parser node is missing")
@@ -49,7 +49,7 @@ def _required(value: _T | None) -> _T:
 
 
 def _many(value: _T | list[_T] | None) -> tuple[_T, ...]:
-    """统一 ANTLR 的单项/多项 accessor 返回形态。"""
+    """Normalize ANTLR single-item and multi-item accessor return shapes."""
 
     if value is None:
         return ()
@@ -59,51 +59,51 @@ def _many(value: _T | list[_T] | None) -> tuple[_T, ...]:
 
 
 def _get_text(value: object) -> str:
-    """通过窄协议读取 parser 节点源码文本。"""
+    """Read parser node source text via a narrow protocol."""
 
     return cast(_GetTextNode, value).getText()
 
 
 def _optional_get_text(value: object | None) -> str | None:
-    """读取可选 parser 节点源码文本。"""
+    """Read source text from an optional parser node."""
 
     return None if value is None else _get_text(value)
 
 
 def _text_attribute(value: object) -> str:
-    """通过窄协议读取 token 的 ``text`` 属性。"""
+    """Read the ``text`` attribute of a token via a narrow protocol."""
 
     return cast(_TextAttributeNode, value).text
 
 
 def _optional_text_attribute(value: object | None) -> str | None:
-    """读取可选 token 的 ``text`` 属性。"""
+    """Read the ``text`` attribute of an optional token."""
 
     return None if value is None else _text_attribute(value)
 
 
 class MatchStatementBuilderHost(Protocol):
-    """声明 match 语法构造需要的 visitor 能力。"""
+    """Declare the visitor capabilities required to build match syntax."""
 
     def visit(self, tree: object) -> HirNode | list[HirNode] | None:
-        """访问一个 parser 节点。"""
+        """Visit a parser node."""
 
         ...
 
     def build_block(
         self, ctx: CyParser.BlockContext | None
     ) -> list[HirStatement]:
-        """构造一个语句 block。"""
+        """Construct a statement block."""
 
         ...
 
     def visitLiteral(self, ctx: CyParser.LiteralContext) -> HirLiteral:
-        """构造 literal pattern。"""
+        """Construct a literal pattern."""
 
         ...
 
     def build_type(self, ctx: object) -> HirType:
-        """构造类型模式。"""
+        """Construct a type pattern."""
 
         ...
 
@@ -112,7 +112,7 @@ def build_match_statement(
     host: MatchStatementBuilderHost,
     ctx: CyParser.Match_stmtContext,
 ) -> HirMatch:
-    """构造 match 主体及按源码顺序排列的 case。"""
+    """Construct a match statement body and its cases in source order."""
 
     cases = [
         build_match_case(host, case_ctx) for case_ctx in _many(ctx.case_clause())
@@ -125,7 +125,7 @@ def build_match_case(
     host: MatchStatementBuilderHost,
     ctx: CyParser.Case_clauseContext,
 ) -> HirMatchCase:
-    """构造一条 match case 及其嵌套模式。"""
+    """Construct a match case and its nested pattern."""
 
     pattern = _required(ctx.match_pattern())
     body = host.build_block(ctx.block())

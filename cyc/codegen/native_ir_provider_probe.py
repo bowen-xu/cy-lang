@@ -1,4 +1,4 @@
-"""提供 native LLVM IRBuilder capability 探针。"""
+"""Provide a native LLVM IRBuilder capability probe."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ __all__: list[str] = ["native_ir_builder_probe_report"]
 
 
 def native_ir_builder_probe_report() -> NativeIRProbeReport:
-    """返回 native LLVM C++ IRBuilder 的最小 capability 报告。"""
+    """Return a minimal capability report for the native LLVM C++ IRBuilder."""
 
     try:
         probe_ir = probe_lljit_native_ir_builder()
     except (AttributeError, ModuleNotFoundError, OSError, RuntimeError) as error:
-        # native loader 失败依赖平台、动态库及构建状态；探针将这些边界错误稳定转换为报告。
+        # Native loader failures depend on platform, shared library, and build state; probe converts them into a stable report.
         return {
             "available": False,
             "ok": False,

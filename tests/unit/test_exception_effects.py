@@ -1,4 +1,4 @@
-"""结构化 HIR exception effect 组合规则测试。"""
+"""Tests for structured HIR exception effect composition rules."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from cyc.hir.nodes import (
 
 
 class ExceptionEffectSummaryTests(unittest.TestCase):
-    """验证 effect 组合的 fail-closed 与控制流语义。"""
+    """Verify fail-closed and control-flow semantics of effect composition."""
 
     def test_unknown_node_is_never_treated_as_no_unwind(self) -> None:
         summary = ExceptionEffectSummary.unknown_node(HirPass())
@@ -88,7 +88,7 @@ class ExceptionEffectSummaryTests(unittest.TestCase):
 
 
 class HirExceptionEffectAnalyzerTests(unittest.TestCase):
-    """验证所有结构规则使用统一组合入口。"""
+    """Verify that all structural rules use a unified composition entry point."""
 
     def test_nested_try_catches_dynamic_call_but_keeps_return_exit(self) -> None:
         call = HirCall(HirNameRef("dynamic"), [])

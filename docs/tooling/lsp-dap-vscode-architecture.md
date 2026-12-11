@@ -1,0 +1,62 @@
+# Cy Language Server (LSP), Debug Adapter (DAP), and VS Code Extension Architecture
+
+This document describes the implemented Cy IDE language service and source-level debugging architecture across the compiler frontend, `cy-lang-server` (`lsp/`), `cy-lang-dap` (`dap/`), and `cy-vscode-extension` (`vscode-extension/`).
+
+## 1. Five-Repository Topology and Responsibility Boundaries
+
+```text
+cy-lang/ (main repository)
+├── cyc/                  Pure compiler core: frontend SourceSpan/DiagnosticSink + backend DWARF/-g/.cy-debug.json
+├── lljit/                Git submodule: native LLVM C++ ABI, including cy_debug_info_api.cpp (llvm::DIBuilder wrapper)
+├── lsp/                  Git submodule (cy-lang-server): static language service, HIR reverse-query index, and edit-time virtual recovery
+├── dap/                  Git submodule (cy-lang-dap): self-hosted Cy debug adapter, background lldb-dap orchestration, and built-in formatters
+└── vscode-extension/     Git submodule (cy-vscode-extension): TextMate grammar generation, one-click run/debug, and inline variable previews
+```
+
+### Core Design Constraint: Pure Compiler Boundary
+
+The `cyc` compiler core **does not host any editor or debugging UI reverse-index logic** (no `(line, col) -> HirNode` lookup tables, no Markdown hover assembly, no completion-item assembly, and no DAP JSON-RPC logic). It exposes only stable compiler infrastructure downstream:
+
+1. **Source coordinates and multi-error frontend contract**:
+   - `cyc/hir/source_location.py`: `SourcePosition` / `SourceSpan` with 1-based line numbers and 0-based Unicode code point columns, `SYNTHETIC_SOURCE_SPAN` (`line = 0`), and converters for UTF-16 (LSP) and UTF-8 byte columns (DWARF).
+   - `cyc/hir/diagnostics.py` & `cyc/hir/modules.py`: `load_semantic_hir(..., source_overrides=..., diagnostic_sink=...)` supports unsaved in-memory buffer overlays and non-aborting multi-error collection across functions and statements.
+   - `cyc/hir/type_identity.py`: `format_cy_source_type` formats canonical user-facing Cy source type spellings.
+2. **MIR debug locations and explicit user variable tables**:
+   - `cyc/mir/debug_location.py`: `MirDebugLocationTracker` and `MirInstructionList` automatically tag instructions and terminators with active source locations during MIR lowering; compiler-synthesized RAII destructors and exception cleanup regions uniformly push `SYNTHETIC_SOURCE_SPAN` to prevent line-number jumps when stepping out of scopes.
+   - `MirFunction` derives `is_synthetic_helper`, `debug_user_param_names`, and `debug_local_slots` from explicit HIR declarations and provenance, completely avoiding reverse-parsing mangled symbol prefixes in codegen or debug manifests.
+3. **DWARF emission and `.cy-debug.json` sidecar manifest**:
+   - `lljit/src/native/cy_debug_info_api.cpp`: exposes `llvm::DIBuilder` through a narrow C ABI (compile units, struct `DIType`s aligned to exact `DataLayout` offsets, `DISubprogram`, `DILocation`, and `insertDeclare`).
+   - `cyc/codegen/debug_info_types.py` & `cyc/codegen/debug_info_emitter.py`: activated only when `emit_debug_info=True` (`cy build -g / --debug`, defaulting to `-O0`). `DwarfTypeBuilder` constructs exact DWARF types for structs, classes, containers, and variants according to `DataLayout`; `ModuleDebugInfoSession` uniformly emits static `alloca` instructions at `line = 0` (attaching the variable declaration line only to `dbg.declare`), avoiding backward stepping jumps caused by ARM64 `-O0` `FastISel` reusing `alloca` `!dbg` locations when materializing stack-slot offsets.
+   - `cyc/support_artifacts.py` & `cyc/codegen/debug_manifest.py`: accommodates macOS Mach-O `OSO` symbol-table references to `.o` debug sections by persisting object files under `<exe_dir>/.cy-debug/<exe>.o`, and emits `<exe>.cy-debug.json` alongside the executable (recording human-readable function names, local-variable Cy type tables, ordered class field layouts, `variant` tag member mappings, and built-in exception 63-bit `type_id` mappings).
+
+---
+
+## 2. `dap/` Self-Hosted Cy Debug Adapter (Parity with Python Debugger)
+
+`dap/` (`cy_lang_dap`) provides native `"type": "cy"` debugging sessions without requiring third-party C++ extensions such as CodeLLDB:
+
+- **Automatic build and full-duplex bridging** (`compiler_driver.py`, `backend_session.py`, `server.py`): automatically runs an incremental `build -g` on the target `.cy` file upon receiving a `launch` request (reporting diagnostics directly and terminating gracefully on compilation failure), spawns the local `lldb-dap --no-lldbinit --repl-mode command` in the background, and forwards `runInTerminal` (supporting interactive `stdin`/`stdout` in `integratedTerminal`). To handle `lldb-dap`'s handshake ordering—where the `launch` response completes only after `configurationDone`—the adapter uses an asynchronous `launch` callback paired with breakpoint replay on the `initialized` event.
+- **Call stack and scope purification** (`manifest_loader.py`, `dap_purifier.py`): hides `_dyld`, `start`, `cy_throw`, and `is_internal` helper frames; restores readable `ClassName.method` and `<module>` frame names; retains only the `Locals` and `Globals` scopes (hiding CPU `Registers`); filters out synthesized temporaries; and replaces raw DWARF types with source-level Cy type names.
+- **Built-in LLDB Python formatters, exception breakpoints, and safe Watch evaluation** (`formatters/lldb_memory.py`, `formatters/containers.py`, `formatters/exceptions_and_watch.py`, and facade `lldb_formatters.py`):
+  - Automatically registers summary and synthetic tree-expansion providers inside `lldb-dap` for `cy_str_t`, `cy_list`, `cy_dict`, `cy_set`, `cy_tuple`, `cy_variant` (dynamically projecting the active branch value based on the runtime `tag`), and `cy_vref` (using `GetNonSyntheticValue()` when dereferencing underlying `storage` to prevent synthetic providers from recursively shadowing struct fields).
+  - Exposes only two exception filters—`Raised Exceptions` and `Uncaught Exceptions`—mapped to internal breakpoint callbacks on `cy_throw` / `cy_terminate` (automatically skipping exceptions caught by `try...except` when `Raised` is unchecked), and returns the true exception type name and message text via `exceptionInfo`.
+  - Implements zero-side-effect Cy Watch expression evaluation using Python `ast` and read-only `SBFrame` memory reads (supporting local variables, nested attributes, positive/negative list and tuple indexing, dictionary key lookup, and `len()`).
+
+---
+
+## 3. `lsp/` HIR Query Index Layer and Edit-Time Recovery
+
+`lsp/` (`cy_lang_server`, built on `pygls 3.0` + `lsprotocol`) constructs the editor semantic index entirely within the submodule:
+
+- **In-memory overlay table and two-level cache** (`document_store.py`): maintains unsaved in-memory overlays across `didOpen` / `didChange` / `didSave` / `didClose`; caches inferred `HirModule`s for cross-module imports and `builtins/*.cy` keyed by SHA-256 digests; protects `_last_good_index` from being overwritten by broken modules during incomplete edits; and optionally attaches non-intrusive TypeFlow static audit hints on save when `cy.analysis.typeflowDiagnostics` is enabled.
+- **Reverse spatial and reference index** (`hir_symbol_views.py`, `hir_index.py`): performs a single traversal over declarations and statements in the active file (strictly isolating cross-file internal nodes of namespace-imported `HirModule`s to prevent line-space crosstalk), powering `publishDiagnostics`, `hover` (including flow-sensitive `isinstance` branch narrowing types and overload lists), cross-module and `builtins/*.cy` `definition`, `references`, `documentSymbol`, and `semanticTokens/full`.
+- **Edit-time virtual source recovery, completion, and overload signature help** (`incomplete_recovery.py`, `builtin_member_specs.py`, `completion_items.py`, `signature_help.py`, and facade `completion_and_signature.py`):
+  - Dot-member completion (`expr.`): first patches a virtual copy with an indentation- and scope-preserving parenthesized expression `<indent>(<receiver>)` (preventing bare identifiers from being parsed by the Cy grammar as unannotated variable declarations), falling back when necessary to stripping the dot and closing unmatched same-line parentheses or querying `_last_good_index`. Accurately covers namespace modules, classes and inheritance chains (automatically filtering by `cref` `@const`, `vref` interfaces, and static methods), protocols, the intersection of common members across `variant` branches, `ExceptionRecord` / `slice` fields, and `cyc`-supported container and `PRIMITIVE_TYPES` methods (such as `str.byte_slice` and `str.grapheme_len`).
+  - Overload signature help (`signatureHelp`): scans backward across lines for the innermost unclosed call `(` while counting top-level commas, displaying all candidate signatures for overloaded free functions, overloaded class constructors (with `self` stripped), instance/protocol methods, and built-in methods, while dynamically highlighting the active parameter.
+
+---
+
+## 4. `vscode-extension/` Frontend Integration
+
+- **Zero-drift syntax highlighting** (`tools/generate-tm-grammar.mjs`): parses `cyc/grammar/definition/Cy.g4` directly to generate and validate `syntaxes/cy.tmLanguage.json`.
+- **Python-extension-parity UX** (`src/extension.ts`, `src/debugProvider.ts`, `src/inlineValuesProvider.ts`, `src/lspClient.ts`): provides one-click Run/Debug buttons in the `.cy` editor title bar, zero-`launch.json` debugging via `F5` (auto-saving dirty files before launch), inline end-of-line variable and `self.<field>` value previews while stepped/paused (`InlineValuesProvider`), and a bottom-right language server status bar item with one-click restart.

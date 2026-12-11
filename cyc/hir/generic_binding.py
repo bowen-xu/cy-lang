@@ -1,4 +1,4 @@
-"""泛型实参与当前实例副本中的词法形参声明映射。"""
+"""Mapping from generic type arguments to lexical parameter declarations in the current instance copy."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def _contains_parameter(
 
 
 class ResolvedGenericBindings(dict[str, HirType]):
-    """将替换类型与其拥有者副本中的形参一一对应。"""
+    """Pair substitution types one-to-one with parameters in the owner copy."""
 
     def __init__(
         self, values: Mapping[str, HirType], parameters: Sequence[HirGenericParam]
@@ -45,24 +45,24 @@ class ResolvedGenericBindings(dict[str, HirType]):
         }
 
     def deepcopy_memo(self) -> dict[int, object]:
-        """复制关联类型时保持当前词法形参声明的身份。"""
+        """Preserve the identity of current lexical parameter declarations when copying associated types."""
         return {id(param): param for param in self._parameters.values()}
 
     def contains_parameter(self, parameter: HirGenericParam) -> bool:
-        """仅匹配同一实例副本内的已解析词法形参。"""
+        """Match only resolved lexical parameters within the same instance copy."""
         return _contains_parameter(self, self._parameters, parameter)
 
     def new_session(self) -> TypeSubstitutionSession:
-        """为一次特化创建不与其他轮次共享访问状态的会话。"""
+        """Create a specialization session with visited state isolated from other passes."""
         return TypeSubstitutionSession(self)
 
     def snapshot(self, values: Mapping[str, HirType]) -> ResolvedGenericBindingView:
-        """以相同词法形参和新的实参映射创建只读快照。"""
+        """Create a read-only snapshot with the same lexical parameters and a new argument mapping."""
         return ResolvedGenericBindingView(values, list(self._parameters.values()))
 
 
 class ResolvedGenericBindingView(Mapping[str, HirType]):
-    """一个不可变实参映射及其词法形参身份。"""
+    """Immutable argument mapping with its lexical parameter identities."""
 
     def __init__(
         self, values: Mapping[str, HirType], parameters: Sequence[HirGenericParam]
@@ -85,20 +85,20 @@ class ResolvedGenericBindingView(Mapping[str, HirType]):
         return len(self._values)
 
     def deepcopy_memo(self) -> dict[int, object]:
-        """复制关联类型时保持当前词法形参声明的身份。"""
+        """Preserve the identity of current lexical parameter declarations when copying associated types."""
         return {id(param): param for param in self._parameters.values()}
 
     def contains_parameter(self, parameter: HirGenericParam) -> bool:
-        """仅匹配同一实例副本内的已解析词法形参。"""
+        """Match only resolved lexical parameters within the same instance copy."""
         return _contains_parameter(self, self._parameters, parameter)
 
     def snapshot(self, values: Mapping[str, HirType]) -> ResolvedGenericBindingView:
-        """以相同词法形参和新的实参映射创建只读快照。"""
+        """Create a read-only snapshot with the same lexical parameters and a new argument mapping."""
         return ResolvedGenericBindingView(values, list(self._parameters.values()))
 
 
 class TypeSubstitutionSession(Mapping[str, HirType]):
-    """一次类型替换的只读实参快照、词法绑定与语法图访问状态。"""
+    """Read-only argument snapshot, lexical bindings, and syntax graph visited state for a type substitution."""
 
     def __init__(self, values: Mapping[str, HirType]) -> None:
         self._values: Mapping[str, HirType] = MappingProxyType(dict(values))
@@ -124,11 +124,11 @@ class TypeSubstitutionSession(Mapping[str, HirType]):
 
     @property
     def resolved_bindings(self) -> ResolvedGenericBindingView | None:
-        """返回保留词法参数身份的只读映射。"""
+        """Return a read-only mapping that preserves lexical parameter identities."""
         return self._resolved_bindings
 
     def claim_syntax(self, node: HirNode) -> bool:
-        """仅首次访问当前语法节点时返回真。"""
+        """Return True only on the first visit to the current syntax node."""
         marker = id(node)
         if marker in self._visited_syntax:
             return False
@@ -136,7 +136,7 @@ class TypeSubstitutionSession(Mapping[str, HirType]):
         return True
 
     def claim_storage(self, node: HirNode) -> bool:
-        """仅首次处理当前语义声明时返回真。"""
+        """Return True only on the first visit to the current semantic declaration."""
         marker = id(node)
         if marker in self._visited_storage:
             return False
@@ -144,19 +144,19 @@ class TypeSubstitutionSession(Mapping[str, HirType]):
         return True
 
     def rewritten_node(self, node: HirNode) -> HirNode | None:
-        """返回同一源节点在本轮已经产生的替换结果。"""
+        """Return the substitution result already produced for the same source node in this pass."""
         pair = self._rewritten_nodes.get(id(node))
         return pair[1] if pair is not None else None
 
     def remember_rewrite(self, node: HirNode, result: HirNode) -> None:
-        """按源节点身份保存结果，同时保持源对象在本轮存活。"""
+        """Store the result keyed by source node identity while keeping the source object alive for this pass."""
         self._rewritten_nodes[id(node)] = (node, result)
 
 
 def resolved_generic_bindings(
     values: Mapping[str, HirType],
 ) -> ResolvedGenericBindings | ResolvedGenericBindingView | None:
-    """从单轮会话、只读视图或原映射读取词法形参声明。"""
+    """Read lexical parameter declarations from a single-pass session, read-only view, or original mapping."""
     if isinstance(values, TypeSubstitutionSession):
         return values.resolved_bindings
     if isinstance(values, (ResolvedGenericBindings, ResolvedGenericBindingView)):

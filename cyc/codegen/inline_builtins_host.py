@@ -1,4 +1,4 @@
-"""提供 inline builtin fragments 的运行时空宿主。"""
+"""Provide an empty runtime host for inline builtin fragments."""
 
 from __future__ import annotations
 
@@ -6,5 +6,5 @@ __all__: list[str] = ["InlineBuiltinCodegenHost"]
 
 
 class InlineBuiltinCodegenHost:
-    """承载 inline builtin 的静态 capability，不遮蔽组合根 MRO。"""
+    """Hold static capabilities for inline builtins without shadowing the composition root MRO."""
 

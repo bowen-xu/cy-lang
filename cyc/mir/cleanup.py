@@ -1,4 +1,4 @@
-"""组合 MIR scoped cleanup 的公开 facade。"""
+"""Public facade composing MIR scoped cleanup."""
 
 from __future__ import annotations
 
@@ -26,4 +26,4 @@ class CleanupLoweringMixin(
     CleanupOwnershipRegistrationLoweringMixin,
     CleanupGuardedClassLoweringMixin,
 ):
-    """组合 cleanup stack、析构、所有权登记与 class guard lowering。"""
+    """Compose cleanup stack, destruction, ownership registration, and class guard lowering."""

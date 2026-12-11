@@ -1,4 +1,4 @@
-"""声明 variable inference fragment 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the variable inference fragment."""
 
 from typing import override
 
@@ -19,7 +19,7 @@ __all__: list[str] = ["VariableInferenceHost"]
 
 
 class VariableInferenceHost(TypeCheckMixinBase):
-    """汇总 variable inference 对完整 TypeInferrer 的窄能力需求。"""
+    """Summarize narrow capability requirements of variable inference on the full TypeInferrer."""
 
     @property
     def _assigned(self) -> set[str]: ...

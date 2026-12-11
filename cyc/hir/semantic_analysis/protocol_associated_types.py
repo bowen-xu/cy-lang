@@ -1,4 +1,4 @@
-"""协议 associated type 绑定与类型映射。"""
+"""Protocol associated type binding and type mapping."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ __all__: list[str] = ["ProtocolAssociatedTypeMixin"]
 
 
 class ProtocolAssociatedTypeMixin(ProtocolInferenceMixinBase):
-    """解析协议约束并替换 associated type。"""
+    """Resolves protocol constraints and substitutes associated types."""
 
     @override
     def _resolve_protocol_requirement(

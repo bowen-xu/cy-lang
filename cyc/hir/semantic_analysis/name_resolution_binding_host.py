@@ -1,8 +1,8 @@
-"""运行时为空的顶层名称绑定静态宿主边界。"""
+"""Static host boundary for top-level name binding that is empty at runtime."""
 
 __all__: list[str] = ["TopLevelNameBindingHost"]
 
 
 class TopLevelNameBindingHost:
-    """仅提供类型检查时的顶层名称绑定协作能力声明。"""
+    """Declare type-checking-only collaboration capabilities for top-level name binding."""
 

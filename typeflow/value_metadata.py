@@ -1,4 +1,4 @@
-"""TypeFlow 抽象值共享的 feature-neutral 元数据。"""
+"""Feature-neutral metadata shared by TypeFlow abstract values."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ __all__: list[str] = [
 
 
 class _ConstantSentinel(Enum):
-    """抽象域内部状态标记；复制或反序列化后仍保留身份。"""
+    """Internal state marker for the abstract domain; preserves identity across copy or deserialization."""
 
     UNKNOWN = "unknown"
     DELETED = "deleted"
@@ -28,7 +28,7 @@ DELETED_CONST = _ConstantSentinel.DELETED
 
 
 class TypeCertainty(str, Enum):
-    """表示抽象值当前类型事实的确定程度。"""
+    """Represent the certainty level of an abstract value's current type fact."""
 
     EXACT = "exact"
     UNION_EXACT = "union_exact"
@@ -38,7 +38,7 @@ class TypeCertainty(str, Enum):
 
 @dataclass(frozen=True)
 class LazyIteratorEffect:
-    """记录惰性迭代器消费时需要执行的效果元数据。"""
+    """Metadata recording effects to execute when consuming a lazy iterator."""
 
     kind: str
     callback: object

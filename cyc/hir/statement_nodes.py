@@ -1,4 +1,4 @@
-"""HIR 语句节点定义。"""
+"""HIR statement node definitions."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ __all__: list[str] = [
 
 @dataclass
 class HirStatement(HirNode):
-    """所有 HIR 语句节点的共同基类。"""
+    """Common base class for all HIR statement nodes."""
 
     predeclared_variant_union_decls: list[HirVarDecl] = field(
         default_factory=list,
@@ -226,7 +226,7 @@ class HirIf(HirStatement):
         default_factory=list
     )
     else_body: list[HirStatement] | None = None
-    # 分支编号按 then、各 elif、else 排列；解析后供 MIR 恢复名称绑定。
+    # Branch indices follow then, each elif, and else; used by MIR after resolution to restore name bindings.
     isolated_exit_branches: set[int] = field(
         default_factory=set, init=False, repr=False, compare=False
     )
@@ -328,17 +328,17 @@ class HirMatch(HirStatement):
 
 @dataclass
 class HirBreak(HirStatement):
-    """终止当前循环。"""
+    """Terminate the current loop."""
 
 
 @dataclass
 class HirContinue(HirStatement):
-    """继续当前循环的下一轮。"""
+    """Continue to the next iteration of the current loop."""
 
 
 @dataclass
 class HirPass(HirStatement):
-    """不执行操作的占位语句。"""
+    """No-op placeholder statement."""
 
 
 @dataclass
@@ -379,7 +379,7 @@ class HirTry(HirStatement):
 
 @dataclass
 class HirRaise(HirStatement):
-    """抛出异常或重新抛出当前异常。"""
+    """Raise an exception or re-raise the current exception."""
 
     expr: HirExpression | None = None
     raise_metadata: HirRaiseMetadata = field(

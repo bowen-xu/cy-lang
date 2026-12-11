@@ -1,4 +1,4 @@
-"""提供 LLVM IR 类型构造所需的 backend provider 适配。"""
+"""Provide backend provider adaptation for LLVM IR type construction."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ __all__: list[str] = ["LLVMIRTypeFactoryMixin"]
 
 
 class LLVMIRTypeFactoryMixin(IRFactoryCapabilityHost):
-    """通过注入的 provider 构造并识别 LLVM 类型和值。"""
+    """Construct and identify LLVM types and values through the injected provider."""
 
     def _is_backend_instance(self, value: object, class_name: str) -> bool:
         return self.ir_backend().is_backend_instance(value, class_name)

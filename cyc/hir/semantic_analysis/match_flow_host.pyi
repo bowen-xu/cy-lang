@@ -1,4 +1,4 @@
-"""声明 match-flow inference fragment 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the match-flow inference fragment."""
 
 from collections.abc import Sequence
 
@@ -16,7 +16,7 @@ __all__: list[str] = ["MatchFlowInferenceHost"]
 
 
 class MatchFlowInferenceHost(SemanticInferenceHostBase):
-    """汇总 match-flow inference 对完整 TypeInferrer 的窄能力需求。"""
+    """Aggregate narrow capability requirements of match-flow inference on the full TypeInferrer."""
 
     @property
     def _assigned(self) -> set[str]: ...

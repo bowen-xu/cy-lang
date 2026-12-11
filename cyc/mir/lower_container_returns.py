@@ -1,4 +1,4 @@
-"""callable 与容器返回值的 MIR lowering。"""
+"""MIR lowering for callable and container return values."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class ContainerReturnLoweringOrchestrator:
-    """拥有 callable、list、dict 与 set 返回值的 copy/move 语义。"""
+    """Own copy/move semantics for callable, list, dict, and set return values."""
 
     host: LoweringHost
 
@@ -29,7 +29,7 @@ class ContainerReturnLoweringOrchestrator:
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """移动自有 callable 环境；借用值则复制环境后再返回。"""
+        """Move an owned callable environment, or copy the environment before returning for borrowed values."""
 
         host = self.host
         if value.consume_callable_environment_ownership():
@@ -62,7 +62,7 @@ class ContainerReturnLoweringOrchestrator:
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """移动自有 list；借用值则复制 storage 与元素 ABI metadata。"""
+        """Move an owned list, or copy storage and element ABI metadata for borrowed values."""
 
         host = self.host
         if value.owns_cleanup_resource("list"):
@@ -110,7 +110,7 @@ class ContainerReturnLoweringOrchestrator:
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """移动自有 dict；借用值则复制 storage 与 value ABI metadata。"""
+        """Move an owned dict, or copy storage and value ABI metadata for borrowed values."""
 
         host = self.host
         if value.owns_cleanup_resource("dict"):
@@ -158,7 +158,7 @@ class ContainerReturnLoweringOrchestrator:
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """移动自有 set；借用值则复制 storage 与元素 ABI metadata。"""
+        """Move an owned set, or copy storage and element ABI metadata for borrowed values."""
 
         host = self.host
         if value.owns_cleanup_resource("set"):
@@ -203,7 +203,7 @@ class ContainerReturnLoweringOrchestrator:
 
 
 class ContainerReturnLoweringMixin:
-    """兼容 façade，委托 container return ownership 协作者。"""
+    """Compatibility facade delegating to the container return ownership collaborator."""
 
     def _prepare_callable_return_value(
         self: LoweringHost,

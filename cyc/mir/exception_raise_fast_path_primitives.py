@@ -1,4 +1,4 @@
-"""分析 raise 语句的 zero-cost EH 快路径资格。"""
+"""Analyze zero-cost EH fast-path eligibility for raise statements."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ __all__: list[str] = ["ExceptionRaiseFastPathPrimitivesMixin"]
 
 
 class ExceptionRaiseFastPathPrimitivesMixin:
-    """提供 builtin 与用户异常 raise 的快路径判定。"""
+    """Provide fast-path eligibility checks for builtin and user exception raises."""
 
     def _raise_supports_zero_cost_fast_path(
         self: ExceptionFinallyHost,

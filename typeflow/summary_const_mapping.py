@@ -14,7 +14,7 @@ def materialize_summary_const_value(
     const_value: object,
     materialize_value: Callable[[AbstractValue], AbstractValue],
 ) -> object:
-    """递归映射 summary const value 中的抽象值与 list-prefix 元组。"""
+    """Recursively map abstract values and list-prefix tuples in a summary const value."""
 
     if const_value is UNKNOWN_CONST:
         return const_value

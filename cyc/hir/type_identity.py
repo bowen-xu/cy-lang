@@ -1,4 +1,4 @@
-"""独立于诊断文本的 HIR 类型 identity。"""
+"""HIR type identity independent of diagnostic text."""
 
 from __future__ import annotations
 
@@ -44,13 +44,13 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class CanonicalTypeKey:
-    """可哈希、可稳定序列化的递归类型 identity。"""
+    """Hashable, deterministically serializable recursive type identity."""
 
     kind: str
     parts: tuple[str | int | CanonicalTypeKey, ...] = ()
 
     def stable_text(self) -> str:
-        """返回不依赖 Python `repr()` 或哈希随机化的稳定文本。"""
+        """Return stable text independent of Python `repr()` or hash randomization."""
 
         return json.dumps(
             self._json_value(),
@@ -59,7 +59,7 @@ class CanonicalTypeKey:
         )
 
     def stable_digest(self, *, length: int = 16) -> str:
-        """返回供 helper symbol/cache 使用的确定性十六进制摘要。"""
+        """Return a deterministic hexadecimal digest for helper symbol/cache keys."""
 
         if length <= 0:
             raise ValueError("type identity digest length must be positive")
@@ -76,13 +76,13 @@ class CanonicalTypeKey:
 
 
 def semantic_type_key(typ: HirType) -> CanonicalTypeKey:
-    """构造保持语言层类型差异的 canonical key。"""
+    """Construct a canonical key preserving language-level type distinctions."""
 
     return _type_key(typ, storage_abi=False)
 
 
 def format_cy_source_type(typ: HirType | None) -> str:
-    """将 HIR 类型格式化为面向用户（IDE / 调试器）的纯正 Cy 源码类型拼写。"""
+    """Format an HIR type as pure user-facing Cy source type syntax (for IDEs / debuggers)."""
 
     if typ is None:
         return "None"
@@ -146,7 +146,7 @@ def format_cy_source_type(typ: HirType | None) -> str:
 
 
 def semantic_type_spelling(typ: HirType) -> str:
-    """返回兼容既有 symbol mangling、但不依赖 `__repr__` 的类型拼写。"""
+    """Return a type spelling compatible with legacy symbol mangling without relying on `__repr__`."""
 
     if isinstance(typ, HirPrimitiveType):
         return typ.kind.name.lower()
@@ -208,13 +208,13 @@ def semantic_type_spelling(typ: HirType) -> str:
 
 
 def storage_abi_type_key(typ: HirType) -> CanonicalTypeKey:
-    """构造用于 storage layout/helper identity 的 canonical key。"""
+    """Construct a canonical key for storage layout/helper identity."""
 
     return _type_key(typ, storage_abi=True)
 
 
 def semantic_types_equal(left: HirType | None, right: HirType | None) -> bool:
-    """按语言层 identity 比较两个可空 HIR 类型。"""
+    """Compare two nullable HIR types by language-level identity."""
 
     if left is None or right is None:
         return left is right
@@ -222,7 +222,7 @@ def semantic_types_equal(left: HirType | None, right: HirType | None) -> bool:
 
 
 def storage_abi_types_equal(left: HirType | None, right: HirType | None) -> bool:
-    """按 storage ABI identity 比较两个可空 HIR 类型。"""
+    """Compare two nullable HIR types by storage ABI identity."""
 
     if left is None or right is None:
         return left is right

@@ -1,4 +1,4 @@
-"""分派 zero-cost EH terminator 并生成 invoke/throw/rethrow 控制流。"""
+"""Dispatch zero-cost EH terminators and emit invoke/throw/rethrow control flow."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ __all__: list[str] = ["EHTerminatorDispatchMixin"]
 
 
 class EHTerminatorDispatchMixin:
-    """生成 EH terminator 的 normal/unwind edges 与 catch dispatch。"""
+    """Emit normal/unwind edges and catch dispatch for EH terminators."""
 
     def _translate_eh_terminator(self: EHCodegenHost, terminator: object) -> bool:
         if isinstance(terminator, MirHashQueryInvokeTerminator):
@@ -286,9 +286,9 @@ class EHTerminatorDispatchMixin:
         )
         unwind_block = self._block_cache[terminator.unwind_label]
         _ = self._invoke(throw, [exception_object], normal_block, unwind_block)
-        # Builder 的生命周期由顶层 codegen 在 invoke normal edge 上接管。
+        # Builder lifetime is taken over by top-level codegen on the invoke normal edge.
         builder = self._ir_builder_at(normal_block)
-        # builder 由调用方安装，生命周期由顶层 codegen 管理。
+        # builder is installed by the caller, with lifetime managed by top-level codegen.
         self._builder: object = builder  # pyright: ignore[reportUninitializedInstanceVariable]
         if not self._block_is_terminated(normal_block):
             _ = self._unreachable()
@@ -308,8 +308,8 @@ class EHTerminatorDispatchMixin:
             )
         )
         if terminator.unwind_label is None:
-            # 离开当前函数前必须经 cleanup landing 调用 cy_end_catch，保持
-            # Itanium C++ ABI catch stack 严格配对，避免外围 handler/析构错乱。
+            # Must call cy_end_catch via a cleanup landing pad before leaving the function to keep
+            # the Itanium C++ ABI catch stack strictly paired and avoid outer handler/dtor corruption.
             current_function = self._current_function()
             if current_function.name not in self._native_personality_functions:
                 self._register_extra_personality_function(
@@ -335,8 +335,8 @@ class EHTerminatorDispatchMixin:
                 _ = self._unreachable()
             return
 
-        # 重抛至同函数外层 landingpad 时，先读取原异常 4 字段并关闭当前 catch，
-        # 再以 cy_throw 沿外层 unwind 边抛出，确保每次 cy_begin_catch 均有配对关闭。
+        # On rethrow to an outer landingpad in the same function, load the 4 exception fields
+        # and end the catch, then cy_throw along the outer unwind edge to pair cy_begin_catch.
         type_id = self._emit_caught_exception_type_id(
             caught_exception,
             "rethrow_type_id",

@@ -1,4 +1,4 @@
-"""纯重载候选匹配规则，与作用域绑定的生命周期管理相互独立。"""
+"""Pure overload candidate matching rules, decoupled from scope-binding lifecycle management."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def matches_function(
     arg_exprs: list[HirExpression] | None = None,
     kwarg_exprs: dict[str, HirExpression] | None = None,
 ) -> bool:
-    """判断一个函数是否接受给定的调用形状与参数类型。"""
+    """Return whether a function accepts the given call shape and argument types."""
     params = (
         func.params[1:]
         if skip_self and func.params and func.params[0].name == "self"
@@ -113,7 +113,7 @@ def match_specificity(
     resolve_type: TypeResolver,
     skip_self: bool = False,
 ) -> int:
-    """计算候选相对普通可赋值关系的语义特异度。"""
+    """Compute the semantic specificity of a candidate relative to plain assignability."""
     params = (
         func.params[1:]
         if skip_self and func.params and func.params[0].name == "self"
@@ -158,7 +158,7 @@ def type_annotation_specificity(
     *,
     resolve_type: TypeResolver,
 ) -> int:
-    """计算一个声明类型相对实参类型的匹配特异度。"""
+    """Compute the match specificity of a declared type against an argument type."""
 
     if annotation is None or arg_type is None:
         return 0
@@ -186,7 +186,7 @@ def matches_type_annotation(
     resolve_type: TypeResolver,
     check_assignable: AssignableChecker,
 ) -> bool:
-    """判断一个声明类型是否接受给定实参类型。"""
+    """Return whether a declared type accepts the given argument type."""
 
     if isinstance(annotation, HirUnresolvedType) and annotation.name in generic_params:
         return bind_generic_type(
@@ -265,7 +265,7 @@ def bind_generic_type(
     resolve_type: TypeResolver,
     check_assignable: AssignableChecker,
 ) -> bool:
-    """绑定一个泛型参数，并验证重复绑定与约束。"""
+    """Bind a generic parameter and validate duplicate bindings and constraints."""
 
     resolved_arg = resolve_type(arg_type)
     previous = generic_bindings.get(name)
@@ -296,7 +296,7 @@ def matches_generic_constraint(
     resolve_type: TypeResolver,
     check_assignable: AssignableChecker,
 ) -> bool:
-    """判断实参类型是否满足泛型约束。"""
+    """Return whether an argument type satisfies the generic constraints."""
 
     constraint = resolve_type(constraint)
     if isinstance(constraint, HirUnionType):

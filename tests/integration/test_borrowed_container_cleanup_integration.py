@@ -1,4 +1,4 @@
-"""验证容器不会析构借用的引用目标。"""
+"""Verify that containers do not destroy borrowed reference targets."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class BorrowedContainerCleanupIntegrationTests(unittest.TestCase):
-    """引用容器只释放自身存储，不拥有被引用的对象。"""
+    """Reference containers only free their own storage and do not own the referenced objects."""
 
     def test_reference_containers_do_not_destroy_referents(self) -> None:
         source_prefix = """

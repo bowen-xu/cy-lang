@@ -1,4 +1,4 @@
-"""函数 zero-cost 控制流分析。"""
+"""Function zero-cost control-flow analysis."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionZeroCostControlFlowMixin:
-    """封装 zero_cost_support 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for zero_cost_support."""
 
     def _zero_cost_support_clean_context_from_function(
         self: FunctionLoweringHost, func: HirFunction

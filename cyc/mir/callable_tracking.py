@@ -1,4 +1,4 @@
-"""沿线性 HIR 路径维护 clean callable storage 的名称证明。"""
+"""Maintain name proofs for clean callable storage along a linear HIR path."""
 
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ __all__: list[str] = ["CallableTrackingMixin"]
 
 @dataclass(frozen=True, slots=True)
 class _CleanCallableContext:
-    """一条线性 HIR 路径上已证明采用 clean callable storage 的名称集合。
+    """Name sets proven to use clean callable storage along a linear HIR path.
 
-    dataclass 只冻结集合之间的对应关系；
-    lowering 仍按语句顺序更新集合内容。
+    The dataclass only freezes the mapping between sets;
+    lowering still updates set contents in statement order.
     """
 
     callable_names: set[str]
@@ -45,7 +45,7 @@ class _CleanCallableContext:
 if TYPE_CHECKING:
 
     class _CallableTrackingHost(FunctionLoweringHost, Protocol):
-        """声明 callable tracking fragment 的宿主与内部协作能力。"""
+        """Declare host and internal collaboration capabilities for the callable tracking fragment."""
 
         def _update_clean_callable_decl_context(
             self,
@@ -61,7 +61,7 @@ if TYPE_CHECKING:
 
 
 class CallableTrackingMixin:
-    """共享变量声明与赋值的 clean callable storage 状态迁移骨架。"""
+    """Shared state-transition skeleton for clean callable storage across variable declarations and assignments."""
 
     def _update_clean_callable_context_from_stmt(
         self: _CallableTrackingHost,
@@ -79,7 +79,7 @@ class CallableTrackingMixin:
         clean_callable_array_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
     ) -> None:
-        """按语句顺序更新当前路径的 clean callable storage 证明上下文。"""
+        """Update the current path's clean callable storage proof context in statement order."""
 
         context = _CleanCallableContext(
             callable_names=clean_callable_names,
@@ -95,19 +95,19 @@ class CallableTrackingMixin:
             dict_view_iterator_names=clean_callable_dict_view_iterator_names,
         )
 
-        # 第一步：声明建立新绑定；赋值更新已解析出的目标 storage 类别。
+        # Step 1: declarations establish new bindings; assignments update the resolved target storage category.
         if isinstance(stmt, HirVarDecl):
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_clean_callable_decl_context(  # pyright: ignore[reportPrivateUsage]
                 stmt, context
             )
         elif isinstance(stmt, HirAssign) and isinstance(stmt.target, HirNameRef):
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_clean_callable_assignment_context(  # pyright: ignore[reportPrivateUsage]
                 stmt, context
             )
 
-        # 第二步：容器上下文稳定后，再更新顶层 callable 名称。
+        # Step 2: update top-level callable names once the container context is stabilized.
         self._update_clean_callable_names_from_stmt(
             stmt,
             context.callable_names,
@@ -127,7 +127,7 @@ class CallableTrackingMixin:
         stmt: HirVarDecl,
         context: _CleanCallableContext,
     ) -> None:
-        """根据 initializer 更新变量声明产生的各类 storage 证明集合。"""
+        """Update the storage proof sets produced by a variable declaration based on its initializer."""
 
         if context.list_names is not None:
             if self._list_decl_uses_clean_callable_storage(
@@ -233,7 +233,7 @@ class CallableTrackingMixin:
         stmt: HirAssign,
         context: _CleanCallableContext,
     ) -> None:
-        """根据赋值 RHS 更新名称目标对应的 storage 证明集合。"""
+        """Update the storage proof sets for an assignment name target based on the RHS."""
 
         assert isinstance(stmt.target, HirNameRef)
         target_name = stmt.target.name

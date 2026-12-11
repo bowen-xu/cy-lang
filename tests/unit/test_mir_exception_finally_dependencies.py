@@ -1,4 +1,4 @@
-"""MIR try/finally 快路径分析的模块边界门禁。"""
+"""Module boundary gate for MIR try/finally fast-path analysis."""
 
 from __future__ import annotations
 
@@ -29,20 +29,20 @@ _OLD_FRAGMENTS: Final[tuple[str, ...]] = tuple(
 
 
 def _module_path(module: str) -> Path:
-    """把模块名转换为仓库内 Python 文件路径。"""
+    """Convert a module name to its Python file path in the repository."""
 
     return _ROOT.joinpath(*module.split(".")).with_suffix(".py")
 
 
 def _tree(module: str) -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the abstract syntax tree of the target module."""
 
     path = _module_path(module)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块静态声明的 ``__all__``。"""
+    """Read the module's statically declared ``__all__``."""
 
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
@@ -57,10 +57,10 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class MirExceptionFinallyDependencyTests(unittest.TestCase):
-    """验证 try/finally 分析只有一个显式递归组合根。"""
+    """Verify that try/finally analysis has a single explicit recursive composition root."""
 
     def test_public_finally_modules_have_no_import_scc(self) -> None:
-        """analyzer、host 与 contract 不得属于非平凡 SCC。"""
+        """analyzer, host, and contract must not belong to any nontrivial SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         target = {_ANALYZER, _HOST, _CONTRACT}
@@ -70,7 +70,7 @@ class MirExceptionFinallyDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_only_explicit_analyzer_root(self) -> None:
-        """facade 应组合显式 analyzer，不直接组合 finally 实现分片。"""
+        """facade should compose the explicit analyzer without directly composing finally implementation fragments."""
 
         tree = _tree(_FACADE)
         imported = {
@@ -95,7 +95,7 @@ class MirExceptionFinallyDependencyTests(unittest.TestCase):
         self.assertEqual(set(), direct_fragments)
 
     def test_analyzer_exports_public_composition_root_without_back_edge(self) -> None:
-        """analyzer 显式导出组合根，且不得反向导入 facade。"""
+        """analyzer explicitly exports the composition root and must not reverse-import facade."""
 
         tree = _tree(_ANALYZER)
         imports = {
@@ -110,7 +110,7 @@ class MirExceptionFinallyDependencyTests(unittest.TestCase):
         self.assertNotIn(_FACADE, imports)
 
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
-        """运行时 host 不提供能力，也不得进入 facade MRO。"""
+        """Runtime host provides no capabilities and must not appear in the facade MRO."""
 
         capabilities = {
             name for name in ExceptionFinallyHost.__dict__ if not name.startswith("__")
@@ -122,13 +122,13 @@ class MirExceptionFinallyDependencyTests(unittest.TestCase):
         )
 
     def test_old_numbered_fragments_are_removed(self) -> None:
-        """本批14个旧编号 fragment 必须全部删除。"""
+        """All 14 legacy numbered fragments in this batch must be deleted."""
 
         remaining = {path.name for path in (_ROOT / "cyc" / "mir").iterdir()}
         self.assertTrue(set(_OLD_FRAGMENTS).isdisjoint(remaining))
 
     def test_public_modules_do_not_import_private_or_facade_symbols(self) -> None:
-        """公开 finally 边界不得导入私有符号或 exception facade。"""
+        """Public finally boundary must not import private symbols or the exception facade."""
 
         for module in (_ANALYZER, _HOST, _CONTRACT):
             with self.subTest(module=module):
@@ -149,7 +149,7 @@ class MirExceptionFinallyDependencyTests(unittest.TestCase):
                 self.assertEqual(set(), private_names)
 
     def test_contract_and_host_export_only_public_names(self) -> None:
-        """contract 与 runtime host 必须显式声明窄小公共表面。"""
+        """contract and runtime host must explicitly declare narrow public surfaces."""
 
         self.assertEqual(
             ("ExceptionFinallyAnalysisState",),

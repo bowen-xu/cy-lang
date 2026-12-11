@@ -1,4 +1,4 @@
-"""解析函数、类、协议和模块变量的声明体。"""
+"""Resolve declaration bodies of functions, classes, protocols, and module variables."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ _marks_overload = cast(
 
 
 class DeclarationBodyNameResolutionMixin(BodyNameResolutionMixinBase):
-    """解析声明体并为函数与类建立局部作用域。"""
+    """Resolve declaration bodies and establish local scopes for functions and classes."""
 
     @override
     def _resolve_decl_body(self, node: HirNode) -> None:
@@ -73,13 +73,13 @@ class DeclarationBodyNameResolutionMixin(BodyNameResolutionMixinBase):
         function.scope = cast(
             "SemanticScopeView[HirNode, HirFunction]", cast(object, function_scope)
         )
-        # 声明解析流程暂存当前函数的 scope 与 function context。
-        # scope 属于组合根的受控流程状态。
+        # Declaration resolution temporarily stores the current function's scope and function context.
+        # scope belongs to the controlled flow state of the composition root.
         self._current_scope = function_scope  # pyright: ignore[reportUnannotatedClassAttribute]
-        # function 属于组合根的受控流程状态。
+        # function belongs to the controlled flow state of the composition root.
         self._current_function = function  # pyright: ignore[reportUnannotatedClassAttribute]
 
-        # 签名的类型形参在函数体的局部声明和参数绑定之前确定。
+        # Signature type parameters are determined before local declarations and parameter bindings in the function body.
         self._current_scope = generic_scope
         for parameter in function.params:
             self._resolve_type_exprs(parameter.type_annotation)
@@ -136,7 +136,7 @@ class DeclarationBodyNameResolutionMixin(BodyNameResolutionMixinBase):
 
         for member in cls.members:
             if isinstance(member, HirFunction):
-                # owner 是符号身份，不能由后续阶段按方法名猜测。
+                # owner is a symbol identity and must not be guessed by method name in later stages.
                 if member.symbol_identity.owner_name is None:
                     member.symbol_identity.owner_name = cls.name
                 self._register_function_binding(

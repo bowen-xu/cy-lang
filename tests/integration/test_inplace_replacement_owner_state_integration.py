@@ -1,4 +1,4 @@
-"""验证 list 与局部 array 原位替换的 owner 状态与异常清理。"""
+"""Verify owner state and exception cleanup for in-place replacement in list and local array."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def _run_jit_and_native(
     expected_code: int,
     expected_stderr: str = "",
 ) -> None:
-    """在 LLJIT 与原生 O0/O2 下验证程序返回值与 stderr 一致。"""
+    """Verify matching program return codes and stderr across LLJIT and native O0/O2."""
 
     _, ir = compile_source(source)
     jit_result = run_linked_main_result_isolated(ir, module_name=module_name)
@@ -69,7 +69,7 @@ def _run_jit_and_native(
 
 
 class InplaceReplacementOwnerStateIntegrationTests(unittest.TestCase):
-    """覆盖 list、array 与局部对象的原位替换、重试、迁移及异常清理契约。"""
+    """Cover in-place replacement, retry, migration, and exception cleanup contracts for list, array, and local objects."""
 
     def test_list_inplace_ctor_failure_owned_fields_and_retry(self) -> None:
         source = """

@@ -86,11 +86,11 @@ __all__: list[str] = [
 
 
 class Expr:
-    """表示 TypeFlow 表达式节点基类。"""
+    """Base class for TypeFlow expression nodes."""
 
 
 class Stmt:
-    """表示 TypeFlow 语句节点基类。"""
+    """Base class for TypeFlow statement nodes."""
 
 
 @dataclass(frozen=True)
@@ -109,26 +109,26 @@ AssignmentTarget: TypeAlias = str | Expr | tuple["AssignmentTarget", ...]
 
 @dataclass(frozen=True)
 class Pass(Stmt):
-    """表示 TypeFlow 模型节点 Pass。"""
+    """Represent the TypeFlow model node Pass."""
 
 
 @dataclass(frozen=True)
 class Literal(Expr):
-    """表示 TypeFlow 模型节点 Literal。"""
+    """Represent the TypeFlow model node Literal."""
 
     value: object
 
 
 @dataclass(frozen=True)
 class ListLiteral(Expr):
-    """表示 TypeFlow 模型节点 ListLiteral。"""
+    """Represent the TypeFlow model node ListLiteral."""
 
     elements: tuple[Expr, ...] = ()
 
 
 @dataclass(frozen=True)
 class ArrayLiteral(Expr):
-    """表示 TypeFlow 模型节点 ArrayLiteral。"""
+    """Represent the TypeFlow model node ArrayLiteral."""
 
     element_type: str
     elements: tuple[Expr, ...] = ()
@@ -138,49 +138,49 @@ class ArrayLiteral(Expr):
 
 @dataclass(frozen=True)
 class SetLiteral(Expr):
-    """表示 TypeFlow 模型节点 SetLiteral。"""
+    """Represent the TypeFlow model node SetLiteral."""
 
     elements: tuple[Expr, ...] = ()
 
 
 @dataclass(frozen=True)
 class TupleLiteral(Expr):
-    """表示 TypeFlow 模型节点 TupleLiteral。"""
+    """Represent the TypeFlow model node TupleLiteral."""
 
     elements: tuple[Expr, ...] = ()
 
 
 @dataclass(frozen=True)
 class DictLiteral(Expr):
-    """表示 TypeFlow 模型节点 DictLiteral。"""
+    """Represent the TypeFlow model node DictLiteral."""
 
     entries: tuple[tuple[Expr, Expr], ...] = ()
 
 
 @dataclass(frozen=True)
 class BoolLiteral(Expr):
-    """表示 TypeFlow 模型节点 BoolLiteral。"""
+    """Represent the TypeFlow model node BoolLiteral."""
 
     value: bool
 
 
 @dataclass(frozen=True)
 class Name(Expr):
-    """表示 TypeFlow 模型节点 Name。"""
+    """Represent the TypeFlow model node Name."""
 
     name: str
 
 
 @dataclass(frozen=True)
 class Move(Expr):
-    """表示 TypeFlow 模型节点 Move。"""
+    """Represent the TypeFlow model node Move."""
 
     target: Expr
 
 
 @dataclass(frozen=True)
 class IsInstance(Expr):
-    """表示 TypeFlow 模型节点 IsInstance。"""
+    """Represent the TypeFlow model node IsInstance."""
 
     expr: Expr
     type_name: str
@@ -188,21 +188,21 @@ class IsInstance(Expr):
 
 @dataclass(frozen=True)
 class TypeOf(Expr):
-    """表示 TypeFlow 模型节点 TypeOf。"""
+    """Represent the TypeFlow model node TypeOf."""
 
     expr: Expr
 
 
 @dataclass(frozen=True)
 class TypeLiteral(Expr):
-    """表示 TypeFlow 模型节点 TypeLiteral。"""
+    """Represent the TypeFlow model node TypeLiteral."""
 
     type_name: str
 
 
 @dataclass(frozen=True)
 class VariantCons(Expr):
-    """表示 TypeFlow 模型节点 VariantCons。"""
+    """Represent the TypeFlow model node VariantCons."""
 
     variant_type: str
     value: Expr
@@ -211,7 +211,7 @@ class VariantCons(Expr):
 
 @dataclass(frozen=True)
 class UnsafeCast(Expr):
-    """表示 TypeFlow 模型节点 UnsafeCast。"""
+    """Represent the TypeFlow model node UnsafeCast."""
 
     target_type: str
     value: Expr
@@ -219,7 +219,7 @@ class UnsafeCast(Expr):
 
 @dataclass(frozen=True)
 class TypeIs(Expr):
-    """表示 TypeFlow 模型节点 TypeIs。"""
+    """Represent the TypeFlow model node TypeIs."""
 
     expr: Expr
     type_name: str
@@ -227,7 +227,7 @@ class TypeIs(Expr):
 
 @dataclass(frozen=True)
 class MatchPattern:
-    """表示 TypeFlow 模型节点 MatchPattern。"""
+    """Represent the TypeFlow model node MatchPattern."""
 
     kind: str
     type_name: str | None = None
@@ -239,7 +239,7 @@ class MatchPattern:
 
 @dataclass(frozen=True)
 class TuplePatternMatch(Expr):
-    """表示 TypeFlow 模型节点 TuplePatternMatch。"""
+    """Represent the TypeFlow model node TuplePatternMatch."""
 
     subject: Expr
     elements: tuple[MatchPattern, ...]
@@ -247,7 +247,7 @@ class TuplePatternMatch(Expr):
 
 @dataclass(frozen=True)
 class ClassPatternMatch(Expr):
-    """表示 TypeFlow 模型节点 ClassPatternMatch。"""
+    """Represent the TypeFlow model node ClassPatternMatch."""
 
     subject: Expr
     pattern: MatchPattern
@@ -255,7 +255,7 @@ class ClassPatternMatch(Expr):
 
 @dataclass(frozen=True)
 class LiteralPatternMatch(Expr):
-    """表示 TypeFlow 模型节点 LiteralPatternMatch。"""
+    """Represent the TypeFlow model node LiteralPatternMatch."""
 
     subject: Expr
     literal: Expr
@@ -263,7 +263,7 @@ class LiteralPatternMatch(Expr):
 
 @dataclass(frozen=True)
 class HasAttr(Expr):
-    """表示 TypeFlow 模型节点 HasAttr。"""
+    """Represent the TypeFlow model node HasAttr."""
 
     expr: Expr
     attr_name: str
@@ -271,7 +271,7 @@ class HasAttr(Expr):
 
 @dataclass(frozen=True)
 class BinOp(Expr):
-    """表示 TypeFlow 模型节点 BinOp。"""
+    """Represent the TypeFlow model node BinOp."""
 
     op: str
     left: Expr
@@ -280,7 +280,7 @@ class BinOp(Expr):
 
 @dataclass(frozen=True)
 class UnaryOp(Expr):
-    """表示 TypeFlow 模型节点 UnaryOp。"""
+    """Represent the TypeFlow model node UnaryOp."""
 
     op: str
     operand: Expr
@@ -288,7 +288,7 @@ class UnaryOp(Expr):
 
 @dataclass(frozen=True)
 class ConditionalExpr(Expr):
-    """表示 TypeFlow 模型节点 ConditionalExpr。"""
+    """Represent the TypeFlow model node ConditionalExpr."""
 
     condition: Expr
     true_expr: Expr
@@ -297,7 +297,7 @@ class ConditionalExpr(Expr):
 
 @dataclass(frozen=True)
 class Call(Expr):
-    """表示 TypeFlow 模型节点 Call。"""
+    """Represent the TypeFlow model node Call."""
 
     name: str
     args: tuple[Expr, ...] = ()
@@ -307,21 +307,21 @@ class Call(Expr):
 
 @dataclass(frozen=True)
 class StarArg(Expr):
-    """表示 TypeFlow 模型节点 StarArg。"""
+    """Represent the TypeFlow model node StarArg."""
 
     value: Expr
 
 
 @dataclass(frozen=True)
 class KwStarArg(Expr):
-    """表示 TypeFlow 模型节点 KwStarArg。"""
+    """Represent the TypeFlow model node KwStarArg."""
 
     value: Expr
 
 
 @dataclass(frozen=True)
 class LambdaExpr(Expr):
-    """表示 TypeFlow 模型节点 LambdaExpr。"""
+    """Represent the TypeFlow model node LambdaExpr."""
 
     params: tuple[FunctionParam, ...]
     body: tuple[Stmt, ...]
@@ -330,7 +330,7 @@ class LambdaExpr(Expr):
 
 @dataclass(frozen=True)
 class LocalFunctionExpr(Expr):
-    """表示 TypeFlow 模型节点 LocalFunctionExpr。"""
+    """Represent the TypeFlow model node LocalFunctionExpr."""
 
     name: str
     params: tuple[FunctionParam, ...]
@@ -341,7 +341,7 @@ class LocalFunctionExpr(Expr):
 
 @dataclass(frozen=True)
 class Invoke(Expr):
-    """表示 TypeFlow 模型节点 Invoke。"""
+    """Represent the TypeFlow model node Invoke."""
 
     callable_expr: Expr
     args: tuple[Expr, ...] = ()
@@ -352,7 +352,7 @@ class Invoke(Expr):
 
 @dataclass(frozen=True)
 class NewObject(Expr):
-    """表示 TypeFlow 模型节点 NewObject。"""
+    """Represent the TypeFlow model node NewObject."""
 
     class_name: str
     args: tuple[Expr, ...] = ()
@@ -362,7 +362,7 @@ class NewObject(Expr):
 
 @dataclass(frozen=True)
 class PlacementNew(Expr):
-    """表示 TypeFlow 模型节点 PlacementNew。"""
+    """Represent the TypeFlow model node PlacementNew."""
 
     placement: Expr
     class_name: str
@@ -373,7 +373,7 @@ class PlacementNew(Expr):
 
 @dataclass(frozen=True)
 class PlacementArray(Expr):
-    """表示 TypeFlow 模型节点 PlacementArray。"""
+    """Represent the TypeFlow model node PlacementArray."""
 
     placement: Expr
     array: ArrayLiteral
@@ -381,7 +381,7 @@ class PlacementArray(Expr):
 
 @dataclass(frozen=True)
 class FieldAccess(Expr):
-    """表示 TypeFlow 模型节点 FieldAccess。"""
+    """Represent the TypeFlow model node FieldAccess."""
 
     receiver: Expr
     field_name: str
@@ -389,7 +389,7 @@ class FieldAccess(Expr):
 
 @dataclass(frozen=True)
 class MethodCall(Expr):
-    """表示 TypeFlow 模型节点 MethodCall。"""
+    """Represent the TypeFlow model node MethodCall."""
 
     receiver: Expr
     method_name: str
@@ -400,7 +400,7 @@ class MethodCall(Expr):
 
 @dataclass(frozen=True)
 class IndexAccess(Expr):
-    """表示 TypeFlow 模型节点 IndexAccess。"""
+    """Represent the TypeFlow model node IndexAccess."""
 
     receiver: Expr
     index: Expr
@@ -408,7 +408,7 @@ class IndexAccess(Expr):
 
 @dataclass(frozen=True)
 class SliceExpr(Expr):
-    """表示 TypeFlow 模型节点 SliceExpr。"""
+    """Represent the TypeFlow model node SliceExpr."""
 
     start: Expr | None = None
     stop: Expr | None = None
@@ -417,7 +417,7 @@ class SliceExpr(Expr):
 
 @dataclass(frozen=True)
 class IndexAssign(Stmt):
-    """表示 TypeFlow 模型节点 IndexAssign。"""
+    """Represent the TypeFlow model node IndexAssign."""
 
     receiver: Expr
     index: Expr
@@ -426,7 +426,7 @@ class IndexAssign(Stmt):
 
 @dataclass(frozen=True)
 class RefOf(Expr):
-    """表示 TypeFlow 模型节点 RefOf。"""
+    """Represent the TypeFlow model node RefOf."""
 
     target: Expr
     kind: str = "ref"
@@ -435,14 +435,14 @@ class RefOf(Expr):
 
 @dataclass(frozen=True)
 class Deref(Expr):
-    """表示 TypeFlow 模型节点 Deref。"""
+    """Represent the TypeFlow model node Deref."""
 
     ref: Expr
 
 
 @dataclass(frozen=True)
 class VarDecl(Stmt):
-    """表示 TypeFlow 模型节点 VarDecl。"""
+    """Represent the TypeFlow model node VarDecl."""
 
     name: str
     initializer: Expr | None = None
@@ -451,7 +451,7 @@ class VarDecl(Stmt):
 
 @dataclass(frozen=True)
 class Assign(Stmt):
-    """表示 TypeFlow 模型节点 Assign。"""
+    """Represent the TypeFlow model node Assign."""
 
     name: str
     value: Expr
@@ -459,7 +459,7 @@ class Assign(Stmt):
 
 @dataclass(frozen=True)
 class TupleAssign(Stmt):
-    """表示 TypeFlow 模型节点 TupleAssign。"""
+    """Represent the TypeFlow model node TupleAssign."""
 
     targets: tuple[Expr, ...]
     value: Expr
@@ -467,7 +467,7 @@ class TupleAssign(Stmt):
 
 @dataclass(frozen=True)
 class FieldAssign(Stmt):
-    """表示 TypeFlow 模型节点 FieldAssign。"""
+    """Represent the TypeFlow model node FieldAssign."""
 
     receiver: Expr
     field_name: str
@@ -476,7 +476,7 @@ class FieldAssign(Stmt):
 
 @dataclass(frozen=True)
 class RefAssign(Stmt):
-    """表示 TypeFlow 模型节点 RefAssign。"""
+    """Represent the TypeFlow model node RefAssign."""
 
     ref: Expr
     value: Expr
@@ -484,42 +484,42 @@ class RefAssign(Stmt):
 
 @dataclass(frozen=True)
 class Del(Stmt):
-    """表示 TypeFlow 模型节点 Del。"""
+    """Represent the TypeFlow model node Del."""
 
     target: Expr
 
 
 @dataclass(frozen=True)
 class Escape(Stmt):
-    """表示 TypeFlow 模型节点 Escape。"""
+    """Represent the TypeFlow model node Escape."""
 
     value: Expr
 
 
 @dataclass(frozen=True)
 class GlobalDecl(Stmt):
-    """表示 TypeFlow 模型节点 GlobalDecl。"""
+    """Represent the TypeFlow model node GlobalDecl."""
 
     names: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class NonlocalDecl(Stmt):
-    """表示 TypeFlow 模型节点 NonlocalDecl。"""
+    """Represent the TypeFlow model node NonlocalDecl."""
 
     names: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class ExprStmt(Stmt):
-    """表示 TypeFlow 模型节点 ExprStmt。"""
+    """Represent the TypeFlow model node ExprStmt."""
 
     expr: Expr
 
 
 @dataclass(frozen=True)
 class If(Stmt):
-    """表示 TypeFlow 模型节点 If。"""
+    """Represent the TypeFlow model node If."""
 
     condition: Expr
     then_body: list[Stmt] = field(default_factory=list)
@@ -528,7 +528,7 @@ class If(Stmt):
 
 @dataclass(frozen=True)
 class While(Stmt):
-    """表示 TypeFlow 模型节点 While。"""
+    """Represent the TypeFlow model node While."""
 
     condition: Expr
     body: list[Stmt] = field(default_factory=list)
@@ -536,7 +536,7 @@ class While(Stmt):
 
 @dataclass(frozen=True)
 class For(Stmt):
-    """表示 TypeFlow 模型节点 For。"""
+    """Represent the TypeFlow model node For."""
 
     target: AssignmentTarget
     iterable: Expr
@@ -545,7 +545,7 @@ class For(Stmt):
 
 @dataclass(frozen=True)
 class ForIterBinding(Stmt):
-    """表示 TypeFlow 模型节点 ForIterBinding。"""
+    """Represent the TypeFlow model node ForIterBinding."""
 
     target: AssignmentTarget
     iterable: Expr
@@ -553,7 +553,7 @@ class ForIterBinding(Stmt):
 
 @dataclass(frozen=True)
 class ForIterableNonEmpty(Expr):
-    """表示 TypeFlow 模型节点 ForIterableNonEmpty。"""
+    """Represent the TypeFlow model node ForIterableNonEmpty."""
 
     iterable: Expr
     after_first: bool = False
@@ -561,24 +561,24 @@ class ForIterableNonEmpty(Expr):
 
 @dataclass(frozen=True)
 class Break(Stmt):
-    """表示 TypeFlow 模型节点 Break。"""
+    """Represent the TypeFlow model node Break."""
 
 
 @dataclass(frozen=True)
 class Continue(Stmt):
-    """表示 TypeFlow 模型节点 Continue。"""
+    """Represent the TypeFlow model node Continue."""
 
 
 @dataclass(frozen=True)
 class Raise(Stmt):
-    """表示 TypeFlow 模型节点 Raise。"""
+    """Represent the TypeFlow model node Raise."""
 
     value: Expr | None = None
 
 
 @dataclass(frozen=True)
 class ExceptHandler:
-    """表示 TypeFlow 模型节点 ExceptHandler。"""
+    """Represent the TypeFlow model node ExceptHandler."""
 
     body: list[Stmt] = field(default_factory=list)
     type_name: str | None = None
@@ -588,7 +588,7 @@ class ExceptHandler:
 
 @dataclass(frozen=True)
 class ExceptionBind(Stmt):
-    """表示 TypeFlow 模型节点 ExceptionBind。"""
+    """Represent the TypeFlow model node ExceptionBind."""
 
     name: str
     type_name: str | None = None
@@ -597,7 +597,7 @@ class ExceptionBind(Stmt):
 
 @dataclass(frozen=True)
 class Try(Stmt):
-    """表示 TypeFlow 模型节点 Try。"""
+    """Represent the TypeFlow model node Try."""
 
     try_body: list[Stmt] = field(default_factory=list)
     handlers: list[ExceptHandler] = field(default_factory=list)
@@ -606,7 +606,7 @@ class Try(Stmt):
 
 @dataclass(frozen=True)
 class MatchCase:
-    """表示 TypeFlow 模型节点 MatchCase。"""
+    """Represent the TypeFlow model node MatchCase."""
 
     body: list[Stmt] = field(default_factory=list)
     type_name: str | None = None
@@ -619,7 +619,7 @@ class MatchCase:
 
 @dataclass(frozen=True)
 class Match(Stmt):
-    """表示 TypeFlow 模型节点 Match。"""
+    """Represent the TypeFlow model node Match."""
 
     subject: Expr
     cases: list[MatchCase] = field(default_factory=list)
@@ -627,7 +627,7 @@ class Match(Stmt):
 
 @dataclass(frozen=True)
 class MatchBind(Stmt):
-    """表示 TypeFlow 模型节点 MatchBind。"""
+    """Represent the TypeFlow model node MatchBind."""
 
     subject: Expr
     pattern: MatchPattern
@@ -635,20 +635,20 @@ class MatchBind(Stmt):
 
 @dataclass(frozen=True)
 class MatchUnbind(Stmt):
-    """表示 TypeFlow 模型节点 MatchUnbind。"""
+    """Represent the TypeFlow model node MatchUnbind."""
 
     names: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class MatchNonExhaustive(Stmt):
-    """表示 TypeFlow 模型节点 MatchNonExhaustive。"""
+    """Represent the TypeFlow model node MatchNonExhaustive."""
 
     subject: Expr
 
 
 @dataclass(frozen=True)
 class Return(Stmt):
-    """表示 TypeFlow 模型节点 Return。"""
+    """Represent the TypeFlow model node Return."""
 
     value: Expr | None = None

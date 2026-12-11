@@ -1,4 +1,4 @@
-"""提供 LLVM instruction builder 与 control-flow 构造适配。"""
+"""Provide LLVM instruction builder and control-flow construction adapters."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ __all__: list[str] = ["LLVMIRBuilderFactoryMixin"]
 
 
 class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
-    """在显式插入点构造 LLVM instruction 与 control-flow。"""
+    """Construct LLVM instructions and control-flow at an explicit insertion point."""
 
     def _ir_builder_at(self, block: object) -> object:
         builder = self.ir_backend().builder_at(block)

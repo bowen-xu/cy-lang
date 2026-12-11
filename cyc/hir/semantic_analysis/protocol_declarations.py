@@ -1,4 +1,4 @@
-"""协议声明归一化与继承合并。"""
+"""Protocol declaration normalization and inheritance merging."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ __all__: list[str] = ["ProtocolDeclarationMixin"]
 
 
 class ProtocolDeclarationMixin(ProtocolInferenceMixinBase):
-    """解析协议声明并合并继承的 associated type 与方法。"""
+    """Resolve protocol declarations and merge inherited associated types and methods."""
 
     @override
     def _infer_protocol(self, protocol: HirProtocol) -> None:

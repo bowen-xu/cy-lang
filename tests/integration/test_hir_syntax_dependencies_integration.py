@@ -1,4 +1,4 @@
-"""验证运行时语法子节点中的跨模块依赖。"""
+"""Verify cross-module dependencies in runtime syntax child nodes."""
 
 from __future__ import annotations
 
@@ -170,7 +170,7 @@ def main() -> int64:
 
 
 class HirSyntaxDependencyIntegrationTests(unittest.TestCase):
-    """外部依赖必须沿实际求值表达式发现，不能扫描未调用的默认值。"""
+    """External dependencies must be discovered along actually evaluated expressions without scanning uncalled default values."""
 
     def test_imported_runtime_expression_dependencies(self) -> None:
         for name, (modules, source, expected) in _CASES.items():

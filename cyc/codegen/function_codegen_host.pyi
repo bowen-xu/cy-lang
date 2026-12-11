@@ -1,4 +1,4 @@
-"""声明 function codegen fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by function codegen fragments."""
 
 from collections.abc import Iterable
 from typing import Protocol
@@ -24,7 +24,7 @@ __all__: list[str] = ["FunctionCodegenHost"]
 type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 class FunctionCodegenHost(Protocol):
-    """声明 fragments 从 composite codegen 消费的 provider、EH 与 value 能力。"""
+    """Declare provider, EH, and value capabilities consumed by fragments from composite codegen."""
 
     @property
     def _block_cache(self) -> dict[str, object]: ...

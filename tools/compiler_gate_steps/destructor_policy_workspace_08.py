@@ -1,4 +1,4 @@
-"""编译器 gate 的 destructor_policy 全面放开能力、活动展开与零开销验证阶段。"""
+"""Verification stage for the compiler gate's destructor_policy full capability, active unwind, and zero-overhead checks."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ __all__: list[str] = []
 
 
 def _unwind_cleanup_ir(function_ir: str) -> str:
-    """提取 fail 调用异常路径中、重新抛出之前可达的基本块。"""
+    """Extract basic blocks reachable on the fail call exception path before rethrowing."""
 
     invoke = re.search(
         r'invoke\s+void\s+@"?fail"?\([^\n]*\)\s*'
@@ -71,7 +71,7 @@ def _has_active_unwind_def(ir: str) -> bool:
 
 
 class _DestructorPolicyWorkspaceState(Protocol):
-    """声明本阶段的临时源文件、IR 片段和门禁检查结果。"""
+    """Declare temporary source files, IR fragments, and gate check results for this stage."""
 
     tmp: str
     tmp_path: Path
@@ -106,13 +106,13 @@ def _compile_probe(
 
 
 def run(state: _DestructorPolicyWorkspaceState) -> object:
-    """验证全面放开的 ``__del__`` 能力、活动异常非终止清理与干净析构零开销。
+    """Verify full ``__del__`` capabilities, non-terminating cleanup during active exceptions, and zero overhead for clean destruction.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。
+        Updated gate state.
     """
     state.tmp_path = Path(state.tmp)
 

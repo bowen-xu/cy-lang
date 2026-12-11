@@ -30,7 +30,7 @@ from typeflow.types import (
 
 
 class _MethodSurfaceHost(Protocol):
-    """method surface 分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for method surface analysis."""
 
     _summaries: dict[FunctionKey, FunctionSummary]
     _active_summaries: set[FunctionKey]
@@ -163,7 +163,7 @@ class _MethodSurfaceHost(Protocol):
 
 
 def _builtin_sequence_has_attr(typ: TypeKey, attr_name: str) -> bool:
-    """判断切片、序列和 iterator 的静态属性白名单。"""
+    """Check the static attribute allowlist for slices, sequences, and iterators."""
     if typ == parse_type("slice"):
         return attr_name in {
             "start",
@@ -205,7 +205,7 @@ def _builtin_sequence_has_attr(typ: TypeKey, attr_name: str) -> bool:
 
 
 def _builtin_mapping_set_has_attr(typ: TypeKey, attr_name: str) -> bool:
-    """判断 dict/set 的静态属性白名单。"""
+    """Check the static attribute allowlist for dict/set."""
     if typ.kind == TypeKind.DICT:
         return attr_name in {
             "get",
@@ -246,7 +246,7 @@ def _builtin_mapping_set_has_attr(typ: TypeKey, attr_name: str) -> bool:
 
 
 def _builtin_string_has_attr(typ: TypeKey, attr_name: str) -> bool:
-    """判断字符串的静态属性白名单。"""
+    """Check the static attribute allowlist for strings."""
     if typ != parse_type("str"):
         return False
     return attr_name in {
@@ -291,7 +291,7 @@ def _builtin_string_has_attr(typ: TypeKey, attr_name: str) -> bool:
 
 
 def _builtin_type_has_attr(typ: TypeKey, attr_name: str) -> bool:
-    """判断内建容器、切片和字符串的静态属性白名单。"""
+    """Check the static attribute allowlist for built-in containers, slices, and strings."""
     return (
         _builtin_sequence_has_attr(typ, attr_name)
         or _builtin_mapping_set_has_attr(typ, attr_name)
@@ -300,7 +300,7 @@ def _builtin_type_has_attr(typ: TypeKey, attr_name: str) -> bool:
 
 
 class MethodSurface:
-    """解析 receiver surface、属性存在性和 method summary。"""
+    """Resolve receiver surface, attribute existence, and method summary."""
 
     def _method_call_surface_receiver(
         self: _MethodSurfaceHost,
@@ -309,27 +309,27 @@ class MethodSurface:
         method_name: str,
     ) -> AbstractValue:
         read_vref_surface_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_vref_surface_value  # pyright: ignore[reportPrivateUsage]
         )
         has_cref_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._has_cref_receiver  # pyright: ignore[reportPrivateUsage]
         )
         read_cref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_cref_value  # pyright: ignore[reportPrivateUsage]
         )
         ref_like_surface_has_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._ref_like_surface_has_method  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         is_readonly_builtin_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_readonly_builtin_method  # pyright: ignore[reportPrivateUsage]
         )
         receiver = read_vref_surface_value(receiver)
@@ -345,11 +345,11 @@ class MethodSurface:
         self: _MethodSurfaceHost, receiver: AbstractValue, method_name: str
     ) -> bool:
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         type_has_attr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_has_attr  # pyright: ignore[reportPrivateUsage]
         )
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
@@ -378,7 +378,7 @@ class MethodSurface:
         call_args: list[AbstractValue],
     ) -> None:
         readonly_receiver_method_mutates = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage]
         )
         if readonly_receiver_method_mutates(
@@ -396,11 +396,11 @@ class MethodSurface:
         call_args: list[AbstractValue],
     ) -> bool:
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         method_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_key  # pyright: ignore[reportPrivateUsage]
         )
         if not readonly_receiver:
@@ -419,15 +419,15 @@ class MethodSurface:
 
     def _is_interface_type(self: _MethodSurfaceHost, typ: TypeKey) -> bool:
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_soft_interface_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         interface_name, _ = interface_constraint(str(typ))
@@ -440,23 +440,23 @@ class MethodSurface:
         self: _MethodSurfaceHost, typ: TypeKey, method_name: str
     ) -> bool:
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_soft_interface_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         interface_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_methods  # pyright: ignore[reportPrivateUsage]
         )
         soft_interface_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._soft_interface_methods  # pyright: ignore[reportPrivateUsage]
         )
         interface_name, _ = interface_constraint(str(typ))
@@ -476,43 +476,43 @@ class MethodSurface:
 
     def _type_has_attr(self: _MethodSurfaceHost, typ: TypeKey, attr_name: str) -> bool:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_field  # pyright: ignore[reportPrivateUsage]
         )
         lookup_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_method  # pyright: ignore[reportPrivateUsage]
         )
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_soft_interface_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         interface_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_methods  # pyright: ignore[reportPrivateUsage]
         )
         soft_interface_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._soft_interface_methods  # pyright: ignore[reportPrivateUsage]
         )
         type_object_has_attr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_has_attr  # pyright: ignore[reportPrivateUsage]
         )
         primitive_operator_method_exists = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_operator_method_exists  # pyright: ignore[reportPrivateUsage]
         )
         class_def = lookup_class_by_name(str(typ))
@@ -547,19 +547,19 @@ class MethodSurface:
         self: _MethodSurfaceHost, typ: TypeKey, attr_name: str
     ) -> bool:
         dict_type_object_has_builtin_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_type_object_has_builtin_method  # pyright: ignore[reportPrivateUsage]
         )
         type_object_dispatch_classes_for_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage]
         )
         lookup_method_layers = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
         )
         method_expects_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind != TypeKind.TYPE_OBJECT or not typ.args:
@@ -577,11 +577,11 @@ class MethodSurface:
         self: _MethodSurfaceHost, typ: TypeKey, attr_name: str
     ) -> bool | None:
         has_attr_surface_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._has_attr_surface_type_set  # pyright: ignore[reportPrivateUsage]
         )
         type_has_attr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_has_attr  # pyright: ignore[reportPrivateUsage]
         )
         surface = has_attr_surface_type_set(typ)
@@ -605,31 +605,31 @@ class MethodSurface:
         self: _MethodSurfaceHost, typ: TypeKey
     ) -> tuple[ClassDef, ...]:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         is_soft_interface_class = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage]
         )
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_soft_interface_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_defs  # pyright: ignore[reportPrivateUsage]
         )
         class_satisfies_interface = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_satisfies_interface  # pyright: ignore[reportPrivateUsage]
         )
         class_def = lookup_class_by_name(str(typ))
@@ -658,35 +658,35 @@ class MethodSurface:
         materialization_site: str | None = None,
     ) -> AbstractValue:
         prepare_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
         )
         method_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_key  # pyright: ignore[reportPrivateUsage]
         )
         active_summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._active_summaries  # pyright: ignore[reportPrivateUsage]
         )
         solve_function_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_function_summary  # pyright: ignore[reportPrivateUsage]
         )
         materialize_summary_return_for_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         seeded_summary_keys = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage]
         )
         module_init_summary_base_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_init_summary_base_env  # pyright: ignore[reportPrivateUsage]
         )
         prepared = prepare_method_call(method, receiver, args, class_def=class_def)
@@ -742,31 +742,31 @@ class MethodSurface:
         materialization_site: str | None = None,
     ) -> AbstractValue:
         method_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_key  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         active_summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._active_summaries  # pyright: ignore[reportPrivateUsage]
         )
         solve_function_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_function_summary  # pyright: ignore[reportPrivateUsage]
         )
         materialize_summary_return_for_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage]
         )
         seeded_summary_keys = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage]
         )
         module_init_summary_base_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_init_summary_base_env  # pyright: ignore[reportPrivateUsage]
         )
         key = method_key(class_def, method, args)

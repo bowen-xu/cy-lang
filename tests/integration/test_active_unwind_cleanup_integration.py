@@ -1,4 +1,4 @@
-"""验证活动异常清理与正常清理期间析构抛异常的 Python 风格 unraisable 契约。"""
+"""Verify the Python-style unraisable contract when destructors raise during active exception cleanup and normal cleanup."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ define void @probe_handler() noreturn {
 def _run_traced(
     directory: Path, source_text: str, backend: str, optimization: int
 ) -> subprocess.CompletedProcess[str]:
-    """在隔离子进程中运行带事件与 terminate handler 探针的 Cy 程序。"""
+    """Run a Cy program with event and terminate handler probes in an isolated subprocess."""
 
     source = directory / "main.cy"
     _ = source.write_text(textwrap.dedent(source_text).lstrip(), encoding="utf-8")
@@ -296,13 +296,13 @@ def test_tuple_active_unwind_and_second_throw_contract(
     expected_code: int,
     expected_reports: int,
 ) -> None:
-    """验证 tuple 析构在正常单次/二次异常与活动异常下按序清理、报告 unraisable 且不触发 terminate。"""
+    """Verify that tuple destruction cleans up in order, reports unraisable, and does not trigger terminate under single/double normal exceptions and active exceptions."""
 
     source = _TUPLE_PROGRAM.replace("ACTIVE", active).replace(
         "SECOND_FAIL", second_fail
     )
     if active == "False" and second_fail == "True":
-        # 安装 terminate 探针，证明连续两个成员析构抛异常都不会触发 std::terminate。
+        # Install a terminate probe to prove two consecutive member destructor exceptions do not trigger std::terminate.
         source = source.replace("    armed = True", "    armed = True\n    mark(1)")
     result = _run_traced(tmp_path, source, backend, optimization)
     assert result.stdout == expected_output, (result.returncode, result.stderr)
@@ -352,7 +352,7 @@ def test_containers_report_unraisable_and_preserve_outer_exception(
     ordered: bool,
     expected_reports: int,
 ) -> None:
-    """list、dict value/key 与 set 元素在活动异常中析构再抛时报告 unraisable、完成全部清理并保留原异常。"""
+    """Report unraisable, complete full cleanup, and preserve the original exception when list, dict value/key, or set element destructors raise during an active exception."""
 
     source = _CONTAINER_PROGRAM.replace("CONTAINER_FACTORY", container_factory)
     result = _run_traced(tmp_path, source, backend, optimization)
@@ -361,7 +361,7 @@ def test_containers_report_unraisable_and_preserve_outer_exception(
     if ordered:
         assert result.stdout == "1236", (result.returncode, result.stderr)
     else:
-        # 无论哈希桶先销毁哪一项，所有元素都必须完成析构且外层 ValueError 保持完整。
+        # Regardless of which hash bucket entry is destroyed first, all elements must be destroyed and the outer ValueError must remain intact.
         assert result.stdout in ("1236", "1326"), (result.returncode, result.stderr)
     assert result.returncode == 30, result.stderr
     assert (
@@ -381,7 +381,7 @@ def test_closure_capture_release_reports_unraisable_and_preserves_outer_exceptio
     optimization: int,
     backend: str,
 ) -> None:
-    """活动异常期间 closure 捕获析构再抛必须报告 unraisable、继续释放后续捕获并保留原异常。"""
+    """Rethrowing from a closure capture destructor during an active exception must report unraisable, continue freeing remaining captures, and preserve the original exception."""
 
     source = _CLOSURE_PROGRAM.replace("ACTIVE", "True")
     result = _run_traced(tmp_path, source, backend, optimization)
@@ -410,7 +410,7 @@ def test_finally_outgoing_cleanup_reports_unraisable_and_preserves_active_except
     expected_output: str,
     expected_code: int,
 ) -> None:
-    """finally 结束后的 outgoing cleanup 中析构抛异常时报告 unraisable、继续清理并保留活动异常。"""
+    """Report unraisable, continue cleanup, and preserve the active exception when a destructor raises in outgoing cleanup after finally."""
 
     source = _FINALLY_PROGRAM.replace("FINALLY_BODY", finally_body)
     result = _run_traced(tmp_path, source, backend, optimization)
@@ -432,7 +432,7 @@ def test_finally_user_override_preserves_override_semantics(
     optimization: int,
     backend: str,
 ) -> None:
-    """finally 用户代码主动抛新异常替代原异常时，正常析构后仍进入外层新异常处理器。"""
+    """Enter the outer handler for the new exception after normal destruction when finally user code raises a new exception replacing the original one."""
 
     source = """
     from trace import mark

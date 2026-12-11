@@ -1,4 +1,4 @@
-"""保存 LLVM codegen 所需的已解析 HIR 声明上下文。"""
+"""Holds the resolved HIR declaration context required for LLVM codegen."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ __all__: list[str] = ["CodegenDeclarationContext"]
 
 @dataclass(slots=True)
 class CodegenDeclarationContext:
-    """为 codegen collaborators 提供稳定的 class/protocol 声明索引。"""
+    """Provides stable class/protocol declaration indices for codegen collaborators."""
 
     classes: list[HirClass] = field(default_factory=list)
     protocols: list[HirProtocol] = field(default_factory=list)
@@ -29,33 +29,33 @@ class CodegenDeclarationContext:
         classes: Iterable[HirClass] = (),
         protocols: Iterable[HirProtocol] = (),
     ) -> CodegenDeclarationContext:
-        """从已解析声明构造 codegen 使用的名称索引。
+        """Constructs a name index for codegen from resolved declarations.
 
         Args:
-            classes: 已完成语义解析的 class 声明。
-            protocols: 已完成语义解析的 protocol 声明。
+            classes: Semantically resolved class declarations.
+            protocols: Semantically resolved protocol declarations.
 
         Returns:
-            同时持有声明顺序与名称索引的上下文。
+            A context holding both declaration order and name indices.
         """
 
         return cls(classes=list(classes), protocols=list(protocols))
 
     def set_classes(self, classes: Iterable[HirClass]) -> None:
-        """更新 class 声明及其名称索引。
+        """Updates class declarations and their name index.
 
         Args:
-            classes: 新的 class 声明序列。
+            classes: New sequence of class declarations.
         """
 
         self.classes = list(classes)
         self.class_map = {hir_class.name: hir_class for hir_class in self.classes}
 
     def set_protocols(self, protocols: Iterable[HirProtocol]) -> None:
-        """更新 protocol 声明及其名称索引。
+        """Updates protocol declarations and their name index.
 
         Args:
-            protocols: 新的 protocol 声明序列。
+            protocols: New sequence of protocol declarations.
         """
 
         self.protocols = list(protocols)

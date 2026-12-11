@@ -1,4 +1,4 @@
-"""验证 interface 函数的闭合 ABI 类型签名。"""
+"""Verify closed ABI type signatures for interface functions."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def _message(*parts: str) -> str:
 
 
 class InterfaceSignatureNameResolutionMixin(BodyNameResolutionMixinBase):
-    """关闭默认泛型类型，并拒绝开放或不稳定的 interface ABI。"""
+    """Close default generic types and reject open or unstable interface ABIs."""
 
     @override
     def _validate_interface_function_signature(

@@ -59,7 +59,7 @@ if TYPE_CHECKING:
         AttributeCallLoweringContext,
         Protocol,
     ):
-        """声明 call fragment 同时消费 expression 与 attribute-call 能力。"""
+        """Declare that the call fragment consumes both expression and attribute-call capabilities."""
 
         @property
         @override
@@ -70,7 +70,7 @@ if TYPE_CHECKING:
 else:
 
     class _CallExpressionLoweringHost:
-        """运行时空基类；静态检查阶段由函数 lowering contract 替代。"""
+        """Runtime empty base class; replaced by the function lowering contract during static checking."""
 
 
 class CallExpressionLoweringMixin(
@@ -110,8 +110,8 @@ class CallExpressionLoweringMixin(
         self,
         expr: HirCall,
     ) -> ExpressionLoweringResult | None:
-        # HIR 已完成零值构造分派；不能让同名动态 type-object 或
-        # 旧的 dispatch metadata 抢先改变已解析的调用目标。
+        # HIR already resolved zero-value constructor dispatch; do not let a same-named dynamic type-object or
+        # stale dispatch metadata override the resolved call target.
         if expr.is_type_object_zero_call:
             return self._zero_value(
                 self._current_func, expr.resolved_type
@@ -151,8 +151,8 @@ class CallExpressionLoweringMixin(
                 and self._class_has_cleanup_effect(class_name)
                 and expr.resolved_type is not None
             ):
-                # 循环条件或短路右侧的临时对象可能被重复或条件求值：先求值实参，
-                # 再堆分配原始存储并带失败释放回滚地执行构造，仅构造成功后压入动态栈。
+                # Temporaries in loop conditions or short-circuit RHS may be evaluated repeatedly or conditionally: evaluate args first,
+                # then heap-allocate raw storage and construct with free-on-failure rollback, pushing to the dynamic stack only on success.
                 ctor_args = self._lower_constructor_arg_exprs(ctor, expr)
                 struct_var = self._current_func.new_var(f"{class_name}_heap_ctor")
                 struct_var.type = expr.resolved_type

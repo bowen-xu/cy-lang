@@ -1,4 +1,4 @@
-"""声明异常控制流分析职责消费的 lowerer 能力。"""
+"""Declare lowerer capabilities consumed by the exception control-flow analysis role."""
 
 from typing import Protocol, TypeGuard, overload
 
@@ -19,7 +19,7 @@ from cyc.mir.ir import MirFunction
 __all__: list[str] = ["ExceptionFlowHost"]
 
 class ExceptionFlowHost(Protocol):
-    """为静态检查提供 try callable-context 分析所需的宿主能力。"""
+    """Provide host capabilities required by try callable-context analysis for static checking."""
 
     def _update_try_callable_context_for_stmt(
         self,

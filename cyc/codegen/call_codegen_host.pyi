@@ -1,4 +1,4 @@
-"""声明 calls codegen 职责模块消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by calls codegen modules."""
 
 from collections.abc import Iterable, Sequence
 from typing import Protocol, TypeGuard
@@ -34,7 +34,7 @@ from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar
 __all__: list[str] = ["CallCodegenHost"]
 
 class CallCodegenHost(Protocol):
-    """声明 calls fragments 从 composite codegen 消费的 IR 与 ABI 能力。"""
+    """Declare IR and ABI capabilities consumed by calls fragments from composite codegen."""
 
     _builder: object
     @property

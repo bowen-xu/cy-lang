@@ -55,43 +55,43 @@ def _legacy_provider() -> IRBackendProvider:
 
 
 def create_int_type(bits: int) -> object:
-    """创建指定位宽的 LLVM 整数类型。"""
+    """Create an LLVM integer type with the specified bit width."""
 
     return _legacy_provider().int_type(bits)
 
 
 def create_float_type() -> object:
-    """创建 LLVM 单精度浮点类型。"""
+    """Create an LLVM single-precision floating-point type."""
 
     return _legacy_provider().float_type()
 
 
 def create_double_type() -> object:
-    """创建 LLVM 双精度浮点类型。"""
+    """Create an LLVM double-precision floating-point type."""
 
     return _legacy_provider().double_type()
 
 
 def create_void_type() -> object:
-    """创建 LLVM void 类型。"""
+    """Create an LLVM void type."""
 
     return _legacy_provider().void_type()
 
 
 def create_pointer_type(typ: object) -> object:
-    """创建指向给定类型的 LLVM pointer 类型。"""
+    """Create an LLVM pointer type pointing to the given type."""
 
     return _legacy_provider().pointer_type(typ)
 
 
 def create_array_type(element_type: object, count: int) -> object:
-    """创建固定长度的 LLVM array 类型。"""
+    """Create a fixed-length LLVM array type."""
 
     return _legacy_provider().array_type(element_type, count)
 
 
 def create_literal_struct_type(element_types: Sequence[object]) -> object:
-    """创建由给定元素组成的 LLVM literal struct 类型。"""
+    """Create an LLVM literal struct type from the given elements."""
 
     return _legacy_provider().literal_struct_type(element_types)
 
@@ -100,36 +100,36 @@ def create_function_type(
     ret_type: object,
     arg_types: Sequence[object] = (),
 ) -> object:
-    """创建非 variadic LLVM function 类型。"""
+    """Create a non-variadic LLVM function type."""
 
     return _legacy_provider().function_type(ret_type, arg_types)
 
 
 def create_module(name: str) -> object:
-    """创建 LLVM module。"""
+    """Create an LLVM module."""
 
     return _legacy_provider().module(name)
 
 
 def create_function(module: object, function_type: object, name: str) -> object:
-    """在 module 中创建 LLVM function。"""
+    """Create an LLVM function in the module."""
 
     return _legacy_provider().function(module, function_type, name)
 
 
 def create_global_variable(module: object, typ: object, name: str) -> object:
-    """在 module 中创建 LLVM global variable。"""
+    """Create an LLVM global variable in the module."""
 
     return _legacy_provider().global_variable(module, typ, name)
 
 
 def create_ir_builder_at(block: object) -> object:
-    """创建定位到指定 basic block 的 IR builder。"""
+    """Create an IR builder positioned at the specified basic block."""
 
     return _legacy_provider().builder_at(block)
 
 
 def create_constant(typ: object, value: object) -> object:
-    """创建给定 LLVM 类型的常量。"""
+    """Create a constant of the given LLVM type."""
 
     return _legacy_provider().constant(typ, value)

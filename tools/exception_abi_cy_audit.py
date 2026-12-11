@@ -21,10 +21,10 @@ from typeflow.engine_model import TypeFlowError
 
 
 class _ModuleLowerer(Protocol):
-    """声明异常 ABI 审计需要的 module lowering 能力。"""
+    """Declare module lowering capabilities required for exception ABI auditing."""
 
     def lower_module(self, hir_module: object) -> MirModule:
-        """将 HIR 模块降低为 MIR 供 ABI 检查。"""
+        """Lower an HIR module to MIR for ABI inspection."""
         ...
 
 
@@ -61,7 +61,7 @@ CY_FILE_AUDIT_EXCEPTIONS: tuple[type[Exception], ...] = (
 def lower_cy_file_to_mir(
     path: Path, *, root: Path, search_paths: list[str] | None = None
 ) -> MirModule:
-    """提供工具层的 lower_cy_file_to_mir 操作。"""
+    """Provide the tool-layer lower_cy_file_to_mir operation."""
     root_path = str(root.resolve())
     if root_path not in sys.path:
         sys.path.insert(0, root_path)
@@ -85,7 +85,7 @@ def lower_cy_file_to_mir(
 
 
 def compile_cy_file_to_ir(path: Path, *, root: Path, search_paths: list[str] | None = None) -> str:
-    """提供工具层的 compile_cy_file_to_ir 操作。"""
+    """Provide the tool-layer compile_cy_file_to_ir operation."""
     root_path = str(root.resolve())
     if root_path not in sys.path:
         sys.path.insert(0, root_path)
@@ -103,7 +103,7 @@ def audit_cy_file_exception_abi(
     root: Path,
     search_paths: list[str] | None = None,
 ) -> CyFileExceptionAbiAudit:
-    """提供工具层的 audit_cy_file_exception_abi 操作。"""
+    """Provide the tool-layer audit_cy_file_exception_abi operation."""
     mir_module = lower_cy_file_to_mir(path, root=root, search_paths=search_paths)
     functions = mir_exception_abi_functions(mir_module)
     legacy_callable_storage_targets = tuple(sorted(mir_module.legacy_callable_storage_target_names))
@@ -127,10 +127,10 @@ def audit_cy_file_exception_abi_catching_error(
     root: Path,
     search_paths: list[str] | None = None,
 ) -> CyFileExceptionAbiAudit:
-    """提供工具层的 audit_cy_file_exception_abi_catching_error 操作。"""
+    """Provide the tool-layer audit_cy_file_exception_abi_catching_error operation."""
     try:
         return audit_cy_file_exception_abi(path, root=root, search_paths=search_paths)
-    # 批量审计必须把任意单文件编译失败记录到摘要，不能中止其余输入。
+    # Batch audits must record per-file compile failures in the summary without aborting remaining inputs.
     except CY_FILE_AUDIT_EXCEPTIONS as exc:
         return CyFileExceptionAbiAudit(
             path=path,
@@ -154,7 +154,7 @@ def format_cy_file_exception_abi_batch_summary(
     root: Path,
     include_files: bool = True,
 ) -> str:
-    """提供工具层的 format_cy_file_exception_abi_batch_summary 操作。"""
+    """Provide the tool-layer format_cy_file_exception_abi_batch_summary operation."""
     lines: list[str] = ["Cy source exception ABI summary:"]
     explicit_files = 0
     marker_files = 0
@@ -251,7 +251,7 @@ def cy_file_exception_abi_batch_summary_dict(
     *,
     root: Path,
 ) -> dict[str, object]:
-    """提供工具层的 cy_file_exception_abi_batch_summary_dict 操作。"""
+    """Provide the tool-layer cy_file_exception_abi_batch_summary_dict operation."""
     explicit_files = 0
     marker_files = 0
     error_files = 0
@@ -343,7 +343,7 @@ def cy_file_exception_abi_batch_summary_dict(
 
 
 def expand_cy_globs(root: Path, patterns: list[str] | None) -> list[Path]:
-    """展开 exception ABI 审计用的 Cy 文件 glob。"""
+    """Expand Cy file globs for exception ABI auditing."""
     if not patterns:
         return []
     files: list[Path] = []
@@ -353,7 +353,7 @@ def expand_cy_globs(root: Path, patterns: list[str] | None) -> list[Path]:
 
 
 def dedupe_paths(paths: list[Path]) -> list[Path]:
-    """按稳定路径顺序去重审计输入。"""
+    """Deduplicate audit inputs in stable path order."""
     seen: set[Path] = set()
     deduped: list[Path] = []
     for path in paths:

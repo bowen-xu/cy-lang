@@ -1,4 +1,4 @@
-"""数组和 tuple iterator 来源的单次求值与借用契约。"""
+"""Single-evaluation and borrowing contracts for array and tuple iterator sources."""
 
 from __future__ import annotations
 
@@ -194,10 +194,10 @@ def main() -> int64:
 
 
 class IteratorSourceEvaluationIntegrationTests(unittest.TestCase):
-    """验证来源副作用、异常、借用及临时值的实际执行。"""
+    """Verify actual runtime execution of source side effects, exceptions, borrows, and temporaries."""
 
     def test_non_iterable_sources_remain_rejected(self) -> None:
-        """不让普通标量或标量引用进入数组 iterator lowering。"""
+        """Prevent plain scalars or scalar references from entering array iterator lowering."""
         statements = (
             "it = iter(42)",
             "value = 42\n    it = iter(ref(value)())",
@@ -215,7 +215,7 @@ class IteratorSourceEvaluationIntegrationTests(unittest.TestCase):
                         _ = compile_file(str(path), search_paths=[tmpdir])
 
     def test_jit_and_native(self) -> None:
-        """每个来源求值一次，且保存的 iterator 保持现有指针语义。"""
+        """Each source is evaluated once, and stored iterators preserve existing pointer semantics."""
         with tempfile.TemporaryDirectory() as tmpdir:
             directory = Path(tmpdir)
             for name, source in CASES.items():

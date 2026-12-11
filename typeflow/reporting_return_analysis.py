@@ -1,4 +1,4 @@
-"""reporting 的第 2 个函数职责分片。"""
+"""Second function responsibility slice of reporting."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def semantic_hir_typeflow_incremental_session(
     builtin_classes: Iterable[ClassDef] = (),
     builtin_functions: Iterable[FunctionDef] = (),
 ) -> TypeFlowIncrementalSession:
-    """为语义 HIR 报告创建增量 TypeFlow 会话。"""
+    """Create an incremental TypeFlow session for semantic HIR reporting."""
     modules = semantic_hir_report_modules(module)
     typed_adapter = cast(HIRAdapterContract, adapter)
     builtin_classes = tuple(builtin_classes)
@@ -103,7 +103,7 @@ def semantic_hir_function_return_report(
     require_resolved_return: bool = True,
     incremental_session: TypeFlowIncrementalSession | None = None,
 ) -> SemanticHIRFunctionReport:
-    """生成函数最后一个返回点的类型差异报告。"""
+    """Generate a type-diff report for the final return site of a function."""
     typed_function = cast(HIRFunctionContract, function)
     return_stmt = _selected_semantic_hir_returns(
         function, require_resolved=require_resolved_return
@@ -148,7 +148,7 @@ def semantic_hir_function_return_reports(
     require_resolved_return: bool = True,
     incremental_session: TypeFlowIncrementalSession | None = None,
 ) -> tuple[SemanticHIRFunctionReport, ...]:
-    """生成函数所有返回点的类型差异报告。"""
+    """Generate type-diff reports for all return sites of a function."""
     typed_function = cast(HIRFunctionContract, function)
     return_stmts = _selected_semantic_hir_returns(
         function, require_resolved=require_resolved_return
@@ -301,7 +301,7 @@ def _typeflow_return_statements(
 
 
 def local_module_type_view(type_text: str, module_name: str | None) -> str:
-    """返回移除当前模块限定前缀后的类型文本。"""
+    """Return the type text with the current module qualifier prefix removed."""
     if module_name is None:
         return type_text
     try:

@@ -47,16 +47,15 @@ __all__: list[str] = [
 
 
 def append_resolved_import_dependencies(hir_module: HirModule) -> None:
-    """
-    import 一个函数时，当前模块表面上只导入了这个函数，但这个函数体内部可能还依赖：
-    - 它所在模块里的其他函数。
-    - 它使用的类。
-    - 它引用的全局变量 initializer。
-    - 类型注解里出现的类。
+    """When importing a function, the current module nominally imports only that function, but its body may still depend on:
+    - Other functions in its defining module.
+    - Classes it uses.
+    - Initializers of global variables it references.
+    - Classes appearing in type annotations.
 
-    `append_resolved_import_dependencies()` 会从已经解析过的调用和类型引用出发，把这些间接依赖补进当前模块 declarations。
-    这一步对后续 MIR lowering 和 LLVM codegen 很重要：后端通常需要在当前 module 的声明列表里看到所有会被生成代码引用的函数和类。
-    它补进来的声明会设置 `provenance.imported_dependency=True`，便于后续阶段区分这些声明不是用户在当前模块里直接写的声明。
+    `append_resolved_import_dependencies()` starts from already-resolved calls and type references to append these indirect dependencies to the current module's declarations.
+    This step is important for subsequent MIR lowering and LLVM codegen: the backend typically needs to see all functions and classes referenced by generated code in the current module's declaration list.
+    Declarations it appends are marked with `provenance.imported_dependency=True` so later stages can distinguish them from declarations written directly by the user in the current module.
     """
     modules_by_name = _dependency_modules_by_name(hir_module)
     existing = {id(decl) for decl in hir_module.declarations}
@@ -217,7 +216,7 @@ def _class_layout_refs(
     declaration: HirClass,
     modules_by_name: dict[str, HirModule],
 ) -> list[HirNameRef]:
-    """保留 class 布局依赖的基类和字段类型。"""
+    """Retain base classes and field types that class layout depends on."""
     refs: list[HirNameRef] = []
     for base in declaration.base_types:
         refs.extend(_type_class_refs(base, declaration, modules_by_name))
@@ -232,7 +231,7 @@ def _function_signature_class_refs(
     function: HirFunction,
     modules_by_name: dict[str, HirModule],
 ) -> list[HirNameRef]:
-    """保留函数签名递归引用的 class，供跨模块布局和生命周期使用。"""
+    """Retain classes recursively referenced by function signatures for cross-module layout and lifetime handling."""
     refs: list[HirNameRef] = []
     for typ in (
         function.return_type,
@@ -374,7 +373,7 @@ def _class_from_module(name: str, module: HirModule) -> HirClass | None:
 
 
 def walk_resolved_globals(nodes: Iterable[HirNode]) -> Iterator[HirVarDecl]:
-    """遍历名称绑定指向的全局变量声明。"""
+    """Iterate over global variable declarations referenced by name bindings."""
 
     for node in walk_hir(nodes):
         if not isinstance(node, HirNameRef):
@@ -385,7 +384,7 @@ def walk_resolved_globals(nodes: Iterable[HirNode]) -> Iterator[HirVarDecl]:
 
 
 def loading_module_refs(node: HirNode) -> Iterator[str]:
-    """遍历表达式引用的正在加载模块名称。"""
+    """Iterate over loading module names referenced by expressions."""
 
     for child in walk_hir([node]):
         if not isinstance(child, HirNameRef):
@@ -396,7 +395,7 @@ def loading_module_refs(node: HirNode) -> Iterator[str]:
 
 
 def walk_resolved_calls(nodes: Iterable[HirNode]) -> Iterator[HirFunction]:
-    """遍历调用节点已经解析的所有静态函数目标。"""
+    """Iterate over all static function targets already resolved for call nodes."""
 
     for node in walk_hir(nodes):
         if not isinstance(node, HirCall):
@@ -421,7 +420,7 @@ def walk_resolved_classes(
     nodes: Iterable[HirNode],
     modules_by_name: dict[str, HirModule],
 ) -> Iterator[HirClass]:
-    """遍历表达式、类型对象和 vref 引用的类声明。"""
+    """Iterate over class declarations referenced by expressions, type objects, and vref."""
 
     for node in walk_hir(nodes):
         if isinstance(node, HirNameRef) and isinstance(node.resolved_def, HirClass):

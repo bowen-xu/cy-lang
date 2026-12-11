@@ -1,4 +1,4 @@
-"""MIR lowering 组合根 capability 校验测试。"""
+"""Capability validation tests for the MIR lowering composition root."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from cyc.mir.lowering_capabilities import (
 
 
 class MirLoweringCapabilityTests(unittest.TestCase):
-    """验证完整组合可启动，缺失安全关键能力时 fail-fast。"""
+    """Verify that the full composition starts cleanly and fails fast when safety-critical capabilities are missing."""
 
     def test_complete_lowerer_satisfies_required_capabilities(self) -> None:
         validate_mir_lowering_capabilities(MirLowerer())

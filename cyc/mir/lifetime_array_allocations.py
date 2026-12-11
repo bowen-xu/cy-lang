@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 else:
 
     class LoweringHost(Protocol):
-        """运行时不实例化的静态宿主占位。"""
+        """Static host placeholder not instantiated at runtime."""
 
 __all__: list[str] = [
     "LifetimeArrayAllocationKernel",
@@ -36,7 +36,7 @@ __all__: list[str] = [
 
 
 class NewArrayMetadata(TypedDict):
-    """描述 array allocation 与元素构造共享的 MIR metadata。"""
+    """Describes shared MIR metadata for array allocation and element construction."""
 
     array_type: HirArrayType
     callable_storage_abi: CallableStorageAbi | None
@@ -47,7 +47,7 @@ class NewArrayMetadata(TypedDict):
 
 
 class LifetimeArrayAllocationHost(LoweringHost, Protocol):
-    """声明 array allocation lowering 所需的宿主能力。"""
+    """Declares host capabilities required for array allocation lowering."""
 
     @property
     @override
@@ -119,32 +119,32 @@ class LifetimeArrayAllocationMixin:
         expr: HirNewExpr,
         target_type: HirArrayType,
     ) -> ExpressionLoweringResult:
-        meta = self._new_array_meta(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        meta = self._new_array_meta(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             expr, target_type, _owns_storage=True
         )
         var = self._current_func.new_var("newarray")
         var.type = expr.resolved_type
         var.callable_storage_abi = meta.get("callable_storage_abi")
-        self._mark_ref_inner_clean_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        self._mark_ref_inner_clean_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             var, expr.resolved_type
         )
-        if self._array_default_ctors_use_zero_cost(meta):  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        if self._array_default_ctors_use_zero_cost(meta):  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             allocation_meta = dict(meta)
             allocation_meta["elem_ctor"] = None
             allocation_meta["elem_ctor_args"] = []
             allocation_meta["skip_elem_ctor"] = True
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                 MirInstr(
                     opcode=Opcode.NEW_ARRAY,
                     dest=var,
                     rhs=MirOperand(kind="const", value=allocation_meta),
                 )
             )
-            self._emit_zero_cost_array_default_ctors(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            self._emit_zero_cost_array_default_ctors(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                 var, meta, owns_storage=True
             )
             return var, expr.resolved_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             MirInstr(
                 opcode=Opcode.NEW_ARRAY,
                 dest=var,
@@ -165,38 +165,38 @@ class LifetimeArrayAllocationMixin:
         if isinstance(placement_type, HirRefType):
             place_var, _ = self._lower_expr(placement)
         else:
-            place_var = self._lower_lvalue_addr(placement)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
-        meta = self._new_array_meta(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            place_var = self._lower_lvalue_addr(placement)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
+        meta = self._new_array_meta(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             expr, target_type, _owns_storage=False
         )
-        if self._array_default_ctors_use_zero_cost(meta):  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        if self._array_default_ctors_use_zero_cost(meta):  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             allocation_meta = dict(meta)
             allocation_meta["elem_ctor"] = None
             allocation_meta["elem_ctor_args"] = []
             allocation_meta["skip_elem_ctor"] = True
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                 MirInstr(
                     opcode=Opcode.PLACEMENT_ARRAY,
                     lhs=MirOperand(kind="var", value=place_var),
                     rhs=MirOperand(kind="const", value=allocation_meta),
                 )
             )
-            self._emit_zero_cost_array_default_ctors(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            self._emit_zero_cost_array_default_ctors(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                 place_var, meta, owns_storage=False
             )
             if isinstance(placement_type, HirRefType):
                 place_var.callable_storage_abi = meta.get("callable_storage_abi")
-                self._mark_ref_inner_clean_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+                self._mark_ref_inner_clean_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                     place_var, expr.resolved_type
                 )
                 return place_var, expr.resolved_type
             result = self._current_func.new_var("placement_array")
             result.type = expr.resolved_type
             result.callable_storage_abi = meta.get("callable_storage_abi")
-            self._mark_ref_inner_clean_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            self._mark_ref_inner_clean_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                 result, expr.resolved_type
             )
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                 MirInstr(
                     opcode=Opcode.PTR_ADD,
                     dest=result,
@@ -209,7 +209,7 @@ class LifetimeArrayAllocationMixin:
                 )
             )
             return result, expr.resolved_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             MirInstr(
                 opcode=Opcode.PLACEMENT_ARRAY,
                 lhs=MirOperand(kind="var", value=place_var),
@@ -218,17 +218,17 @@ class LifetimeArrayAllocationMixin:
         )
         if isinstance(placement_type, HirRefType):
             place_var.callable_storage_abi = meta.get("callable_storage_abi")
-            self._mark_ref_inner_clean_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            self._mark_ref_inner_clean_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                 place_var, expr.resolved_type
             )
             return place_var, expr.resolved_type
         result = self._current_func.new_var("placement_array")
         result.type = expr.resolved_type
         result.callable_storage_abi = meta.get("callable_storage_abi")
-        self._mark_ref_inner_clean_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        self._mark_ref_inner_clean_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             result, expr.resolved_type
         )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             MirInstr(
                 opcode=Opcode.PTR_ADD,
                 dest=result,
@@ -254,17 +254,17 @@ class LifetimeArrayAllocationMixin:
             initializer = expr.args[0]
             if not isinstance(initializer, HirListLiteral):
                 raise TypeError("array initializer must be a list literal")
-            allow_clean_elem = self._type_can_use_clean_callable_storage_context(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            allow_clean_elem = self._type_can_use_clean_callable_storage_context(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                 target_type.inner
             )
             for element in initializer.elements:
-                element_var, _ = self._lower_expr_with_callable_abi_context(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+                element_var, _ = self._lower_expr_with_callable_abi_context(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                     element,
                     expected_type=target_type.inner,
                     allow_clean_callable=allow_clean_elem,
                 )
                 values.append(element_var)
-        elem_class_name = self._class_name_from_type(target_type.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        elem_class_name = self._class_name_from_type(target_type.inner)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
         resolved_constructor = expr.resolved_element_constructor
         if resolved_constructor is not None and not isinstance(
             resolved_constructor,
@@ -274,14 +274,14 @@ class LifetimeArrayAllocationMixin:
         ctor = resolved_constructor
         ctor_args: list[MirVar] = []
         if ctor is not None and not expr.args:
-            for arg in self._complete_call_args(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            for arg in self._complete_call_args(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                 ctor, [], {}, skip_self=True
             ):
                 arg_var, _ = self._lower_expr(arg)
                 ctor_args.append(arg_var)
         return {
             "array_type": target_type,
-            "callable_storage_abi": self._callable_storage_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            "callable_storage_abi": self._callable_storage_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
                 target_type
             ),
             "values": values,
@@ -297,7 +297,7 @@ class LifetimeArrayAllocationMixin:
         return (
             ctor is not None
             and not meta.get("values")
-            and self._uses_zero_cost_exceptions()  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+            and self._uses_zero_cost_exceptions()  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
         )
 
     def _array_static_size_value(
@@ -328,13 +328,13 @@ class LifetimeArrayAllocationMixin:
         )
         elem_addr = self._current_func.new_var("array_ctor_elem")
         elem_addr.type = array_type.inner
-        self._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        self._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             elem_addr,
             array_type.inner,
             array_var,
             array_callable_storage_abi,
         )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime-array host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime-array host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=elem_addr,
@@ -346,7 +346,7 @@ class LifetimeArrayAllocationMixin:
 
 
 class LifetimeArrayAllocationKernel:
-    """为 composition root 提供显式 array-allocation kernel facade。"""
+    """Provides an explicit array-allocation kernel facade for the composition root."""
 
     @staticmethod
     def lower_new_array_expr(
@@ -354,9 +354,9 @@ class LifetimeArrayAllocationKernel:
         expr: HirNewExpr,
         target_type: HirArrayType,
     ) -> ExpressionLoweringResult:
-        """降低拥有 storage 的 array construction。"""
+        """Lower array construction with owned storage."""
 
-        return LifetimeArrayAllocationMixin._lower_new_array_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+        return LifetimeArrayAllocationMixin._lower_new_array_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeArrayAllocationMixin, cast(object, host)), expr, target_type
         )
 
@@ -366,9 +366,9 @@ class LifetimeArrayAllocationKernel:
         expr: HirNewExpr,
         target_type: HirArrayType,
     ) -> ExpressionLoweringResult:
-        """降低 placement array construction。"""
+        """Lower placement array construction."""
 
-        return LifetimeArrayAllocationMixin._lower_placement_new_array_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+        return LifetimeArrayAllocationMixin._lower_placement_new_array_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeArrayAllocationMixin, cast(object, host)), expr, target_type
         )
 
@@ -380,9 +380,9 @@ class LifetimeArrayAllocationKernel:
         *,
         owns_storage: bool,
     ) -> NewArrayMetadata:
-        """构造 array allocation metadata。"""
+        """Build array allocation metadata."""
 
-        return LifetimeArrayAllocationMixin._new_array_meta(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+        return LifetimeArrayAllocationMixin._new_array_meta(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeArrayAllocationMixin, cast(object, host)),
             expr,
             target_type,
@@ -393,9 +393,9 @@ class LifetimeArrayAllocationKernel:
     def array_default_ctors_use_zero_cost(
         host: LifetimeArrayAllocationHost, meta: NewArrayMetadata
     ) -> bool:
-        """判断 array default constructor 是否走 zero-cost EH。"""
+        """Return whether the array default constructor uses zero-cost EH."""
 
-        return LifetimeArrayAllocationMixin._array_default_ctors_use_zero_cost(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+        return LifetimeArrayAllocationMixin._array_default_ctors_use_zero_cost(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeArrayAllocationMixin, cast(object, host)), meta
         )
 
@@ -403,9 +403,9 @@ class LifetimeArrayAllocationKernel:
     def array_static_size_value(
         host: LifetimeArrayAllocationHost, array_type: HirArrayType
     ) -> int:
-        """读取静态 array size。"""
+        """Read the static array size."""
 
-        return LifetimeArrayAllocationMixin._array_static_size_value(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+        return LifetimeArrayAllocationMixin._array_static_size_value(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeArrayAllocationMixin, cast(object, host)), array_type
         )
 
@@ -417,9 +417,9 @@ class LifetimeArrayAllocationKernel:
         index: int,
         array_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> MirVar:
-        """发射 array element address。"""
+        """Emit an array element address."""
 
-        return LifetimeArrayAllocationMixin._emit_array_element_addr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+        return LifetimeArrayAllocationMixin._emit_array_element_addr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeArrayAllocationMixin, cast(object, host)),
             array_var,
             array_type,

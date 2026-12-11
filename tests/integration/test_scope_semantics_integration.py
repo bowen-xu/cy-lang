@@ -13,7 +13,7 @@ from tests.integration.ref_model_helpers import compile_source as _compile_sourc
 from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
 
-# scope suite 同时执行程序并锁定 typed-pointer lowering 细节。
+# Scope suite both executes programs and pins typed-pointer lowering details.
 compile_source = partial(
     _compile_source,
     ir_backend_provider=create_test_ir_backend_provider(),

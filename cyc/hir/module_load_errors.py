@@ -1,4 +1,4 @@
-"""HIR 模块加载阶段的公共错误类型。"""
+"""Public error types for the HIR module loading phase."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ __all__: list[str] = ["ModuleLoadError"]
 
 
 class ModuleLoadError(Exception):
-    """表示模块加载或前端语义编排失败。"""
+    """Indicate a failure in module loading or frontend semantic orchestration."""
 
     def __init__(
         self,

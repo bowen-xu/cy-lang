@@ -1,4 +1,4 @@
-"""Variant member 调用与 receiver 投影。"""
+"""Variant member invocation and receiver projection."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ from cyc.mir.variant_host import VariantLoweringHost
 
 
 class VariantMemberCallLoweringMixin:
-    """封装 member_dispatch 相关的 MIR tag dispatch。"""
+    """Encapsulate MIR tag dispatch for member_dispatch."""
 
     if TYPE_CHECKING:
 

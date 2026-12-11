@@ -411,7 +411,7 @@ class ReflectionLoweringMixin(_ExpressionLoweringHostBase, ABC):
 
 @dataclass(slots=True)
 class ReflectionLoweringOrchestrator(ReflectionLoweringMixin):
-    """以显式 host 合约承载 reflection lowering，隔离 composition root。"""
+    """Host reflection lowering via an explicit host contract to isolate the composition root."""
 
     host: ExpressionLoweringContext
 

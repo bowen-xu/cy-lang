@@ -1,4 +1,4 @@
-"""名称解析控制流的作用域读取标记与循环跳出判断。"""
+"""Scope-read marking and loop-break detection for control-flow name resolution."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ __all__: list[str] = ["ScopeMarkerNameResolutionMixin"]
 
 
 class ScopeMarkerNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
-    """维护外层读取标记，并判断循环体是否存在当前层 break。"""
+    """Maintain outer-read markers and check whether a loop body contains a current-level break."""
 
     @override
     def _record_outer_read_before_local_write(

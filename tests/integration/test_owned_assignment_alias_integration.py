@@ -1,4 +1,4 @@
-"""验证赋值来源与目标别名时的 owned value 生命周期。"""
+"""Verify owned value lifetimes when assignment source and target alias."""
 
 from __future__ import annotations
 

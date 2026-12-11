@@ -1,4 +1,4 @@
-"""泛型调用推断的参数特化职责。"""
+"""Parameter specialization responsibility for generic call inference."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ __all__: list[str] = ["ParameterSpecializationMixin"]
 
 
 class ParameterSpecializationMixin(GenericCallInferenceMixinBase):
-    """封装 parameter_specialization 阶段的特化与替换规则。"""
+    """Encapsulate specialization and substitution rules for the parameter_specialization phase."""
 
     def _function_has_duck_params(
         self,

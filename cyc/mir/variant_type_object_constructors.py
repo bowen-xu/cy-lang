@@ -1,4 +1,4 @@
-"""Variant type-object constructor 的 tag dispatch。"""
+"""Tag dispatch for variant type-object constructors."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from cyc.mir.variant_host import VariantLoweringHost
 
 
 class VariantTypeObjectConstructorLoweringMixin:
-    """封装 variant_constructor 相关的 MIR tag dispatch。"""
+    """Encapsulate MIR tag dispatch for variant_constructor."""
 
     if TYPE_CHECKING:
 

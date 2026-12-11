@@ -1,4 +1,4 @@
-"""管理 HIR 函数类型推断期间的上下文状态。"""
+"""Manage context state during HIR function type inference."""
 
 from __future__ import annotations
 
@@ -169,9 +169,9 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
                 self._inferred_functions.add(id(func))
 
     def _defer_template_function_body(self, func: HirFunction) -> bool:
-        """识别需要实例化后再推断的函数，并记录对应模板种类。"""
+        """Identify functions requiring instantiation before inference and record their template kind."""
 
-        # 1. 签名声明没有函数体，但其返回类型仍需进入当前 storage type 语境。
+        # 1. Signature declarations lack a body, but their return type still enters the current storage type context.
         if func.is_ellipsis_body:
             if func.return_type:
                 func.return_type = self._storage_type_context(func.return_type)
@@ -179,7 +179,7 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
             self._inferred_functions.add(id(func))
             return True
 
-        # 2. 模板种类有稳定优先级；实例化标记阻止再次把实例误判为模板。
+        # 2. Template kinds have stable precedence; the instantiation flag prevents misclassifying instances as templates.
         skip_self = self._should_skip_self_for_template_detection(func)
 
         def mark_template(kind: FunctionSpecializationKind) -> bool:
@@ -229,9 +229,9 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
         return False
 
     def _prepare_function_inputs(self, func: HirFunction) -> None:
-        """解析参数的 surface/storage 类型、默认值及初始赋值状态。"""
+        """Resolve parameter surface/storage types, default values, and initial assignment states."""
 
-        # 1. 参数签名先转换为函数 ABI 使用的 storage 类型。
+        # 1. Parameter signatures are first converted to the storage types used by the function ABI.
         for param in func.params:
             if param.type_annotation:
                 original_param_type = self._resolve_type(param.type_annotation)
@@ -251,7 +251,7 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
                     param_decl.type_annotation = param.type_annotation
                     param_decl.resolved_type = param.type_annotation
 
-            # 2. 默认值在参数类型确定后推断并执行协议/实参 coercion。
+            # 2. Default values are inferred after parameter types are determined and undergo protocol/argument coercion.
             if param.default is not None:
                 self._infer_expr(param.default)
                 if param.type_annotation:
@@ -273,7 +273,7 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
                             )
             self._assigned.add(param.name)
 
-        # 3. 闭包捕获值在进入函数体前也属于已赋值变量。
+        # 3. Closure-captured values also count as assigned variables before entering the function body.
         for captured in func.captured_vars:
             self._assigned.add(captured.name)
 

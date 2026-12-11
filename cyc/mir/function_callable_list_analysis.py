@@ -1,4 +1,4 @@
-"""函数列表 callable storage 分析。"""
+"""Function list callable storage analysis."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionCallableListAnalysisMixin:
-    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _expr_is_clean_callable_list_value(
         self: FunctionLoweringHost,
@@ -82,7 +82,7 @@ class FunctionCallableListAnalysisMixin:
                 self._function_returns_clean_callable_list_value(resolved)
                 for resolved in targets
             )
-        # 第一步：容器访问沿来源 storage 递归证明，区分切片与元素读取。
+        # Step 1: Prove container access recursively along source storage, distinguishing slices from element reads.
         if isinstance(expr, HirSubscript):
             return self._expr_is_clean_callable_list_subscript(
                 expr,
@@ -92,7 +92,7 @@ class FunctionCallableListAnalysisMixin:
                 clean_dict_names,
             )
 
-        # 第二步：拼接同时证明左右值；literal 按元素 storage 形态逐层证明。
+        # Step 2: Prove both operands for concatenation; prove literals layer by layer by element storage shape.
         if isinstance(expr, HirBinOp) and expr.op == "+":
             return self._expr_is_clean_callable_list_concat(
                 expr,
@@ -121,7 +121,7 @@ class FunctionCallableListAnalysisMixin:
         clean_tuple_names: set[str] | None,
         clean_dict_names: set[str] | None,
     ) -> bool | None:
-        """解析 list subscript 的容器来源投影，未命中时返回 ``None``。"""
+        """Resolve the container source projection for a list subscript, returning ``None`` on miss."""
 
         if (
             isinstance(result_type, HirListType)
@@ -267,7 +267,7 @@ class FunctionCallableListAnalysisMixin:
         clean_tuple_names: set[str] | None,
         clean_dict_names: set[str] | None,
     ) -> bool:
-        """证明 list subscript 结果继承来源值的 clean callable storage。"""
+        """Prove that a list subscript result inherits the source value's clean callable storage."""
 
         result_type = self._canonical_type((expr).resolved_type)
         obj_type = self._canonical_type((expr.obj).resolved_type)
@@ -329,7 +329,7 @@ class FunctionCallableListAnalysisMixin:
         clean_tuple_names: set[str] | None,
         clean_dict_names: set[str] | None,
     ) -> bool:
-        """证明 list 拼接的两侧都满足同一 clean callable storage 约束。"""
+        """Prove that both sides of list concatenation satisfy the same clean callable storage constraint."""
 
         result_type = self._canonical_type((expr).resolved_type)
         if not isinstance(result_type, HirListType) or (

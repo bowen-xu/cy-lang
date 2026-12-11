@@ -1,3 +1,3 @@
-"""按 Cy 语法特性组织的跨编译阶段稳定契约。"""
+"""Stable cross-phase contracts organized by Cy language feature."""
 
 __all__: list[str] = []

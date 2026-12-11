@@ -24,129 +24,129 @@ __all__ = ["FunctionInferenceAnalyzer", "FunctionInferenceHost"]
 
 
 class FunctionInferenceHost(Protocol):
-    """声明 function inference 所需的最小外部语义能力。"""
+    """Declare the minimal external semantic capabilities required by function inference."""
 
     def function_inference_state(self) -> TypeInferenceState:
-        """返回当前函数级推断状态。"""
+        """Return the current function-level inference state."""
         ...
 
     def function_inference_module_session(self) -> TypeInferenceModuleSession:
-        """返回当前模块级推断状态。"""
+        """Return the current module-level inference state."""
         ...
 
     def function_inference_module(self) -> HirModule | None:
-        """返回当前正在推断的根模块。"""
+        """Return the root module currently being inferred."""
         ...
 
     def function_inference_module_assigned(self) -> set[str]:
-        """返回模块级确定赋值名称。"""
+        """Return module-level definitely assigned names."""
         ...
 
     def function_inference_inferred_functions(self) -> set[int]:
-        """返回已完成函数推断的身份集合。"""
+        """Return the identity set of completed function inferences."""
         ...
 
     def function_inference_replace_inferred_functions(self, value: set[int]) -> None:
-        """替换已完成函数推断的身份集合。"""
+        """Replace the identity set of completed function inferences."""
         ...
 
     def function_inference_inferring_functions(self) -> set[int]:
-        """返回正在进行函数推断的身份集合。"""
+        """Return the identity set of in-progress function inferences."""
         ...
 
     def function_inference_replace_inferring_functions(self, value: set[int]) -> None:
-        """替换正在进行函数推断的身份集合。"""
+        """Replace the identity set of in-progress function inferences."""
         ...
 
     def function_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
-        """解析函数签名中的类型。"""
+        """Resolve types in a function signature."""
         ...
 
     def function_inference_check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查默认参数的可赋值性。"""
+        """Check assignability of default arguments."""
         ...
 
     def function_inference_coerce_argument_expr(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """转换函数默认参数表达式。"""
+        """Transform function default argument expressions."""
         ...
 
     def function_inference_coerce_protocol_value(
         self, expected_type: HirType, expr: HirExpression
     ) -> HirExpression:
-        """转换 protocol 默认参数值。"""
+        """Transform protocol default argument values."""
         ...
 
     def function_inference_has_class_constraints(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断函数是否含 class constraint 参数。"""
+        """Return whether the function has class constraint parameters."""
         ...
 
     def function_inference_has_duck_params(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断函数是否含 duck 参数。"""
+        """Return whether the function has duck parameters."""
         ...
 
     def function_inference_has_kwargs(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断函数是否含 kwargs 参数。"""
+        """Return whether the function has kwargs parameters."""
         ...
 
     def function_inference_has_union_params(self, func: HirFunction) -> bool:
-        """判断函数是否含 union 参数。"""
+        """Return whether the function has union parameters."""
         ...
 
     def function_inference_has_varargs(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断函数是否含 varargs 参数。"""
+        """Return whether the function has varargs parameters."""
         ...
 
     def function_inference_infer_expr(self, expr: HirExpression) -> None:
-        """推断函数体中的表达式。"""
+        """Infer expressions in a function body."""
         ...
 
     def function_inference_infer_stmt(self, stmt: HirStatement) -> None:
-        """推断函数体中的语句。"""
+        """Infer statements in a function body."""
         ...
 
     def function_inference_is_protocol_type(self, typ: HirType) -> bool:
-        """判断函数签名类型是否为 protocol。"""
+        """Check whether a function signature type is a protocol."""
         ...
 
     def function_inference_protocol_storage_type(self, typ: HirType) -> HirType:
-        """返回 protocol storage 类型。"""
+        """Return the protocol storage type."""
         ...
 
     def function_inference_resolve_class_value_param_assign(
         self, func: HirFunction
     ) -> None:
-        """解析 class-value 参数的赋值。"""
+        """Resolve assignment to a class-value parameter."""
         ...
 
     def function_inference_stmt_stops_current_flow(
         self, stmt: HirStatement
     ) -> bool:
-        """判断语句是否终止当前 flow。"""
+        """Check whether a statement terminates the current flow."""
         ...
 
     def function_inference_storage_type_context(self, typ: HirType) -> HirType:
-        """返回 storage context 类型。"""
+        """Return the storage context type."""
         ...
 
     def function_inference_type_error_cls(self) -> type[Exception]:
-        """返回函数推断类型错误类。"""
+        """Return the type error class for function inference."""
         ...
 
 
 class FunctionInferenceAnalyzer(FunctionInferenceMixin):
-    """拥有函数体、参数与返回 ABI 上下文推断的职责闭包。"""
+    """Responsibility closure owning inference for function bodies, parameters, and return ABI contexts."""
 
     _host: FunctionInferenceHost
     _type_error_cls: type[Exception]
@@ -302,21 +302,21 @@ class FunctionInferenceAnalyzer(FunctionInferenceMixin):
         return self._host.function_inference_storage_type_context(typ)
 
     def infer_function(self, func: HirFunction) -> None:
-        """推断一个函数。"""
+        """Infer a function."""
 
         self._infer_function(func)
 
     def ensure_function_inferred(self, func: HirFunction) -> None:
-        """确保函数已完成推断。"""
+        """Ensure that a function has completed inference."""
 
         self._ensure_function_inferred(func)
 
     def function_effective_return_type(self, func: HirFunction) -> HirType | None:
-        """返回函数的有效返回类型。"""
+        """Return the effective return type of a function."""
 
         return self._function_effective_return_type(func)
 
     def function_uses_closed_return_abi(self, func: HirFunction) -> bool:
-        """判断函数是否使用 closed return ABI。"""
+        """Check whether a function uses the closed return ABI."""
 
         return self._function_uses_closed_return_abi(func)

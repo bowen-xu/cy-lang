@@ -1,4 +1,4 @@
-"""Exception lowering 的 finally_fast_path 职责分片 7。"""
+"""Exception lowering finally_fast_path responsibility slice 7."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from cyc.hir.nodes import (
 
 
 class ExceptionFinallyBodyAnalysisMixin:
-    """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior related to finally_fast_path."""
 
     def _finally_return_statement_supports_zero_cost(
         self: ExceptionFinallyHost,
@@ -33,7 +33,7 @@ class ExceptionFinallyBodyAnalysisMixin:
         current_func: HirFunction | None,
         context: CleanCallableAnalysisContext,
     ) -> bool:
-        """检查 finally 中 return 的调用是否保持 zero-cost 边界。"""
+        """Check whether calls in a finally return preserve zero-cost boundaries."""
 
         if not self._stmt_contains_call_expr(statement):
             return True
@@ -50,7 +50,7 @@ class ExceptionFinallyBodyAnalysisMixin:
         stmt: HirFor,
         context: CleanCallableAnalysisContext,
     ) -> None:
-        """把循环 target 的 clean callable 证明并入 finally 扫描上下文。"""
+        """Merge loop target clean callable proofs into the finally scan context."""
 
         context["clean_callable_names"].update(
             self._clean_callable_targets_from_list_loop(

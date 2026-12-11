@@ -3,7 +3,7 @@
 Reading guide: start here only to understand CLI modes and option plumbing.
 The compiler proper begins at ``cyc.compiler.compile_file``; support linking,
 JIT, and object emission live in ``cyc.support``. See
-``.codex/design/code-reading-order.md`` for the full route.
+``docs/compiler/code-reading-order.md`` for the full route.
 
 Usage:
     python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR]
@@ -156,12 +156,12 @@ def _usage_error(message: str) -> NoReturn:
 
 
 def parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOptions]:
-    """解析所有 CLI 子命令共用的选项。"""
+    """Parse options common to all CLI subcommands."""
 
     return _parse_common_args(args)
 
 
 def usage_error(message: str) -> NoReturn:
-    """输出 CLI 用法错误并终止当前命令。"""
+    """Print a CLI usage error and terminate the current command."""
 
     _usage_error(message)

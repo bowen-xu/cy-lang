@@ -37,7 +37,7 @@ from typeflow.types import (
 
 
 class _SliceValuesHost(Protocol):
-    """slice value 与 sequence protocol 分析所需的最小宿主契约。"""
+    """Minimal host contract required for slice value and sequence protocol analysis."""
 
     policy: TypeFlowPolicy
     max_variant_members: int
@@ -111,7 +111,7 @@ def _apply_protocol_setitem_stop_effects(
     function_may_raise_stop_iteration: Callable[..., bool],
     apply_protocol_effects: Callable[..., TypeEnv],
 ) -> TypeEnv:
-    """应用用户定义 sequence ``__setitem__``/``__getitem__`` 的 stop effect。"""
+    """Apply the stop effect of user-defined sequence ``__setitem__``/``__getitem__``."""
 
     receiver_value = receiver.with_type_set(
         TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
@@ -172,7 +172,7 @@ def _apply_protocol_setitem_stop_effects(
 
 
 class SliceValues:
-    """推导 slice access、sequence protocol 和静态 slice values。"""
+    """Infer slice access, sequence protocol, and static slice values."""
 
     def _apply_sequence_setitem_stop_iteration_prefix_effects(
         self: _SliceValuesHost,
@@ -185,43 +185,43 @@ class SliceValues:
         env: TypeEnv,
     ) -> TypeEnv:
         apply_unknown_external_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         is_builtin_indexable_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage]
         )
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         apply_setitem_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_sequence_setitem_stop_iteration_prefix_effects  # pyright: ignore[reportPrivateUsage]
         )
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         prepare_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
         )
         function_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         apply_protocol_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_prepared_protocol_method_effects  # pyright: ignore[reportPrivateUsage]
         )
         if receiver.type_set.is_top:
@@ -280,19 +280,19 @@ class SliceValues:
         materialization_site: str,
     ) -> TypeEnv:
         arg_storage_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._arg_storage_signature  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         solve_prepared_method_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_prepared_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         apply_summary_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
         )
         key = FunctionKey(
@@ -360,11 +360,11 @@ class SliceValues:
         expr: SliceExpr,
     ) -> str | None:
         list_like_result_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_like_result_storage_from_receiver  # pyright: ignore[reportPrivateUsage]
         )
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
@@ -392,7 +392,7 @@ class SliceValues:
         self: _SliceValuesHost, receiver: AbstractValue, typ: TypeKey
     ) -> str | None:
         list_like_result_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_like_result_storage_from_receiver  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
@@ -422,7 +422,7 @@ class SliceValues:
         storage_type: str,
     ) -> AbstractValue:
         container_site_id = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._container_site_id  # pyright: ignore[reportPrivateUsage]
         )
         object_ids: tuple[str, ...] = ()
@@ -446,51 +446,51 @@ class SliceValues:
         storage_type: str,
     ) -> AbstractValue:
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_list_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_static_slice_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_static_slice_entries  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_static_slice_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_static_slice_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_const_preserving_tail = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
         )
         static_tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
         )
         tuple_const_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         container_site_id = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._container_site_id  # pyright: ignore[reportPrivateUsage]
         )
         type_set = TypeSet.from_iterable(type_members_from_storage_type(storage_type))
@@ -615,7 +615,7 @@ class SliceValues:
         slice_expr: SliceExpr,
     ) -> tuple[AbstractValue, ...] | None:
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if not slice_has_constant_bounds(slice_expr):
@@ -642,7 +642,7 @@ class SliceValues:
         slice_expr: SliceExpr,
     ) -> tuple[AbstractValue, ...] | None:
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if not slice_has_constant_bounds(slice_expr):

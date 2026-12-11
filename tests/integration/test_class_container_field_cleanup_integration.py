@@ -1,4 +1,4 @@
-"""验证容器持有的 class value 会递归清理字段。"""
+"""Verify that class values held in containers recursively clean up their fields."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ClassContainerFieldCleanupIntegrationTests(unittest.TestCase):
-    """容器元素的析构必须覆盖对象本身及其字段。"""
+    """Container element destruction must cover both the object itself and its fields."""
 
     def test_nested_custom_copy_does_not_double_free(self) -> None:
         source = """

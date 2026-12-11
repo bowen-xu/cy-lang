@@ -1,4 +1,4 @@
-"""验证 Python 源码清单和生成文件边界。"""
+"""Verify the Python source inventory and generated file boundaries."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from tools.python_source_inventory import (
 
 
 class PythonSourceInventoryTests(unittest.TestCase):
-    """验证生成源清单能统一过滤各类审计输入。"""
+    """Verify that the generated-source manifest uniformly filters all audit inputs."""
 
     def test_checked_in_manifest_declares_all_generated_boundaries(self) -> None:
         root = Path(__file__).resolve().parents[2]

@@ -1,4 +1,4 @@
-"""验证多重继承的 base-view 使用目标 LLVM 字段布局。"""
+"""Verify that multiple-inheritance base-views use the target LLVM field layout."""
 
 from __future__ import annotations
 

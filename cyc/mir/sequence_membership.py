@@ -25,7 +25,7 @@ __all__: list[str] = [
 if TYPE_CHECKING:
 
     class _SequenceMembershipContract(FunctionLoweringHost, Protocol):
-        """声明 sequence protocol membership 的循环与访问能力。"""
+        """Declare loop and access capabilities for sequence protocol membership."""
 
         @property
         @override
@@ -79,11 +79,11 @@ def lower_sequence_protocol_membership(
 
     result_slot = mf.new_var("seq_contains_addr")
     result_slot.type = bool_type
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # cross-responsibility access
         MirInstr(opcode=Opcode.ALLOCA, dest=result_slot)
     )
-    zero_bool = host._zero_value(mf, bool_type)  # pyright: ignore[reportPrivateUsage]  # 跨职责
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    zero_bool = host._zero_value(mf, bool_type)  # pyright: ignore[reportPrivateUsage]  # cross-responsibility access
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # cross-responsibility access
         MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=zero_bool),
@@ -95,17 +95,17 @@ def lower_sequence_protocol_membership(
     obj_var, _ = host._lower_expr(receiver_expr)
     needle_var, _ = host._lower_expr(expr.left)
     emit_sequence_protocol_len = (
-        host._emit_sequence_protocol_len  # pyright: ignore[reportPrivateUsage]  # 跨职责
+        host._emit_sequence_protocol_len  # pyright: ignore[reportPrivateUsage]  # cross-responsibility access
     )
     len_var = emit_sequence_protocol_len(obj_var, len_method)
 
     idx_slot = mf.new_var("seq_contains_idx_addr")
     idx_slot.type = int64_type
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # cross-responsibility access
         MirInstr(opcode=Opcode.ALLOCA, dest=idx_slot)
     )
-    zero = host._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # 跨职责
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    zero = host._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # cross-responsibility access
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # cross-responsibility access
         MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=zero),
@@ -119,19 +119,19 @@ def lower_sequence_protocol_membership(
     match_block = mf.new_block("seq_contains_match")
     done_block = mf.new_block("seq_contains_done")
 
-    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         opcode=Opcode.BR, lhs=MirOperand(kind="const", value=cond_block.label)
     )
 
     set_membership_block = (
-        host._set_sequence_membership_block  # pyright: ignore[reportPrivateUsage]  # 跨职责
+        host._set_sequence_membership_block  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
     )
     set_membership_block(cond_block)
-    load_int64 = host._load_int64  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    load_int64 = host._load_int64  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
     idx_val = load_int64(idx_slot, "seq_contains_idx")
     has_next = mf.new_var("seq_contains_has_next")
     has_next.type = bool_type
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         MirInstr(
             opcode=Opcode.CMP_LT,
             dest=has_next,
@@ -139,25 +139,25 @@ def lower_sequence_protocol_membership(
             rhs=MirOperand(kind="var", value=len_var),
         )
     )
-    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         opcode=Opcode.BR_COND,
         lhs=MirOperand(kind="var", value=has_next),
         rhs=MirOperand(kind="const", value=(body_block.label, done_block.label)),
     )
 
     set_membership_block(body_block)
-    item_type = host._sequence_protocol_item_type(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    item_type = host._sequence_protocol_item_type(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         getitem_method
     )
     emit_sequence_protocol_getitem = (
-        host._emit_sequence_protocol_getitem  # pyright: ignore[reportPrivateUsage]  # 跨职责
+        host._emit_sequence_protocol_getitem  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
     )
     item_var = emit_sequence_protocol_getitem(
         obj_var, idx_val, getitem_method, item_type
     )
     matches = mf.new_var("seq_contains_match")
     matches.type = bool_type
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         MirInstr(
             opcode=Opcode.CMP_EQ,
             dest=matches,
@@ -165,7 +165,7 @@ def lower_sequence_protocol_membership(
             rhs=MirOperand(kind="var", value=needle_var),
         )
     )
-    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         opcode=Opcode.BR_COND,
         lhs=MirOperand(kind="var", value=matches),
         rhs=MirOperand(kind="const", value=(match_block.label, step_block.label)),
@@ -174,7 +174,7 @@ def lower_sequence_protocol_membership(
     set_membership_block(match_block)
     one_bool = mf.new_var("seq_contains_true")
     one_bool.type = bool_type
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         MirInstr(
             opcode=Opcode.ADD,
             dest=one_bool,
@@ -182,30 +182,30 @@ def lower_sequence_protocol_membership(
             rhs=MirOperand(kind="const", value=0, type=bool_type),
         )
     )
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=one_bool),
             rhs=MirOperand(kind="var", value=result_slot),
         )
     )
-    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         opcode=Opcode.BR, lhs=MirOperand(kind="const", value=done_block.label)
     )
 
     set_membership_block(step_block)
     increment_int64_slot = (
-        host._increment_int64_slot  # pyright: ignore[reportPrivateUsage]  # 跨职责
+        host._increment_int64_slot  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
     )
     increment_int64_slot(idx_slot, "seq_contains_idx")
-    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         opcode=Opcode.BR, lhs=MirOperand(kind="const", value=cond_block.label)
     )
 
     set_membership_block(done_block)
     result = mf.new_var("seq_contains")
     result.type = expr.resolved_type
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
         MirInstr(
             opcode=Opcode.LOAD,
             dest=result,

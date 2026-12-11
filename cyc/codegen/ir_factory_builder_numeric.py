@@ -1,4 +1,4 @@
-"""提供 LLVM numeric、compare 与 cast instruction 构造适配。"""
+"""Provide LLVM numeric, compare, and cast instruction construction adapters."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ __all__: list[str] = ["LLVMIRNumericBuilderFactoryMixin"]
 
 
 class LLVMIRNumericBuilderFactoryMixin(IRFactoryCapabilityHost):
-    """构造 LLVM numeric、compare 与 cast instruction。"""
+    """Construct LLVM numeric, compare, and cast instructions."""
 
     @staticmethod
     def _numeric_result(value: object) -> ContainerIRValueLike:

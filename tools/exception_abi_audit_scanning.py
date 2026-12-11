@@ -82,7 +82,7 @@ def _category_for_residual_hit(rel_path: str, token: str, line: str) -> str | No
 
 
 def scan_exception_abi_residuals(root: Path) -> list[ResidualHit]:
-    """提供工具层的 scan_exception_abi_residuals 操作。"""
+    """Provide the tool-layer scan_exception_abi_residuals operation."""
     root = root.resolve()
     hits: list[ResidualHit] = []
     for path in sorted((root / "cyc").rglob("*.py")):
@@ -93,8 +93,8 @@ def scan_exception_abi_residuals(root: Path) -> list[ResidualHit]:
             lines = path.read_text().splitlines()
         for line_no, line in enumerate(lines, 1):
             for token in TOKENS:
-                # 标识符残留必须按完整名称匹配，避免 ExceptionState 误报
-                # ExceptionStatementUnwindAnalysisMixin 等已公开职责名称。
+                # Identifier residuals must match whole names to prevent ExceptionState from falsely matching
+                # public responsibility names such as ExceptionStatementUnwindAnalysisMixin.
                 pattern = re.compile(rf"\b{re.escape(token)}\b")
                 for match in pattern.finditer(line):
                     start = match.start()
@@ -334,12 +334,12 @@ def scan_remaining_legacy_callable_adapter_inventory(
 
 
 def uncategorized_residuals(hits: list[ResidualHit]) -> list[ResidualHit]:
-    """提供工具层的 uncategorized_residuals 操作。"""
+    """Provide the tool-layer uncategorized_residuals operation."""
     return [hit for hit in hits if hit.category is None]
 
 
 def category_counts(hits: list[ResidualHit]) -> Counter[str]:
-    """提供工具层的 category_counts 操作。"""
+    """Provide the tool-layer category_counts operation."""
     return Counter(hit.category or "uncategorized" for hit in hits)
 
 
@@ -347,7 +347,7 @@ def source_residual_budget_violations(
     hits: list[ResidualHit],
     budget: dict[str, int] | None = None,
 ) -> list[str]:
-    """提供工具层的 source_residual_budget_violations 操作。"""
+    """Provide the tool-layer source_residual_budget_violations operation."""
     budget = DEFAULT_SOURCE_RESIDUAL_BUDGET if budget is None else budget
     counts = category_counts(hits)
     violations: list[str] = []

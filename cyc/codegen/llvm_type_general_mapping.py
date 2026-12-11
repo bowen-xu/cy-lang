@@ -1,4 +1,4 @@
-"""将 HIR 类型映射为稳定的 LLVM/native provider layout。"""
+"""Map HIR types to stable LLVM/native provider layouts."""
 
 from __future__ import annotations
 
@@ -43,13 +43,13 @@ __all__: list[str] = ["LLVMTypeCodegenGeneralTypeMappingMixin"]
 
 
 class LLVMTypeCodegenGeneralTypeMappingMixin:
-    """维护 HIR 类型到 LLVM provider 类型的 ABI 映射。"""
+    """Maintain the ABI mapping from HIR types to LLVM provider types."""
 
     def _llvm_type(
         self: LLVMTypeCodegenHost,
         hir_type: HirType | None,
     ) -> object:
-        """按照 Cy ABI 将 HIR 类型映射为当前 provider 的 LLVM 类型。"""
+        """Map an HIR type to the current provider's LLVM type according to the Cy ABI."""
 
         if hir_type is None:
             return self._int64
@@ -220,7 +220,7 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
         return self._int64
 
     def _abi_sizeof(self: LLVMTypeCodegenHost, typ: object) -> int:
-        """计算当前 Cy ABI 下 LLVM type 的存储字节数。"""
+        """Compute the storage byte size of an LLVM type under the current Cy ABI."""
 
         if self._is_int_type(typ):
             integer_type = cast(LLVMIntegerTypeLike, typ)
@@ -230,8 +230,8 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
         if self._is_float64_type(typ):
             return 8
         if self._is_pointer_type(typ):
-            # Cy 当前 native ABI 固定为 64-bit opaque pointer；
-            # 不能按 pointee 递归计数。
+            # Cy's current native ABI fixes pointers to 64-bit opaque pointers;
+            # do not count recursively through the pointee.
             return 8
         if self._is_array_type(typ):
             array_type = cast(LLVMArrayTypeLike, typ)

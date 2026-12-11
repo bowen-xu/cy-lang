@@ -1,4 +1,4 @@
-"""TypeFlow 对外分析入口的窄协作契约。"""
+"""Narrow collaboration contract for external TypeFlow analysis entry points."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from typeflow.policy import TypeFlowPolicy
 
 
 class TypeFlowEngineAPI(Protocol):
-    """公开 TypeFlow 分析、摘要和缓存入口。"""
+    """Expose public TypeFlow analysis, summary, and cache entry points."""
 
     def analyze_module(
         self,
@@ -25,7 +25,7 @@ class TypeFlowEngineAPI(Protocol):
         *,
         initial_env: TypeEnv | None = None,
     ) -> TypeFlowResult:
-        """分析一个模块并返回 TypeFlow 结果。"""
+        """Analyze a module and return the TypeFlow result."""
 
         ...
 
@@ -35,23 +35,23 @@ class TypeFlowEngineAPI(Protocol):
         *,
         initial_env: TypeEnv | None = None,
     ) -> TypeFlowResult:
-        """分析一组语句并返回 TypeFlow 结果。"""
+        """Analyze a sequence of statements and return the TypeFlow result."""
 
         ...
 
     def module_summary(self, module_name: str) -> ModuleSummary:
-        """读取模块摘要。"""
+        """Read a module summary."""
 
         ...
 
     def seed_module_summary(self, summary: ModuleSummary) -> None:
-        """向引擎注入已缓存的模块摘要。"""
+        """Inject a cached module summary into the engine."""
 
         ...
 
 
 class TypeFlowEngineFactory(Protocol):
-    """构造满足公开 TypeFlow API 的引擎实例。"""
+    """Construct an engine instance satisfying the public TypeFlow API."""
 
     def __call__(
         self,

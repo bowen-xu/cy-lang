@@ -1,4 +1,4 @@
-"""函数 symbol identity 与 capability 测试。"""
+"""Tests for function symbol identity and capabilities."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from cyc.hir.symbol_identity import (
 
 
 class FunctionSymbolIdentityTests(unittest.TestCase):
-    """验证身份字段不依赖最终 emitted name 反向解析。"""
+    """Verify that identity fields do not rely on reverse-parsing the final emitted name."""
 
     def test_entrypoint_capability_is_recorded_at_definition(self) -> None:
         function = HirFunction("main")

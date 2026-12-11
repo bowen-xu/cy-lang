@@ -1,4 +1,4 @@
-"""模块全局初始化 ABI 分析。"""
+"""Module global initialization ABI analysis."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from cyc.mir.variant_contract import (
 
 @dataclass(slots=True)
 class FunctionModuleGlobalAbiOrchestrator:
-    """拥有模块全局初始化的 zero-cost ABI 查询。"""
+    """Owns zero-cost ABI queries for module global initialization."""
 
     host: FunctionLoweringHost
 
@@ -36,7 +36,7 @@ class FunctionModuleGlobalAbiOrchestrator:
         self,
         initializer: HirExpression,
     ) -> bool:
-        """判断模块全局 initializer 是否可走 zero-cost ABI。"""
+        """Determine whether a module global initializer can use the zero-cost ABI."""
 
         host = self.host
         for node in host._walk_expressions(initializer):
@@ -57,7 +57,7 @@ class FunctionModuleGlobalAbiOrchestrator:
         return True
 
     def module_global_call_is_zero_cost_data_construction(self, call: HirCall) -> bool:
-        """判断调用是否只是可安全构造的模块级 class value。"""
+        """Determine whether a call only constructs a safe module-level class value."""
 
         host = self.host
         callee = (call).callee
@@ -77,7 +77,7 @@ class FunctionModuleGlobalAbiOrchestrator:
         return host._class_value_storage_supports_zero_cost_fast_path(target)
 
     def call_target_functions(self, expr: HirCall) -> list[HirFunction]:
-        """收集调用表达式解析出的唯一目标函数。"""
+        """Collect the unique target functions resolved from a call expression."""
 
         targets: list[HirFunction] = []
         resolved = (expr).resolved_func
@@ -121,7 +121,7 @@ class FunctionModuleGlobalAbiOrchestrator:
         decl: HirVarDecl,
         class_name: str,
     ) -> bool:
-        """判断 class 全局初始化是否满足 zero-cost 生命周期约束。"""
+        """Determine whether a class global initialization satisfies zero-cost lifetime constraints."""
 
         host = self.host
         cls = host._classes.get(class_name)
@@ -157,7 +157,7 @@ class FunctionModuleGlobalAbiOrchestrator:
         self,
         cls: HirClass,
     ) -> bool:
-        """判断 class 的字段与继承布局是否支持 zero-cost 生命周期。"""
+        """Determine whether a class's field and inheritance layout supports zero-cost lifetimes."""
 
         host = self.host
         if host._is_generic_class_template(cls):
@@ -171,7 +171,7 @@ class FunctionModuleGlobalAbiOrchestrator:
 
 
 class FunctionModuleGlobalAbiMixin:
-    """兼容 façade，委托模块全局 ABI 查询协作者。"""
+    """Compatibility façade delegating to the module global ABI query collaborator."""
 
     def _module_global_initializer_is_zero_cost_safe(
         self: FunctionLoweringHost,

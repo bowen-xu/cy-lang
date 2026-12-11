@@ -1,4 +1,4 @@
-"""准备类字段初始化并校验声明体装饰器。"""
+"""Prepare class field initialization and validate declaration body decorators."""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ def _message(*parts: str) -> str:
 
 
 class ClassInitializerNameResolutionMixin(BodyNameResolutionMixinBase):
-    """准备类初始化语句，并验证 class、function 与 protocol body。"""
+    """Prepare class initialization statements and validate class, function, and protocol bodies."""
 
     @override
     def _prepare_class_field_initializers(self, cls: HirClass) -> None:

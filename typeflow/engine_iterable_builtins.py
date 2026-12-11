@@ -23,7 +23,7 @@ from typeflow.types import (
 
 
 class _IterableBuiltinsHost(Protocol):
-    """iterable builtin expected annotation 推导所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract for inferring iterable builtin expected annotations."""
 
     _projected_positional_arg_exprs: Callable[
         [tuple[Expr, ...]], tuple[Expr, ...] | None
@@ -55,7 +55,7 @@ class _IterableBuiltinsHost(Protocol):
 
 
 class IterableBuiltins:
-    """推导 min/max/map/filter/zip 等 iterable builtin 参数。"""
+    """Infer arguments for iterable builtins such as min/max/map/filter/zip."""
 
     def _min_max_call_expected_annotations(
         self: _IterableBuiltinsHost,
@@ -63,15 +63,15 @@ class IterableBuiltins:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         projected_positional_arg_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         iterable_source_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         projected_args = projected_positional_arg_exprs(expr.args)
@@ -130,27 +130,27 @@ class IterableBuiltins:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         expected_container_element_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
         )
         projected_positional_arg_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         callable_param_expected_annotations_from_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_param_expected_annotations_from_expr  # pyright: ignore[reportPrivateUsage]
         )
         callable_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         iterable_source_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         item_expected = expected_container_element_annotation(
@@ -234,23 +234,23 @@ class IterableBuiltins:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         expected_container_element_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
         )
         projected_positional_arg_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         callable_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         iterable_source_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         item_expected = expected_container_element_annotation(
@@ -308,23 +308,23 @@ class IterableBuiltins:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         expected_container_element_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
         )
         projected_positional_arg_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         builtin_call_keyword_aliases = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         )
         iterable_source_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         item_expected = expected_container_element_annotation(
@@ -383,23 +383,23 @@ class IterableBuiltins:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         expected_container_element_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
         )
         projected_positional_arg_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         builtin_call_keyword_aliases = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         )
         iterable_source_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         item_expected = expected_container_element_annotation(
@@ -445,27 +445,27 @@ class IterableBuiltins:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         expected_container_element_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
         )
         projected_positional_arg_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         call_layout_expected_annotations_from_param_map = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._call_layout_expected_annotations_from_param_map  # pyright: ignore[reportPrivateUsage]
         )
         iterable_source_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         item_expected = expected_container_element_annotation(
@@ -520,23 +520,23 @@ class IterableBuiltins:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         expected_accepts_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage]
         )
         projected_positional_arg_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         builtin_call_keyword_aliases = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         )
         iterable_source_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if not expected_accepts_bool(expected_return):

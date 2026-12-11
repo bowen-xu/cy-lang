@@ -1,4 +1,4 @@
-"""泛型调用推断的类型泛型替换职责。"""
+"""Type generic substitution responsibility for generic call inference."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ __all__: list[str] = ["GenericTypeSubstitutionMixin"]
 
 
 class GenericTypeSubstitutionMixin(GenericCallInferenceMixinBase):
-    """封装 generic_substitution 阶段的特化与替换规则。"""
+    """Encapsulate specialization and substitution rules for the generic_substitution phase."""
 
     @override
     def _substitute_type_args(

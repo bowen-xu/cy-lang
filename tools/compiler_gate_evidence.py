@@ -20,7 +20,7 @@ __all__: list[str] = [
 
 
 class GateEvidence(TypedDict, total=False):
-    """各 gate 阶段向组合器暴露的稳定证据字段。"""
+    """Stable evidence fields exposed by each gate stage to the combiner."""
 
     guard_present: bool
     guard_passed: bool
@@ -58,7 +58,7 @@ def _guard_check_evidence(summary: dict[str, object] | None) -> GateEvidence:
 def payload_guard_stage_evidence(
     exception_summary: dict[str, object] | None,
 ) -> GateEvidence:
-    """整理异常 payload ownership guard 的分阶段证据。"""
+    """Collect staged evidence for the exception payload ownership guard."""
     guard = object_map(object_map(exception_summary).get("user_exception_payload_escape_guard"))
     evidence = _guard_check_evidence(guard)
     checks_value = guard.get("checks")
@@ -100,7 +100,7 @@ def payload_guard_stage_evidence(
 
 
 def destructor_policy_stage_evidence(summary: dict[str, object] | None) -> GateEvidence:
-    """整理 destructor policy gate 的分阶段证据。"""
+    """Collect staged evidence for the destructor policy gate."""
     evidence = _guard_check_evidence(summary)
     summary_map = object_map(summary)
     checks_value = summary_map.get("checks")
@@ -235,7 +235,7 @@ def _callable_storage_matrix_category(check_name: str) -> str | None:
 
 
 def callable_storage_stage_evidence(summary: dict[str, object] | None) -> GateEvidence:
-    """整理 callable storage gate 的分阶段证据。"""
+    """Collect staged evidence for the callable storage gate."""
     evidence = _guard_check_evidence(summary)
     summary_map = object_map(summary)
     checks_value = summary_map.get("checks")
@@ -283,7 +283,7 @@ def callable_storage_stage_evidence(summary: dict[str, object] | None) -> GateEv
 def external_lifecycle_stage_evidence(
     summary: dict[str, object] | None,
 ) -> GateEvidence:
-    """整理 external lifecycle gate 的分阶段证据。"""
+    """Collect staged evidence for the external lifecycle gate."""
     evidence = _guard_check_evidence(summary)
     categories: dict[str, list[str]] = {
         "normal_scope_exit": [],

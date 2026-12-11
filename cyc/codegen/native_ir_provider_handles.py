@@ -1,4 +1,4 @@
-"""定义 native IR provider 的句柄、错误与 owner capability。"""
+"""Define handles, errors, and owner capabilities for the native IR provider."""
 
 from __future__ import annotations
 
@@ -24,48 +24,48 @@ UNKNOWN_CONSTANT_VALUE: object = object()
 
 
 class NativeIRProviderNotImplementedError(NotImplementedError):
-    """表示 native provider 尚不支持请求的值构造。"""
+    """Indicate that the native provider does not yet support the requested value construction."""
 
 
 class NativeIRMetadataUnavailableError(LookupError):
-    """表示有效 native handle 没有请求的可选类型 metadata。"""
+    """Indicate that a valid native handle lacks the requested optional type metadata."""
 
 
 class NativeIRHandleOwner(IRBackendBuilderProvider, Protocol):
-    """声明 handle 反向调用 provider 时使用的最小契约。"""
+    """Declare the minimal contract used when a handle calls back into its provider."""
 
     def value_name(self, value: NativeIRHandle) -> str:
-        """返回 value 名称。"""
+        """Return the value name."""
 
         ...
 
     def set_value_name(self, value: NativeIRHandle, name: str) -> None:
-        """更新 value 名称。"""
+        """Update the value name."""
 
         ...
 
     def function_is_declaration(self, value: NativeIRHandle) -> bool:
-        """返回 function 是否为声明。"""
+        """Return whether the function is a declaration."""
 
         ...
 
     def value_type(self, value: NativeIRHandle) -> NativeIRHandle:
-        """返回 value 类型。"""
+        """Return the value type."""
 
         ...
 
     def type_int_width(self, typ: NativeIRHandle) -> int:
-        """返回整数类型位宽。"""
+        """Return the integer type bit width."""
 
         ...
 
     def type_pointee_type(self, typ: NativeIRHandle) -> NativeIRHandle:
-        """返回 pointer 的 pointee metadata。"""
+        """Return the pointee metadata of the pointer."""
 
         ...
 
     def type_elements(self, typ: NativeIRHandle) -> tuple[NativeIRHandle, ...]:
-        """返回 aggregate 元素 metadata。"""
+        """Return the aggregate element metadata."""
 
         ...
 
@@ -75,7 +75,7 @@ class NativeIRHandleOwner(IRBackendBuilderProvider, Protocol):
         value: NativeIRHandle,
         block: NativeIRHandle,
     ) -> None:
-        """向 PHI 添加 incoming edge。"""
+        """Add an incoming edge to the PHI."""
 
         ...
 
@@ -84,7 +84,7 @@ class NativeIRHandleOwner(IRBackendBuilderProvider, Protocol):
         landingpad: NativeIRHandle,
         clause: NativeIRCatchClause,
     ) -> None:
-        """向 landingpad 添加 catch clause。"""
+        """Add a catch clause to the landingpad."""
 
         ...
 
@@ -94,21 +94,21 @@ class NativeIRHandleOwner(IRBackendBuilderProvider, Protocol):
         value: NativeIRHandle,
         block: NativeIRHandle,
     ) -> None:
-        """向 switch 添加 case。"""
+        """Add a case to the switch."""
 
         ...
 
 
 @dataclass(frozen=True)
 class NativeIRCatchClause:
-    """保存 landingpad catch clause 的 native value。"""
+    """Store the native value of the landingpad catch clause."""
 
     value: NativeIRHandle
 
 
 @dataclass(eq=False)
 class NativeIRHandle:
-    """封装由同一 native provider context 拥有的 opaque IR handle。"""
+    """Wrap an opaque IR handle owned by the same native provider context."""
 
     ptr: int
     kind: NativeIRKind
@@ -133,37 +133,37 @@ class NativeIRHandle:
 
     @property
     def name(self) -> str:
-        """返回 native value 名称。"""
+        """Return the native value name."""
 
         return self._require_owner().value_name(self)
 
     @name.setter
     def name(self, value: str) -> None:
-        """更新 native value 名称。"""
+        """Update the native value name."""
 
         self._require_owner().set_value_name(self, value)
 
     @property
     def is_declaration(self) -> bool:
-        """返回 handle 是否为函数声明。"""
+        """Return whether the handle is a function declaration."""
 
         return self._require_owner().function_is_declaration(self)
 
     @property
     def type(self) -> NativeIRHandle:
-        """返回 value 的 native 类型 handle。"""
+        """Return the native type handle of the value."""
 
         return self._require_owner().value_type(self)
 
     @property
     def width(self) -> int:
-        """返回整数类型位宽。"""
+        """Return the integer type bit width."""
 
         return self._require_owner().type_int_width(self)
 
     @property
     def pointee(self) -> NativeIRHandle:
-        """返回 pointer 的 Cy producer pointee metadata。"""
+        """Return the Cy producer pointee metadata of the pointer."""
 
         try:
             return self._require_owner().type_pointee_type(self)
@@ -174,7 +174,7 @@ class NativeIRHandle:
 
     @property
     def elements(self) -> tuple[NativeIRHandle, ...]:
-        """返回 aggregate 类型的元素 metadata。"""
+        """Return the element metadata of the aggregate type."""
 
         try:
             return self._require_owner().type_elements(self)
@@ -183,7 +183,7 @@ class NativeIRHandle:
 
     @property
     def element(self) -> NativeIRHandle:
-        """返回 array 类型的元素 metadata。"""
+        """Return the element metadata of the array type."""
 
         elements = self.elements
         if not elements:
@@ -192,7 +192,7 @@ class NativeIRHandle:
 
     @property
     def count(self) -> int:
-        """返回 aggregate 类型的元素数量。"""
+        """Return the element count of the aggregate type."""
 
         return len(self.elements)
 
@@ -203,7 +203,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成整数加法。"""
+        """Emit integer addition on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_add(self, lhs, rhs, name=name)
@@ -216,7 +216,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成整数减法。"""
+        """Emit integer subtraction on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_sub(self, lhs, rhs, name=name)
@@ -229,7 +229,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成整数乘法。"""
+        """Emit integer multiplication on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_mul(self, lhs, rhs, name=name)
@@ -242,7 +242,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成浮点加法。"""
+        """Emit floating-point addition on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_fadd(self, lhs, rhs, name=name)
@@ -255,7 +255,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成浮点减法。"""
+        """Emit floating-point subtraction on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_fsub(self, lhs, rhs, name=name)
@@ -268,7 +268,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成浮点乘法。"""
+        """Emit floating-point multiplication on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_fmul(self, lhs, rhs, name=name)
@@ -281,7 +281,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成浮点除法。"""
+        """Emit floating-point division on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_fdiv(self, lhs, rhs, name=name)
@@ -294,7 +294,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成有符号整数除法。"""
+        """Emit signed integer division on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_sdiv(self, lhs, rhs, name=name)
@@ -307,7 +307,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成无符号整数除法。"""
+        """Emit unsigned integer division on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_udiv(self, lhs, rhs, name=name)
@@ -320,7 +320,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成有符号整数余数。"""
+        """Emit signed integer remainder on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_srem(self, lhs, rhs, name=name)
@@ -333,7 +333,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成无符号整数余数。"""
+        """Emit unsigned integer remainder on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_urem(self, lhs, rhs, name=name)
@@ -346,7 +346,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成按位与。"""
+        """Emit bitwise AND on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_and_(self, lhs, rhs, name=name)
@@ -359,7 +359,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成按位或。"""
+        """Emit bitwise OR on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_or_(self, lhs, rhs, name=name)
@@ -372,7 +372,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成按位异或。"""
+        """Emit bitwise XOR on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_xor(self, lhs, rhs, name=name)
@@ -385,7 +385,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成左移。"""
+        """Emit shift left on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_shl(self, lhs, rhs, name=name)
@@ -398,7 +398,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成逻辑右移。"""
+        """Emit logical shift right on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_lshr(self, lhs, rhs, name=name)
@@ -411,7 +411,7 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成算术右移。"""
+        """Emit arithmetic shift right on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_ashr(self, lhs, rhs, name=name)
@@ -423,28 +423,28 @@ class NativeIRHandle:
         *,
         name: str = "",
     ) -> NativeIRHandle:
-        """在当前 builder 上生成按位取反。"""
+        """Emit bitwise NOT on the current builder."""
 
         return require_native_ir_handle(
             self._require_owner().builder_not_(self, value, name=name)
         )
 
     def add_incoming(self, value: NativeIRHandle, block: NativeIRHandle) -> None:
-        """向 PHI handle 添加 incoming edge。"""
+        """Add an incoming edge to the PHI handle."""
 
         if not self.supports_add_incoming:
             raise AttributeError("native Cy IR handle does not support add_incoming")
         self._require_owner().phi_add_incoming(self, value, block)
 
     def add_clause(self, clause: NativeIRCatchClause) -> None:
-        """向 landingpad handle 添加 catch clause。"""
+        """Add a catch clause to the landingpad handle."""
 
         if not self.supports_add_clause:
             raise AttributeError("native Cy IR handle does not support add_clause")
         self._require_owner().landingpad_add_clause(self, clause)
 
     def add_case(self, value: NativeIRHandle, block: NativeIRHandle) -> None:
-        """向 switch handle 添加 case。"""
+        """Add a case to the switch handle."""
 
         if not self.supports_add_case:
             raise AttributeError("native Cy IR handle does not support add_case")
@@ -458,16 +458,16 @@ class NativeIRHandle:
 
 
 def require_native_ir_handle(value: object) -> NativeIRHandle:
-    """验证并返回属于 native provider 的 opaque handle。
+    """Validate and return an opaque handle belonging to the native provider.
 
     Args:
-        value: provider API 接收的 backend-specific opaque 对象。
+        value: Backend-specific opaque object received by the provider API.
 
     Returns:
-        经过运行时验证的 native handle。
+        Runtime-validated native handle.
 
     Raises:
-        TypeError: 对象不是 native provider 创建的 handle。
+        TypeError: If the object is not a handle created by the native provider.
     """
 
     if not isinstance(value, NativeIRHandle):
@@ -476,9 +476,9 @@ def require_native_ir_handle(value: object) -> NativeIRHandle:
 
 
 def native_ir_pointer(value: object) -> object:
-    """返回 native C ABI 接收的 ``ctypes.c_void_p``。
+    """Return the ``ctypes.c_void_p`` accepted by the native C ABI.
 
-    返回类型保持为 ``object``，使底层 ctypes 细节只存在于 provider adapter 边界。
+    The return type remains ``object`` so low-level ctypes details stay confined to the provider adapter boundary.
     """
 
     import ctypes

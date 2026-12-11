@@ -1,4 +1,4 @@
-"""Exception lowering 的 zero_cost_lowering 职责分片 1。"""
+"""Responsibility slice 1 of zero_cost_lowering for exception lowering."""
 
 from __future__ import annotations
 
@@ -26,13 +26,13 @@ from cyc.mir.lower_contract import FinallyFrame
 
 
 def _block_is_open(block: MirBasicBlock) -> bool:
-    """返回 basic block 是否仍允许追加 terminator。"""
+    """Return whether the basic block still allows appending a terminator."""
 
     return block.terminator is None
 
 
 class ExceptionFinallyCleanupLoweringMixin:
-    """封装 zero_cost_lowering 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior for zero_cost_lowering."""
 
     def _lower_zero_cost_finally_normal_only(
         self: ExceptionLoweringHost, stmt: HirTry
@@ -330,7 +330,7 @@ class ExceptionFinallyCleanupLoweringMixin:
     ) -> None:
         _ = dynamic_mark
         is_function_exit = self._is_function_exit_unwind_label(parent_unwind_label)
-        # finally body 之后仍在传播 pending 异常；此处的析构二次抛出必须终止。
+        # Pending exception still propagates after the finally body; destructor rethrow here must terminate.
         previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
         try:
             if is_function_exit:
@@ -343,10 +343,10 @@ class ExceptionFinallyCleanupLoweringMixin:
                         self._emit_cleanup_range(0, len(self._cleanup_vars))
                     finally:
                         self.replace_cleanup_entries(saved_cleanup_vars)
-                # 构造函数已初始化字段不属于 cleanup 列表，即使没有局部 owner 也要清理。
+                # Constructor-initialized fields are outside the cleanup list and must be cleaned up even without a local owner.
                 self._emit_constructor_initialized_fields_cleanup()
             elif cleanup_start < len(cleanup_vars):
-                # 异常将继续传播给同函数外层 try/except/finally：仅清理内层编译器临时值，用户变量存活。
+                # Exception propagates to an outer try/except/finally in the same function: clean up only inner compiler temporaries; user variables stay alive.
                 self._emit_temp_cleanup_entries(
                     cleanup_vars[cleanup_start:], active_unwind=False
                 )

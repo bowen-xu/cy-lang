@@ -1,4 +1,4 @@
-"""汇总 try/except/finally 组合结构可能传播的异常集合。"""
+"""Collect the set of exceptions that a combined try/except/finally structure may propagate."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ __all__: list[str] = ["ExceptionTryFinallyUnwindAnalysisMixin"]
 
 
 class ExceptionTryFinallyUnwindAnalysisMixin:
-    """处理 try/except 与 try/finally 的 unwind 集合并集语义。"""
+    """Handle union semantics of unwind sets for try/except and try/finally."""
 
     def _try_unwind_exception_names_in_zero_cost_context(
         self: ExceptionUnwindHost,
@@ -34,7 +34,7 @@ class ExceptionTryFinallyUnwindAnalysisMixin:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
-        # 当前 try/except 路径尚不消费 array 与 set/array iterator 证明。
+        # The current try/except path does not yet consume array or set/array iterator proofs.
         del clean_callable_array_names
         del clean_callable_set_iterator_names
         del clean_callable_array_iterator_names
@@ -202,7 +202,7 @@ class ExceptionTryFinallyUnwindAnalysisMixin:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
-        # finally support helper 的既有接口不消费这些三类证明。
+        # The existing finally support helper interface does not consume these three proof kinds.
         del clean_callable_array_names
         del clean_callable_set_iterator_names
         del clean_callable_array_iterator_names

@@ -1,4 +1,4 @@
-"""验证本地 class 字段与同函数已知 owner ``ref`` 的原位替换异常清理。"""
+"""Verify exception cleanup for in-place replacement of local class fields and same-function known-owner ``ref`` values."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def _run_lljit_and_native(
     expected_stderr: str = "",
     check_native: bool = False,
 ) -> None:
-    """在 LLJIT（O0/O2）与可选原生可执行文件（O0/O2）下验证返回值与 stderr。"""
+    """Verify return values and stderr under LLJIT (O0/O2) and optional native executables (O0/O2)."""
 
     _, ir = compile_source(source)
     for opt_level in (0, 2):
@@ -84,7 +84,7 @@ def _run_lljit_and_native(
 
 
 class LocalFieldAndRefInplaceReplacementIntegrationTests(unittest.TestCase):
-    """覆盖本地 class 字段与同函数已知 owner ``ref`` 的原位替换生命周期。"""
+    """Cover in-place replacement lifetimes for local class fields and same-function known-owner ``ref`` values."""
 
     def test_local_field_failed_ctor_skips_incomplete_and_cleans_sibling(self) -> None:
         source = """

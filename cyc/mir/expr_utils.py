@@ -1,4 +1,4 @@
-"""组合 MIR expression helper 职责的公开 facade。"""
+"""Public facade composing MIR expression helper responsibilities."""
 
 from __future__ import annotations
 
@@ -33,4 +33,4 @@ class ExpressionHelperMixin(
     ExpressionScalarOperatorMixin,
     ABC,
 ):
-    """组合 callable metadata、ABI context 与通用表达式 helper。"""
+    """Compose callable metadata, ABI context, and general expression helpers."""

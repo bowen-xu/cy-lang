@@ -1,4 +1,4 @@
-"""声明 runtime extern declaration fragment 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the runtime extern declaration fragment."""
 
 from collections.abc import Sequence
 from typing import Protocol
@@ -7,7 +7,7 @@ __all__: list[str] = ["ExternDeclCodegenHost"]
 
 
 class ExternDeclCodegenHost(Protocol):
-    """提供 runtime symbol declaration 所需的 LLVM type/building 能力。"""
+    """Provide LLVM type/building capabilities required for runtime symbol declaration."""
 
     _double: object
     _float: object

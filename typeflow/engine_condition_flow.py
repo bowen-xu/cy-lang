@@ -52,7 +52,7 @@ from typeflow.model import (
 
 
 class _ConditionFlowHost(Protocol):
-    """条件与循环分析所需的 summary、refinement 和 CFG 协作契约。"""
+    """Collaboration contract for summary, refinement, and CFG required by conditional and loop analysis."""
 
     max_variant_members: int
     max_loop_iterations: int
@@ -136,7 +136,7 @@ class _ConditionFlowHost(Protocol):
 
 
 class ConditionFlow:
-    """处理 if/while 控制流、method preparation 和条件 refinement。"""
+    """Handle if/while control flow, method preparation, and conditional refinement."""
 
     def _solve_prepared_method_summary(
         self: _ConditionFlowHost,
@@ -145,39 +145,39 @@ class ConditionFlow:
         call_args: list[AbstractValue],
     ) -> AbstractValue:
         specialize_function = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._specialize_function  # pyright: ignore[reportPrivateUsage]
         )
         record_generic_specialization = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
         )
         method_specialization_owner = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
         )
         method_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_key  # pyright: ignore[reportPrivateUsage]
         )
         materialize_summary_return_for_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage]
         )
         solve_function_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_function_summary  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         active_summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._active_summaries  # pyright: ignore[reportPrivateUsage]
         )
         seeded_summary_keys = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage]
         )
         specialized = specialize_function(method, call_args)
@@ -211,7 +211,7 @@ class ConditionFlow:
         args: list[AbstractValue],
     ) -> FunctionKey:
         arg_storage_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._arg_storage_signature  # pyright: ignore[reportPrivateUsage]
         )
         return FunctionKey(
@@ -225,7 +225,7 @@ class ConditionFlow:
         self: _ConditionFlowHost, class_def: ClassDef, method: FunctionDef
     ) -> str:
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         return f"{qualified_class_name(class_def)}.{method.name}"
@@ -241,19 +241,19 @@ class ConditionFlow:
         class_def: ClassDef | None = None,
     ) -> tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None:
         narrow_or_bind_args_for_params = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         specialize_function = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._specialize_function  # pyright: ignore[reportPrivateUsage]
         )
         record_generic_specialization = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
         )
         method_specialization_owner = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
         )
         call_args = [receiver, *args]
@@ -285,11 +285,11 @@ class ConditionFlow:
         class_def: ClassDef | None = None,
     ) -> tuple[tuple[FunctionDef, AbstractValue, list[AbstractValue]], ...]:
         generic_invariant_variant_branch_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._generic_invariant_variant_branch_args  # pyright: ignore[reportPrivateUsage]
         )
         prepare_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
         )
         call_args = [receiver, *args]
@@ -319,19 +319,19 @@ class ConditionFlow:
 
     def _transfer_if(self: _ConditionFlowHost, stmt: If, env: TypeEnv) -> BlockResult:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         check_bool_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_bool_like  # pyright: ignore[reportPrivateUsage]
         )
         refine_condition_after_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage]
         )
         analyze_block = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._analyze_block  # pyright: ignore[reportPrivateUsage]
         )
         cond_value, condition_env = infer_expr_for_statement(stmt.condition, env)
@@ -351,23 +351,23 @@ class ConditionFlow:
         self: _ConditionFlowHost, stmt: While, env: TypeEnv
     ) -> BlockResult:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         check_bool_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_bool_like  # pyright: ignore[reportPrivateUsage]
         )
         refine_condition_after_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage]
         )
         analyze_block = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._analyze_block  # pyright: ignore[reportPrivateUsage]
         )
         widen_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._widen_env  # pyright: ignore[reportPrivateUsage]
         )
         header = env
@@ -450,7 +450,7 @@ class ConditionFlow:
         self: _ConditionFlowHost, expr: Expr, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         refine_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_condition  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, BoolLiteral):
@@ -486,11 +486,11 @@ class ConditionFlow:
         self: _ConditionFlowHost, expr: Expr, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv]:
         refine_condition_short_circuit = (
-            # 窄职责协作者
+            # Narrow-responsibility collaborator
             self._refine_condition_short_circuit  # pyright: ignore[reportPrivateUsage]
         )
         refine_condition_after_value = (
-            # 窄职责协作者
+            # Narrow-responsibility collaborator
             self._refine_condition_after_value  # pyright: ignore[reportPrivateUsage]
         )
         if not env.reachable:
@@ -507,27 +507,27 @@ class ConditionFlow:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         infer_literal_pattern_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_literal_pattern_match  # pyright: ignore[reportPrivateUsage]
         )
         refine_literal_pattern_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_literal_pattern_condition  # pyright: ignore[reportPrivateUsage]
         )
         infer_tuple_pattern_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_tuple_pattern_match  # pyright: ignore[reportPrivateUsage]
         )
         refine_tuple_pattern_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_tuple_pattern_condition  # pyright: ignore[reportPrivateUsage]
         )
         infer_class_pattern_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_class_pattern_match  # pyright: ignore[reportPrivateUsage]
         )
         refine_class_pattern_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_class_pattern_condition  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, LiteralPatternMatch):
@@ -553,35 +553,35 @@ class ConditionFlow:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         refine_isinstance_call_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_isinstance_call_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_hasattr_call_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_hasattr_call_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_callable_call_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_callable_call_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_bool_call_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_bool_call_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_issubclass_call_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_issubclass_call_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_isinstance_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_isinstance_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_type_is_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_type_is_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_hasattr_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_hasattr_condition  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, Call):
@@ -607,39 +607,39 @@ class ConditionFlow:
         self: _ConditionFlowHost, expr: Expr, env: TypeEnv, value: AbstractValue
     ) -> tuple[TypeEnv, TypeEnv]:
         refine_typeof_identity_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_typeof_identity_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_type_object_identity_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_type_object_identity_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_identity_none_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_identity_none_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_bool_subject_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_bool_subject_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_equality_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_equality_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_membership_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_membership_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_typeof_membership_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_typeof_membership_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_contains_method_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_contains_method_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_typeof_contains_method_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_typeof_contains_method_condition  # pyright: ignore[reportPrivateUsage]
         )
         if value.const_value is True:
@@ -681,11 +681,11 @@ class ConditionFlow:
             refined_typeof = refine_typeof_contains_method_condition(expr, env)
             if refined_typeof is not None:
                 return refined_typeof
-        # 窄职责协作者
+        # Narrow-responsibility collaborator
         refined_pattern = self._refine_pattern_condition(expr, env)  # pyright: ignore[reportPrivateUsage]
         if refined_pattern is not None:
             return refined_pattern
-        # 窄职责协作者
+        # Narrow-responsibility collaborator
         refined_call = self._refine_call_condition(expr, env)  # pyright: ignore[reportPrivateUsage]
         if refined_call is not None:
             return refined_call
@@ -695,27 +695,27 @@ class ConditionFlow:
         self: _ConditionFlowHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         isinstance_target_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._isinstance_target_type_set  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_isinstance_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_deref_isinstance_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_isinstance_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_field_access_isinstance_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_index_access_isinstance_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_index_access_isinstance_condition  # pyright: ignore[reportPrivateUsage]
         )
         isinstance_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
@@ -752,19 +752,19 @@ class ConditionFlow:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         index_refinement_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         isinstance_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_static_index_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)

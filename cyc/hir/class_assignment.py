@@ -1,4 +1,4 @@
-"""Class value assignment 的已解析 HIR metadata 契约。"""
+"""Resolved HIR metadata contract for class value assignment."""
 
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ ClassAssignmentOwner: TypeAlias = HirAssign | HirParam | HirVarDecl
 
 
 def clear_resolved_class_assignment(owner: ClassAssignmentOwner) -> None:
-    """清理随类型推断产生的 class assignment 调用及实参。
+    """Clear class assignment calls and arguments produced during type inference.
 
     Args:
-        owner: 即将按新类型重新推断的参数、声明或赋值节点。
+        owner: Parameter, declaration, or assignment node about to be re-inferred with a new type.
     """
 
     owner.class_assign_function = None
@@ -30,13 +30,13 @@ def clear_resolved_class_assignment(owner: ClassAssignmentOwner) -> None:
 def resolved_class_assign_function(
     owner: ClassAssignmentOwner,
 ) -> HirFunction | None:
-    """收窄 HIR 节点上的已解析 ``__assign__`` 函数。
+    """Narrow the resolved ``__assign__`` function on an HIR node.
 
     Args:
-        owner: 可携带 class assignment metadata 的声明或赋值节点。
+        owner: Declaration or assignment node that may carry class assignment metadata.
 
     Returns:
-        前端解析出的 HIR 函数；节点无 class assignment 时返回 ``None``。
+        HIR function resolved by the frontend, or ``None`` if the node has no class assignment.
     """
 
     function = owner.class_assign_function

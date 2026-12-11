@@ -1,4 +1,4 @@
-"""判定 try/except 结构能否进入 zero-cost EH 快路径。"""
+"""Determine whether a try/except structure qualifies for the zero-cost EH fast path."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ __all__: list[str] = ["ExceptionTryShapeAnalysisMixin"]
 
 
 class ExceptionTryShapeAnalysisMixin(ExceptionTryBodyCatchAnalysisMixin):
-    """编排 try/except 快路径的 shape 与 effect 判定。"""
+    """Orchestrate shape and effect checks for the try/except fast path."""
 
     def _try_supports_zero_cost_fast_path(
         self: ExceptionFinallyHost,
@@ -52,7 +52,7 @@ class ExceptionTryShapeAnalysisMixin(ExceptionTryBodyCatchAnalysisMixin):
             "legacy_callable_boundary_names": legacy_callable_boundary_names,
         }
 
-        # 第一步：优先识别带 finally/return 的专用 lowering 形态。
+        # Step 1: Prefer recognizing the dedicated lowering form with finally/return.
         if self._try_supports_zero_cost_special_form(
             stmt,
             current_func=current_func,
@@ -99,7 +99,7 @@ class ExceptionTryShapeAnalysisMixin(ExceptionTryBodyCatchAnalysisMixin):
         visiting: set[int],
         requested_context: dict[str, set[str] | None],
     ) -> bool:
-        """判断 finally/return 专用 lowering 是否已经覆盖当前 try。"""
+        """Determine whether the dedicated finally/return lowering already covers the current try."""
 
         if self._try_except_finally_supports_zero_cost_fast_path(
             stmt,
@@ -149,7 +149,7 @@ class ExceptionTryShapeAnalysisMixin(ExceptionTryBodyCatchAnalysisMixin):
         requested_clean_context: dict[str, set[str] | None],
         legacy_callable_boundary_names: set[str] | None,
     ) -> TryCallableContext:
-        """从当前函数建立独立的 try 路径 callable 证明状态。"""
+        """Initialize an isolated try-path callable proof state from the current function."""
 
         clean_context = self._normalized_clean_callable_context(
             current_func,

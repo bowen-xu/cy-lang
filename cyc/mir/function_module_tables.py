@@ -1,4 +1,4 @@
-"""模块函数签名与运行时表准备。"""
+"""Module function signature and runtime table preparation."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ from cyc.vref_abi import (
 
 @dataclass(frozen=True, slots=True)
 class _RefReturnCallableProjection:
-    """ref 返回值在既有固定深度字段中的强类型投影。"""
+    """Strongly typed projection of a ref return value across existing fixed-depth fields."""
 
     direct: str | None = None
     tuple_elements: tuple[str | None, ...] | None = None
@@ -106,7 +106,7 @@ def _project_ref_return_callable_storage(
 
 
 class FunctionModuleTableMixin:
-    """封装 module_surface 相关的 MIR lowering 行为。"""
+    """Encapsulates MIR lowering behavior related to module_surface."""
 
     def _function_signature(
         self: FunctionLoweringHost, func: HirFunction, *, cls: HirClass | None = None

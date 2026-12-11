@@ -102,7 +102,7 @@ class CodegenSessionFacade:
         self._module_state.cleanup_active_unwind = value
 
     def _replace_cleanup_active_unwind(self, value: bool) -> bool:
-        """替换 cleanup 发射模式并返回旧值，供作用域化切换使用。"""
+        """Replace the cleanup emission mode and return the previous value for scoped switching."""
 
         previous = self._module_state.cleanup_active_unwind
         self._module_state.cleanup_active_unwind = value

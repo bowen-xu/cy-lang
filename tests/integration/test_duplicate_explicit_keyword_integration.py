@@ -1,4 +1,4 @@
-"""验证调用中的重复显式关键字不能被 HIR 字典覆盖。"""
+"""Verify that duplicate explicit keyword arguments in a call are not overwritten by the HIR dict."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def main() -> int64:
 def test_duplicate_explicit_keyword_is_rejected(
     tmp_path: Path, gate: str, statement: str
 ) -> None:
-    """不同调用形式均保留重复关键字的既有类型错误诊断。"""
+    """Preserve existing type-error diagnostics for duplicate keyword arguments across all call forms."""
     path = tmp_path / "duplicate_keyword.cy"
     _ = path.write_text(_SOURCE.format(statement=statement), encoding="utf-8")
     with pytest.raises(
@@ -60,7 +60,7 @@ def test_duplicate_explicit_keyword_is_rejected(
 def test_duplicate_explicit_and_literal_unpack_keyword_remains_rejected(
     tmp_path: Path, gate: str
 ) -> None:
-    """显式关键字与字面量展开产生同名键时仍按原有规则拒绝。"""
+    """Continue rejecting cases where an explicit keyword collides with a key from literal unpacking."""
     path = tmp_path / "duplicate_unpack.cy"
     _ = path.write_text(
         _SOURCE.format(statement='target(value=1, **{"value": 2})'),
@@ -79,7 +79,7 @@ def test_duplicate_explicit_and_literal_unpack_keyword_remains_rejected(
 def test_duplicate_dictionary_keys_are_not_call_keywords(
     tmp_path: Path, gate: str, opt_level: int
 ) -> None:
-    """字典字面量的重复键由字典运行时语义处理，不属于关键字重复。"""
+    """Duplicate keys in dict literals are handled by dict runtime semantics and are not duplicate keyword arguments."""
     path = tmp_path / "duplicate_dict_key.cy"
     _ = path.write_text(
         """\

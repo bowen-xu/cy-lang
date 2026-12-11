@@ -1,4 +1,4 @@
-"""MIR assignment feature 的静态依赖边界测试。"""
+"""Static dependency boundary tests for the MIR assignment feature."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ _RESPONSIBILITY_MODULES: Final[frozenset[str]] = frozenset(
 
 
 def _declaring_module(class_: type[object], method_name: str) -> str | None:
-    """返回类层级中最先定义指定方法的模块名。"""
+    """Return the module name that first defines the specified method in the class hierarchy."""
 
     for base in class_.mro():
         method = cast(object, vars(base).get(method_name))
@@ -48,10 +48,10 @@ def _declaring_module(class_: type[object], method_name: str) -> str | None:
 
 
 class MirAssignmentDependencyTests(unittest.TestCase):
-    """验证 assignment facade 与实现分片保持单向依赖。"""
+    """Verify that the assignment facade and implementation shards maintain unidirectional dependencies."""
 
     def test_assignment_facade_is_not_in_an_import_scc(self) -> None:
-        """确认 assignment facade 不再属于非平凡 import SCC。"""
+        """Confirm that the assignment facade is no longer part of a non-trivial import SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
 
@@ -62,7 +62,7 @@ class MirAssignmentDependencyTests(unittest.TestCase):
         self.assertEqual((), facade_sccs)
 
     def test_facade_imports_only_public_fragment_contracts(self) -> None:
-        """确认 facade 只组合公开的 fragment mixin。"""
+        """Confirm that the facade composes only public fragment mixins."""
 
         tree = ast.parse(
             _ASSIGNMENT_FACADE_PATH.read_text(encoding="utf-8"),
@@ -84,7 +84,7 @@ class MirAssignmentDependencyTests(unittest.TestCase):
         )
 
     def test_runtime_context_does_not_shadow_lowerer_capabilities(self) -> None:
-        """确认运行时 context 不会在 MRO 中遮蔽 lowerer 能力。"""
+        """Confirm that the runtime context does not shadow lowerer capabilities in the MRO."""
 
         self.assertNotIn("_canonical_type", AssignmentLoweringHost.__dict__)
         self.assertEqual(
@@ -97,7 +97,7 @@ class MirAssignmentDependencyTests(unittest.TestCase):
         )
 
     def test_responsibility_modules_do_not_import_each_other(self) -> None:
-        """确认各 assignment 责任模块仅通过宿主契约协作。"""
+        """Confirm that assignment responsibility modules collaborate only through the host contract."""
 
         fragment_modules = _RESPONSIBILITY_MODULES - {
             "cyc.mir.assignment_lowering_orchestration"
@@ -117,7 +117,7 @@ class MirAssignmentDependencyTests(unittest.TestCase):
             self.assertEqual(set(), imported_responsibilities, module_name)
 
     def test_class_assignment_metadata_is_explicit_on_all_owner_nodes(self) -> None:
-        """确认 class assignment 生产者与消费者共享显式 HIR 字段。"""
+        """Confirm that class assignment producers and consumers share explicit HIR fields."""
 
         literal = HirLiteral(value=1, kind="int")
         statement = HirAssign(target=literal, value=literal)

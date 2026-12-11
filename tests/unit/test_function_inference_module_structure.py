@@ -1,4 +1,4 @@
-"""HIR function inference 职责闭包的结构门禁。"""
+"""Structural gate for the HIR function inference responsibility closure."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ __all__ = ["FunctionInferenceModuleStructureTests"]
 
 
 class FunctionInferenceModuleStructureTests(unittest.TestCase):
-    """验证函数体推断不再直接注入 composition root。"""
+    """Verify that function body inference is no longer injected directly into the composition root."""
 
     def test_type_inferrer_uses_function_inference_collaborator(self) -> None:
-        """TypeInferrer 通过显式 analyzer 访问 function inference。"""
+        """TypeInferrer accesses function inference through an explicit analyzer."""
         self.assertNotIn(FunctionInferenceMixin, TypeInferrer.__mro__)
         self.assertEqual(
             "FunctionInferenceAnalyzer", FunctionInferenceAnalyzer.__name__

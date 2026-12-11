@@ -1,4 +1,4 @@
-"""MIR 动态运行时 cleanup stack 的统一操作与堆临时对象回滚 lowering。"""
+"""Unified MIR dynamic runtime cleanup stack operations and heap-temporary rollback lowering."""
 
 from __future__ import annotations
 
@@ -41,10 +41,10 @@ def _materialize_i64_const(
     value: int,
     prefix: str,
 ) -> MirVar:
-    """将 i64 常量物化为可供 ``_emit_call_or_invoke`` 传递的 MIR 变量。"""
+    """Materialize an i64 constant into a MIR variable passable to ``_emit_call_or_invoke``."""
 
-    function = required_current_function(host._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-    block = required_current_block(host._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+    function = required_current_function(host._current_func)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
+    block = required_current_block(host._current_block)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
     var = function.new_var(prefix)
     var.type = _i64_type()
     block.instructions.append(
@@ -59,48 +59,48 @@ def _materialize_i64_const(
 
 
 class DynamicCleanupLoweringMixin:
-    """封装函数级 ``cy_cleanup_stack`` 的初始化、压栈、撤销、单槽析构与区域排空。"""
+    """Encapsulate function-level ``cy_cleanup_stack`` initialization, push, disarm, single-slot destruction, and region drain."""
 
     _dynamic_cleanup_stack: MirVar | None = None
     _dynamic_temp_region_depth: int = 0
 
     def _init_dynamic_cleanup_stack(self: CleanupLoweringContext) -> None:
-        """在函数入口创建并初始化运行期动态 cleanup stack。"""
+        """Create and initialize the runtime dynamic cleanup stack at function entry."""
 
-        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
+        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         stack_var = function.new_var("dynamic_cleanup_stack")
         stack_var.type = HirUrefType()
         block.instructions.append(
             MirInstr(opcode=Opcode.CLEANUP_STACK_INIT, dest=stack_var)
         )
-        self._dynamic_cleanup_stack = stack_var  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        self._dynamic_cleanup_stack = stack_var  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
 
     @contextmanager
     def _dynamic_temp_allocation_region(
         self: CleanupLoweringContext,
     ) -> Generator[None]:
-        """进入循环条件或短路 RHS 区域，使临时对象按堆存储并按构造顺序登记。"""
+        """Enter a loop-condition or short-circuit RHS region so temporaries are heap-allocated and registered in construction order."""
 
-        self._dynamic_temp_region_depth += 1  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        self._dynamic_temp_region_depth += 1  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         try:
             yield
         finally:
-            self._dynamic_temp_region_depth -= 1  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            self._dynamic_temp_region_depth -= 1  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
 
     def _dynamic_slot_var_for_alloc(
         self: CleanupLoweringContext,
         alloc: MirVar,
     ) -> MirVar:
-        """获取或创建在函数入口初始化为 -1 的槽位 ID 变量。"""
+        """Get or create a slot ID variable initialized to -1 at function entry."""
 
-        existing = self._dynamic_slot_vars.get(alloc.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        existing = self._dynamic_slot_vars.get(alloc.name)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         if existing is not None:
             return existing
-        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         slot_var = function.new_var(f"{alloc.name.lstrip('%')}_cleanup_slot")
         slot_var.type = _i64_type()
-        entry = function.entry_block or required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        entry = function.entry_block or required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         insert_at = 0
         while insert_at < len(entry.instructions):
             instruction = entry.instructions[insert_at]
@@ -121,17 +121,17 @@ class DynamicCleanupLoweringMixin:
                 rhs=MirOperand(kind="var", value=slot_var),
             ),
         )
-        self._dynamic_slot_vars[alloc.name] = slot_var  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        self._dynamic_slot_vars[alloc.name] = slot_var  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         return slot_var
 
     def _emit_dynamic_cleanup_mark(self: CleanupLoweringContext) -> MirVar:
-        """记录当前运行期 cleanup stack 水位。"""
+        """Record the current runtime cleanup stack watermark."""
 
-        stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         if stack_var is None:
             raise RuntimeError("dynamic cleanup stack is not active")
-        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
+        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         mark_var = function.new_var("dynamic_cleanup_mark")
         mark_var.type = _i64_type()
         block.instructions.append(
@@ -155,13 +155,13 @@ class DynamicCleanupLoweringMixin:
         guarded_fields: bool = False,
         slot_var: MirVar | None = None,
     ) -> MirVar | None:
-        """将已成功构造的对象压入动态 cleanup stack，并可选写入其槽位 ID 变量。"""
+        """Push a successfully constructed object onto the dynamic cleanup stack, optionally storing its slot ID variable."""
 
-        stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         if stack_var is None:
             return None
-        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
+        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         slot_id_val = function.new_var("dynamic_slot_id")
         slot_id_val.type = _i64_type()
         payload = DynamicCleanupPushPayload(
@@ -201,15 +201,15 @@ class DynamicCleanupLoweringMixin:
         self: CleanupLoweringContext,
         alloc: MirVar,
     ) -> None:
-        """在所有权转移前撤销对应存储槽的动态 cleanup 注册。"""
+        """Disarm the dynamic cleanup registration for the corresponding storage slot before ownership transfer."""
 
-        stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         if stack_var is None:
             return
-        slot_var = self._dynamic_slot_vars.get(alloc.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        slot_var = self._dynamic_slot_vars.get(alloc.name)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         if slot_var is None:
             return
-        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         block.instructions.append(
             MirInstr(
                 opcode=Opcode.CLEANUP_STACK_DEACTIVATE,
@@ -224,15 +224,15 @@ class DynamicCleanupLoweringMixin:
         *,
         active_unwind: bool = False,
     ) -> None:
-        """原位销毁指定槽位持有的当前活动对象（若尚未初始化则为空操作）。"""
+        """Destroy the active object currently held in the specified slot in place (no-op if uninitialized)."""
 
         _ = active_unwind
-        stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         if stack_var is None:
             return
-        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-        # 所有析构均在自身出口处理异常，保持 runtime ABI 传参 0（非终止模式）并用普通 call。
+        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
+        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
+        # Destructors handle exceptions at their own exits; pass 0 per runtime ABI (non-terminate mode) via regular call.
         mode_var = _materialize_i64_const(self, 0, "cleanup_slot_mode")
         result = function.new_var("destroy_slot_call")
         block.instructions.append(
@@ -250,14 +250,14 @@ class DynamicCleanupLoweringMixin:
         mark: MirVar | None,
         active_unwind: bool,
     ) -> None:
-        """按 LIFO 逆序排空动态 cleanup stack 至指定水位（或排空并释放整个栈）。"""
+        """Drain the dynamic cleanup stack in reverse LIFO order down to the given watermark (or drain and free the entire stack)."""
 
         _ = active_unwind
-        stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         if stack_var is None:
             return
-        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
+        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
         mode_var = _materialize_i64_const(self, 0, "cleanup_drain_mode")
         result = function.new_var("drain_cleanup_call")
         if mark is None:
@@ -282,12 +282,12 @@ class DynamicCleanupLoweringMixin:
         self: CleanupLoweringContext,
         temp_ptr: MirVar,
     ) -> str:
-        """为堆临时对象的构造器调用建立失败释放原始内存的 unwind landingpad。"""
+        """Build an unwind landingpad that frees raw memory if a heap-temporary constructor call fails."""
 
-        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-        outer_unwind = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup host.
+        outer_unwind = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup host.
         if outer_unwind is None:
-            outer_unwind = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            outer_unwind = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup host.
         rollback_block = function.new_block("heap_temp_ctor_rollback")
         landing_pad = MirLandingPad(
             label=rollback_block.label,
@@ -308,8 +308,8 @@ class DynamicCleanupLoweringMixin:
         if function.personality is None:
             function.personality = DEFAULT_EH_PERSONALITY
 
-        saved_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-        self._set_current_block(rollback_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        saved_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup host.
+        self._set_current_block(rollback_block)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup host.
         caught_exception: MirVar | None = None
         if outer_unwind is not None:
             caught_exception = function.new_var(f"{rollback_block.label}_exception")
@@ -335,5 +335,5 @@ class DynamicCleanupLoweringMixin:
             rollback_block.terminator = MirResumeTerminator(
                 landing_pad=landing_pad.result
             )
-        self._set_current_block(saved_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        self._set_current_block(saved_block)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup host.
         return rollback_block.label

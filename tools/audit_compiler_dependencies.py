@@ -1,4 +1,4 @@
-"""审计 Cy 编译器阶段依赖与 import 强连通分量。"""
+"""Audit Cy compiler stage dependencies and import strongly connected components."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Final, cast
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
-    # 直接执行 tools/ 脚本时显式恢复仓库包导入根。
+    # Explicitly restore the repo package import root when running tools/ scripts directly.
     sys.path.insert(0, str(ROOT))
 
 from tools.compiler_dependency_audit import (
@@ -28,7 +28,7 @@ DEFAULT_POLICY: Final[Path] = ROOT / "tools" / "compiler_dependency_policy.json"
 
 @dataclass(frozen=True, slots=True)
 class _Arguments:
-    """保存经过类型收窄的命令行参数。"""
+    """Store type-narrowed command-line arguments."""
 
     root: Path
     policy: Path
@@ -61,13 +61,13 @@ def _parse_args(argv: Sequence[str] | None) -> _Arguments:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """运行只读依赖审计，并在 residual 增长时返回非零状态。
+    """Run the read-only dependency audit and return a non-zero status if residual grows.
 
     Args:
-        argv: 可选命令行参数；为 `None` 时读取当前进程参数。
+        argv: Optional command-line arguments; reads current process arguments when `None`.
 
     Returns:
-        审计通过时返回 0，否则返回 1。
+        0 if the audit passes, otherwise 1.
     """
 
     args = _parse_args(argv)

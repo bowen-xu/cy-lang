@@ -1,4 +1,4 @@
-"""MIR lowering composition root 的协作者装配与所有权。"""
+"""Collaborator assembly and ownership for the MIR lowering composition root."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class MirLoweringCollaboratorContext:
-    """保存每个 lowering collaborator 所需的窄 host view。"""
+    """Hold the narrow host view required by each lowering collaborator."""
 
     lower: LoweringHost
     function: FunctionLoweringHost
@@ -61,7 +61,7 @@ class MirLoweringCollaboratorContext:
 
 @dataclass(slots=True)
 class MirLoweringCollaborators:
-    """集中拥有一个 MIR composition root 的全部显式协作者。"""
+    """Own all explicit collaborators for a MIR composition root."""
 
     statement_finally: StatementFinallyLoweringOrchestrator
     return_dispatch: ReturnDispatchLoweringOrchestrator
@@ -85,7 +85,7 @@ class MirLoweringCollaborators:
 
     @classmethod
     def create(cls, context: MirLoweringCollaboratorContext) -> MirLoweringCollaborators:
-        """根据显式 host view 创建全部 lowering collaborator。"""
+        """Create all lowering collaborators from explicit host views."""
 
         return cls(
             statement_finally=StatementFinallyLoweringOrchestrator(context.lower),

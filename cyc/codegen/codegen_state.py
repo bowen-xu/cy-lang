@@ -1,4 +1,4 @@
-"""LLVM codegen 的模块级缓存与 metadata 生命周期状态。"""
+"""Module-level caches and metadata lifecycle state for LLVM codegen."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ __all__: list[str] = ["CodegenModuleState"]
 
 @dataclass(slots=True)
 class CodegenModuleState:
-    """集中拥有一次 LLVM module generation 的缓存、ABI metadata 与 builder。"""
+    """Centrally owns caches, ABI metadata, and builders for a single LLVM module generation."""
 
     var_cache: dict[str, object] = field(default_factory=dict)
     mir_var_cache: dict[int, object] = field(default_factory=dict)
@@ -43,8 +43,8 @@ class CodegenModuleState:
         default_factory=dict
     )
     builder: object | None = None
-    # cleanup codegen 当前是否在发射“活动异常清理”变体；只在 wrapper body 与
-    # 续清理路径内短暂置位，决定子析构是否以 terminate 作为 unwind 目标。
+    # Whether cleanup codegen is emitting the active-exception cleanup variant; set briefly
+    # inside wrapper bodies and resume-cleanup paths to choose terminate as child unwind target.
     cleanup_active_unwind: bool = False
     cleanup_terminate_blocks: dict[str, object] = field(default_factory=dict)
     global_strs: list[ContainerIRValueLike] = field(default_factory=list)

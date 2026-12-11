@@ -1,4 +1,4 @@
-"""分析闭包体内新建的被捕获局部引用。"""
+"""Analyze captured local references newly created inside a closure body."""
 
 from __future__ import annotations
 
@@ -65,11 +65,11 @@ __all__: list[str] = ["local_ref_targets_created_by_capture"]
 
 
 class _CaptureBinding(Protocol):
-    """捕获分析实际读取的绑定字段。"""
+    """Binding fields actually read by capture analysis."""
 
     @property
     def scope(self) -> str:
-        """返回绑定所属作用域。"""
+        """Return the scope to which the binding belongs."""
 
         ...
 
@@ -82,17 +82,17 @@ def local_ref_targets_created_by_capture(
     bound: Iterable[str] = (),
     globals_: Iterable[str] = (),
 ) -> frozenset[str]:
-    """返回闭包体通过 `ref` 新建的被捕获局部引用目标。
+    """Return captured local reference targets newly created via `ref` in a closure body.
 
     Args:
-        statements: 待分析的闭包语句。
-        captures: 闭包从外层环境捕获的名称。
-        lookup_binding: 按名称查询捕获环境绑定的只读函数。
-        bound: 进入语句序列前已在闭包内绑定的名称。
-        globals_: 明确声明为模块全局的名称。
+        statements: Closure statements to analyze.
+        captures: Names captured by the closure from the enclosing environment.
+        lookup_binding: Read-only lookup function for bindings in the captured environment by name.
+        bound: Names already bound inside the closure before entering the statement sequence.
+        globals_: Names explicitly declared as module globals.
 
     Returns:
-        闭包创建引用时直接指向的外层局部名称。
+        Enclosing local names directly targeted when the closure creates references.
     """
 
     return _targets_in_statements(
@@ -369,7 +369,7 @@ def _match_pattern_expression_children(
 
 
 def kwstar_value(expr: Expr) -> Expr:
-    """提供 TypeFlow 的 kwstar_value 操作。"""
+    """Provide TypeFlow's kwstar_value operation."""
     if isinstance(expr, KwStarArg):
         return expr.value
     return expr

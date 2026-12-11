@@ -1,4 +1,4 @@
-"""构建并序列化供 Cy DAP 消费的 ``.cy-debug.json`` 调试侧车清单。"""
+"""Build and serialize the ``.cy-debug.json`` debug sidecar manifest consumed by Cy DAP."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ __all__: list[str] = [
 
 
 def stable_exception_type_id(name: str) -> int:
-    """按 MIR 异常类型编号规则计算内建异常的稳定 63-bit 整数 ID。"""
+    """Compute the stable 63-bit integer ID for a builtin exception per MIR exception type numbering rules."""
 
     result = 1469598103934665603
     for ch in name:
@@ -53,7 +53,7 @@ def stable_exception_type_id(name: str) -> int:
 
 
 def function_has_user_debug_span(function: MirFunction) -> bool:
-    """判断 MIR 函数内是否包含任何非合成的用户源码位置。"""
+    """Checks whether the MIR function contains any non-synthetic user source locations."""
 
     if (
         function.debug_span is not None
@@ -72,7 +72,7 @@ def function_has_user_debug_span(function: MirFunction) -> bool:
 
 
 def function_first_user_span(function: MirFunction) -> SourceSpan | None:
-    """返回函数的声明源码区间或函数体内首个非合成源码区间。"""
+    """Returns the function's declaration source span or the first non-synthetic source span in its body."""
 
     if (
         function.debug_span is not None
@@ -95,7 +95,7 @@ def function_first_user_span(function: MirFunction) -> SourceSpan | None:
 
 
 def function_is_internal_helper(function: MirFunction) -> bool:
-    """判断函数是否属于应当对调试器调用栈默认隐藏的编译器内部辅助函数。"""
+    """Checks whether the function is an internal compiler helper that should be hidden by default from debugger call stacks."""
 
     if function.is_external_declaration:
         return True
@@ -107,7 +107,7 @@ def function_is_internal_helper(function: MirFunction) -> bool:
 
 
 def function_display_name(function: MirFunction) -> str:
-    """将 MIR 函数还原为用户在调用栈中期望看到的 Cy 可读名称。"""
+    """Restores the MIR function to the human-readable Cy name expected in call stacks."""
 
     if function.name == MODULE_INIT_FUNCTION_NAME:
         return "<module>"
@@ -125,27 +125,27 @@ def function_display_name(function: MirFunction) -> str:
 
 @dataclass(frozen=True, slots=True)
 class DebugFieldManifest:
-    """描述 class 实例布局中的单个字段名称与 Cy 类型拼写。"""
+    """Describes a single field's name and Cy type spelling in a class instance layout."""
 
     name: str
     cy_type: str
 
     def to_json_dict(self) -> dict[str, object]:
-        """转换为 JSON 可序列化字典。"""
+        """Converts to a JSON-serializable dictionary."""
 
         return {"name": self.name, "cy_type": self.cy_type}
 
 
 @dataclass(frozen=True, slots=True)
 class DebugClassManifest:
-    """描述单个 Cy class 的基类列表与有序字段布局。"""
+    """Describes the base class list and ordered field layout of a single Cy class."""
 
     name: str
     bases: tuple[str, ...]
     fields: tuple[DebugFieldManifest, ...]
 
     def to_json_dict(self) -> dict[str, object]:
-        """转换为 JSON 可序列化字典。"""
+        """Converts to a JSON-serializable dictionary."""
 
         return {
             "name": self.name,
@@ -156,14 +156,14 @@ class DebugClassManifest:
 
 @dataclass(frozen=True, slots=True)
 class DebugGlobalManifest:
-    """描述模块级全局变量的符号与源码级 Cy 类型拼写。"""
+    """Describes the symbol and source-level Cy type spelling of a module-level global variable."""
 
     name: str
     symbol: str
     cy_type: str
 
     def to_json_dict(self) -> dict[str, object]:
-        """转换为 JSON 可序列化字典。"""
+        """Converts to a JSON-serializable dictionary."""
 
         return {
             "name": self.name,
@@ -174,7 +174,7 @@ class DebugGlobalManifest:
 
 @dataclass(frozen=True, slots=True)
 class DebugFunctionManifest:
-    """描述单个已编译函数的符号映射、源码位置与局部变量 Cy 类型表。"""
+    """Describes the symbol mapping, source locations, and local variable Cy type table of a compiled function."""
 
     abi_name: str
     display_name: str
@@ -188,7 +188,7 @@ class DebugFunctionManifest:
     locals: Mapping[str, str]
 
     def to_json_dict(self) -> dict[str, object]:
-        """转换为 JSON 可序列化字典。"""
+        """Converts to a JSON-serializable dictionary."""
 
         return {
             "abi_name": self.abi_name,
@@ -206,7 +206,7 @@ class DebugFunctionManifest:
 
 @dataclass(frozen=True, slots=True)
 class CyDebugManifest:
-    """聚合一次 ``cy build -g`` 产出的完整调试类型与符号侧车清单。"""
+    """Aggregates the complete debug type and symbol sidecar manifest produced by a ``cy build -g`` invocation."""
 
     entry_source_path: str
     object_paths: tuple[str, ...]
@@ -218,7 +218,7 @@ class CyDebugManifest:
     schema_version: int = 1
 
     def with_object_paths(self, object_paths: Sequence[str]) -> CyDebugManifest:
-        """返回更新持久化 ``.o`` 路径列表后的新清单副本。"""
+        """Returns a new manifest copy with the persisted ``.o`` path list updated."""
 
         return CyDebugManifest(
             entry_source_path=self.entry_source_path,
@@ -232,7 +232,7 @@ class CyDebugManifest:
         )
 
     def to_json_dict(self) -> dict[str, object]:
-        """序列化为 JSON 字典结构。"""
+        """Serializes to a JSON dictionary structure."""
 
         return {
             "schema_version": self.schema_version,
@@ -252,7 +252,7 @@ class CyDebugManifest:
         }
 
     def write_json(self, output_path: str) -> str:
-        """将侧车清单以 UTF-8 JSON 格式落盘。"""
+        """Writes the sidecar manifest to disk in UTF-8 JSON format."""
 
         abs_output = os.path.abspath(output_path)
         parent = os.path.dirname(abs_output)
@@ -268,7 +268,7 @@ def _collect_variants(
     hir_type: HirType | None,
     variants_out: dict[str, tuple[str, ...]],
 ) -> None:
-    """递归扫描 HIR 类型树，将所有 variant / union 的运行时 tag 成员表登记入字典。"""
+    """Recursively walks the HIR type tree and registers the runtime tag member tables of all variant / union types into a dictionary."""
 
     if hir_type is None:
         return
@@ -304,7 +304,7 @@ def build_cy_debug_manifest(
     ordered_class_field_types: Callable[[HirClass], list[HirType | None]],
     object_paths: Sequence[str] = (),
 ) -> CyDebugManifest:
-    """从已完成 lowering 的 MIR 与类声明上下文提取完整调试元数据清单。"""
+    """Extracts the complete debug metadata manifest from lowered MIR and the class declaration context."""
 
     abs_entry = os.path.abspath(entry_source_path)
     variants: dict[str, tuple[str, ...]] = {}
@@ -406,6 +406,6 @@ def build_cy_debug_manifest(
 
 
 def _should_skip_global(global_var: MirGlobalVar) -> bool:
-    """过滤外部模块全局引用（内部保留符号已在 ``cyc.mir.globals`` 统一排除）。"""
+    """Filters external module global references (internal reserved symbols are already excluded uniformly in ``cyc.mir.globals``)."""
 
     return global_var.is_external_declaration

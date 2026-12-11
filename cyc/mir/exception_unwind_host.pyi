@@ -1,4 +1,4 @@
-"""声明 exception unwind 分析职责消费的 lowerer 能力。"""
+"""Declare lowerer capabilities consumed by the exception unwind analysis role."""
 
 from collections.abc import Iterator, Sequence
 from typing import Protocol, Unpack, override
@@ -39,7 +39,7 @@ from cyc.mir.variant_contract import (
 __all__: list[str] = ["ExceptionUnwindHost"]
 
 class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
-    """为静态检查提供 exception unwind 分析所需的宿主能力。"""
+    """Provide host capabilities required by exception unwind analysis for static checking."""
 
     _class_fields: dict[str, dict[str, int]]
     _current_hir_func: HirFunction | None

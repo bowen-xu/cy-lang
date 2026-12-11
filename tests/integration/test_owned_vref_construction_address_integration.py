@@ -1,4 +1,4 @@
-"""动态 owned result 在最终地址构造并保留异常字段状态。"""
+"""Construct dynamic owned results in-place at the final address and preserve field state across exceptions."""
 
 from __future__ import annotations
 
@@ -189,7 +189,7 @@ def main() -> int64:
 
 
 class OwnedVrefConstructionAddressTests(unittest.TestCase):
-    """对象及子字段的 self 引用应指向实际构造的地址。"""
+    """Self references on objects and subfields should point to the actual constructed address."""
 
     def test_final_address_and_constructor_failure(self) -> None:
         for name, (source, expected) in _CASES.items():

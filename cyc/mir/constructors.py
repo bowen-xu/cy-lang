@@ -38,18 +38,18 @@ __all__: list[str] = [
 if TYPE_CHECKING:
 
     class ConstructorCallLoweringHost(FunctionLoweringHost, Protocol):
-        """声明 constructor-call collaborator 的宿主能力。"""
+        """Declare host capabilities for the constructor-call collaborator."""
 
 else:
 
     class ConstructorCallLoweringHost:
-        """作为 constructor-call collaborator 的运行时空宿主标记。"""
+        """Runtime empty host marker for the constructor-call collaborator."""
 
 
 def direct_constructor_call(
     _host: ConstructorCallLoweringHost, expr: HirExpression | None
 ) -> HirCall | None:
-    """返回可直接在目标 storage 上执行的构造调用。"""
+    """Return a constructor call that can execute directly on the target storage."""
 
     if isinstance(expr, HirCall):
         return expr
@@ -62,7 +62,7 @@ def direct_constructor_call(
 def resolved_constructor_for_call(
     _host: ConstructorCallLoweringHost, call: HirCall
 ) -> HirFunction | None:
-    """解析构造调用实际使用的 ``__init__``。"""
+    """Resolve the ``__init__`` method actually used by the constructor call."""
 
     ctor = call.resolved_ctor
     if isinstance(ctor, HirFunction):
@@ -80,10 +80,10 @@ def resolved_constructor_for_call(
 def constructor_class_for_call(
     host: ConstructorCallLoweringHost, call: HirCall
 ) -> HirClass | None:
-    """解析非动态 dispatch 构造调用对应的 class。"""
+    """Resolve the class for a non-dynamically dispatched constructor call."""
 
-    # HIR 已解析为 primitive/type-object 零值构造时，callee 的词法名字
-    # 可能与调用方的动态 class type-object 变量同名；不得重新推断为 class。
+    # When HIR resolves to primitive/type-object zero-value construction, the callee's lexical name
+    # may shadow a dynamic class type-object variable in the caller; do not re-infer it as a class.
     if (
         call.is_type_object_zero_call
         or call.runtime_dispatch.interface_type_object_constructor_cases
@@ -113,7 +113,7 @@ def constructor_class_for_call(
 def constructor_name(
     host: ConstructorCallLoweringHost, class_name: str, ctor: HirFunction | None
 ) -> str:
-    """返回构造器的 ABI symbol 名称。"""
+    """Return the ABI symbol name of the constructor."""
 
     if ctor is not None:
         owner = ctor.symbol_identity.owner_name or class_name
@@ -124,7 +124,7 @@ def constructor_name(
 def lower_constructor_arg_exprs(
     host: ConstructorCallLoweringHost, ctor: HirFunction | None, call: HirCall
 ) -> list[MirVar]:
-    """按源码顺序及构造器参数 metadata lower 参数表达式。"""
+    """Lower argument expressions in source order using constructor parameter metadata."""
 
     args = list(call.args)
     if ctor is not None:
@@ -180,7 +180,7 @@ def emit_constructor_call(
 
 
 def constructor_call_needs_owned_arg_cleanup(host: ConstructorCallLoweringHost) -> bool:
-    """判断当前 function 是否启用 zero-cost owned argument cleanup。"""
+    """Determine whether the current function enables zero-cost owned argument cleanup."""
 
     return host._current_function_uses_zero_cost_call_cleanup()
 

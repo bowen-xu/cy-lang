@@ -1,4 +1,4 @@
-"""HIR raise 语义 metadata 的结构与默认值测试。"""
+"""Tests for the structure and default values of HIR raise semantic metadata."""
 
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ _LEGACY_MARKERS: Final[tuple[str, ...]] = (
 
 
 class HirRaiseMetadataTests(unittest.TestCase):
-    """验证 raise producer 与 lowering 共享的显式 HIR 契约。"""
+    """Verify the explicit HIR contract shared between raise producers and lowering."""
 
     def test_name_reference_declares_exception_constructor(self) -> None:
-        """异常类名引用应显式保存已解析构造函数。"""
+        """Exception class name references should explicitly store the resolved constructor."""
 
         constructor = HirFunction(name="Error____init__")
         expression = HirNameRef(name="Error")
@@ -38,7 +38,7 @@ class HirRaiseMetadataTests(unittest.TestCase):
         self.assertIs(expression.resolved_exception_constructor, constructor)
 
     def test_raise_metadata_defaults_do_not_change_node_construction(self) -> None:
-        """现有 HirRaise 构造方式应得到无附加语义的默认 metadata。"""
+        """Existing HirRaise constructors should produce default metadata without extra semantics."""
 
         statement = HirRaise(expr=HirNameRef(name="ValueError"))
 
@@ -47,7 +47,7 @@ class HirRaiseMetadataTests(unittest.TestCase):
         self.assertIsNone(statement.raise_metadata.object_mode)
 
     def test_raise_metadata_is_slots_data_model(self) -> None:
-        """固定字段模型不得退化为可动态注入属性的字典对象。"""
+        """Fixed-field models must not degrade into dict-backed objects allowing dynamic attribute injection."""
 
         metadata = HirRaiseMetadata(
             is_exception_record=True,
@@ -62,7 +62,7 @@ class HirRaiseMetadataTests(unittest.TestCase):
         )
 
     def test_legacy_raise_markers_are_absent_from_production_sources(self) -> None:
-        """旧动态 marker 不得残留在 HIR、MIR 或 codegen 生产代码中。"""
+        """Legacy dynamic markers must not remain in HIR, MIR, or codegen production code."""
 
         source = "\n".join(
             path.read_text(encoding="utf-8")

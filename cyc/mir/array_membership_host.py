@@ -1,4 +1,4 @@
-"""提供 array membership lowering 的运行时空宿主。"""
+"""Provide an empty runtime host for array membership lowering."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["ArrayMembershipLoweringHost"]
 
 
 class ArrayMembershipLoweringHost:
-    """作为 array membership mixin 的静态能力锚点，不提供运行时实现。"""
+    """Static capability anchor for the array membership mixin without runtime implementation."""

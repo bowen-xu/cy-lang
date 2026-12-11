@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ __all__: list[str] = []
 
 
 class _CallableStoragePrepareState(Protocol):
-    """声明本阶段读取和发布的 callable-storage gate 状态。"""
+    """Declare the callable-storage gate state read and published by this stage."""
 
     method_source: Callable[[str, str], str]
     implementation_method_source: Callable[[str, str], str]
@@ -67,13 +67,14 @@ class _CallableStoragePrepareState(Protocol):
 
 
 def run(state: _CallableStoragePrepareState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     state.mir_list_dict_set_child_metadata_sources = (
         "cyc/mir/expression_constructors.py",
         "cyc/mir/dict_views.py",

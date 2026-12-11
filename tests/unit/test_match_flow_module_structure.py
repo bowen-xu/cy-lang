@@ -1,4 +1,4 @@
-"""HIR match-flow inference 职责闭包的结构门禁。"""
+"""Structural gate for the HIR match-flow inference responsibility closure."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ __all__ = ["MatchFlowModuleStructureTests"]
 
 
 class MatchFlowModuleStructureTests(unittest.TestCase):
-    """验证 match-flow inference 不再直接注入 composition root。"""
+    """Verify that match-flow inference is no longer directly injected into the composition root."""
 
     def test_type_inferrer_uses_match_flow_collaborator(self) -> None:
-        """TypeInferrer 通过显式 analyzer 访问 match-flow inference。"""
+        """TypeInferrer accesses match-flow inference through an explicit analyzer."""
         self.assertNotIn(MatchFlowInferenceMixin, TypeInferrer.__mro__)
         self.assertEqual(
             "MatchFlowInferenceAnalyzer", MatchFlowInferenceAnalyzer.__name__

@@ -32,7 +32,7 @@ from typeflow.types import (
 
 
 class _CallableValuesHost(Protocol):
-    """声明 callable/type-object value 分析所需的最小宿主协作面。"""
+    """Declare the minimal host collaboration surface required for callable/type-object value analysis."""
 
     max_variant_members: int
     policy: TypeFlowPolicy
@@ -79,7 +79,7 @@ class _CallableValuesHost(Protocol):
 
 
 class CallableValues:
-    """推导 callable candidate、storage 和 type-object value。"""
+    """Infer callable candidates, storage, and type-object values."""
 
     def _apply_callable_id_invoke_effects(
         self: _CallableValuesHost,
@@ -93,50 +93,50 @@ class CallableValues:
         call_site: str | None,
         stop_iteration_only: bool,
     ) -> tuple[TypeEnv, bool]:
-        """应用 lambda/candidate summary effects，并报告缺失 callable definition。"""
+        """Apply lambda/candidate summary effects and report missing callable definitions."""
 
         lambda_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_defs  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_args  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
         )
         narrow_or_bind_args_for_params = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         specialize_function = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._specialize_function  # pyright: ignore[reportPrivateUsage]
         )
         record_generic_specialization = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
         )
         function_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         function_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_key  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         infer_callable_candidate = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage]
         )
         apply_summary_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
         )
         current = env
@@ -192,27 +192,27 @@ class CallableValues:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         is_type_object_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
         )
         apply_type_object_call_effects_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage]
         )
         type_object_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_value_name  # pyright: ignore[reportPrivateUsage]
         )
         apply_unknown_external_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_mixed_type_object_invoke_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_mixed_type_object_invoke_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_callable_storage_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_callable_storage_effects  # pyright: ignore[reportPrivateUsage]
         )
         current = env
@@ -250,7 +250,7 @@ class CallableValues:
             stop_iteration_only=stop_iteration_only,
         )
         apply_callable_id_invoke_effects = (
-            # 窄职责协作者
+            # Narrow-responsibility collaborator
             self._apply_callable_id_invoke_effects  # pyright: ignore[reportPrivateUsage]
         )
         current, missing_definition = apply_callable_id_invoke_effects(
@@ -301,11 +301,11 @@ class CallableValues:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         callable_signature_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
         )
         apply_type_object_call_effects_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage]
         )
         current = TypeEnv.unreachable()
@@ -331,7 +331,7 @@ class CallableValues:
 
     def _is_type_object_value(self: _CallableValuesHost, value: AbstractValue) -> bool:
         type_object_value_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_value_members  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top or value.type_set.is_bottom:
@@ -374,39 +374,39 @@ class CallableValues:
         materialization_site: str | None = None,
     ) -> AbstractValue:
         narrow_or_bind_args_for_params = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         specialize_function = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._specialize_function  # pyright: ignore[reportPrivateUsage]
         )
         record_generic_specialization = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
         )
         function_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_key  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         active_summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._active_summaries  # pyright: ignore[reportPrivateUsage]
         )
         materialize_summary_return_for_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage]
         )
         seeded_summary_keys = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage]
         )
         solve_function_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_function_summary  # pyright: ignore[reportPrivateUsage]
         )
         narrowed_args = narrow_or_bind_args_for_params(
@@ -463,27 +463,27 @@ class CallableValues:
         expected_return: str | None = None,
     ) -> AbstractValue:
         callable_signature_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
         )
         prepare_callable_storage_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage]
         )
         callable_generic_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         bind_callable_generic_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage]
         )
         substitute_callable_type_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage]
         )
         if callable_value.type_set.is_top:
@@ -544,19 +544,19 @@ class CallableValues:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         callable_signature_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
         )
         prepare_callable_storage_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage]
         )
         callable_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_effect_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_effect_set  # pyright: ignore[reportPrivateUsage]
         )
         if callable_value.type_set.is_top:
@@ -577,7 +577,7 @@ class CallableValues:
         self: _CallableValuesHost, typ: TypeKey, args: list[AbstractValue]
     ) -> bool:
         prepare_callable_storage_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage]
         )
         return prepare_callable_storage_args(typ, args, None, None) is not None
@@ -590,23 +590,23 @@ class CallableValues:
         env: TypeEnv | None,
     ) -> tuple[list[AbstractValue], dict[str, TypeSet]] | None:
         callable_generic_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
         )
         bind_callable_generic_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage]
         )
         autobind_cref_type_arg = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._autobind_cref_type_arg  # pyright: ignore[reportPrivateUsage]
         )
         narrow_type_set_to_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
         )
         coerce_numeric_value_to_declared_primitive = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind != TypeKind.CALLABLE or not typ.args:

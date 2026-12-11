@@ -21,7 +21,7 @@ from typeflow.model import (
 
 
 class _BoolReductionEffectsHost(Protocol):
-    """bool-reduction effect 应用所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required to apply bool-reduction effects."""
 
     max_variant_members: int
 
@@ -137,7 +137,7 @@ def _apply_lazy_iterator_static_bool_reduction_plan(
     contained_ids: Callable[..., frozenset[str]],
     assign_static: Callable[..., TypeEnv],
 ) -> TypeEnv:
-    """应用一个普通 bool-reduction plan 并更新 iterator cursor。"""
+    """Apply a regular bool-reduction plan and update the iterator cursor."""
 
     current = env
     for index, batch in enumerate(batches[:count]):
@@ -214,7 +214,7 @@ def _apply_lazy_iterator_static_bool_reduction_plan(
 
 
 class BoolReductionEffects:
-    """处理 static/lazy iterator bool-reduction cursor effects。"""
+    """Handle static/lazy iterator bool-reduction cursor effects."""
 
     def _apply_static_iterator_bool_reduction_cursor_effects(
         self: _BoolReductionEffectsHost,
@@ -226,43 +226,43 @@ class BoolReductionEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv | None:
         can_rewrite = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage]
         )
         static_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
         )
         prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         reduction_plans = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_static_bool_reduction_plans  # pyright: ignore[reportPrivateUsage]
         )
         prefix_stop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_bool_like_value_prefix_stop_effects  # pyright: ignore[reportPrivateUsage]
         )
         sequence_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_bool_like_value_sequence_effects  # pyright: ignore[reportPrivateUsage]
         )
         replace_prefix = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage]
         )
         local_refs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         contained_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         assign_static = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
         )
         if not can_rewrite(iterator):
@@ -309,15 +309,15 @@ class BoolReductionEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         reduction_plans = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_static_bool_reduction_plans  # pyright: ignore[reportPrivateUsage]
         )
         prefix_stop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_bool_like_value_prefix_stop_effects  # pyright: ignore[reportPrivateUsage]
         )
         sequence_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_bool_like_value_sequence_effects  # pyright: ignore[reportPrivateUsage]
         )
         plans = reduction_plans(name, entries, len(entries))
@@ -337,7 +337,7 @@ class BoolReductionEffects:
         env: TypeEnv,
     ) -> TypeEnv:
         apply_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
         )
         current = env
@@ -356,11 +356,11 @@ class BoolReductionEffects:
         env: TypeEnv,
     ) -> TypeEnv:
         value_may_raise = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         apply_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
         )
         branch = TypeEnv.unreachable()
@@ -394,11 +394,11 @@ class BoolReductionEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         apply_static = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_static_consumption_effect  # pyright: ignore[reportPrivateUsage]
         )
         apply_effect = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
         )
         if not iterator.lazy_iterator_effects:
@@ -431,19 +431,19 @@ class BoolReductionEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         static_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
         )
         prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_reduction = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_static_bool_reduction_effect  # pyright: ignore[reportPrivateUsage]
         )
         apply_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage]
         )
         if not iterator.lazy_iterator_effects:
@@ -488,55 +488,55 @@ class BoolReductionEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         all_batches = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_all_arg_group_batches  # pyright: ignore[reportPrivateUsage]
         )
         reduction_plans = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_static_bool_reduction_plans  # pyright: ignore[reportPrivateUsage]
         )
         prefix_stop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_static_prefix_stop_effect  # pyright: ignore[reportPrivateUsage]
         )
         apply_batch = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage]
         )
         apply_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_effect = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
         )
         after_pending = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage]
         )
         element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         advance_by_count = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._advance_lazy_iterator_effects_by_count  # pyright: ignore[reportPrivateUsage]
         )
         replace_prefix = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage]
         )
         local_refs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         contained_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         assign_static = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
         )
         batches = all_batches(effect)
@@ -587,7 +587,7 @@ class BoolReductionEffects:
         count: int,
     ) -> tuple[LazyIteratorEffect, ...]:
         advance = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._advance_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage]
         )
         advanced = effects

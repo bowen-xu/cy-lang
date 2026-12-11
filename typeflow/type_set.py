@@ -1,4 +1,4 @@
-"""TypeFlow 有限运行时类型集合领域对象。"""
+"""Domain object for finite runtime type sets in TypeFlow."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ __all__: list[str] = ["TypeSet"]
 
 @dataclass(frozen=True)
 class TypeSet:
-    """保存可能运行时类型以及 bottom/top 状态。"""
+    """Store possible runtime types along with bottom/top states."""
 
     members: frozenset[TypeKey] = field(default_factory=frozenset)
     is_top: bool = False
@@ -32,13 +32,13 @@ class TypeSet:
 
     @classmethod
     def bottom(cls) -> TypeSet:
-        """构造 bottom 类型集合。"""
+        """Construct a bottom type set."""
 
         return cls(is_bottom=True)
 
     @classmethod
     def top(cls, bound: TypeKey | str | None = None) -> TypeSet:
-        """构造可选上界的 top 类型集合。"""
+        """Construct a top type set with an optional upper bound."""
 
         return cls(
             is_top=True,
@@ -47,32 +47,32 @@ class TypeSet:
 
     @classmethod
     def of(cls, *members: TypeKey | str) -> TypeSet:
-        """由给定成员构造有限类型集合。"""
+        """Construct a finite type set from the given members."""
 
         return cls(frozenset(parse_type(member) for member in members))
 
     @classmethod
     def from_iterable(cls, members: Iterable[TypeKey | str]) -> TypeSet:
-        """由可迭代成员构造有限类型集合。"""
+        """Construct a finite type set from iterable members."""
 
         return cls(frozenset(parse_type(member) for member in members))
 
     @property
     def is_singleton(self) -> bool:
-        """判断集合是否精确包含一个成员。"""
+        """Return whether the set contains exactly one member."""
 
         return not self.is_top and not self.is_bottom and len(self.members) == 1
 
     @property
     def singleton(self) -> TypeKey | None:
-        """返回唯一成员；非单例集合返回 None。"""
+        """Return the sole member, or None if not a singleton set."""
 
         if not self.is_singleton:
             return None
         return next(iter(self.members))
 
     def join(self, other: TypeSet, *, max_members: int | None = None) -> TypeSet:
-        """合并两个类型集合，并在超限时提升为 top。"""
+        """Join two type sets, widening to top if the limit is exceeded."""
 
         if self.is_top and other.is_top:
             return TypeSet.top(join_top_bounds(self.top_bound, other.top_bound))
@@ -90,7 +90,7 @@ class TypeSet:
         return TypeSet(members)
 
     def meet(self, other: TypeSet) -> TypeSet:
-        """计算两个类型集合的交。"""
+        """Compute the intersection of two type sets."""
 
         if self.is_bottom or other.is_bottom:
             return TypeSet.bottom()
@@ -109,7 +109,7 @@ class TypeSet:
         return TypeSet(self.members & other.members)
 
     def subtract(self, other: TypeSet) -> TypeSet:
-        """从当前集合排除另一个集合的成员。"""
+        """Exclude members of another set from this set."""
 
         if self.is_bottom or other.is_top:
             return TypeSet.bottom()
@@ -120,7 +120,7 @@ class TypeSet:
         return TypeSet(self.members - other.members)
 
     def is_subset_of(self, other: TypeSet) -> bool:
-        """判断当前集合是否为另一个集合的子集。"""
+        """Return whether this set is a subset of another set."""
 
         if self.is_bottom:
             return True
@@ -135,7 +135,7 @@ class TypeSet:
         return self.members <= other.members
 
     def to_storage_type(self) -> str:
-        """返回稳定的存储类型文本。"""
+        """Return stable storage type text."""
 
         if self.is_top:
             return "unknown"
@@ -144,6 +144,6 @@ class TypeSet:
         return str(storage_type_from_members(self.members))
 
     def member_names(self) -> frozenset[str]:
-        """返回成员的稳定类型文本集合。"""
+        """Return the set of stable member type texts."""
 
         return frozenset(str(member) for member in self.members)

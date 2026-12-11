@@ -1,4 +1,4 @@
-"""分析 catch body 单条语句的 zero-cost EH 快路径资格。"""
+"""Analyze zero-cost EH fast-path eligibility for a single catch-body statement."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ __all__: list[str] = ["ExceptionCatchStatementAnalysisMixin"]
 
 
 class ExceptionCatchStatementAnalysisMixin:
-    """结合 payload、cleanup 与调用 effect 判定 catch body 语句。"""
+    """Evaluate a catch-body statement considering payload, cleanup, and call effects."""
 
     def _catch_stmt_payload_is_safe(
         self: ExceptionFinallyHost,
@@ -32,7 +32,7 @@ class ExceptionCatchStatementAnalysisMixin:
         record_view_aliases: set[str],
         body: list[HirStatement],
     ) -> bool:
-        """判断语句是否不会让 catch payload 借用越过 handler 生命周期。"""
+        """Check whether a statement keeps borrowed catch payloads within the handler lifetime."""
         return not (
             self._stmt_mutates_user_exception_payload_ref(
                 nested,
@@ -300,8 +300,8 @@ class ExceptionCatchStatementAnalysisMixin:
                 visiting,
             )
         if isinstance(nested, (HirBreak, HirContinue)):
-            # break/continue 离开 handler 前会由控制流 lowering 结束 active catch；
-            # 它们不跨函数边界，也不会让借用的异常 payload 逃逸。
+            # Control-flow lowering ends the active catch before break/continue leaves the handler;
+            # they do not cross function boundaries or allow borrowed exception payloads to escape.
             return True
         if isinstance(
             nested,

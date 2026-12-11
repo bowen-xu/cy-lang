@@ -1,4 +1,4 @@
-"""分析并降低构造函数部分初始化字段的异常清理。"""
+"""Analyze and lower exception cleanup for partially initialized constructor fields."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ __all__: list[str] = ["ExceptionConstructorCleanupMixin"]
 
 
 class ExceptionConstructorCleanupMixin:
-    """维护 zero-cost 构造函数的字段初始化与异常清理边界。"""
+    """Maintain field initialization and exception cleanup boundaries for zero-cost constructors."""
 
     def _constructor_cleanup_has_initialized_fields(
         self: ExceptionAnalysisHost,
@@ -87,7 +87,7 @@ class ExceptionConstructorCleanupMixin:
                 ),
             )
             self.activate_mir_block(cleanup_block)
-            # 析构开始前撤销初始化标记，避免二次清理同一字段。
+            # Clear the initialization flag before destruction starts to avoid double-cleaning the same field.
             cleanup_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.STORE,
@@ -96,7 +96,7 @@ class ExceptionConstructorCleanupMixin:
                 )
             )
             self._emit_class_fields_cleanup_for_addr(obj_ref, class_name, [field_name])
-            # 字段析构可能拆分 basic block，分支必须从当前活动块发出。
+            # Field destruction may split basic blocks, so branches must be emitted from the current active block.
             _active_block(self).terminator = MirInstr(
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=next_block.label),
@@ -347,7 +347,7 @@ class ExceptionConstructorCleanupMixin:
 
 
 def _self_field_name(statement: HirStatement) -> str | None:
-    """返回 ``self.field`` 赋值的字段名。"""
+    """Return the field name of a ``self.field`` assignment."""
 
     if not isinstance(statement, HirAssign):
         return None
@@ -362,7 +362,7 @@ def _self_field_name(statement: HirStatement) -> str | None:
 
 
 def _active_function(host: ExceptionAnalysisHost) -> MirFunction:
-    """返回当前 MIR 函数，并验证 cleanup lowering 的前置条件。"""
+    """Return the current MIR function and validate cleanup lowering preconditions."""
 
     current_function = cast(MirFunction | None, host._current_func)
     if current_function is None:
@@ -371,7 +371,7 @@ def _active_function(host: ExceptionAnalysisHost) -> MirFunction:
 
 
 def _active_block(host: ExceptionAnalysisHost) -> MirBasicBlock:
-    """返回当前 MIR block，并验证 cleanup lowering 的前置条件。"""
+    """Return the current MIR block and validate cleanup lowering preconditions."""
 
     current_block = cast(MirBasicBlock | None, host._current_block)
     if current_block is None:

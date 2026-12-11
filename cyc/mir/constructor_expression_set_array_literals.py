@@ -1,4 +1,4 @@
-"""set literal 与 array constructor 的 MIR lowering。"""
+"""MIR lowering for set literals and array constructors."""
 
 from __future__ import annotations
 
@@ -20,14 +20,14 @@ __all__: list[str] = ["ConstructorSetArrayLiteralMixin"]
 
 
 class ConstructorSetArrayLiteralMixin(_ConstructorExpressionHostBase, ABC):
-    """降低 set literal 与固定长度 array constructor。"""
+    """Lower set literals and fixed-length array constructors."""
 
     @override
     def _lower_set_literal(
         self: ConstructorExpressionHost,
         expr: HirSetLiteral,
     ) -> tuple[MirVar, HirType | None]:
-        """降低 set literal，并把元素 callable ABI 固化到容器 metadata。"""
+        """Lower a set literal and persist element callable ABI into container metadata."""
 
         set_type = self._canonical_type(expr.resolved_type)
         expected_stack = self._expected_clean_container_type_stack
@@ -110,7 +110,7 @@ class ConstructorSetArrayLiteralMixin(_ConstructorExpressionHostBase, ABC):
         self: ConstructorExpressionHost,
         expr: HirArrayConsExpr,
     ) -> tuple[MirVar, HirType | None]:
-        """构造固定长度数组并为每个元素传播 callable storage metadata。"""
+        """Construct a fixed-length array and propagate callable storage metadata for each element."""
 
         mir_function = self._current_func
         array_type = self._canonical_type(expr.resolved_type)
@@ -121,7 +121,7 @@ class ConstructorSetArrayLiteralMixin(_ConstructorExpressionHostBase, ABC):
             and self._type_can_use_clean_callable_storage_context(expr.element_type)
         )
 
-        # 1. 先建立数组地址及整体 ABI；元素地址必须从该 ABI 投影，不能单独猜测。
+        # 1. Establish the array address and overall ABI first; element addresses must be projected from that ABI rather than guessed individually.
         array_var = mir_function.new_var("array")
         array_var.type = expr.resolved_type
         array_var.callable_storage_abi = (
@@ -132,7 +132,7 @@ class ConstructorSetArrayLiteralMixin(_ConstructorExpressionHostBase, ABC):
             MirInstr(opcode=Opcode.ALLOCA, dest=array_var)
         )
 
-        # 2. 显式元素沿用表达式 lowering；默认初始化则按静态长度生成零值。
+        # 2. Explicit elements follow expression lowering; default initialization generates zero values up to the static length.
         for index, element in enumerate(expr.elements):
             element_var, _ = self._lower_expr_with_callable_abi_context(
                 element,
@@ -164,7 +164,7 @@ class ConstructorSetArrayLiteralMixin(_ConstructorExpressionHostBase, ABC):
         index: int,
         element_var: MirVar,
     ) -> None:
-        """向数组元素地址写值，并保持地址侧 callable metadata 与数组一致。"""
+        """Write a value to an array element address while keeping address-side callable metadata consistent with the array."""
 
         element_address = self._current_func.new_var("arr_gep")
         element_address.type = element_type

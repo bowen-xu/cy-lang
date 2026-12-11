@@ -1,4 +1,4 @@
-"""Memory codegen family 的依赖、运行时组合与 ownership 回归测试。"""
+"""Dependency, runtime composition, and ownership regression tests for the memory codegen family."""
 
 from __future__ import annotations
 
@@ -54,13 +54,13 @@ _OWNERSHIP_STORAGE_NAMES: Final[frozenset[str]] = frozenset(
 
 
 def _syntax_tree(path: Path) -> ast.Module:
-    """解析指定 Python 模块。"""
+    """Parse the specified Python module."""
 
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _literal_all(path: Path) -> tuple[str, ...]:
-    """返回模块字面量 ``__all__`` 中声明的名称。"""
+    """Return names declared in the module literal ``__all__``."""
 
     for node in _syntax_tree(path).body:
         if not isinstance(node, ast.AnnAssign):
@@ -78,10 +78,10 @@ def _literal_all(path: Path) -> tuple[str, ...]:
 
 
 class MemoryCodegenStructureTests(unittest.TestCase):
-    """验证 memory facade 与职责模块保持单向、显式组合。"""
+    """Verify that the memory facade and responsibility modules maintain unidirectional, explicit composition."""
 
     def test_facade_is_not_in_an_import_scc(self) -> None:
-        """验证 memory facade 不再属于 import SCC。"""
+        """Verify that the memory facade is no longer part of an import SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         facade_sccs = tuple(scc for scc in result.sccs if _FACADE_MODULE in scc.members)
@@ -89,7 +89,7 @@ class MemoryCodegenStructureTests(unittest.TestCase):
         self.assertEqual((), facade_sccs)
 
     def test_fragments_import_no_facade_and_export_public_mixins(self) -> None:
-        """验证 fragment 不反向导入 facade，并显式导出公共 mixin。"""
+        """Verify that fragments do not reverse-import the facade and explicitly export public mixins."""
 
         for filename, mixin_name in _FRAGMENT_EXPORTS.items():
             path = _CODEGEN_ROOT / filename
@@ -103,7 +103,7 @@ class MemoryCodegenStructureTests(unittest.TestCase):
                 self.assertEqual((mixin_name,), _literal_all(path))
 
     def test_fragments_use_no_dynamic_field_helpers(self) -> None:
-        """验证 memory lowering 不依赖动态 capability 或字段探测。"""
+        """Verify that memory lowering does not rely on dynamic capability or field probing."""
 
         for filename in _FRAGMENT_EXPORTS:
             calls = {
@@ -115,7 +115,7 @@ class MemoryCodegenStructureTests(unittest.TestCase):
                 self.assertTrue(_FORBIDDEN_DYNAMIC_CALLS.isdisjoint(calls))
 
     def test_runtime_host_base_does_not_shadow_composite_methods(self) -> None:
-        """验证静态 host contract 在运行时不提供 lowering stub。"""
+        """Verify that the static host contract does not provide lowering stubs at runtime."""
 
         shadowing_names = {
             name
@@ -130,7 +130,7 @@ class MemoryCodegenStructureTests(unittest.TestCase):
         )
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """验证 memory family 满足项目 Python 编码规范扫描。"""
+        """Verify that the memory family passes the project Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         findings = {
@@ -142,7 +142,7 @@ class MemoryCodegenStructureTests(unittest.TestCase):
         self.assertEqual({}, findings)
 
     def test_ownership_storage_is_encapsulated_by_mir_var(self) -> None:
-        """验证 ownership 私有存储只在 ``MirVar`` 定义模块内部访问。"""
+        """Verify that private ownership storage is accessed only within the ``MirVar`` definition module."""
 
         offenders: set[str] = set()
         for path in (_ROOT / "cyc").rglob("*.py"):
@@ -159,7 +159,7 @@ class MemoryCodegenStructureTests(unittest.TestCase):
         self.assertEqual(set(), offenders)
 
     def test_compiler_gates_scan_public_fragments(self) -> None:
-        """验证编译器 gate 在重命名后仍扫描公开 memory fragments。"""
+        """Verify that compiler gates still scan public memory fragments after renaming."""
 
         gate_sources = (_ROOT / "tools" / "compiler_gate_sources.py").read_text(
             encoding="utf-8"
@@ -169,10 +169,10 @@ class MemoryCodegenStructureTests(unittest.TestCase):
 
 
 class MirVarOwnershipTests(unittest.TestCase):
-    """验证 ``MirVar`` 的 ownership 标记、查询与 move-once 契约。"""
+    """Verify ownership marking, querying, and the move-once contract on ``MirVar``."""
 
     def test_callable_environment_is_consumed_at_most_once(self) -> None:
-        """验证 callable environment 只能成功转移一次。"""
+        """Verify that a callable environment can only be transferred once."""
 
         value = MirVar(name="%callable")
 
@@ -184,7 +184,7 @@ class MirVarOwnershipTests(unittest.TestCase):
         self.assertFalse(value.consume_callable_environment_ownership())
 
     def test_tuple_environment_is_consumed_at_most_once(self) -> None:
-        """验证 tuple 递归资源只能成功转移一次。"""
+        """Verify that recursive tuple resources can only be transferred once."""
 
         value = MirVar(name="%tuple")
 
@@ -196,7 +196,7 @@ class MirVarOwnershipTests(unittest.TestCase):
         self.assertFalse(value.consume_tuple_environment_ownership())
 
     def test_reinitialization_resets_transfer_without_changing_ownership(self) -> None:
-        """验证 storage 重新初始化只复位转移状态。"""
+        """Verify that storage re-initialization only resets the transfer state."""
 
         value = MirVar(name="%reinitialized")
         value.mark_callable_environment_owned()
@@ -212,7 +212,7 @@ class MirVarOwnershipTests(unittest.TestCase):
         self.assertFalse(value.tuple_environment_was_moved)
 
     def test_address_marker_is_public_and_monotonic(self) -> None:
-        """验证 aggregate address 通过公开 API 标记。"""
+        """Verify that aggregate addresses are marked via the public API."""
 
         value = MirVar(name="%address")
 

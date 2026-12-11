@@ -1,4 +1,4 @@
-"""动态运行时 cleanup stack 的元数据与纯 AST 判定函数。"""
+"""Metadata and pure AST predicates for the dynamic runtime cleanup stack."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class DynamicCleanupPushPayload:
-    """描述压入运行时 cleanup stack 的对象地址、类型与释放契约。"""
+    """Describe the object address, type, and release contract pushed onto the runtime cleanup stack."""
 
     ptr_var: MirVar
     kind: CleanupKind
@@ -81,7 +81,7 @@ class DynamicCleanupPushPayload:
 
 
 def _expr_may_create_temporary(expr: HirExpression | None) -> bool:
-    """判断表达式树是否可能构造需要作用域跟踪的临时对象。"""
+    """Determine whether an expression tree may construct temporaries requiring scope tracking."""
 
     if expr is None:
         return False
@@ -120,7 +120,7 @@ def _expr_may_create_temporary(expr: HirExpression | None) -> bool:
 
 
 def _expr_has_dynamic_short_circuit_temp(expr: HirExpression | None) -> bool:
-    """判断表达式中是否存在右侧可能构造临时值的短路布尔运算。"""
+    """Determine whether an expression contains a short-circuit boolean operation whose RHS may construct temporaries."""
 
     if expr is None:
         return False
@@ -171,7 +171,7 @@ def _expr_has_dynamic_short_circuit_temp(expr: HirExpression | None) -> bool:
 
 
 def _var_decl_may_own_cleanup_resource(decl: HirVarDecl) -> bool:
-    """判断分支声明的变量类型是否可能拥有需要清理的资源。"""
+    """Determine whether a branch-declared variable type may own resources requiring cleanup."""
 
     if (
         decl.function_alias_target is not None
@@ -188,7 +188,7 @@ def _var_decl_may_own_cleanup_resource(decl: HirVarDecl) -> bool:
 
 
 def _assign_target_has_implicit_value_var_decl(target: HirExpression) -> bool:
-    """判断赋值目标是否引入了可能拥有清理资源的隐式局部声明。"""
+    """Determine whether an assignment target introduces an implicit local declaration that may own cleanup resources."""
 
     if isinstance(target, HirNameRef):
         return (
@@ -205,7 +205,7 @@ def _assign_target_has_implicit_value_var_decl(target: HirExpression) -> bool:
 
 
 def _stmts_contain_value_var_decl(stmts: Iterable[HirStatement] | None) -> bool:
-    """判断控制流语句序列中是否声明了可能拥有清理资源的运行时变量。"""
+    """Determine whether a control-flow statement sequence declares runtime variables that may own cleanup resources."""
 
     if stmts is None:
         return False
@@ -253,13 +253,13 @@ def _stmts_contain_value_var_decl(stmts: Iterable[HirStatement] | None) -> bool:
 
 
 def _stmts_need_dynamic_cleanup(stmts: Iterable[HirStatement] | None) -> bool:
-    """递归扫描函数内语句，判断是否需要启用动态运行时 cleanup stack。"""
+    """Recursively scan statements in a function to determine whether the dynamic runtime cleanup stack is needed."""
 
     if stmts is None:
         return False
     for stmt in stmts:
         if isinstance(stmt, HirFunction):
-            # 嵌套函数各自独立判定，不把内层需求误扩散到外层。
+            # Evaluate nested functions independently without propagating inner requirements to outer scopes.
             continue
         if isinstance(stmt, HirVarDecl):
             if _expr_has_dynamic_short_circuit_temp(stmt.initializer):
@@ -348,7 +348,7 @@ def _stmts_need_dynamic_cleanup(stmts: Iterable[HirStatement] | None) -> bool:
 
 
 def function_needs_dynamic_cleanup(func: HirFunction) -> bool:
-    """判断函数是否包含分支变量、短路临时值或循环条件临时值等动态清理需求。"""
+    """Determine whether a function has dynamic cleanup requirements such as branch variables, short-circuit temporaries, or loop-condition temporaries."""
 
     node: HirNode = func
     _ = node
@@ -360,7 +360,7 @@ def _collect_ref_borrowed_targets_in_expr(
     subscript_ref_names: set[str],
     field_ref_names: set[str],
 ) -> None:
-    """递归扫描表达式中的 ``ref(x.f)`` 与 ``ref(x[i])`` 局部目标根名。"""
+    """Recursively scan local target root names for ``ref(x.f)`` and ``ref(x[i])`` in an expression."""
 
     if expr is None:
         return
@@ -457,7 +457,7 @@ def _scan_inplace_targets(
     subscript_ref_names: set[str],
     field_ref_names: set[str],
 ) -> bool:
-    """递归扫描函数体内原地替换目标及是否存在 ``r() = ...`` 赋值。"""
+    """Recursively scan in-place mutation targets and whether ``r() = ...`` assignments exist in a function body."""
 
     if stmts is None:
         return False
@@ -606,7 +606,7 @@ def _scan_inplace_targets(
 
 
 def subscript_assigned_local_names(func: HirFunction) -> frozenset[str]:
-    """返回函数内作为非切片下标赋值或通过 ``ref(arr[i])`` 原地写入目标的局部名集合。"""
+    """Return the set of local names written in place via non-slice subscript assignment or ``ref(arr[i])`` in a function."""
 
     subscript_names: set[str] = set()
     field_names: set[str] = set()
@@ -624,7 +624,7 @@ def subscript_assigned_local_names(func: HirFunction) -> frozenset[str]:
 
 
 def field_assigned_local_names(func: HirFunction) -> frozenset[str]:
-    """返回函数内作为字段原地赋值或通过 ``ref(obj.f)`` 原地写入目标的局部名集合。"""
+    """Return the set of local names written in place via field assignment or ``ref(obj.f)`` in a function."""
 
     subscript_names: set[str] = set()
     field_names: set[str] = set()
@@ -642,6 +642,6 @@ def field_assigned_local_names(func: HirFunction) -> frozenset[str]:
 
 
 def function_has_ref_deref_assignment(func: HirFunction) -> bool:
-    """判断函数内是否存在 ``r() = ...`` 形式的解引用写入。"""
+    """Return whether the function contains dereference writes of the form ``r() = ...``."""
 
     return _scan_inplace_targets(func.body, set(), set(), set(), set())

@@ -1,4 +1,4 @@
-"""验证统一动态 cleanup stack 在分支、循环、短路、try/finally 与 Python 风格 unraisable 析构下的行为。"""
+"""Verify the unified dynamic cleanup stack across branches, loops, short-circuiting, try/finally, and Python-style unraisable destructors."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def _run_jit_and_native(
     *,
     expected_stderr: str = "",
 ) -> None:
-    """在 LLJIT 与原生 O0/O2 下验证返回值与 stderr。"""
+    """Verify return values and stderr under LLJIT and native O0/O2."""
 
     _, ir = compile_source(source)
     jit_result = run_linked_main_result_isolated(ir, module_name=module_name)
@@ -68,10 +68,10 @@ def _run_jit_and_native(
 
 
 class DynamicCleanupStackIntegrationTests(unittest.TestCase):
-    """覆盖动态 cleanup stack 的边界路径、容错增长与活动异常终止契约。"""
+    """Cover edge paths, fault-tolerant growth, and active-exception termination contracts of the dynamic cleanup stack."""
 
     def test_branch_copy_init_and_unexecuted_branch_cleanup(self) -> None:
-        """后分支首次通过值复制初始化及未执行分支均应保持精确析构顺序与计数。"""
+        """Both first-time copy-initialization in a later branch and unexecuted branches must preserve exact destructor order and counts."""
 
         source = """
             order: int64 = 0
@@ -120,7 +120,7 @@ class DynamicCleanupStackIntegrationTests(unittest.TestCase):
     def test_try_local_survives_into_except_and_destroys_on_return_in_dynamic_function(
         self,
     ) -> None:
-        """启用动态 cleanup stack 时，try 局部用户变量进入 except 保持存活，并在函数退出时逆序析构。"""
+        """With the dynamic cleanup stack enabled, try-local user variables remain alive into except and are destroyed in reverse order on function exit."""
 
         source = """
             order: int64 = 0
@@ -156,7 +156,7 @@ class DynamicCleanupStackIntegrationTests(unittest.TestCase):
         _run_jit_and_native(self, source, "dynamic_try_local_timing", 42)
 
     def test_finally_override_raise_drains_dynamic_owners(self) -> None:
-        """finally 覆盖 return 并抛出异常时，不得走冷抛快路径跳过动态 owner 清理。"""
+        """When finally overrides a return and raises an exception, it must not take the cold-throw fast path and skip dynamic owner cleanup."""
 
         source = """
             destroyed: int64 = 0
@@ -197,7 +197,7 @@ class DynamicCleanupStackIntegrationTests(unittest.TestCase):
         _run_jit_and_native(self, source, "dynamic_finally_override_drain", 1)
 
     def test_heap_growth_beyond_inline_capacity_drains_in_reverse_order(self) -> None:
-        """超过内联 8 项容量的动态临时值在扩容和析构抛异常后仍按逆序排空并无泄漏。"""
+        """Dynamic temporaries exceeding the 8-item inline capacity still drain in reverse order without leaks after growth and destructor exceptions."""
 
         source = """
             constructed: int64 = 0
@@ -258,7 +258,7 @@ class DynamicCleanupStackIntegrationTests(unittest.TestCase):
     def test_multiple_destructor_throws_during_dynamic_drain_report_unraisable(
         self,
     ) -> None:
-        """动态 cleanup stack 中多个析构依次抛异常时均向 stderr 报告 unraisable 且完成全部清理。"""
+        """Multiple throwing destructors in a dynamic cleanup stack each report unraisable to stderr while completing all cleanups."""
 
         source = """
             constructed: int64 = 0

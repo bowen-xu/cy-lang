@@ -147,7 +147,7 @@ class BitcodeFragmentSpec:
 
 @dataclass(frozen=True)
 class NativeRuntimeSymbolCheck:
-    """汇总 LLVM IR 声明的 runtime 符号及缺失/错误 tier。"""
+    """Summarize runtime symbols declared in LLVM IR along with missing or wrong-tier entries."""
 
     declared: frozenset[str]
     missing: tuple[str, ...]
@@ -156,7 +156,7 @@ class NativeRuntimeSymbolCheck:
 
 @dataclass(frozen=True)
 class NativeRuntimeSymbolTableCheck:
-    """汇总 native runtime 导出表中的错误 tier 符号。"""
+    """Summarize wrong-tier symbols in the native runtime export table."""
 
     exported_count: int
     forbidden_inline_primitives: tuple[str, ...]
@@ -194,10 +194,10 @@ BITCODE_FRAGMENT_FORBIDDEN_SOURCE_SUFFIXES = frozenset({
 
 
 class _PolicyProfiler(Protocol):
-    """描述 support runtime policy 校验所需的 profiler 边界。"""
+    """Describe the profiler boundary required for support runtime policy validation."""
 
     def event(self, name: str, **meta: object) -> None:
-        """记录 runtime policy 校验事件。"""
+        """Record a runtime policy validation event."""
 
 
 @cache
@@ -263,7 +263,7 @@ def declared_symbols(ir: str) -> frozenset[str]:
 
 
 def defined_reserved_eh_runtime_symbols(ir: str) -> tuple[str, ...]:
-    """返回 LLVM IR 非法定义的受保护 EH runtime 符号。"""
+    """Return protected EH runtime symbols illegally defined in LLVM IR."""
 
     defined = {
         _llvm_symbol_name(match)

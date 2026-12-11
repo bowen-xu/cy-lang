@@ -1,4 +1,4 @@
-"""生成 variant-family 容器 key 的 lifecycle 与 byte fallback。"""
+"""Generate lifecycle callbacks and byte fallbacks for variant-family container keys."""
 
 from __future__ import annotations
 
@@ -26,10 +26,10 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["ContainerRuntimeVariantLifecycleMixin"]
 
 
-class ContainerRuntimeVariantLifecycleMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class ContainerRuntimeVariantLifecycleMixin(  # pyright: ignore[reportImplicitAbstractClass]  # Host
     ContainerRuntimeHost,
 ):
-    """生成 variant-family lifecycle callback 与 byte fallback。"""
+    """Generate variant-family lifecycle callbacks and byte fallbacks."""
 
     @override
     def _dtor_wrapper_for_variant(
@@ -39,7 +39,7 @@ class ContainerRuntimeVariantLifecycleMixin(  # pyright: ignore[reportImplicitAb
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
         | None = None,
     ) -> ContainerIRFunctionLike:
-        """返回按 active tag 析构 variant 成员的 runtime callback。"""
+        """Return a runtime callback that destroys a variant member by active tag."""
 
         original_members = tuple(variant_type.members)
         variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)
@@ -91,7 +91,7 @@ class ContainerRuntimeVariantLifecycleMixin(  # pyright: ignore[reportImplicitAb
         variant_ptr: object,
         name: str,
     ) -> ContainerIRValueLike:
-        """读取 variant ABI storage 的 active tag。"""
+        """Read the active tag from variant ABI storage."""
 
         tag_ptr = self._gep(
             variant_ptr,
@@ -109,7 +109,7 @@ class ContainerRuntimeVariantLifecycleMixin(  # pyright: ignore[reportImplicitAb
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRValueLike:
-        """返回指定 variant member storage 的 ``i8*`` callback 视图。"""
+        """Return the ``i8*`` callback view of the specified variant member storage."""
 
         data_ptr = self._gep(
             variant_ptr,
@@ -136,7 +136,7 @@ class ContainerRuntimeVariantLifecycleMixin(  # pyright: ignore[reportImplicitAb
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRValueLike:
-        """通过 callback 或稳定 byte fallback 计算成员 hash。"""
+        """Compute member hash via callback or stable byte fallback."""
 
         hash_fn, _ = self._hash_callbacks_for_type(
             hir_type,
@@ -174,7 +174,7 @@ class ContainerRuntimeVariantLifecycleMixin(  # pyright: ignore[reportImplicitAb
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRValueLike:
-        """通过 callback 或稳定 byte fallback 比较两个成员。"""
+        """Compare two members via callback or stable byte fallback."""
 
         _, eq_fn = self._hash_callbacks_for_type(
             hir_type,
@@ -213,7 +213,7 @@ class ContainerRuntimeVariantLifecycleMixin(  # pyright: ignore[reportImplicitAb
         length: object,
         name: str,
     ) -> ContainerIRValueLike:
-        """生成对固定 ABI storage 执行 FNV-1a 的控制流。"""
+        """Emit control flow to compute FNV-1a over fixed ABI storage."""
 
         func = self._current_function()
         start_block = self._current_block()

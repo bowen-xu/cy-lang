@@ -1,4 +1,4 @@
-"""验证外部 class 的清理符号来自真实声明。"""
+"""Verify that cleanup symbols for external classes come from actual declarations."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 
 class ExternalClassCleanupSymbolTests(unittest.TestCase):
-    """外部聚合值只能调用依赖模块实际提供的析构函数。"""
+    """External aggregate values may only call destructors actually provided by the dependency module."""
 
     def test_class_without_destructor_in_external_aggregates(self) -> None:
         if not check_in_process_linker_capabilities().available:
@@ -45,7 +45,7 @@ class ExternalClassCleanupSymbolTests(unittest.TestCase):
                     f"    return {expression}\n",
                     encoding="utf-8",
                 )
-                # 即使只导入工厂函数，返回类型仍须保留完整的 class 声明。
+                # Even when only a factory function is imported, the return type must retain the full class declaration.
                 entry.write_text(
                     "from dep import make\n\n"
                     "def main() -> int64:\n"

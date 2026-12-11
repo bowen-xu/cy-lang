@@ -10,10 +10,10 @@ __all__: list[str] = ["default_triple"]
 
 
 class _LLJITTargetModule(Protocol):
-    """声明 target discovery 所需的 LLJIT 模块能力。"""
+    """Declare LLJIT module capabilities required for target discovery."""
 
     def default_triple(self) -> str:
-        """返回宿主平台默认 LLVM target triple。"""
+        """Return the default LLVM target triple for the host platform."""
 
         ...
 

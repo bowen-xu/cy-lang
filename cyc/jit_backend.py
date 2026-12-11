@@ -30,7 +30,7 @@ __all__: list[str] = [
 ]
 
 def _native_backend_failures() -> tuple[type[Exception], ...]:
-    """返回 LLJIT capability/EH 探测允许转换为报告的错误类型。"""
+    """Return error types allowed to be converted into reports during LLJIT capability/EH probing."""
 
     return (
         AttributeError,
@@ -46,7 +46,7 @@ def _native_backend_failures() -> tuple[type[Exception], ...]:
 
 @dataclass(frozen=True)
 class CyJITOptions:
-    """描述一次 Cy LLJIT 执行所需的优化级别和 EH 约束。"""
+    """Describe the optimization level and EH constraints required for a Cy LLJIT execution."""
 
     opt_level: int = 0
     require_eh: bool = False
@@ -55,7 +55,7 @@ class CyJITOptions:
 
 @dataclass(frozen=True)
 class CyJITResult:
-    """保存一次 LLJIT 执行的退出码和后端状态。"""
+    """Store the exit code and backend status of an LLJIT execution."""
 
     exit_code: int
     backend: str
@@ -65,7 +65,7 @@ class CyJITResult:
 
 @dataclass(frozen=True)
 class CyJITEHReport:
-    """描述 native LLJIT 对 Cy zero-cost EH 的探测结果。"""
+    """Describe the native LLJIT probe result for Cy zero-cost EH."""
 
     supported: bool
     jitlink: bool
@@ -79,7 +79,7 @@ class CyJITEHReport:
 
 @dataclass(frozen=True)
 class CyJITCapabilityReport:
-    """描述 Cy-facing LLJIT backend 的完整能力检查结果。"""
+    """Describe the full capability check result for the Cy-facing LLJIT backend."""
 
     available: bool
     runtime_symbols: bool
@@ -92,21 +92,21 @@ class CyJITCapabilityReport:
 
 
 class _JITProfiler(Protocol):
-    """描述 LLJIT adapter 所需的最小 profiler 协议。"""
+    """Describe the minimal profiler protocol required by the LLJIT adapter."""
 
     def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
-        """返回 LLJIT 阶段上下文。"""
+        """Return an LLJIT stage context."""
 
         ...
 
     def event(self, name: str, **meta: object) -> None:
-        """记录 LLJIT 事件。"""
+        """Record an LLJIT event."""
 
         ...
 
 
 class _RuntimeInfo(Protocol):
-    """描述 native runtime capability metadata。"""
+    """Describe native runtime capability metadata."""
 
     available: bool
     sources: tuple[str, ...]
@@ -114,7 +114,7 @@ class _RuntimeInfo(Protocol):
 
 
 class _EHProbe(Protocol):
-    """描述 native EH probe 返回的结构化字段。"""
+    """Describe structured fields returned by the native EH probe."""
 
     supported: bool
     jitlink: bool
@@ -127,32 +127,32 @@ class _EHProbe(Protocol):
 
 
 class _LLJITModule(Protocol):
-    """描述 Cy LLJIT loader 暴露给 adapter 的最小模块接口。"""
+    """Describe the minimal module interface exposed by the Cy LLJIT loader to the adapter."""
 
     def run_ir(self, ir: str, **kwargs: object) -> int:
-        """执行 LLVM IR 并返回 entrypoint 退出码。"""
+        """Execute LLVM IR and return the entrypoint exit code."""
 
         ...
 
     def link_ir_modules(
         self, main_ir: str, modules: list[str], **kwargs: object
     ) -> str:
-        """链接主模块与依赖 LLVM IR。"""
+        """Link the main module with dependency LLVM IR."""
 
         ...
 
     def cy_support_runtime_symbols(self) -> object:
-        """返回 native Cy runtime symbol table。"""
+        """Return the native Cy runtime symbol table."""
 
         ...
 
     def cy_support_runtime_info(self) -> _RuntimeInfo:
-        """返回 native Cy runtime source metadata。"""
+        """Return native Cy runtime source metadata."""
 
         ...
 
     def probe_cy_eh_support(self) -> _EHProbe:
-        """返回 native zero-cost EH capability probe。"""
+        """Return the native zero-cost EH capability probe."""
 
         ...
 
@@ -170,7 +170,7 @@ def _load_lljit() -> _LLJITModule:
 
 
 def _missing_lljit_attributes(module: object) -> tuple[str, ...]:
-    """返回 LLJIT facade 缺失的 Cy-facing 方法名。"""
+    """Return Cy-facing method names missing from the LLJIT facade."""
 
     typed_module = cast(_LLJITModule, module)
     accessors = (
@@ -207,7 +207,7 @@ def _emit_capability_event(
 
 
 def lljit_available() -> bool:
-    """判断当前环境是否具备可用的 Cy LLJIT backend。"""
+    """Determine whether a usable Cy LLJIT backend is available in the current environment."""
 
     return check_lljit_backend_capabilities().available
 
@@ -402,7 +402,7 @@ def check_lljit_backend_capabilities(
 
 
 def probe_cy_eh_support(*, profiler: _JITProfiler | None = None) -> CyJITEHReport:
-    """探测 Cy zero-cost EH 所需的 native LLJIT 能力。"""
+    """Probe native LLJIT capabilities required for Cy zero-cost EH."""
 
     profiler = profiler or NULL_COMPILER_PROFILER
     with profiler.stage("support.lljit.probe_eh"):

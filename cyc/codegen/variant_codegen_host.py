@@ -1,4 +1,4 @@
-"""提供 variant codegen fragments 的运行时空宿主。"""
+"""Provide a runtime empty host for variant codegen fragments."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["VariantCodegenHost"]
 
 
 class VariantCodegenHost:
-    """承载静态 capability；运行时不声明方法以免遮蔽 composite MRO。"""
+    """Carry static capabilities; declare no runtime methods to avoid shadowing the composite MRO."""

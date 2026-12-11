@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ __all__: list[str] = []
 
 
 class _CompileGateFile(Protocol):
-    """描述 external lifecycle 阶段使用的窄编译入口。"""
+    """Describe the narrow compile entry point used by external lifecycle stages."""
 
     def __call__(
         self,
@@ -24,7 +24,7 @@ class _CompileGateFile(Protocol):
 
 
 class _ExternalLifecyclePrepareState(Protocol):
-    """声明 external lifecycle prepare-09 阶段的 state 能力。"""
+    """Declare the state capabilities for the external lifecycle prepare-09 stage."""
 
     root: Path
     compile_file: _CompileGateFile
@@ -35,18 +35,19 @@ class _ExternalLifecyclePrepareState(Protocol):
 
 
 def run(state: _ExternalLifecyclePrepareState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state for the gate stage.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
 
     def compile_dependency_module_global_tuple_dict_list_lifecycle(
         case_dir: Path,
     ) -> tuple[str, str, str]:
-        """提供工具层的 compile_dependency_module_global_tuple_dict_list_lifecycle 操作。"""
+        """Provide the tool-layer compile_dependency_module_global_tuple_dict_list_lifecycle operation."""
         _ = case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(
@@ -71,7 +72,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_tuple_dict_list_rollback(
         case_dir: Path,
     ) -> tuple[str, str]:
-        """提供工具层的 compile_dependency_module_global_tuple_dict_list_rollback 操作。"""
+        """Provide the tool-layer compile_dependency_module_global_tuple_dict_list_rollback operation."""
         _ = case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(

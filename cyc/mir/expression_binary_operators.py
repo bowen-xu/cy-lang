@@ -1,4 +1,4 @@
-"""MIR 二元表达式与重载运算符调用 lowering。"""
+"""MIR lowering for binary expressions and overloaded operator calls."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 else:
 
     class _ExpressionBinaryAndOperatorCallHost:
-        """运行时空基类；静态检查阶段由完整宿主契约替代。"""
+        """Empty runtime base class; replaced by the full host contract during static checking."""
 
 
 def _static_short_circuit_value(
@@ -58,7 +58,7 @@ def _static_short_circuit_value(
     *,
     resolved_isinstance_value: Callable[[HirExpression], bool | None],
 ) -> bool | None:
-    """只证明与运行时数值精度无关的布尔条件。"""
+    """Prove only boolean conditions independent of runtime numeric precision."""
     if isinstance(expression, HirLiteral) and isinstance(expression.value, bool):
         return expression.value
     if isinstance(expression, HirIsinstance):
@@ -93,7 +93,7 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
     _ExpressionBinaryAndOperatorCallHost,
     ABC,
 ):
-    """降低二元表达式、内联运算与已解析的运算符调用。"""
+    """Lower binary expressions, inline operations, and resolved operator calls."""
 
     @override
     def _lower_binop_expr(self, expr: HirBinOp) -> ExpressionLoweringResult:
@@ -241,7 +241,7 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
 
     @override
     def _lower_short_circuit_expr(self, expr: HirBinOp) -> ExpressionLoweringResult:
-        """按左操作数决定右操作数是否参与求值。"""
+        """Determine whether the right operand is evaluated based on the left operand."""
 
         function = self._current_func
         static_left = _static_short_circuit_value(
@@ -252,7 +252,7 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
         if (expr.op == "and" and static_left is False) or (
             expr.op == "or" and static_left is True
         ):
-            # 左值已求值；静态短路路径不会构造或清理右侧对象。
+            # LHS already evaluated; static short-circuit path does not construct or clean up RHS.
             condition.type = expr.resolved_type
             return condition, expr.resolved_type
         result_slot = function.new_var("logical_result_slot")

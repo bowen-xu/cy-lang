@@ -1,4 +1,4 @@
-"""根据 MIR value metadata 选择 LLVM storage layout。"""
+"""Select LLVM storage layouts based on MIR value metadata."""
 
 from __future__ import annotations
 
@@ -26,13 +26,13 @@ __all__: list[str] = ["LLVMTypeCodegenMirValueTypesMixin"]
 
 
 class LLVMTypeCodegenMirValueTypesMixin:
-    """消费 MIR 已解析 metadata，选择 callable/container/iterator storage layout。"""
+    """Consume resolved MIR metadata to select callable/container/iterator storage layouts."""
 
     def _llvm_type_for_mir_var(
         self: LLVMTypeCodegenHost,
         variable: MirVar,
     ) -> object:
-        """返回 MIR variable 在当前 callable ABI 下的 LLVM storage 类型。"""
+        """Return the LLVM storage type of a MIR variable under the current callable ABI."""
 
         hir_type = cast(HirType | None, variable.type)
         callable_storage_abi = variable.callable_storage_abi

@@ -1,4 +1,4 @@
-"""派发 set MIR 指令并维护目标 value metadata。"""
+"""Dispatch set MIR instructions and maintain target value metadata."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ __all__: list[str] = ["SetContainerInstructionDispatchMixin"]
 
 
 def _variable_operand(variable: MirVar | None, role: str) -> MirOperand:
-    """构造 set payload 中必需 MIR variable 的 operand。"""
+    """Build the operand for a required MIR variable in a set payload."""
 
     if variable is None:
         raise TypeError(f"set instruction requires {role} variable metadata")
@@ -34,7 +34,7 @@ def _variable_operand(variable: MirVar | None, role: str) -> MirOperand:
 
 
 class SetContainerInstructionDispatchMixin:
-    """把 set MIR opcode 映射到 runtime create/copy/query 操作。"""
+    """Map set MIR opcodes to runtime create/copy/query operations."""
 
     _SET_CONTAINER_OPS: ClassVar[set[Opcode]] = {
         Opcode.SET_NEW,
@@ -51,7 +51,7 @@ class SetContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> bool:
-        """若 instruction 属于 set family，则发射对应 IR。"""
+        """Emit IR if the instruction belongs to the set family."""
 
         if instr.opcode not in self._SET_CONTAINER_OPS:
             return False
@@ -89,7 +89,7 @@ class SetContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> None:
-        """创建 set storage，并 retain 初始元素。"""
+        """Create set storage and retain initial elements."""
 
         destination = required_destination(instr)
         element_type = required_element_type(metadata)
@@ -119,7 +119,7 @@ class SetContainerInstructionDispatchMixin:
         hash_function, equality_function, destructor_function = (
             lifecycle_callbacks()
         )
-        # 活动异常清理使用不续清理兄弟成员的析构变体，由 runtime 在 free 时选择。
+        # Active EH cleanup uses a dtor variant without sibling resume cleanup, selected by runtime on free.
         active_destructor_function = cast(
             ContainerCleanupHost, cast(object, self)
         )._active_cleanup_variant(lambda: lifecycle_callbacks()[2])
@@ -148,7 +148,7 @@ class SetContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> None:
-        """复制一个 set value，并绑定目标 ownership 与 ABI metadata。"""
+        """Copy a set value and bind target ownership and ABI metadata."""
 
         destination = required_destination(instr)
         source = self._get_operand(required_lhs(instr))
@@ -198,7 +198,7 @@ class SetContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> None:
-        """retain SET_ADD 的元素并调用 runtime add。"""
+        """Retain the element for SET_ADD and invoke runtime add."""
 
         set_pointer = self._get_operand(required_lhs(instr))
         value_var = metadata.get("value")
@@ -216,7 +216,7 @@ class SetContainerInstructionDispatchMixin:
         value_var: MirVar | None,
         metadata: SetContainerMetadata,
     ) -> ContainerIRValueLike:
-        """按 set element metadata retain 一个待插入值。"""
+        """Retain a value to be inserted according to set element metadata."""
 
         return self._retain_value_for_container_boundary(
             value,
@@ -258,7 +258,7 @@ class SetContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> None:
-        """按稳定 iteration index 投影 set element 地址。"""
+        """Project the set element address by stable iteration index."""
 
         destination = required_destination(instr)
         set_pointer = self._get_operand(required_lhs(instr))
@@ -291,7 +291,7 @@ class SetContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: SetContainerMetadata,
     ) -> None:
-        """发射 contains/remove 共用的临时 element pointer 调用。"""
+        """Emit the temporary element pointer call shared by contains and remove."""
 
         destination = required_destination(instr)
         set_pointer = self._get_operand(required_lhs(instr))

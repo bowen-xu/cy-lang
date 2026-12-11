@@ -1,4 +1,4 @@
-"""组合 Cy variant value 的 LLVM lowering 能力。"""
+"""Compose LLVM lowering capabilities for Cy variant values."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ else:
 __all__: list[str] = ["VariantCodegenMixin"]
 
 
-# 组合 facade 的 host 由 composition root 提供。
+# The host for the composed facade is provided by the composition root.
 class VariantCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     VariantCodegenConstructionAndAccessMixin,
     VariantCodegenAddressAndCopyMixin,
@@ -37,4 +37,4 @@ class VariantCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     VariantCodegenOwnedValueCleanupMixin,
     _VariantCodegenHostBase,
 ):
-    """组合 variant 构造、访问、复制与生命周期管理能力。"""
+    """Compose variant construction, access, copying, and lifecycle management capabilities."""

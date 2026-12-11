@@ -1,4 +1,4 @@
-"""Expression helper 的嵌套容器签名 metadata 推导。"""
+"""Nested container signature metadata inference for expression helpers."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from cyc.mir.expression_helper_host import ExpressionHelperHost
 
 
 class ExpressionContainerSignatureMetadataMixin:
-    """封装 container_metadata 相关的 MIR helper。"""
+    """Encapsulate MIR helpers related to container_metadata."""
 
     def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
         self: ExpressionHelperHost,

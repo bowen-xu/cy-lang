@@ -1,4 +1,4 @@
-"""Expression helper 的 callable metadata 投影与应用。"""
+"""Callable metadata projection and application for expression helpers."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ __all__: list[str] = ["ExpressionProjectedMetadataMixin"]
 
 
 def _indexed[ValueT](values: tuple[ValueT, ...] | None, index: int) -> ValueT | None:
-    """安全读取 tuple metadata 的指定元素。"""
+    """Safely read the specified element from tuple metadata."""
 
     if values is None or index < 0 or index >= len(values):
         return None
@@ -34,7 +34,7 @@ def _indexed[ValueT](values: tuple[ValueT, ...] | None, index: int) -> ValueT | 
 
 
 class ExpressionProjectedMetadataMixin:
-    """封装 projected_metadata 相关的 MIR helper。"""
+    """Encapsulate MIR helpers related to projected_metadata."""
 
     def _project_tuple_element_callable_metadata(
         self,
@@ -108,7 +108,7 @@ class ExpressionProjectedMetadataMixin:
         target_type: HirType | None,
         metadata: CallableStorageMetadata,
     ) -> None:
-        """应用 ref/cref 目标及其 tuple-inner callable metadata。"""
+        """Apply ref/cref target and its tuple-inner callable metadata."""
 
         host = cast(ExpressionHelperHost, cast(object, self))
 
@@ -161,7 +161,7 @@ class ExpressionProjectedMetadataMixin:
         target_type: HirType | None,
         metadata: CallableStorageMetadata,
     ) -> None:
-        """应用 list/dict/set 的递归 callable metadata。"""
+        """Apply recursive callable metadata for list/dict/set."""
 
         host = cast(ExpressionHelperHost, cast(object, self))
 
@@ -274,7 +274,7 @@ class ExpressionProjectedMetadataMixin:
         target_type: HirType | None,
         metadata: CallableStorageMetadata,
     ) -> None:
-        """应用 tuple 元素 callable metadata。"""
+        """Apply tuple element callable metadata."""
 
         host = cast(ExpressionHelperHost, cast(object, self))
 

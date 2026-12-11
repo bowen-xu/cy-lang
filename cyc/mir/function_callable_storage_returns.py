@@ -1,4 +1,4 @@
-"""函数 callable storage 返回边界分析。"""
+"""Return-boundary analysis for function callable storage."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionCallableStorageReturnMixin:
-    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _function_returns_clean_callable_array_value(
         self: FunctionLoweringHost, func: HirFunction

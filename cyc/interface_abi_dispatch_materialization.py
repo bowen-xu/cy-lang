@@ -1,4 +1,4 @@
-"""物化链接后的 vref、static 与 constructor dispatch ABI。"""
+"""Materialize linked vref, static, and constructor dispatch ABIs."""
 
 from __future__ import annotations
 
@@ -85,19 +85,20 @@ def materialize_linked_type_object_static_tables(
     main_collection: InterfaceAbiManifestCollection,
     linkable_collection: InterfaceAbiManifestCollection,
 ) -> str:
-    """把依赖模块的 entry 合并到主模块 static witness table。
+    """Merge dependency module entries into the main module static witness table.
 
-    codegen 调用点会在运行时读取 descriptor entry count，因此可以在 LLVM
-    解析前将主 descriptor 改写为更大的 entry 数组。这里只消费可链接 IR；
-    可执行表中的函数引用必须随模块一起链接，不能只来自 ABI 摘要。
+    Because codegen call sites read descriptor entry counts at runtime, the main
+    descriptor can be rewritten to a larger entry array before LLVM parsing.
+    Only linkable IR is consumed here; function references in executable tables
+    must be linked with their modules rather than coming solely from ABI summaries.
 
     Args:
-        main_ir: 待改写的主模块 LLVM IR。
-        main_collection: 主模块已有的 interface ABI 视图。
-        linkable_collection: 将参与最终链接的模块 interface ABI 视图。
+        main_ir: Main module LLVM IR to rewrite.
+        main_collection: Existing interface ABI view of the main module.
+        linkable_collection: Interface ABI view of modules participating in final linking.
 
     Returns:
-        已扩展 static witness table 的 LLVM IR。
+        LLVM IR with extended static witness tables.
     """
 
     static_groups = {
@@ -170,15 +171,15 @@ def materialize_linked_vref_witness_lookup_index(
     main_collection: InterfaceAbiManifestCollection,
     linkable_collection: InterfaceAbiManifestCollection,
 ) -> str:
-    """把依赖模块的 witness 合并到主模块 vref lookup index。
+    """Merge dependency module witnesses into the main module vref lookup index.
 
     Args:
-        main_ir: 待改写的主模块 LLVM IR。
-        main_collection: 主模块已有的 interface ABI 视图。
-        linkable_collection: 将参与最终链接的模块 interface ABI 视图。
+        main_ir: Main module LLVM IR to rewrite.
+        main_collection: Existing interface ABI view of the main module.
+        linkable_collection: Interface ABI view of modules participating in final linking.
 
     Returns:
-        已扩展 vref witness lookup index 的 LLVM IR。
+        LLVM IR with an extended vref witness lookup index.
     """
 
     if not linkable_collection.merged_vref_descriptors:
@@ -299,19 +300,21 @@ def materialize_linked_type_object_constructor_tables(
     main_collection: InterfaceAbiManifestCollection,
     linkable_collection: InterfaceAbiManifestCollection,
 ) -> str:
-    """为主模块已知 result layout 扩展 constructor witness table。
+    """Extend constructor witness tables for result layouts known to the main module.
 
-    constructor dispatch 返回由主模块拥有的按值 variant。只有 actual type 已在
-    主表中取得 result index 和 storage layout 时，链接阶段才能物化其 entry。
-    未知 layout 仍保留在 ABI 摘要中；主模块 result variant 接纳前不可调用。
+    Constructor dispatch returns a by-value variant owned by the main module.
+    Linking can materialize an entry only when its actual type already has a
+    result index and storage layout in the main table. Unknown layouts remain
+    in the ABI summary and are not callable until accepted by the main module
+    result variant.
 
     Args:
-        main_ir: 待改写的主模块 LLVM IR。
-        main_collection: 主模块已有的 interface ABI 视图。
-        linkable_collection: 将参与最终链接的模块 interface ABI 视图。
+        main_ir: Main module LLVM IR to rewrite.
+        main_collection: Existing interface ABI view of the main module.
+        linkable_collection: Interface ABI view of modules participating in final linking.
 
     Returns:
-        已扩展 constructor witness table 的 LLVM IR。
+        LLVM IR with extended constructor witness tables.
     """
 
     constructor_groups = {

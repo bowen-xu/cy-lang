@@ -1,4 +1,4 @@
-"""提供泛型调用职责共用且不遮蔽 MRO 的运行时基类。"""
+"""Provide a shared runtime base class for generic call responsibilities without shadowing the MRO."""
 
 from __future__ import annotations
 
@@ -10,4 +10,4 @@ __all__: list[str] = ["GenericCallInferenceMixinBase"]
 
 
 class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
-    """承载静态宿主契约；运行时不声明任何泛型调用方法。"""
+    """Carry the static host contract without declaring any generic call methods at runtime."""

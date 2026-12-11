@@ -31,7 +31,7 @@ from typeflow.types import (
 
 
 class _PatternValuesHost(Protocol):
-    """tuple/class pattern value analysis 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required by tuple/class pattern value analysis."""
 
     max_variant_members: int
     type_resolver: TypeAliasResolver
@@ -44,7 +44,7 @@ class _PatternValuesHost(Protocol):
     def _type_set_assignable_to(self, actual: TypeSet, expected: str) -> bool: ...
 
     def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
-        """推导表达式值，供 pattern value 分析读取。"""
+        """Infer expression values for pattern value analysis."""
 
         ...
 
@@ -168,17 +168,17 @@ class _PatternValuesHost(Protocol):
 
 
 class PatternValues:
-    """推导 tuple/class pattern matching values 和 field bindings。"""
+    """Infer tuple/class pattern matching values and field bindings."""
 
     def _literal_pattern_matching_type_set(
         self: _PatternValuesHost, subject: TypeSet, literal: AbstractValue
     ) -> TypeSet:
         type_assignable_to_any = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if subject.is_bottom or literal.type_set.is_bottom:
@@ -205,7 +205,7 @@ class PatternValues:
         self: _PatternValuesHost, expr: TuplePatternMatch, env: TypeEnv
     ) -> AbstractValue:
         tuple_pattern_match_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_match_value  # pyright: ignore[reportPrivateUsage]
         )
         value = self.infer_expr(expr.subject, env)
@@ -217,19 +217,19 @@ class PatternValues:
         elements: tuple[MatchPattern, ...],
     ) -> AbstractValue:
         runtime_storage_candidate_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
         )
         tuple_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         tuple_pattern_matches_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_bottom:
@@ -259,7 +259,7 @@ class PatternValues:
         self: _PatternValuesHost, type_set: TypeSet, elements: tuple[MatchPattern, ...]
     ) -> TypeSet:
         tuple_type_matches_pattern = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_type_matches_pattern  # pyright: ignore[reportPrivateUsage]
         )
         if type_set.is_bottom:
@@ -276,11 +276,11 @@ class PatternValues:
         self: _PatternValuesHost, typ: TypeKey, elements: tuple[MatchPattern, ...]
     ) -> bool:
         tuple_pattern_slots = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage]
         )
         tuple_element_type_matches_pattern = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_element_type_matches_pattern  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind != TypeKind.TUPLE:
@@ -297,15 +297,15 @@ class PatternValues:
         self: _PatternValuesHost, typ: TypeKey, pattern: MatchPattern
     ) -> bool:
         narrow_type_set_to_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
         )
         literal_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         tuple_type_matches_pattern = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_type_matches_pattern  # pyright: ignore[reportPrivateUsage]
         )
         if pattern.kind == "wildcard":
@@ -331,11 +331,11 @@ class PatternValues:
         self: _PatternValuesHost, value: object, elements: tuple[MatchPattern, ...]
     ) -> bool | None:
         tuple_pattern_slots = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage]
         )
         tuple_const_item_matches_pattern = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_const_item_matches_pattern  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(value, tuple):
@@ -397,7 +397,7 @@ class PatternValues:
         self: _PatternValuesHost, type_set: TypeSet, elements: tuple[MatchPattern, ...]
     ) -> tuple[tuple[int, MatchPattern], ...]:
         tuple_pattern_slots = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage]
         )
         if type_set.is_top or type_set.is_bottom:
@@ -422,11 +422,11 @@ class PatternValues:
         self: _PatternValuesHost, value: object, pattern: MatchPattern
     ) -> bool | None:
         tuple_pattern_matches_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage]
         )
         narrow_type_set_to_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if pattern.kind == "wildcard":
@@ -455,7 +455,7 @@ class PatternValues:
         self: _PatternValuesHost, expr: ClassPatternMatch, env: TypeEnv
     ) -> AbstractValue:
         class_pattern_match_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_match_value  # pyright: ignore[reportPrivateUsage]
         )
         value = self.infer_expr(expr.subject, env)
@@ -469,15 +469,15 @@ class PatternValues:
         env: TypeEnv,
     ) -> AbstractValue:
         runtime_storage_candidate_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_known_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_known_match  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_bottom:
@@ -504,7 +504,7 @@ class PatternValues:
         self: _PatternValuesHost, type_set: TypeSet, pattern: MatchPattern
     ) -> TypeSet:
         type_matches_class_pattern = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_matches_class_pattern  # pyright: ignore[reportPrivateUsage]
         )
         if pattern.kind != "class" or pattern.type_name is None:
@@ -523,23 +523,23 @@ class PatternValues:
         self: _PatternValuesHost, typ: TypeKey, pattern: MatchPattern
     ) -> bool:
         class_pattern_surface_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage]
         )
         resolve_import_alias_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         class_field_pattern_may_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_field_pattern_may_match  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_fields = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_fields  # pyright: ignore[reportPrivateUsage]
         )
         surface = class_pattern_surface_type(typ)
@@ -566,7 +566,7 @@ class PatternValues:
         self: _PatternValuesHost, surface: TypeKey, pattern: MatchPattern
     ) -> tuple[tuple[str, MatchPattern], ...]:
         class_pattern_positional_fields = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_positional_fields  # pyright: ignore[reportPrivateUsage]
         )
         field_patterns = list(pattern.fields)
@@ -584,11 +584,11 @@ class PatternValues:
         self: _PatternValuesHost, surface: TypeKey, pattern: MatchPattern
     ) -> tuple[str, ...]:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_mro = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         class_name = pattern.type_name or str(surface)
@@ -613,11 +613,11 @@ class PatternValues:
         pattern: MatchPattern,
     ) -> bool:
         static_class_field_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_class_field_value  # pyright: ignore[reportPrivateUsage]
         )
         pattern_may_match_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._pattern_may_match_value  # pyright: ignore[reportPrivateUsage]
         )
         field_value = static_class_field_value(TypeSet.of(surface), field_name)
@@ -633,19 +633,19 @@ class PatternValues:
         env: TypeEnv,
     ) -> bool | None:
         class_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_fields_for_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_fields_for_value  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_field_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_field_value  # pyright: ignore[reportPrivateUsage]
         )
         pattern_known_match_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._pattern_known_match_value  # pyright: ignore[reportPrivateUsage]
         )
         matching = class_pattern_matching_type_set(value.type_set, pattern)
@@ -670,11 +670,11 @@ class PatternValues:
         self: _PatternValuesHost, type_set: TypeSet, pattern: MatchPattern
     ) -> tuple[tuple[str, MatchPattern], ...]:
         class_pattern_surface_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_positional_fields = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_positional_fields  # pyright: ignore[reportPrivateUsage]
         )
         if type_set.is_top or type_set.is_bottom:
@@ -700,7 +700,7 @@ class PatternValues:
         env: TypeEnv,
     ) -> AbstractValue | None:
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -712,19 +712,19 @@ class PatternValues:
         self: _PatternValuesHost, type_set: TypeSet, field_name: str
     ) -> AbstractValue | None:
         class_pattern_surface_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_field  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         if type_set.is_bottom:
@@ -752,15 +752,15 @@ class PatternValues:
         self: _PatternValuesHost, value: AbstractValue, pattern: MatchPattern
     ) -> bool:
         pattern_known_match_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._pattern_known_match_value  # pyright: ignore[reportPrivateUsage]
         )
         tuple_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         matched = pattern_known_match_value(value, pattern, TypeEnv())
@@ -783,31 +783,31 @@ class PatternValues:
         env: TypeEnv,
     ) -> bool | None:
         narrow_type_set_to_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
         )
         literal_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         tuple_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         tuple_pattern_matches_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage]
         )
         pattern_is_type_total = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._pattern_is_type_total  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         if pattern.kind == "wildcard":

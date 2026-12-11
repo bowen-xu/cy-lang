@@ -1,4 +1,4 @@
-"""LLVM type codegen family 的依赖与静态模型回归测试。"""
+"""Dependency and static model regression tests for the LLVM type codegen family."""
 
 from __future__ import annotations
 
@@ -55,14 +55,14 @@ _FORBIDDEN_DYNAMIC_CALLS: Final[frozenset[str]] = frozenset(
 
 
 def _syntax_tree(filename: str) -> ast.Module:
-    """解析指定 type codegen 模块。"""
+    """Parse the specified type codegen module."""
 
     path = _CODEGEN_ROOT / filename
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _imported_modules(tree: ast.Module) -> frozenset[str]:
-    """返回语法树中的绝对导入名称集合。"""
+    """Return the set of absolute import names in the AST."""
 
     modules: set[str] = set()
     for node in ast.walk(tree):
@@ -74,7 +74,7 @@ def _imported_modules(tree: ast.Module) -> frozenset[str]:
 
 
 def _literal_all(tree: ast.Module) -> tuple[str, ...]:
-    """返回模块显式声明的 ``__all__`` 字面量。"""
+    """Return the explicit ``__all__`` literal declared by the module."""
 
     for node in tree.body:
         if not isinstance(node, ast.AnnAssign):
@@ -92,10 +92,10 @@ def _literal_all(tree: ast.Module) -> tuple[str, ...]:
 
 
 class LLVMTypeCodegenStructureTests(unittest.TestCase):
-    """验证 facade、fragment 和 typing contract 保持单向依赖。"""
+    """Verify that the facade, fragments, and typing contracts maintain unidirectional dependencies."""
 
     def test_facade_is_not_in_an_import_scc(self) -> None:
-        """验证 LLVM type facade 不属于 import SCC。"""
+        """Verify that the LLVM type facade does not belong to an import SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         facade_sccs = tuple(scc for scc in result.sccs if _FACADE_MODULE in scc.members)
@@ -103,7 +103,7 @@ class LLVMTypeCodegenStructureTests(unittest.TestCase):
         self.assertEqual((), facade_sccs)
 
     def test_fragments_do_not_import_facade(self) -> None:
-        """验证 fragments 单向依赖公开 host，不反向导入 facade。"""
+        """Verify that fragments unidirectionally depend on the public host without reverse-importing the facade."""
 
         for filename in _FRAGMENT_FILES:
             imported_modules = _imported_modules(_syntax_tree(filename))
@@ -112,14 +112,14 @@ class LLVMTypeCodegenStructureTests(unittest.TestCase):
                 self.assertIn(_HOST_MODULE, imported_modules)
 
     def test_fragments_export_public_mixins(self) -> None:
-        """验证每个职责模块显式导出公共 mixin。"""
+        """Verify that each responsibility module explicitly exports its public mixin."""
 
         for filename, class_name in _FRAGMENT_EXPORTS.items():
             with self.subTest(filename=filename):
                 self.assertEqual(_literal_all(_syntax_tree(filename)), (class_name,))
 
     def test_fragments_do_not_use_dynamic_field_helpers(self) -> None:
-        """验证 LLVM type family 不依赖动态字段探测。"""
+        """Verify that the LLVM type family does not rely on dynamic field probing."""
 
         for filename in _FRAGMENT_FILES:
             calls = {
@@ -131,7 +131,7 @@ class LLVMTypeCodegenStructureTests(unittest.TestCase):
                 self.assertTrue(_FORBIDDEN_DYNAMIC_CALLS.isdisjoint(calls))
 
     def test_runtime_host_does_not_shadow_composite_methods(self) -> None:
-        """验证运行时 host 不声明会遮蔽 composite codegen 的方法。"""
+        """Verify that the runtime host does not declare methods that shadow composite codegen."""
 
         runtime_capabilities = {
             name
@@ -146,7 +146,7 @@ class LLVMTypeCodegenStructureTests(unittest.TestCase):
         )
 
     def test_host_stub_declares_static_capabilities_only(self) -> None:
-        """验证静态能力仅存在于公开 host stub。"""
+        """Verify that static capabilities exist only in the public host stub."""
 
         runtime_source = (_CODEGEN_ROOT / "llvm_type_host.py").read_text(
             encoding="utf-8"
@@ -161,7 +161,7 @@ class LLVMTypeCodegenStructureTests(unittest.TestCase):
         self.assertNotIn("# pyright:", runtime_source + stub_source)
 
     def test_fragment_order_preserves_runtime_dispatch(self) -> None:
-        """验证 facade 的职责 mixin 顺序保持不变。"""
+        """Verify that the responsibility mixin order on the facade remains unchanged."""
 
         self.assertEqual(
             tuple(base.__name__ for base in LLVMTypeCodegenMixin.__mro__[1:5]),
@@ -169,7 +169,7 @@ class LLVMTypeCodegenStructureTests(unittest.TestCase):
         )
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """验证 LLVM type family 满足项目 Python 编码规范扫描。"""
+        """Verify that the LLVM type family passes the project Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         findings = {

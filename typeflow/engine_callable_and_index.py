@@ -32,7 +32,7 @@ from typeflow.types import (
 
 
 class _CallableAndIndexHost(Protocol):
-    """callable generic/index analysis 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for callable generic/index analysis."""
 
     max_variant_members: int
     classes: dict[str, object]
@@ -73,7 +73,7 @@ class _CallableAndIndexHost(Protocol):
     ) -> bool: ...
 
     def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
-        """推导表达式值，供 callable/index 分析读取。"""
+        """Infer expression values for callable/index analysis."""
 
         ...
 
@@ -95,7 +95,7 @@ class _CallableAndIndexHost(Protocol):
 
 
 class CallableAndIndex:
-    """绑定 callable generic 并推导 index/slice access。"""
+    """Bind callable generics and infer index/slice access."""
 
     def _autobind_cref_type_arg(
         self: _CallableAndIndexHost,
@@ -105,11 +105,11 @@ class CallableAndIndex:
         env: TypeEnv | None,
     ) -> AbstractValue | None:
         callable_generic_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
         )
         infer_ref_of = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_ref_of  # pyright: ignore[reportPrivateUsage]
         )
         if env is None or arg_expr is None or arg.type_set.is_top:
@@ -186,7 +186,7 @@ class CallableAndIndex:
         self: _CallableAndIndexHost, callable_value: AbstractValue
     ) -> tuple[TypeKey, ...]:
         resolve_callable_signature_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_callable_signature_type  # pyright: ignore[reportPrivateUsage]
         )
         members: list[TypeKey] = []
@@ -207,7 +207,7 @@ class CallableAndIndex:
         self: _CallableAndIndexHost, typ: TypeKey
     ) -> TypeKey:
         resolve_import_alias_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         aliased = resolve_import_alias_type(typ)
@@ -230,11 +230,11 @@ class CallableAndIndex:
         invariant_bindings: set[str] | None = None,
     ) -> bool:
         generic_actual_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._generic_actual_members  # pyright: ignore[reportPrivateUsage]
         )
         bind_callable_generic_member = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_callable_generic_member  # pyright: ignore[reportPrivateUsage]
         )
         if actual.is_bottom or actual.is_top:
@@ -274,15 +274,15 @@ class CallableAndIndex:
         invariant_bindings: set[str] | None = None,
     ) -> bool:
         callable_generic_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
         )
         bind_callable_generic_member = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_callable_generic_member  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         generic_name = callable_generic_name(pattern)
@@ -352,11 +352,11 @@ class CallableAndIndex:
         self: _CallableAndIndexHost, typ: TypeKey, bindings: dict[str, str]
     ) -> TypeKey:
         callable_generic_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
         )
         substitute_callable_type_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage]
         )
         generic_name = callable_generic_name(typ)
@@ -379,11 +379,11 @@ class CallableAndIndex:
         self: _CallableAndIndexHost, expr: SliceExpr, env: TypeEnv
     ) -> AbstractValue:
         check_int_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_int_index  # pyright: ignore[reportPrivateUsage]
         )
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         for part_name, part in (
@@ -405,11 +405,11 @@ class CallableAndIndex:
         self: _CallableAndIndexHost, expr: IndexAccess, env: TypeEnv
     ) -> AbstractValue:
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         reject_deallocated_region_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         receiver = self.infer_expr(expr.receiver, env)

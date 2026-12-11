@@ -9,9 +9,9 @@ __all__: list[str] = ["IRBackendCacheKeyProvider"]
 
 @runtime_checkable
 class IRBackendCacheKeyProvider(Protocol):
-    """声明 provider 用于编译缓存隔离的稳定身份能力。"""
+    """Declare stable provider identity capability for compilation cache isolation."""
 
     def cache_key(self) -> str:
-        """返回影响编译缓存身份的稳定 provider 标识。"""
+        """Return a stable provider identifier affecting compilation cache identity."""
 
         ...

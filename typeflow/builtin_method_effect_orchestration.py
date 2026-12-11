@@ -17,7 +17,7 @@ __all__: list[str] = [
 
 
 class BuiltinMethodEffectOrchestrationHost(Protocol):
-    """命名 method-call effect 总分派所需的最小宿主能力。"""
+    """Minimal host capabilities required for top-level named method-call effect dispatch."""
 
     policy: TypeFlowPolicy
     max_variant_members: int
@@ -45,17 +45,17 @@ def _apply_receiver_dispatch_effects(
     call_site: str | None,
     stop_iteration_only: bool,
 ) -> TypeEnv:
-    """按 receiver 的具体 type 合并 builtin/custom effect 分支。"""
+    """Merge builtin and custom effect branches according to the receiver's concrete type."""
     current = TypeEnv.unreachable()
     matched = False
-    # 跨职责 receiver dispatch contract
+    # Cross-responsibility receiver dispatch contract.
     for typ in host._method_receiver_dispatch_types(  # pyright: ignore[reportPrivateUsage]
         receiver
     ):
         member_receiver = receiver.with_type_set(
             TypeSet.of(typ), origin=f"builtin method effects {typ}"
         )
-        # 跨职责 builtin effect contract
+        # Cross-responsibility builtin effect contract.
         branch, branch_matched = host._apply_named_builtin_type_effects(  # pyright: ignore[reportPrivateUsage]
             expr,
             positional_exprs,
@@ -71,7 +71,7 @@ def _apply_receiver_dispatch_effects(
             current = current.join(branch, max_members=host.max_variant_members)
             matched = True
             continue
-        # 跨职责 custom effect contract
+        # Cross-responsibility custom effect contract.
         custom_branch, custom_matched = host._apply_named_custom_type_effects(  # pyright: ignore[reportPrivateUsage]
             typ,
             expr,
@@ -102,31 +102,31 @@ def apply_method_call_effects_named(
     call_site: str | None = None,
     stop_iteration_only: bool = False,
 ) -> TypeEnv:
-    """按 receiver 形状编排命名 method-call 的 effect 分派。"""
+    """Orchestrate effect dispatch for named method calls by receiver shape."""
 
-    # 通过 typed host contract 绑定四类分派，保持原 fallback 顺序唯一。
+    # Bind the four dispatch kinds via a typed host contract to preserve the unique fallback order.
     apply_method_effects = (
-        # 跨模块
+        # Cross-module.
         host._apply_method_call_effects  # pyright: ignore[reportPrivateUsage]
     )
     apply_unknown_external_effects = (
-        # 跨界
+        # Cross-boundary.
         host._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
     )
     is_type_object_value = (
-        # 跨模块
+        # Cross-module.
         host._is_type_object_value  # pyright: ignore[reportPrivateUsage]
     )
     apply_type_object_effects = (
-        # 跨界
+        # Cross-boundary.
         host._apply_type_object_method_call_effects  # pyright: ignore[reportPrivateUsage]
     )
     normalize_kwargs = (
-        # 跨界
+        # Cross-boundary.
         host._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
     )
     normalize_expr_kwargs = (
-        # 跨界
+        # Cross-boundary.
         host._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
     )
     if not kwargs:

@@ -1,4 +1,4 @@
-"""MIR lowering composition root 的统一状态容器。"""
+"""Unified state container for the MIR lowering composition root."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = ["MirLoweringSession"]
 
 @dataclass(slots=True)
 class MirLoweringSession:
-    """统一拥有一个 MIR lowering 实例的模块与函数状态。"""
+    """Centrally own module and function state for a MIR lowering instance."""
 
     module: MirLoweringModuleSession
     function: MirFunctionContextState
@@ -39,7 +39,7 @@ class MirLoweringSession:
 
     @classmethod
     def create(cls) -> MirLoweringSession:
-        """创建一个空的 MIR lowering session。"""
+        """Create an empty MIR lowering session."""
 
         return cls(
             module=MirLoweringModuleSession.create(),
@@ -55,7 +55,7 @@ class MirLoweringSession:
         )
 
     def reset(self) -> None:
-        """清空当前 session 的所有模块、函数和 feature 状态。"""
+        """Clear all module, function, and feature state in the current session."""
 
         self.module = MirLoweringModuleSession.create()
         self.function = MirFunctionContextState.create()

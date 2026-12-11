@@ -1,4 +1,4 @@
-"""声明 variant 类型推导职责消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the variant type inference role."""
 
 from cyc.hir.nodes import (
     HirCall,
@@ -14,7 +14,7 @@ __all__: list[str] = ["VariantTypeSupportHost"]
 
 
 class VariantTypeSupportHost(TypeCheckMixinBase):
-    """汇总 variant inference 的窄协作边界，不提供运行时实现。"""
+    """Summarize the narrow collaboration boundary for variant inference without runtime implementation."""
 
     def _bind_cref_argument(
         self, expr: HirExpression, expected_type: HirCrefType

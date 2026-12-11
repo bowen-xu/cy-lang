@@ -1,4 +1,4 @@
-"""声明 vref table codegen 职责模块消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by vref table codegen modules."""
 
 from collections.abc import Iterable, Sequence
 from typing import Protocol, TypeGuard, override
@@ -24,7 +24,7 @@ from cyc.mir.module_abi import MirCallableAbiMetadata
 __all__: list[str] = ["VrefTableCodegenHost"]
 
 class VrefTableCodegenHost(VrefWrapperCodegenHost, Protocol):
-    """声明 vref table fragments 从 composite codegen 消费的能力。"""
+    """Declare capabilities consumed by vref table fragments from composite codegen."""
 
     @property
     def _block_cache(self) -> dict[str, object]: ...

@@ -1,4 +1,4 @@
-"""fresh owned result 使用目标平台真实大小和对齐。"""
+"""Use target-platform true size and alignment for fresh owned results."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ _BOOL_ONLY = "class Speaker:\n    @interface\n    def speak(self) -> int64: ...\
 
 
 class OwnedVrefFreshLayoutTests(unittest.TestCase):
-    """对比具体目标布局和生成的 descriptor。"""
+    """Compare concrete target layout against generated descriptors."""
 
     def test_target_size_and_alignment(self) -> None:
         for name, source, expected_size, expected_align in (

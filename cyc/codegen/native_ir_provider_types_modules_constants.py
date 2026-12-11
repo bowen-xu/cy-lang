@@ -1,4 +1,4 @@
-"""实现 native IR provider 的类型、模块与常量构造职责。"""
+"""Implement type, module, and constant construction for the native IR provider."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ __all__: list[str] = ["NativeIRProviderTypesModulesConstantsMixin"]
 
 
 def _pointer_array(values: Sequence[object]) -> object | None:
-    """把 handle 序列转换为 C ABI 指针数组。"""
+    """Convert a sequence of handles into a C ABI pointer array."""
 
     if not values:
         return None
@@ -27,10 +27,10 @@ def _pointer_array(values: Sequence[object]) -> object | None:
 
 
 class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
-    """提供 native type、module、constant 与 constant-expression capability。"""
+    """Provide native type, module, constant, and constant-expression capabilities."""
 
     def is_backend_instance(self, value: object, class_name: str) -> bool:
-        """判断 opaque 对象是否属于指定 native IR 类别。"""
+        """Determine whether an opaque object belongs to the specified native IR category."""
 
         if not isinstance(value, NativeIRHandle):
             return False
@@ -41,7 +41,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         return class_name in value.class_names
 
     def int_type(self, bits: int) -> NativeIRHandle:
-        """创建指定位宽的整数类型。"""
+        """Create an integer type with the specified bit width."""
 
         return self.native_call_handle(
             "lljit_cy_ir_int_type",
@@ -52,17 +52,17 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         )
 
     def float_type(self) -> NativeIRHandle:
-        """创建单精度浮点类型。"""
+        """Create a single-precision floating-point type."""
 
         return self._context_type("lljit_cy_ir_float_type", ("FloatType", "Type"))
 
     def double_type(self) -> NativeIRHandle:
-        """创建双精度浮点类型。"""
+        """Create a double-precision floating-point type."""
 
         return self._context_type("lljit_cy_ir_double_type", ("DoubleType", "Type"))
 
     def pointer_type(self, typ: object) -> NativeIRHandle:
-        """创建保留 Cy pointee metadata 的 opaque pointer 类型。"""
+        """Create an opaque pointer type preserving Cy pointee metadata."""
 
         return self.native_call_handle(
             "lljit_cy_ir_pointer_type",
@@ -73,7 +73,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         )
 
     def array_type(self, element_type: object, count: int) -> NativeIRHandle:
-        """创建固定长度 array 类型。"""
+        """Create a fixed-length array type."""
 
         return self.native_call_handle(
             "lljit_cy_ir_array_type",
@@ -88,7 +88,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         self,
         element_types: Sequence[object],
     ) -> NativeIRHandle:
-        """创建匿名 literal struct 类型。"""
+        """Create an anonymous literal struct type."""
 
         elements = tuple(element_types)
         return self.native_call_handle(
@@ -101,7 +101,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         )
 
     def void_type(self) -> NativeIRHandle:
-        """创建 void 类型。"""
+        """Create a void type."""
 
         return self._context_type("lljit_cy_ir_void_type", ("VoidType", "Type"))
 
@@ -110,7 +110,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         return_type: object,
         argument_types: Sequence[object] = (),
     ) -> NativeIRHandle:
-        """创建非 variadic function 类型。"""
+        """Create a non-variadic function type."""
 
         arguments = tuple(argument_types)
         return self.native_call_handle(
@@ -127,7 +127,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         self,
         function_type: object,
     ) -> tuple[NativeIRHandle, ...]:
-        """返回 function type 的参数类型。"""
+        """Return the parameter types of a function type."""
 
         pointer = native_ir_pointer(function_type)
         count = self.native_call_u64("lljit_cy_ir_function_type_arg_count", pointer)
@@ -143,7 +143,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         )
 
     def function_type_return_type(self, function_type: object) -> NativeIRHandle:
-        """返回 function type 的返回类型。"""
+        """Return the return type of a function type."""
 
         return self.native_call_handle(
             "lljit_cy_ir_function_type_return_type",
@@ -153,7 +153,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         )
 
     def module(self, name: str) -> NativeIRHandle:
-        """创建由当前 context 拥有的 LLVM module。"""
+        """Create an LLVM module owned by the current context."""
 
         return self.native_call_handle(
             "lljit_cy_ir_module_create",
@@ -164,7 +164,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         )
 
     def set_module_triple(self, module: object, triple: str) -> None:
-        """设置 module target triple。"""
+        """Set the module target triple."""
 
         self.native_call_status(
             "lljit_cy_ir_module_set_triple",
@@ -173,14 +173,14 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         )
 
     def module_ir(self, module: object) -> str:
-        """序列化 module 的 LLVM IR 文本。"""
+        """Serialize the module's LLVM IR text."""
 
         return self.native_call_string(
             "lljit_cy_ir_module_ir", native_ir_pointer(module)
         )
 
     def get_global(self, module: object, name: str) -> NativeIRHandle:
-        """返回必需的 module global，并保留创建时 metadata。"""
+        """Return a required module global, preserving creation-time metadata."""
 
         cached = self.cached_global(module, name)
         if cached is not None:
@@ -199,7 +199,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         return value
 
     def find_global(self, module: object, name: str) -> NativeIRHandle | None:
-        """查找可选 module global，并保留创建时 metadata。"""
+        """Look up an optional module global, preserving creation-time metadata."""
 
         cached = self.cached_global(module, name)
         if cached is not None:
@@ -220,7 +220,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         return value
 
     def constant(self, typ: object, value: object) -> NativeIRHandle:
-        """按固定 native ABI 分类创建 scalar、bytes 或 aggregate constant。"""
+        """Create a scalar, bytes, or aggregate constant by fixed native ABI category."""
 
         if value is None:
             return self._null_constant(typ)
@@ -274,7 +274,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         )
 
     def bitcast_value(self, value: object, target_type: object) -> NativeIRHandle:
-        """创建 constant bitcast expression。"""
+        """Create a constant bitcast expression."""
 
         return self.native_call_handle(
             "lljit_cy_ir_const_bitcast",
@@ -289,7 +289,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         value: object,
         indices: Sequence[object],
     ) -> NativeIRHandle:
-        """创建 constant GEP expression。"""
+        """Create a constant GEP expression."""
 
         index_values = tuple(indices)
         return self.native_call_handle(
@@ -302,7 +302,7 @@ class NativeIRProviderTypesModulesConstantsMixin(NativeIRProviderHost):
         )
 
     def _context_address(self) -> int:
-        # host.pyi 不暴露可变 context 字段；runtime 提供的 raw context 是同实例不变量。
+        # host.pyi exposes no mutable context field; the runtime raw context is a per-instance invariant.
         return self.native_context_address()
 
     def _context_type(

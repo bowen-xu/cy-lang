@@ -1,4 +1,4 @@
-"""interface ABI facade、职责模块与强类型状态的结构门禁。"""
+"""Structural gates for the interface ABI facade, responsibility modules, and strongly typed state."""
 
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ def _explicit_exports(module: str) -> tuple[str, ...]:
 
 @final
 class InterfaceAbiDependencyTests(unittest.TestCase):
-    """验证 interface ABI family 保持公开、单向且强类型。"""
+    """Verify that the interface ABI family remains public, unidirectional, and strongly typed."""
 
     def test_family_import_graph_is_acyclic(self) -> None:
         graph = {module: _family_imports(module) for module in _FAMILY_MODULES}

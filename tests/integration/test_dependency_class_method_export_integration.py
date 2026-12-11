@@ -1,4 +1,4 @@
-"""跨模块类方法应保留与单模块一致的调用行为。"""
+"""Cross-module class methods should preserve call behavior consistent with single-module calls."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from pathlib import Path
 from cyc.build_backend import check_in_process_linker_capabilities
 from cyc.compiler import compile_file
 from cyc.main_dependencies import (
-    _dependency_source_public_function_symbols,  # pyright: ignore[reportPrivateUsage]  # 验证依赖导出边界
+    _dependency_source_public_function_symbols,  # pyright: ignore[reportPrivateUsage]  # Verify dependency export boundary
 )
 from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
 
@@ -206,7 +206,7 @@ def main() -> int64:
 
 
 class DependencyClassMethodExportTests(unittest.TestCase):
-    """源码依赖分离编译导出语义可访问的类方法。"""
+    """Separate compilation of source dependencies exports semantically accessible class methods."""
 
     def test_accessible_methods_with_separate_dependency_objects(self) -> None:
         for case, sources in _CASES.items():

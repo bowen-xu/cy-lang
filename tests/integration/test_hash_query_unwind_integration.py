@@ -1,4 +1,4 @@
-"""验证哈希容器只读查询的回调异常与外围清理。"""
+"""Verify callback exceptions and enclosing cleanup for read-only lookups on hash containers."""
 
 from __future__ import annotations
 
@@ -160,7 +160,7 @@ def test_hash_query_unwinds_and_cleans_outer_scope(
     container: str,
     query: str,
 ) -> None:
-    """查询回调异常跨函数传播，已构造局部对象只清理一次。"""
+    """Lookup callback exceptions propagate across functions, cleaning up constructed locals exactly once."""
     source = tmp_path / "main.cy"
     _ = source.write_text(_source(container, query, failure), encoding="utf-8")
     result = (
@@ -173,7 +173,7 @@ def test_hash_query_unwinds_and_cleans_outer_scope(
 
 @pytest.mark.parametrize("gate", ("off", "audit", "enforce", "apply"))
 def test_hash_query_unwind_under_typeflow_gates(tmp_path: Path, gate: str) -> None:
-    """TypeFlow 模式不应改变回调异常和外围清理。"""
+    """TypeFlow mode must not alter callback exceptions or enclosing cleanup."""
     source = tmp_path / "main.cy"
     _ = source.write_text(
         _source(
@@ -194,7 +194,7 @@ def test_hash_query_unwind_under_typeflow_gates(tmp_path: Path, gate: str) -> No
 def test_borrowed_hash_query_uses_runtime_callback_unwind(
     tmp_path: Path, container_kind: str, failure: str, optimization: int, backend: str
 ) -> None:
-    """跨函数借用的容器按其运行时回调传播异常并清理局部值。"""
+    """Containers borrowed across functions propagate exceptions via their runtime callbacks and clean up local values."""
     container_type = "dict[Key, int64]" if container_kind == "dict" else "set[Key]"
     initializer = "{key: 42}" if container_kind == "dict" else "{key}"
     source = tmp_path / "main.cy"
@@ -251,7 +251,7 @@ def test_borrowed_hash_query_uses_runtime_callback_unwind(
 def test_imported_borrowed_dict_uses_runtime_callback(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """容器跨模块构造并借用查询时保留回调异常语义。"""
+    """Callback exception semantics are preserved when containers are constructed across modules and borrowed for lookups."""
     modules = {
         "model": """
             class Key:
@@ -319,7 +319,7 @@ def test_imported_borrowed_dict_uses_runtime_callback(
 def test_hash_query_cleanup_may_catch_destructor_internal_exception(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """析构内部捕获的异常不应中断原查询异常的传播。"""
+    """Exceptions caught inside a destructor must not interrupt propagation of the original lookup exception."""
     source = tmp_path / "main.cy"
     _ = source.write_text(
         textwrap.dedent(
@@ -375,7 +375,7 @@ def test_hash_query_cleanup_may_catch_destructor_internal_exception(
 def test_hash_query_double_unwind_reports_unraisable_and_preserves_outer_exception(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """活动查询异常期间析构再抛按 Python unraisable 报告到 stderr，并继续传播原异常。"""
+    """A destructor raising during an active lookup exception reports Python unraisable to stderr and keeps propagating the original exception."""
     source = tmp_path / "main.cy"
     _ = source.write_text(
         textwrap.dedent(
@@ -510,7 +510,7 @@ def main() -> int64:
 def _run_traced_program(
     directory: Path, source_text: str, backend: str, optimization: int
 ) -> subprocess.CompletedProcess[str]:
-    """在外部化依赖中替换测试标记实现，保持生产编译器接口不变。"""
+    """Swap in test marker implementations in externalized dependencies while keeping production compiler interfaces unchanged."""
     source = directory / "main.cy"
     _ = source.write_text(source_text, encoding="utf-8")
     _ = (directory / "trace.cy").write_text(
@@ -585,7 +585,7 @@ def _run_traced_program(
 def test_hash_query_double_unwind_reports_unraisable_and_runs_remaining_cleanup(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """活动异常中的析构异常必须向 stderr 报告 unraisable，继续执行剩余清理并保留原异常。"""
+    """A destructor exception during an active exception must report unraisable to stderr, run remaining cleanups, and preserve the original exception."""
     result = _run_traced_program(
         tmp_path, _TRACE_PROGRAM.replace("FAILURE", "True"), backend, optimization
     )
@@ -640,7 +640,7 @@ def test_hash_query_terminate_event_controls(
     expected_returncode: int,
     expected_stderr: str,
 ) -> None:
-    """确认正常退出时的 unraisable 析构报告、显式 terminate 与提前 abort 可区分。"""
+    """Verify that unraisable destructor reports on normal exit, explicit terminate, and early abort are distinguishable."""
     result = _run_traced_program(tmp_path, source_text, backend, optimization)
     assert result.stdout == expected_output, result.stderr
     assert result.returncode == expected_returncode, result.stderr
@@ -652,7 +652,7 @@ def test_hash_query_terminate_event_controls(
 def test_missing_dict_key_still_aborts(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """缺失键仍遵循 runtime 的终止契约，不被异常处理器捕获。"""
+    """Missing keys still follow the runtime termination contract without being caught by exception handlers."""
     source = tmp_path / "main.cy"
     _ = source.write_text(
         textwrap.dedent(
@@ -680,7 +680,7 @@ def test_missing_dict_key_still_aborts(
 def test_successful_hash_queries_preserve_results(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """正常查询与取反不会改变已有容器值。"""
+    """Normal lookups and negations do not mutate existing container values."""
     source = tmp_path / "main.cy"
     _ = source.write_text(
         textwrap.dedent(
@@ -718,7 +718,7 @@ def test_successful_hash_queries_preserve_results(
 def test_hash_query_keeps_try_and_outer_locals_alive_until_function_exit(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """函数作用域下同层 handler 捕获异常时不提前销毁 try 与外围用户对象，在函数退出时一并清理。"""
+    """When a sibling handler in function scope catches an exception, try-block and enclosing user objects are not destroyed early and clean up together at function exit."""
     source = tmp_path / "main.cy"
     _ = source.write_text(
         textwrap.dedent(

@@ -1,4 +1,4 @@
-"""提供 globals codegen fragments 的运行时空宿主。"""
+"""Provide a runtime empty host for globals codegen fragments."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["GlobalCodegenHost"]
 
 
 class GlobalCodegenHost:
-    """承载静态 global declaration capability；运行时由 LLVMCodeGen 组合。"""
+    """Carry static global declaration capability; composed at runtime by LLVMCodeGen."""

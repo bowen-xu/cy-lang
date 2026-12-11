@@ -1,4 +1,4 @@
-"""验证 Cy 统一函数作用域（try/except/finally、for/while、match）的编译与运行语义。"""
+"""Verify compilation and runtime semantics of Cy's unified function scope (try/except/finally, for/while, match)."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def _run_jit_and_native(
     *,
     expected_stderr: str | None = None,
 ) -> None:
-    """在 LLJIT 与原生后端的 ``-O0``/``-O2`` 下统一验证返回码。"""
+    """Verify exit codes consistently across LLJIT and native backends under ``-O0``/``-O2``."""
 
     dedented = textwrap.dedent(source).lstrip()
     with tempfile.TemporaryDirectory() as tmp_dir:
@@ -92,12 +92,12 @@ def _run_jit_and_native(
 
 
 class FunctionScopeIntegrationTests(unittest.TestCase):
-    """覆盖 try/except/finally、for/while、match 的函数作用域与生命周期契约。"""
+    """Cover function scope and lifetime contracts for try/except/finally, for/while, and match."""
 
     def test_try_user_var_survives_normal_and_except_while_temp_cleans_on_unwind(
         self,
     ) -> None:
-        """try 内用户变量在正常退出和同函数 except 时均保持存活，编译器临时值则在异常传播前清理。"""
+        """User variables inside try stay alive on normal exit and in same-function except blocks, while compiler temporaries are cleaned up before exception propagation."""
 
         source = """
             order: int64 = 0
@@ -152,7 +152,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
     def test_except_user_var_survives_after_except_while_as_binding_stays_local(
         self,
     ) -> None:
-        """except 体普通用户变量存活至函数退出；except ... as e 的绑定保持 except 局部作用域。"""
+        """Regular user variables in an except body survive until function exit; except ... as e bindings remain local to the except scope."""
 
         source = """
             destroyed: int64 = 0
@@ -201,7 +201,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
     def test_finally_user_var_survives_normal_exit_and_uncaught_unwind_drains_all(
         self,
     ) -> None:
-        """finally 内用户变量在正常离开后仍可用，未捕获异常离开函数时按逆序排空全部存活对象。"""
+        """User variables inside finally remain usable after normal exit, and all live objects are drained in reverse order when an uncaught exception exits the function."""
 
         source = """
             order: int64 = 0
@@ -251,7 +251,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
     def test_except_return_with_throwing_try_local_destructor_propagates_cleanly(
         self,
     ) -> None:
-        """except 中 return 触发 try 存活对象的析构抛异常时，按 Python unraisable 报告到 stderr 并保留返回值。"""
+        """When a return inside except triggers a throwing destructor on a live try object, report it to stderr as Python unraisable and preserve the return value."""
 
         source = """
             class ThrowOnDel:
@@ -292,7 +292,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
         )
 
     def test_for_range_target_and_body_vars_live_in_function_scope(self) -> None:
-        """for range 的循环目标与循环体用户变量归属函数作用域，0 次迭代不覆写外层变量。"""
+        """Loop targets and body user variables in for-range loops belong to function scope, and zero iterations do not overwrite outer variables."""
 
         source = """
             order: int64 = 0
@@ -338,7 +338,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
     def test_for_container_target_overwrites_outer_owner_and_enforces_static_rules(
         self,
     ) -> None:
-        """容器 for 目标覆盖外层拥有资源变量时先释放旧对象；类型不兼容、const 与可能 0 次迭代读取仍报错。"""
+        """When a container for-loop target overwrites an outer resource-owning variable, the old object is released first; incompatible types, const targets, and reads after possible zero iterations still report errors."""
 
         source = """
             destroyed: int64 = 0
@@ -382,7 +382,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
         """
         _run_jit_and_native(self, source, "for_container_target_owner_overwrite", 42)
 
-        # 不兼容类型重定义报错
+        # Error on incompatible type redefinition
         with self.assertRaises((CompileError, ModuleLoadError)):
             _ = compile_source(
                 """
@@ -395,7 +395,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
                 """
             )
 
-        # const 变量不可被 for 目标覆写
+        # const variables cannot be overwritten by a for-loop target
         with self.assertRaises((CompileError, ModuleLoadError)):
             _ = compile_source(
                 """
@@ -407,7 +407,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
                 """
             )
 
-        # 确定赋值契约：普通 for/while 仍按可能 0 次迭代处理，循环后直接读取未预声明变量报错
+        # Definite assignment contract: regular for/while loops assume 0 iterations possible; reading unpredeclared vars after loop errors
         with self.assertRaises((CompileError, ModuleLoadError)):
             _ = compile_source(
                 """
@@ -429,7 +429,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
             )
 
     def test_while_body_user_vars_survive_break_until_function_exit(self) -> None:
-        """while True + break 体内创建的用户对象离开循环后保持存活并可用，函数退出时析构。"""
+        """User objects created in a while True + break body stay alive and usable after leaving the loop, and are destroyed on function exit."""
 
         source = """
             destroyed: int64 = 0
@@ -466,7 +466,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
     def test_match_case_body_user_var_survives_while_pattern_binding_is_case_local(
         self,
     ) -> None:
-        """match case 体内用户变量归属函数作用域，而模式绑定仅限该 case 内可见。"""
+        """User variables in a match case body belong to function scope, whereas pattern bindings are visible only within that case."""
 
         source = """
             destroyed: int64 = 0
@@ -518,7 +518,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
     def test_try_except_joined_local_after_raise_edge_survives_to_finally_and_exit(
         self,
     ) -> None:
-        """try 异常边后与 except 赋同类型对象时，分支内、finally 与 try 后均可读取且在函数退出析构。"""
+        """When an object of the same type is assigned after a throwing edge in try and in except, it is readable in both branches, in finally, and after try, and destroyed on function exit."""
 
         source = """
             destroyed: int64 = 0

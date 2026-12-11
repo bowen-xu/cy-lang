@@ -1,4 +1,4 @@
-"""生成容器 class key 的 hash、equality 与 destructor 回调。"""
+"""Emit hash, equality, and destructor callbacks for container class keys."""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ from cyc.hir.type_identity import semantic_types_equal
 __all__: list[str] = ["ContainerRuntimeClassCallbacksMixin"]
 
 
-class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbstractClass]  # host
     ContainerRuntimeHost,
 ):
-    """生成 class key 的 hash、equality 与 destructor callback。"""
+    """Emit hash, equality, and destructor callbacks for class keys."""
 
     @override
     def _emit_bytes_equal(
@@ -34,7 +34,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
         length: object,
         name: str,
     ) -> ContainerIRValueLike:
-        """按字节比较两个固定长度的 ABI storage 区域。"""
+        """Compare two fixed-size ABI storage regions byte by byte."""
 
         func = self._current_function()
         start_block = self._current_block()
@@ -79,7 +79,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
     def _hash_wrapper_for_class(
         self, cls_name: str
     ) -> ContainerIRFunctionLike:
-        """返回调用 class ``__hash__`` 的 runtime callback wrapper。"""
+        """Return the runtime callback wrapper that invokes class ``__hash__``."""
 
         wrapper_name = f"__cy_hash_{cls_name}"
         existing = self._func_cache.get(wrapper_name)
@@ -115,7 +115,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
     def _eq_wrapper_for_class(
         self, cls_name: str
     ) -> ContainerIRFunctionLike:
-        """返回调用 class ``__eq__`` 的 runtime callback wrapper。"""
+        """Return the runtime callback wrapper that invokes class ``__eq__``."""
 
         wrapper_name = f"__cy_eq_{cls_name}"
         existing = self._func_cache.get(wrapper_name)
@@ -158,7 +158,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
         cls_name: str,
         dtor: ContainerIRFunctionLike,
     ) -> ContainerIRFunctionLike:
-        """返回调用 class destructor 的 runtime callback wrapper。"""
+        """Return the runtime callback wrapper that invokes the class destructor."""
 
         cleanup_host = cast(ContainerCleanupHost, cast(object, self))
         wrapper_name = f"__cy_dtor_{cls_name}{cleanup_host._cleanup_variant_suffix()}"
@@ -191,7 +191,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
         real_fn: ContainerIRFunctionLike,
         value_args: Iterable[ContainerIRValueLike],
     ) -> list[ContainerIRValueLike]:
-        """验证 callback target 已使用无 hidden-state 的 zero-cost ABI。"""
+        """Verify that the callback target uses the hidden-state-free zero-cost ABI."""
 
         args = list(value_args)
         remaining = len(self._function_arg_types(real_fn)) - len(args)
@@ -207,7 +207,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
     def _hash_method_for_class(
         self, cls_name: str
     ) -> HirFunction:
-        """解析 class key 所需的 ``__hash__`` overload。"""
+        """Resolve the ``__hash__`` overload required for a class key."""
 
         cls = self._hir_class_map.get(cls_name)
         overloads = lookup_method_overloads(cls, "__hash__", self._hir_class_map)
@@ -228,7 +228,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
 
     @override
     def _eq_method_for_class(self, cls_name: str) -> HirFunction:
-        """解析 class key 所需的 ``__eq__`` overload。"""
+        """Resolve the ``__eq__`` overload required for a class key."""
 
         cls = self._hir_class_map.get(cls_name)
         overloads = lookup_method_overloads(cls, "__eq__", self._hir_class_map)
@@ -253,7 +253,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
     def _codegen_types_equal(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """验证 callback overload 参数采用语义等价类型。"""
+        """Verify that callback overload parameters use semantically equivalent types."""
 
         if not semantic_types_equal(declared, inferred):
             raise CandidateMismatch(f"Cannot assign {inferred} to {declared}")
@@ -262,7 +262,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
     def _class_method_symbol(
         self, cls_name: str, method: HirFunction
     ) -> str:
-        """返回当前 module 可链接的 class method ABI symbol。"""
+        """Return the class method ABI symbol linkable in the current module."""
 
         origin_module = method.provenance.origin_module_name
         base_name = function_owner_symbol_name(
@@ -288,7 +288,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
     def _class_destructor_symbol(
         self, cls_name: str
     ) -> str | None:
-        """返回 class destructor 的当前 module ABI symbol。"""
+        """Return the current-module ABI symbol for the class destructor."""
 
         cls = self._hir_class_map.get(cls_name)
         if cls is None:
@@ -308,7 +308,7 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
         self,
         cls_name: str,
     ) -> ContainerIRFunctionLike | None:
-        """返回 class destructor function；无 destructor 时返回 ``None``。"""
+        """Return the class destructor function, or ``None`` if no destructor exists."""
 
         symbol = self._class_destructor_symbol(cls_name)
         if symbol is None:

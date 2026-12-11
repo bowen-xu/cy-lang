@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""A stage implementation for the compiler gate."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ __all__: list[str] = []
 
 
 class _ExternalLifecycleWorkspaceState(Protocol):
-    """声明 external lifecycle workspace-08 阶段的 state 能力。"""
+    """Declare the state capability for the external lifecycle workspace-08 stage."""
 
     tmp_path: Path
     checks: dict[str, bool]
@@ -60,13 +60,14 @@ class _ExternalLifecycleWorkspaceState(Protocol):
 
 
 def run(state: _ExternalLifecycleWorkspaceState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state for the gate stage.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     try:
         state.tuple_set_ir, state.tuple_set_init_ir, state.tuple_set_fini_ir = (
             state.compile_dependency_module_global_tuple_set_lifecycle(

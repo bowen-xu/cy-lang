@@ -1,8 +1,8 @@
-"""运行时为空的 expression inference 静态宿主边界。"""
+"""Static host boundary for expression inference that is empty at runtime."""
 
 __all__: list[str] = ["ExpressionInferenceHost"]
 
 
 class ExpressionInferenceHost:
-    """仅提供类型检查时的 expression inference 能力声明。"""
+    """Type-checking-only capability declarations for expression inference."""
 

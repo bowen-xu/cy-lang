@@ -1,4 +1,4 @@
-"""推导 variant 合流所需的静态成员类型。"""
+"""Infers static member types required for variant joins."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ __all__: list[str] = ["VariantTypeNameResolutionMixin"]
 
 
 class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
-    """封装 variant_union 相关的名称绑定规则。"""
+    """Encapsulates name-binding rules related to variant_union."""
 
     @override
     def _static_dict_literal_variant_member_type(

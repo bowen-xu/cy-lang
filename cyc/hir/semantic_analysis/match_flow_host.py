@@ -1,8 +1,8 @@
-"""运行时为空的 match-flow inference 静态宿主边界。"""
+"""Empty-at-runtime static host boundary for match-flow inference."""
 
 __all__: list[str] = ["MatchFlowInferenceHost"]
 
 
 class MatchFlowInferenceHost:
-    """仅提供类型检查时的 match-flow inference 能力声明。"""
+    """Provide type-checking-only capability declarations for match-flow inference."""
 

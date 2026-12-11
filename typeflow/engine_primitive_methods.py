@@ -39,7 +39,7 @@ from typeflow.types import (
 
 
 class _PrimitiveMethodsHost(Protocol):
-    """primitive、dict type-object 与 iterator constructor 的宿主契约。"""
+    """Host contract for primitive, dict type-object, and iterator constructors."""
 
     max_variant_members: int
     policy: TypeFlowPolicy
@@ -114,7 +114,7 @@ class _PrimitiveMethodsHost(Protocol):
 
 
 class PrimitiveMethods:
-    """推导 primitive operator、dict type-object 和 generic calls。"""
+    """Infer primitive operator, dict type-object, and generic calls."""
 
     def _infer_primitive_operator_method(
         self: _PrimitiveMethodsHost,
@@ -123,27 +123,27 @@ class PrimitiveMethods:
         args: list[AbstractValue],
     ) -> AbstractValue | None:
         primitive_is_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
         )
         primitive_supports_unary_operator = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage]
         )
         infer_abs_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_abs_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_unaryop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_unaryop  # pyright: ignore[reportPrivateUsage]
         )
         primitive_supports_binary_operator = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_supports_binary_operator  # pyright: ignore[reportPrivateUsage]
         )
         infer_binop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_binop  # pyright: ignore[reportPrivateUsage]
         )
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
@@ -190,11 +190,11 @@ class PrimitiveMethods:
         self: _PrimitiveMethodsHost, typ: TypeKey, name: str
     ) -> bool:
         primitive_supports_unary_operator = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage]
         )
         primitive_supports_binary_operator = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_supports_binary_operator  # pyright: ignore[reportPrivateUsage]
         )
         unary_op = operator_method_unary_op(name)
@@ -212,7 +212,7 @@ class PrimitiveMethods:
         self: _PrimitiveMethodsHost, typ: TypeKey, op: str
     ) -> bool:
         primitive_is_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
         )
         if op == "+":
@@ -229,7 +229,7 @@ class PrimitiveMethods:
         self: _PrimitiveMethodsHost, typ: TypeKey, op: str
     ) -> bool:
         primitive_is_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
         )
         if not primitive_is_numeric(typ):
@@ -246,31 +246,31 @@ class PrimitiveMethods:
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
         is_dict_type_object_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_dict_type_object_value  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         check_hashable_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_hashable_type_set  # pyright: ignore[reportPrivateUsage]
         )
         container_site_id = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._container_site_id  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_fromkeys_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_fromkeys_entries  # pyright: ignore[reportPrivateUsage]
         )
         dict_fromkeys_result_child_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_fromkeys_result_child_facts  # pyright: ignore[reportPrivateUsage]
         )
         if name != "fromkeys" or not is_dict_type_object_value(receiver):
@@ -320,7 +320,7 @@ class PrimitiveMethods:
         self: _PrimitiveMethodsHost, value: AbstractValue
     ) -> bool:
         is_dict_type_object_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_dict_type_object_target  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top or value.type_set.is_bottom:
@@ -338,7 +338,7 @@ class PrimitiveMethods:
         self: _PrimitiveMethodsHost, target: TypeKey, name: str
     ) -> bool:
         is_dict_type_object_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_dict_type_object_target  # pyright: ignore[reportPrivateUsage]
         )
         return name == "fromkeys" and is_dict_type_object_target(target)
@@ -357,11 +357,11 @@ class PrimitiveMethods:
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> tuple[frozenset[str], frozenset[str]]:
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         if not entries:
@@ -383,11 +383,11 @@ class PrimitiveMethods:
         default: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
         static_or_dynamic_sized_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_fromkeys_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_fromkeys_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         key_entries = static_or_dynamic_sized_iterable_entries(keys, "dict.fromkeys")
@@ -412,15 +412,15 @@ class PrimitiveMethods:
         default: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
         static_iterable_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         prefix = static_iterable_prefix_entries(keys)
@@ -457,87 +457,87 @@ class PrimitiveMethods:
         call_site: str | None = None,
     ) -> AbstractValue:
         direct_primitive_constructor_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage]
         )
         infer_direct_primitive_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_direct_primitive_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_str_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_str_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_none_type_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_none_type_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_container_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_container_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_slice_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_slice_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_alloc_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_alloc_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_dealloc_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_dealloc_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_iterator_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_iterator_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_next_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_next_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_iterable_to_list_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_iterable_to_list_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_iterable_bool_reduction_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_iterable_bool_reduction_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_iterable_sum_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_iterable_sum_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_abs_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_abs_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_round_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_round_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_min_max_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_min_max_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_pow_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_pow_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_divmod_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_divmod_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_ord_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_ord_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_chr_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_chr_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_print_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_print_call  # pyright: ignore[reportPrivateUsage]
         )
         primitive_constructor = direct_primitive_constructor_type(name)
@@ -582,7 +582,7 @@ class PrimitiveMethods:
             return infer_chr_call(args)
         if name == "print":
             return infer_print_call(args)
-        # 窄职责协作者
+        # Narrow-responsibility collaborator
         range_or_len = self._infer_range_or_len_call(name, args)  # pyright: ignore[reportPrivateUsage]
         if range_or_len is not None:
             return range_or_len
@@ -595,14 +595,14 @@ class PrimitiveMethods:
         name: str,
         args: list[AbstractValue],
     ) -> AbstractValue | None:
-        """处理 range 参数校验及 len 静态长度分派。"""
+        """Handle range argument validation and static len dispatch."""
 
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         static_range_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_range_const  # pyright: ignore[reportPrivateUsage]
         )
         if name == "range":
@@ -624,7 +624,7 @@ class PrimitiveMethods:
             )
         if name == "len":
             infer_len_call = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._infer_len_call  # pyright: ignore[reportPrivateUsage]
             )
             return infer_len_call(args)
@@ -634,20 +634,20 @@ class PrimitiveMethods:
         self: _PrimitiveMethodsHost,
         args: list[AbstractValue],
     ) -> AbstractValue | None:
-        """推导 len 的静态长度、协议长度与 variant join。"""
+        """Infer static length, protocol length, and variant join for len."""
 
         if len(args) != 1:
             return None
         supports_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._supports_len  # pyright: ignore[reportPrivateUsage]
         )
         static_len_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_len_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_len  # pyright: ignore[reportPrivateUsage]
         )
         arg = args[0]
@@ -701,57 +701,57 @@ class PrimitiveMethods:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> AbstractValue | None:
-        """推导 iter、enumerate 和 zip 的元素、常量及 ownership facts。"""
+        """Infer element, constant, and ownership facts for iter, enumerate, and zip."""
         explicit_iterator_protocol_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_const  # pyright: ignore[reportPrivateUsage]
         )
         iterator_result_child_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterator_result_child_facts  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         static_enumerate_iter_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_enumerate_iter_const  # pyright: ignore[reportPrivateUsage]
         )
         zip_call_parts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._zip_call_parts  # pyright: ignore[reportPrivateUsage]
         )
         check_bool_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_bool_like  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
         )
         static_zip_iter_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_zip_iter_const  # pyright: ignore[reportPrivateUsage]
         )
         zip_result_child_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._zip_result_child_facts  # pyright: ignore[reportPrivateUsage]
         )
         zip_lazy_iterator_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._zip_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage]
         )
         if name == "iter":

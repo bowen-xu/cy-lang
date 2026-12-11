@@ -1,4 +1,4 @@
-"""加载与 Cy backend 匹配的本地或已安装 LLJIT 包。"""
+"""Load the local or installed LLJIT package matching the Cy backend."""
 
 from __future__ import annotations
 
@@ -22,78 +22,78 @@ __all__: list[str] = [
 
 
 class NativeCall(Protocol):
-    """声明已由 LLJIT loader 绑定签名的单个 native C ABI 函数。"""
+    """Declare a single native C ABI function whose signature is bound by the LLJIT loader."""
 
     def __call__(self, *arguments: object) -> object:
-        """调用 native C ABI 函数并返回其 ctypes 结果。"""
+        """Call the native C ABI function and return its ctypes result."""
 
         ...
 
 
 class _LLJITLoaderModule(Protocol):
-    """声明 Cy public adapter 消费的 LLJIT loader 最小接口。"""
+    """Declare the minimal LLJIT loader interface consumed by the Cy public adapter."""
 
     def native(self) -> ctypes.CDLL:
-        """返回 native LLJIT 动态库句柄。"""
+        """Return the native LLJIT dynamic library handle."""
 
         ...
 
     def take_error_message(self, error: object) -> str:
-        """读取并释放 native error message。"""
+        """Read and free the native error message."""
 
         ...
 
     def take_string_result(self, result: object) -> str:
-        """读取并释放 native owned string result。"""
+        """Read and free the native owned string result."""
 
         ...
 
 
 class _LLJITProbeModule(Protocol):
-    """声明 native IRBuilder 探针使用的 LLJIT 顶层接口。"""
+    """Declare the top-level LLJIT interface used by the native IRBuilder probe."""
 
     def cy_ir_builder_probe(self) -> str:
-        """运行 native IRBuilder probe。"""
+        """Run the native IRBuilder probe."""
 
         ...
 
 
 class _LLJITErrorModule(Protocol):
-    """声明 LLJIT 错误模块在可选外部边界上的最小接口。"""
+    """Declare the minimal interface of the LLJIT error module at optional external boundaries."""
 
     LLJITError: type[Exception]
 
 
 @dataclass(frozen=True, slots=True)
 class LLJITNativeBindings:
-    """保存一组经过精确白名单选择的 LLJIT native 绑定。"""
+    """Store an exact allowlisted set of LLJIT native bindings."""
 
     functions: Mapping[str, NativeCall]
     error_message_decoder: Callable[[object], str]
     string_result_decoder: Callable[[object], str]
 
     def function(self, symbol: str) -> NativeCall:
-        """返回白名单中的已绑定 C ABI 函数。
+        """Return a bound C ABI function from the allowlist.
 
         Args:
-            symbol: 已在创建 adapter 时登记的 C ABI 符号。
+            symbol: C ABI symbol registered when creating the adapter.
 
         Returns:
-            保留 loader 已配置 ``argtypes`` 与 ``restype`` 的 ctypes 函数。
+            A ctypes function preserving the ``argtypes`` and ``restype`` configured by the loader.
 
         Raises:
-            KeyError: 符号不属于创建 adapter 时提供的固定集合。
+            KeyError: The symbol is not in the fixed set provided when creating the adapter.
         """
 
         return self.functions[symbol]
 
     def take_error_message(self, error: object) -> str:
-        """读取并销毁 LLJIT native error。"""
+        """Read and destroy an LLJIT native error."""
 
         return self.error_message_decoder(error)
 
     def take_string_result(self, result: object) -> str:
-        """读取并销毁 LLJIT native owned string result。"""
+        """Read and destroy an LLJIT native owned string result."""
 
         return self.string_result_decoder(result)
 
@@ -117,7 +117,7 @@ def _is_workspace_package(module: ModuleType, submodule_src: Path) -> bool:
 
 
 def _discard_loaded_lljit_modules() -> None:
-    """清除可能来自 site-packages 的整组旧 LLJIT 模块。"""
+    """Purge the entire set of stale LLJIT modules that may come from site-packages."""
 
     for module_name in tuple(sys.modules):
         if module_name == "lljit" or module_name.startswith("lljit."):
@@ -137,24 +137,24 @@ def _import_workspace_lljit(submodule_src: Path) -> ModuleType:
     if submodule_path not in sys.path:
         sys.path.insert(0, submodule_path)
 
-    # Step 1: 不能只移除顶层包。旧 lljit._loader 若留在缓存中，会让当前
-    # Python 源码继续绑定 site-packages 中过期的 native ABI。
+    # Step 1: Do not remove only the top-level package; a cached stale lljit._loader would
+    # keep binding current Python source to an outdated native ABI in site-packages.
     _discard_loaded_lljit_modules()
     return importlib.import_module("lljit")
 
 
 def load_lljit() -> ModuleType:
-    """加载与当前 Cy 源码匹配的 LLJIT 包。
+    """Load the LLJIT package matching the current Cy source.
 
-    在源码 checkout 中优先加载同仓库 submodule，避免旧 site-packages 包
-    覆盖当前 Python/native C ABI；安装后的 Cy 包没有 submodule 时使用已安装
-    的 ``lljit``。
+    In a source checkout, prefer loading the in-repo submodule to prevent a stale
+    site-packages package from shadowing the current Python/native C ABI; when an
+    installed Cy package has no submodule, use the installed ``lljit``.
 
     Returns:
-        当前源码 checkout 或安装环境中的 LLJIT 模块。
+        The LLJIT module from the current source checkout or installed environment.
 
     Raises:
-        ModuleNotFoundError: 工作区 submodule 与已安装 LLJIT 都不可用。
+        ModuleNotFoundError: Neither the workspace submodule nor an installed LLJIT is available.
     """
 
     submodule_src = _workspace_submodule_src()
@@ -176,7 +176,7 @@ def load_lljit() -> ModuleType:
 
 
 def lljit_backend_error_types() -> tuple[type[Exception], ...]:
-    """返回 native LLJIT backend 的统一错误基类（缺失时为空）。"""
+    """Return the unified error base class for the native LLJIT backend (empty if missing)."""
 
     try:
         error_module = cast(
@@ -189,21 +189,23 @@ def lljit_backend_error_types() -> tuple[type[Exception], ...]:
 
 
 def load_lljit_native_bindings(symbols: Iterable[str]) -> LLJITNativeBindings:
-    """加载一组固定的 LLJIT native C ABI 绑定。
+    """Load a fixed set of LLJIT native C ABI bindings.
 
-    这里是 Cy 唯一依赖 ``lljit._loader`` 的适配边界。调用方只能取得显式传入的
-    符号，且复用 loader 已配置签名的函数对象，不通过动态属性回退猜测 capability。
+    This is Cy's sole adapter boundary depending on ``lljit._loader``. Callers
+    can only obtain explicitly passed symbols and reuse loader function objects
+    with preconfigured signatures, without guessing capabilities via dynamic
+    attribute fallbacks.
 
     Args:
-        symbols: 调用方拥有的完整 C ABI 符号白名单。
+        symbols: Complete C ABI symbol allowlist owned by the caller.
 
     Returns:
-        带错误与字符串所有权解码器的只读绑定集合。
+        Read-only binding collection with error and string-ownership decoders.
     """
 
     _ = load_lljit()
-    # LLJIT 顶层 facade 不公开底层 ctypes 绑定；该局部导入把私有包边界限制在
-    # 单一 adapter 中，codegen provider 不再直接依赖 lljit 的私有模块。
+    # The top-level LLJIT facade hides raw ctypes bindings; this local import confines the private package boundary to
+    # a single adapter so codegen providers no longer depend directly on private lljit modules.
     loader = cast(
         _LLJITLoaderModule,
         cast(object, importlib.import_module("lljit._loader")),
@@ -221,7 +223,7 @@ def load_lljit_native_bindings(symbols: Iterable[str]) -> LLJITNativeBindings:
 
 
 def probe_lljit_native_ir_builder() -> str:
-    """运行 LLJIT 顶层公开的 Cy native IRBuilder 探针。"""
+    """Run the public top-level LLJIT Cy native IRBuilder probe."""
 
     module = cast(_LLJITProbeModule, cast(object, load_lljit()))
     return module.cy_ir_builder_probe()

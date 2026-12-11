@@ -1,4 +1,4 @@
-"""按源码顺序求值调用显式实参、展开快照、动态 ``**dict`` 绑定与缺省默认值。"""
+"""Evaluate explicit call arguments, spread snapshots, dynamic ``**dict`` bindings, and omitted defaults in source order."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ __all__: list[str] = [
 
 
 class OrderedCallLoweringHost(Protocol):
-    """描述源码序调用参数降低所需的窄 MIR host 契约。"""
+    """Describe the narrow MIR host contract required for source-order call argument lowering."""
 
     _current_func: MirFunction
     _current_block: MirBasicBlock
@@ -60,7 +60,7 @@ class OrderedCallLoweringHost(Protocol):
 
 
 def scheduled_unpack_temp_ids(expr: HirCall) -> set[int]:
-    """返回已在 ``expr.source_entries`` 源码位置排程的展开临时声明对象 id 集合。"""
+    """Return the set of spread temporary declaration object IDs already scheduled at ``expr.source_entries`` source positions."""
 
     return {
         id(entry.unpack_temp)
@@ -73,7 +73,7 @@ def ensure_remaining_call_unpack_temps(
     host: OrderedCallLoweringHost,
     expr: HirCall,
 ) -> None:
-    """为不经过有序参数管线的特殊调用（如内建/vref）补齐尚未降低的展开临时槽。"""
+    """Backfill unlowered spread temporary slots for special calls (such as builtins/vref) that bypass the ordered argument pipeline."""
 
     for entry in expr.source_entries:
         temp = entry.unpack_temp
@@ -199,7 +199,7 @@ def _emit_runtime_kw_param_lookup(
     clean_callable_param_indices: set[int] | None,
     post_process: Callable[[MirVar, HirType | None], MirVar] | None,
 ) -> MirVar:
-    """在运行时按序查询兼容的 ``**dict`` 快照，缺省时再求默认值或抛 ``TypeError``。"""
+    """Look up compatible ``**dict`` snapshots in order at runtime, falling back to evaluating the default value or raising ``TypeError`` when absent."""
 
     snapshot_host = cast(CallClassSnapshotHost, cast(object, host))
     param_type = (
@@ -446,7 +446,7 @@ def _emit_runtime_kw_unknown_key_checks(
     host: OrderedCallLoweringHost,
     dict_states: list[tuple[str, MirVar, HirDictType, MirVar]],
 ) -> None:
-    """校验每个运行时 ``**dict`` 快照不存在未匹配或重复的关键字键。"""
+    """Validate that each runtime ``**dict`` snapshot contains no unmatched or duplicate keyword keys."""
 
     for temp_name, dict_var, _, matched_slot in dict_states:
         dict_len = host._current_func.new_var(f"kw_len_{temp_name}")
@@ -500,7 +500,7 @@ def lower_ordered_call_arguments(
     clean_callable_param_indices: set[int] | None = None,
     post_process: Callable[[MirVar, HirType | None], MirVar] | None = None,
 ) -> list[MirVar]:
-    """按源码顺序求值显式实参及展开来源，再按形参顺序装配并求缺省默认值。"""
+    """Evaluate explicit arguments and spread sources in source order, then assemble parameters in parameter order and evaluate omitted defaults."""
 
     lvalue_ids = lvalue_argument_ids if lvalue_argument_ids is not None else set()
     params = list(resolved_func.params) if resolved_func is not None else []
@@ -514,7 +514,7 @@ def lower_ordered_call_arguments(
         param.name: param_offset + idx for idx, param in enumerate(callable_params)
     }
 
-    # 无 source_entries（如合成 HIR 调用）且无运行时 **dict 解包时退回完成列表顺序。
+    # Fall back to finalized list order when there are no source_entries (e.g. synthetic HIR calls) and no runtime **dict unpacking.
     if not call_expr.source_entries and not call_expr.runtime_kw_unpack_dicts:
         return [
             _lower_single_arg(
@@ -532,7 +532,7 @@ def lower_ordered_call_arguments(
             for idx, arg_expr in enumerate(completed_args)
         ]
 
-    # 1. 严格按源码顺序求值所有显式实参、展开临时槽以及同字面量被覆盖项的副作用。
+    # 1. Strictly evaluate all explicit arguments, spread temp slots, and overridden duplicate-literal side effects in source order.
     pos_vars: dict[int, MirVar] = {}
     kw_vars: dict[str, MirVar] = {}
     pos_cursor = 0
@@ -590,7 +590,7 @@ def lower_ordered_call_arguments(
                 post_process=post_process,
             )
 
-    # 2. 准备运行时 **dict 快照状态（若有）。
+    # 2. Prepare runtime **dict snapshot state, if any.
     dict_states: list[tuple[str, MirVar, HirDictType, MirVar]] = []
     for temp_node, dict_type in call_expr.runtime_kw_unpack_dicts:
         temp_decl = cast(HirVarDecl, temp_node)
@@ -620,8 +620,8 @@ def lower_ordered_call_arguments(
         )
         dict_states.append((temp_decl.name, dict_val, dict_type, matched_slot))
 
-    # 3. 按形参顺序装配参数：已求值的显式参数直接复用，运行时 **dict 查找其次，
-    #    缺省默认值严格在全部显式实参和展开来源之后按形参顺序求值。
+    # 3. Assemble parameters in parameter order: reuse evaluated explicit args first, then check runtime **dict,
+    #    and evaluate omitted defaults in parameter order strictly after all explicit args and spread sources.
     if resolved_func is None:
         return [
             pos_vars[idx]
@@ -697,8 +697,8 @@ def lower_ordered_call_arguments(
                 )
             )
         elif idx < pos_count:
-            # HIR 可能把缺省默认值或重写后的参数归一化进 call_expr.args；
-            # 此处仅在显式参数与解包之后求值。
+            # HIR may normalize omitted defaults or rewritten arguments into call_expr.args;
+            # here they are evaluated only after explicit arguments and unpacking.
             lowered.append(
                 _lower_single_arg(
                     host,
@@ -734,7 +734,7 @@ def lower_ordered_call_arguments(
     if dict_states:
         _emit_runtime_kw_unknown_key_checks(host, dict_states)
 
-    # 4. 补齐超出常规形参的尾部参数（例如嵌套函数追加的捕获变量）。
+    # 4. Fill trailing arguments beyond regular parameters (e.g. appended captures for nested functions).
     if len(lowered) < len(completed_args):
         for tail_idx in range(len(lowered), len(completed_args)):
             lowered.append(

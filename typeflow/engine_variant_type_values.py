@@ -27,7 +27,7 @@ from typeflow.model import (
 
 
 class _VariantTypeValuesHost(Protocol):
-    """variant/unsafe-cast/type reflection 分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for variant/unsafe-cast/type reflection analysis."""
 
     max_variant_members: int
     _summaries: dict[FunctionKey, FunctionSummary]
@@ -89,7 +89,7 @@ from typeflow.types import (
 
 
 class VariantTypeValues:
-    """处理 variant construction、unsafe cast 和 type-of/type-is values。"""
+    """Handle variant construction, unsafe cast, and type-of/type-is values."""
 
     def _check_class_type_arg_bounds(
         self: _VariantTypeValuesHost,
@@ -98,15 +98,15 @@ class VariantTypeValues:
         explicit_count: int,
     ) -> None:
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         bounds = class_def.type_param_bounds or {}
@@ -137,7 +137,7 @@ class VariantTypeValues:
         if len(parts) < expected_count:
             return ()
         partition_mangled_type_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._partition_mangled_type_args  # pyright: ignore[reportPrivateUsage]
         )
         candidates = partition_mangled_type_args(parts, expected_count)
@@ -147,11 +147,11 @@ class VariantTypeValues:
         self: _VariantTypeValuesHost, parts: list[str], count: int
     ) -> list[tuple[str, ...]]:
         mangled_type_arg_is_plausible = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._mangled_type_arg_is_plausible  # pyright: ignore[reportPrivateUsage]
         )
         partition_mangled_type_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._partition_mangled_type_args  # pyright: ignore[reportPrivateUsage]
         )
         if count == 1:
@@ -170,11 +170,11 @@ class VariantTypeValues:
         self: _VariantTypeValuesHost, value: str
     ) -> bool:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -191,11 +191,11 @@ class VariantTypeValues:
         if not bindings:
             return function
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         substitute_ir_type_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage]
         )
         substituted = replace(
@@ -216,7 +216,7 @@ class VariantTypeValues:
             generic_bindings={**function.generic_bindings, **bindings},
         )
         substitute_function_write_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_function_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         return substitute_function_write_annotations(substituted, bindings)
@@ -227,23 +227,23 @@ class VariantTypeValues:
         bindings: dict[str, str],
     ) -> FunctionDef:
         substitute_declared_field_write_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_field_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         substitute_declared_index_write_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_index_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         substitute_declared_write_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         substitute_declared_return_field_specs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage]
         )
         substitute_declared_global_write_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_global_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         return replace(
@@ -325,15 +325,15 @@ class VariantTypeValues:
         class_def: ClassDef,
     ) -> FunctionDef:
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         substitute_function_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_function_annotations  # pyright: ignore[reportPrivateUsage]
         )
         candidate = receiver_type
@@ -357,47 +357,47 @@ class VariantTypeValues:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         resolve_import_alias_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_args  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
         )
         prepare_method_call_candidates = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
         )
         method_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_key  # pyright: ignore[reportPrivateUsage]
         )
         function_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         solve_method_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         apply_summary_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         class_def = lookup_class_by_name(resolve_import_alias_name(expr.class_name))
@@ -454,23 +454,23 @@ class VariantTypeValues:
         self: _VariantTypeValuesHost, expr: VariantCons, value: AbstractValue
     ) -> AbstractValue:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         narrow_type_set_to_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
         )
         variant_selected_ref_storage_upcast_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._variant_selected_ref_storage_upcast_assignable  # pyright: ignore[reportPrivateUsage]
         )
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         variant_type = resolve_annotation(expr.variant_type)
@@ -541,7 +541,7 @@ class VariantTypeValues:
         self: _VariantTypeValuesHost, value: AbstractValue, selected_type: TypeKey
     ) -> bool:
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if (
@@ -562,15 +562,15 @@ class VariantTypeValues:
         self: _VariantTypeValuesHost, expr: UnsafeCast, value: AbstractValue
     ) -> AbstractValue:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         unsafe_cast_source_can_be_reference = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._unsafe_cast_source_can_be_reference  # pyright: ignore[reportPrivateUsage]
         )
         validate_vref_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage]
         )
         target = resolve_annotation(expr.target_type)
@@ -644,7 +644,7 @@ class VariantTypeValues:
         self: _VariantTypeValuesHost, expr: TypeOf, env: TypeEnv
     ) -> AbstractValue:
         type_of_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_of_value  # pyright: ignore[reportPrivateUsage]
         )
         value = self.infer_expr(expr.expr, env)
@@ -657,11 +657,11 @@ class VariantTypeValues:
         env: TypeEnv | None = None,
     ) -> AbstractValue:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         type_is_subject_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_is_subject_type_set  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_bottom:

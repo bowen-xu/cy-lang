@@ -1,4 +1,4 @@
-"""MIR 异常 lowering 模式的中性模型。"""
+"""Neutral model for MIR exception lowering modes."""
 
 from enum import Enum
 
@@ -6,7 +6,7 @@ __all__: list[str] = ["ExceptionLoweringMode"]
 
 
 class ExceptionLoweringMode(Enum):
-    """Cy 异常在 MIR 中采用的 lowering 策略。"""
+    """Lowering strategy used for Cy exceptions in MIR."""
 
     LEGACY_STATE = "explicit_state"
     ZERO_COST = "zero_cost"

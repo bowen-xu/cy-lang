@@ -1,4 +1,4 @@
-"""MIR 一元表达式、属性与 narrowing 值 lowering。"""
+"""MIR unary expression, attribute, and narrowing value lowering."""
 
 from __future__ import annotations
 
@@ -40,11 +40,11 @@ if TYPE_CHECKING:
 else:
 
     class _ExpressionUnaryAndAttributeHost:
-        """运行时空基类；静态检查阶段由完整宿主契约替代。"""
+        """Empty runtime base class; replaced by the full host contract during static checking."""
 
 
 class ExpressionUnaryAndAttributeLoweringMixin(_ExpressionUnaryAndAttributeHost, ABC):
-    """降低一元表达式、属性读取与 match narrowing 值。"""
+    """Lower unary expressions, attribute reads, and match narrowing values."""
 
     @override
     def _lower_unary_expr(self, expr: HirUnaryOp) -> ExpressionLoweringResult:

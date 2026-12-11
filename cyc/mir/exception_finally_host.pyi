@@ -1,4 +1,4 @@
-"""声明 try/finally 快路径分析消费的外部 lowerer 能力。"""
+"""Declare external lowerer capabilities consumed by try/finally fast-path analysis."""
 
 from typing import Protocol
 
@@ -30,7 +30,7 @@ class ExceptionFinallyHost(
     ExceptionUnwindHost,
     Protocol,
 ):
-    """汇总 try/finally 分析所需的非递归宿主能力。"""
+    """Summarize non-recursive host capabilities required by try/finally analysis."""
 
     _class_fields: dict[str, dict[str, int]]
     _current_func: MirFunction

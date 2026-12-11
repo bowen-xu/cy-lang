@@ -1,4 +1,4 @@
-"""在 ``-g / --debug`` 编译模式下将 MIR 源码坐标与局部栈槽发射为 DWARF 元数据。"""
+"""Emit MIR source locations and local stack slots as DWARF metadata in ``-g / --debug`` mode."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class _ActiveFunctionDebugState:
-    """保存单个 LLVM 函数发射期间的 ``DISubprogram`` 与待声明栈槽。"""
+    """Hold the ``DISubprogram`` and pending stack slots during emission of a single LLVM function."""
 
     mir_function: MirFunction
     scope: object
@@ -50,7 +50,7 @@ class _ActiveFunctionDebugState:
 
 
 class ModuleDebugInfoEmitter:
-    """负责单个 LLVM module 生命周期内的 DWARF ``DIBuilder`` 元数据发射。"""
+    """Emit DWARF ``DIBuilder`` metadata over the lifetime of a single LLVM module."""
 
     _backend: IRBackendDebugInfoProvider
     _callbacks: DebugInfoCodegenCallbacks
@@ -74,7 +74,7 @@ class ModuleDebugInfoEmitter:
         is_optimized: bool,
         callbacks: DebugInfoCodegenCallbacks,
     ) -> None:
-        """创建绑定至目标 module 的 DWARF 编译单元与缓存索引。"""
+        """Create a DWARF compile unit and cache indices bound to the target module."""
 
         self._backend = backend
         self._callbacks = callbacks
@@ -115,7 +115,7 @@ class ModuleDebugInfoEmitter:
         is_optimized: bool,
         callbacks: DebugInfoCodegenCallbacks,
     ) -> ModuleDebugInfoEmitter | None:
-        """当 backend 支持 DWARF 接口且提供了源文件路径时构造发射器。"""
+        """Construct an emitter when the backend supports DWARF APIs and a source file path is provided."""
 
         if not source_path or not isinstance(ir_backend, IRBackendDebugInfoProvider):
             return None
@@ -128,7 +128,7 @@ class ModuleDebugInfoEmitter:
         )
 
     def finalize(self) -> None:
-        """封口当前编译单元的 DWARF 元数据图（幂等）。"""
+        """Finalize the DWARF metadata graph for the current compile unit (idempotent)."""
 
         if self._finalized:
             return
@@ -136,7 +136,7 @@ class ModuleDebugInfoEmitter:
         self._finalized = True
 
     def configure_new_builder(self, builder: object) -> None:
-        """在新建 ``IRBuilder`` 时，若所属函数含 ``DISubprogram`` 则自动继承当前调试位置。"""
+        """Automatically inherit the current debug location on a new ``IRBuilder`` if its function has a ``DISubprogram``."""
 
         current_fn = self._callbacks.builder_current_function(builder)
         fn_name = optional_ir_value_name(current_fn) or ""
@@ -156,7 +156,7 @@ class ModuleDebugInfoEmitter:
         llvm_function: object,
         entry_block: object,
     ) -> None:
-        """为用户函数创建 ``DISubprogram``，并在 ``entry`` 块为 SSA 参数生成调试栈槽。"""
+        """Create a ``DISubprogram`` for a user function and emit debug stack slots for SSA parameters in the ``entry`` block."""
 
         self._current_state = None
         if function_is_internal_helper(function):
@@ -255,13 +255,13 @@ class ModuleDebugInfoEmitter:
                 pending_alloca_slots[id(slot)] = (var_name, slot, arg_idx)
 
     def set_item_location(self, function: MirFunction, item: object | None) -> None:
-        """根据当前 MIR 指令或终结符的 ``SourceSpan`` 切换 IRBuilder 的 DWARF 行列坐标。"""
+        """Update the IRBuilder DWARF line and column from the ``SourceSpan`` of the current MIR instruction or terminator."""
 
         state = self._function_states_by_symbol.get(function.name)
         if state is None:
             return
-        # Clang 约定：静态 alloca 自身必须使用 line=0，否则 ARM64 FastISel 在后续每次物化
-        # 栈槽偏移 (add xN, sp, #off) 时都会回跳到变量声明行；声明行号仅写入 dbg.declare。
+        # Clang convention: static allocas must use line=0, or ARM64 FastISel jumps back to the
+        # declaration line on each stack offset materialization (add xN, sp, #off); record line in dbg.declare only.
         if isinstance(item, MirInstr) and item.opcode == Opcode.ALLOCA:
             line, col = (0, 0)
         else:
@@ -274,7 +274,7 @@ class ModuleDebugInfoEmitter:
             self._backend.builder_set_debug_location(builder, state.scope, line, col)
 
     def after_instruction(self, function: MirFunction, instruction: object) -> None:
-        """在翻译完用户 ``Opcode.ALLOCA`` 后立即在同一未终结基本块追加 ``dbg.declare``。"""
+        """Append ``dbg.declare`` to the same unterminated basic block immediately after lowering a user ``Opcode.ALLOCA``."""
 
         state = self._function_states_by_symbol.get(function.name)
         if state is None or not isinstance(instruction, MirInstr):
@@ -308,7 +308,7 @@ class ModuleDebugInfoEmitter:
         )
 
     def end_function(self, function: MirFunction) -> None:
-        """将当前函数重置为合成尾部位置并结束函数级调试状态。"""
+        """Reset the current function to a synthetic epilogue location and end function-level debug state."""
 
         state = self._function_states_by_symbol.get(function.name)
         if state is not None:
@@ -329,7 +329,7 @@ class ModuleDebugInfoEmitter:
         entry_block: object,
         builder: object,
     ) -> None:
-        """为不经 ``Opcode.ALLOCA`` 绑定的寄存器参数（如 ``self``）生成独立调试栈槽。"""
+        """Emit a dedicated debug stack slot for register parameters not bound via ``Opcode.ALLOCA`` (such as ``self``)."""
 
         arg_val = self._callbacks.lookup_mir_var(slot)
         arg_ir_type = ir_value_type(arg_val)

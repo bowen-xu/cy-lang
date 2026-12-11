@@ -1,4 +1,4 @@
-"""生成 variant 构造、标签查询与成员访问的 LLVM IR。"""
+"""Generate LLVM IR for variant construction, tag querying, and member access."""
 
 from __future__ import annotations
 
@@ -27,10 +27,10 @@ __all__: list[str] = ["VariantCodegenConstructionAndAccessMixin"]
 
 
 class VariantCodegenConstructionAndAccessMixin:
-    """实现 variant value ABI 的构造、查询与解包。"""
+    """Implement construction, querying, and unpacking for the variant value ABI."""
 
     def _emit_variant_new(self: VariantCodegenHost, instr: MirInstr) -> None:
-        """构造包含 tag 与 payload 的 variant value。"""
+        """Construct a variant value containing a tag and payload."""
 
         lhs = required_lhs(instr)
         destination = required_destination(instr)
@@ -124,7 +124,7 @@ class VariantCodegenConstructionAndAccessMixin:
         )
 
     def _emit_variant_tag(self: VariantCodegenHost, instr: MirInstr) -> None:
-        """提取 variant runtime tag。"""
+        """Extract the variant runtime tag."""
 
         destination = required_destination(instr)
         variant_value = self._get_operand(required_lhs(instr))
@@ -138,7 +138,7 @@ class VariantCodegenConstructionAndAccessMixin:
         )
 
     def _emit_variant_type_id(self: VariantCodegenHost, instr: MirInstr) -> None:
-        """按 runtime tag 选择成员的稳定类型标识。"""
+        """Select a member's stable type identifier by runtime tag."""
 
         self._emit_variant_integer_projection(
             instr,
@@ -146,7 +146,7 @@ class VariantCodegenConstructionAndAccessMixin:
         )
 
     def _emit_variant_hasattr(self: VariantCodegenHost, instr: MirInstr) -> None:
-        """按 runtime tag 选择成员的属性存在标志。"""
+        """Select a member's property presence flag by runtime tag."""
 
         values = variant_instruction_metadata(instr).get("member_results", [])
         self._emit_variant_integer_projection(instr, values, boolean_result=True)
@@ -158,7 +158,7 @@ class VariantCodegenConstructionAndAccessMixin:
         *,
         boolean_result: bool = False,
     ) -> None:
-        """生成由 variant tag 选择整数或布尔常量的控制流。"""
+        """Generate control flow that selects an integer or boolean constant by variant tag."""
 
         destination = required_destination(instr)
         variant_value = self._get_operand(required_lhs(instr))
@@ -189,7 +189,7 @@ class VariantCodegenConstructionAndAccessMixin:
         _ = self._bind_mir_var(destination, result)
 
     def _emit_variant_unwrap(self: VariantCodegenHost, instr: MirInstr) -> None:
-        """按已解析成员类型从 variant payload 解包值。"""
+        """Unpack a value from the variant payload according to the resolved member type."""
 
         destination = required_destination(instr)
         variant_value = self._get_operand(required_lhs(instr))

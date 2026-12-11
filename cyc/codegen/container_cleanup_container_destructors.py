@@ -1,4 +1,4 @@
-"""生成 runtime-backed container 的 destructor wrapper。"""
+"""Generate destructor wrappers for runtime-backed containers."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ __all__: list[str] = ["ContainerCleanupContainerDestructorsMixin"]
 
 @dataclass(frozen=True, slots=True)
 class _ContainerDtorProjection:
-    """保存 container destructor wrapper 所需的归一化 ABI 投影。"""
+    """Hold the normalized ABI projection required by container destructor wrappers."""
 
     kind: Literal["list", "dict", "set"]
     hir_type: HirType
@@ -84,7 +84,7 @@ def _project_container_dtor_for_type(
     | None = None,
     callable_storage_abi: CallableStorageAbi | None = None,
 ) -> _ContainerDtorProjection | None:
-    """按 container kind 归一化 destructor 所需的递归 callable ABI。"""
+    """Normalize the recursive callable ABI required by destructors according to container kind."""
 
     if isinstance(hir_type, HirListType):
         kind = "list"
@@ -349,7 +349,7 @@ def _project_container_dtor_for_type(
 
 
 class ContainerCleanupContainerDestructorsMixin:
-    """生成与 container storage ABI 匹配的 destructor wrapper。"""
+    """Generate a destructor wrapper matching the container storage ABI."""
 
     def _container_dtor_for_type(
         self: ContainerCleanupHost,
@@ -374,7 +374,7 @@ class ContainerCleanupContainerDestructorsMixin:
         | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike | None:
-        """返回 list、dict 或 set value storage 的 destructor wrapper。"""
+        """Return the destructor wrapper for list, dict, or set value storage."""
 
         projection = _project_container_dtor_for_type(
             hir_type,
@@ -406,7 +406,7 @@ def _emit_container_dtor_wrapper(
     host: ContainerCleanupHost,
     projection: _ContainerDtorProjection,
 ) -> ContainerIRFunctionLike | None:
-    """为归一化的 container projection 发射 destructor wrapper。"""
+    """Emit a destructor wrapper for a normalized container projection."""
 
     kind = projection.kind
     hir_type = projection.hir_type

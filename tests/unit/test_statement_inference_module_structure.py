@@ -1,4 +1,4 @@
-"""HIR statement inference 职责闭包的结构门禁。"""
+"""Structural gates for HIR statement inference responsibility closure."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ __all__ = ["StatementInferenceModuleStructureTests"]
 
 
 class StatementInferenceModuleStructureTests(unittest.TestCase):
-    """验证 statement inference 不再直接注入 composition root。"""
+    """Verify that statement inference is no longer injected directly into the composition root."""
 
     def test_type_inferrer_uses_statement_inference_collaborator(self) -> None:
-        """TypeInferrer 通过显式 analyzer 访问 statement inference。"""
+        """TypeInferrer accesses statement inference through an explicit analyzer."""
         self.assertNotIn(StatementInferenceMixin, TypeInferrer.__mro__)
         self.assertEqual(
             "StatementInferenceAnalyzer", StatementInferenceAnalyzer.__name__

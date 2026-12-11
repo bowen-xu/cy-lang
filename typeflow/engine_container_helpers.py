@@ -31,7 +31,7 @@ from typeflow.types import (
 
 
 class _ContainerHelpersHost(Protocol):
-    """container storage/higher-order callable helpers 所需的最小宿主契约。"""
+    """Minimal host contract required for container storage/higher-order callable helpers."""
 
     max_variant_members: int
     current_module: str | None
@@ -147,7 +147,7 @@ class _ContainerHelpersHost(Protocol):
 
 
 class ContainerHelpers:
-    """处理 container storage、copy 和高阶 callable compatibility。"""
+    """Handle container storage, copy, and higher-order callable compatibility."""
 
     current_module: str | None = None
 
@@ -159,11 +159,11 @@ class ContainerHelpers:
         require_disjoint: bool = True,
     ) -> tuple[object, AbstractValue] | None:
         dict_update_source_key_value_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_key_cannot_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
         )
         if source.type_set.is_top or source.type_set.is_bottom:
@@ -208,15 +208,15 @@ class ContainerHelpers:
         source: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
         static_iterable_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_pair_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_pair_values  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_update_entry = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage]
         )
         prefix = static_iterable_prefix_entries(source)
@@ -281,7 +281,7 @@ class ContainerHelpers:
         arguments: Sequence[AbstractValue],
     ) -> frozenset[str]:
         iter_element_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         if name in {"union", "symmetric_difference", "intersection"}:
@@ -330,7 +330,7 @@ class ContainerHelpers:
         fallback: TypeSet | None = None,
     ) -> str:
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         if value.storage_type is not None:
@@ -366,15 +366,15 @@ class ContainerHelpers:
         storage_type: str | None = None,
     ) -> AbstractValue:
         iter_element_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         element_type = storage_type or iter_element_storage_type(
@@ -396,23 +396,23 @@ class ContainerHelpers:
         env: TypeEnv,
     ) -> None:
         lambda_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_defs  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_args  # pyright: ignore[reportPrivateUsage]
         )
         check_function_params_accept_all = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_function_params_accept_all  # pyright: ignore[reportPrivateUsage]
         )
         callable_signature_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
         )
         callable_signature_accepts_all_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_signature_accepts_all_args  # pyright: ignore[reportPrivateUsage]
         )
         missing_definition = False
@@ -448,27 +448,27 @@ class ContainerHelpers:
         args: list[AbstractValue],
     ) -> None:
         effective_param_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effective_param_annotation  # pyright: ignore[reportPrivateUsage]
         )
         annotation_contains_generic = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage]
         )
         resolve_import_alias_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         bind_generic_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage]
         )
         accept_all_arg_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._accept_all_arg_type_set  # pyright: ignore[reportPrivateUsage]
         )
         value_assignable_to_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
         )
         type_params = set(function.type_params)
@@ -512,19 +512,19 @@ class ContainerHelpers:
         self: _ContainerHelpersHost, typ: TypeKey, args: list[AbstractValue]
     ) -> bool:
         callable_generic_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
         )
         bind_callable_generic_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage]
         )
         accept_all_arg_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._accept_all_arg_type_set  # pyright: ignore[reportPrivateUsage]
         )
         value_assignable_to_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind != TypeKind.CALLABLE or not typ.args:
@@ -568,19 +568,19 @@ class ContainerHelpers:
         storage_type: str | None,
     ) -> AbstractValue:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         coerce_numeric_value_to_declared_primitive = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
         )
         empty_container_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         coerce_value_for_declared_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_value_for_declared_storage  # pyright: ignore[reportPrivateUsage]
         )
         if storage_type is None:

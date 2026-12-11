@@ -1,4 +1,4 @@
-"""生成 variant-family 容器 key 的 equality callback。"""
+"""Generate equality callbacks for variant-family container keys."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ __all__: list[str] = ["ContainerRuntimeVariantEqualityMixin"]
 
 
 class ContainerRuntimeVariantEqualityMixin:
-    """生成 variant-family 容器 key 的 equality callback。"""
+    """Generate equality callbacks for variant-family container keys."""
 
     def _eq_wrapper_for_variant(
         self: ContainerRuntimeHost,
@@ -30,7 +30,7 @@ class ContainerRuntimeVariantEqualityMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike:
-        """返回先比较 tag、再分派成员 equality 的 runtime callback。"""
+        """Return a runtime callback that compares tags first and then dispatches member equality."""
 
         original_members = tuple(variant_type.members)
         variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)

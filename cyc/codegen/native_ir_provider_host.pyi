@@ -1,4 +1,4 @@
-"""Native IR provider 职责模块共享的静态宿主契约。"""
+"""Static host contracts shared by native IR provider modules."""
 
 from cyc.codegen.native_ir_provider_contracts import (
     NativeIRClassNames,

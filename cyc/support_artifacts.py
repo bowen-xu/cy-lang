@@ -1,4 +1,4 @@
-"""Cy executable、library、object 与 archive 的文件产物编排。"""
+"""File artifact orchestration for Cy executables, libraries, objects, and archives."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = [
 ]
 
 def _native_backend_failures() -> tuple[type[Exception], ...]:
-    """返回 artifact emission 边界允许转换为 runtime error 的类型。"""
+    """Return the exception types allowed to convert into runtime errors at the artifact emission boundary."""
 
     return (
         AttributeError,
@@ -38,15 +38,15 @@ def _native_backend_failures() -> tuple[type[Exception], ...]:
 
 
 class _ArtifactProfiler(Protocol):
-    """描述 artifact 编排使用的最小 profiler 阶段协议。"""
+    """Describe the minimal profiler phase protocol used by artifact orchestration."""
 
     def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
-        """返回一个记录产物阶段的上下文。"""
+        """Return a context manager that records an artifact phase."""
 
         ...
 
     def event(self, name: str, **meta: object) -> None:
-        """记录一次产物编排事件。"""
+        """Record an artifact orchestration event."""
 
         ...
 
@@ -58,29 +58,29 @@ class _ArtifactProfiler(Protocol):
         kind: str,
         meta: dict[str, object] | None = None,
     ) -> None:
-        """保存一个产物编排快照。"""
+        """Save an artifact orchestration snapshot."""
 
         ...
 
 
 class _LinkerCapability(Protocol):
-    """描述最终 artifact linker capability 的最小字段。"""
+    """Describe the minimal fields for final artifact linker capability."""
 
     @property
     def available(self) -> bool:
-        """报告 linker 是否可用。"""
+        """Report whether the linker is available."""
 
         ...
 
     @property
     def message(self) -> str:
-        """报告 linker 不可用时的诊断信息。"""
+        """Report diagnostic information when the linker is unavailable."""
 
         ...
 
 
 class _LLJITArtifactModule(Protocol):
-    """描述 artifact emission 使用的 LLJIT native 能力。"""
+    """Describe the LLJIT native capabilities used by artifact emission."""
 
     def emit_object_file(
         self,
@@ -90,25 +90,25 @@ class _LLJITArtifactModule(Protocol):
         opt_level: int = 0,
         module_name: str | None = None,
     ) -> object:
-        """把 LLVM IR 发射为目标文件。"""
+        """Emit LLVM IR to an object file."""
 
         ...
 
 
 class _SupportFacade(Protocol):
-    """描述 artifact 编排器消费的 support facade 能力。"""
+    """Describe the support facade capabilities consumed by the artifact orchestrator."""
 
     def require_in_process_linker(
         self, *, profiler: _ArtifactProfiler, context: str
     ) -> _LinkerCapability:
-        """返回进程内可执行文件 linker 能力。"""
+        """Return the in-process executable linker capability."""
 
         ...
 
     def require_in_process_shared_library_linker(
         self, *, profiler: _ArtifactProfiler, context: str
     ) -> _LinkerCapability:
-        """返回进程内共享库 linker 能力。"""
+        """Return the in-process shared library linker capability."""
 
         ...
 
@@ -120,7 +120,7 @@ class _SupportFacade(Protocol):
         typeflow_return_gate: str | None,
         profiler: _ArtifactProfiler,
     ) -> str:
-        """编译源文件并返回主模块 LLVM IR。"""
+        """Compile a source file and return the main module LLVM IR."""
 
         ...
 
@@ -132,7 +132,7 @@ class _SupportFacade(Protocol):
         typeflow_return_gate: str | None,
         profiler: _ArtifactProfiler,
     ) -> tuple[str, CyDebugManifest]:
-        """以调试模式编译源文件并返回 LLVM IR 与调试元数据清单。"""
+        """Compile a source file in debug mode and return LLVM IR with a debug metadata manifest."""
 
         ...
 
@@ -153,12 +153,12 @@ class _SupportFacade(Protocol):
         opt_level: int,
         profiler: _ArtifactProfiler,
     ) -> str:
-        """把 support 与依赖 IR 链入主模块。"""
+        """Link support and dependency IR into the main module."""
 
         ...
 
     def emit_object(self, ir: str, output_path: str, *, opt_level: int) -> None:
-        """把 LLVM IR 发射为目标文件。"""
+        """Emit LLVM IR to an object file."""
 
         ...
 
@@ -170,7 +170,7 @@ class _SupportFacade(Protocol):
         extra_objects: list[str],
         profiler: _ArtifactProfiler,
     ) -> None:
-        """把目标文件链接为可执行文件。"""
+        """Link object files into an executable."""
 
         ...
 
@@ -182,7 +182,7 @@ class _SupportFacade(Protocol):
         extra_objects: list[str],
         profiler: _ArtifactProfiler,
     ) -> None:
-        """把目标文件链接为共享库。"""
+        """Link object files into a shared library."""
 
         ...
 
@@ -199,7 +199,7 @@ class _SupportFacade(Protocol):
         typeflow_return_gate: str | None,
         profiler: _ArtifactProfiler,
     ) -> str:
-        """编译并写出目标文件。"""
+        """Compile and write an object file."""
 
         ...
 
@@ -210,21 +210,22 @@ class _SupportFacade(Protocol):
         *,
         profiler: _ArtifactProfiler,
     ) -> int:
-        """在进程内创建静态 archive。"""
+        """Create a static archive in-process."""
 
         ...
 
     def load_lljit(self) -> _LLJITArtifactModule:
-        """加载 artifact emission 使用的 LLJIT 模块。"""
+        """Load the LLJIT module used by artifact emission."""
 
         ...
 
 
 def _support_facade() -> _SupportFacade:
-    """延迟读取兼容门面，使公开 monkeypatch/依赖注入契约继续生效。
+    """Lazily load the compatibility facade so public monkeypatch/dependency-injection contracts remain effective.
 
-    使用动态导入隔离 artifact 编排器与 support facade 的反向运行时依赖；
-    support 在模块加载后才调用此函数，因此不会改变初始化顺序。
+    Use dynamic import to isolate the reverse runtime dependency between the artifact
+    orchestrator and the support facade; support only calls this after module load,
+    so initialization order is unchanged.
     """
 
     return cast(_SupportFacade, cast(object, import_module("cyc.support")))
@@ -235,8 +236,8 @@ def _materialization_inputs(
     interface_abi_materialization_ir_modules: list[str] | tuple[str, ...] | None,
     linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None,
 ) -> list[str]:
-    """读取 support facade 的兼容 ABI 输入转口。"""
-    # 跨模块 facade contract。
+    """Read the compatible ABI input re-export from the support facade."""
+    # Cross-module facade contract.
     return support._interface_abi_materialization_inputs(  # pyright: ignore[reportPrivateUsage]
         interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
         linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
@@ -593,7 +594,7 @@ def _emit_object(
         raise RuntimeError("native LLJIT object emission failed") from exc
 
 
-# 公开 artifact 编排 contract；旧私有函数保留以兼容现有 facade 与 patch seam。
+# Public artifact orchestration contract; legacy private functions remain for facade and patch seam compatibility.
 compile_to_exe = _compile_to_exe
 compile_to_object = _compile_to_object
 compile_to_shared_library = _compile_to_shared_library

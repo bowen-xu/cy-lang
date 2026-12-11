@@ -1,4 +1,4 @@
-"""生成 callable value 与 closure environment 的生命周期 LLVM IR。"""
+"""Generate lifecycle LLVM IR for callable values and closure environments."""
 
 from __future__ import annotations
 
@@ -27,10 +27,10 @@ from cyc.codegen.container_runtime_contracts import (
 __all__: list[str] = ["CallCodegenCallableLifecycleMixin"]
 
 
-class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstractClass]  # host
     CallCodegenHost,
 ):
-    """封装 callable_lifecycle 相关的 LLVM 调用生成。"""
+    """Encapsulate LLVM call generation for callable_lifecycle."""
 
     @override
     def _emit_callable_copy_value(
@@ -40,7 +40,7 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
         *,
         clean: bool,
     ) -> ContainerIRValueLike:
-        """复制 clean callable value 及其 closure environment。"""
+        """Copy a clean callable value and its closure environment."""
 
         if not clean:
             reject_legacy_callable_value_generation("callable copy helper")
@@ -79,7 +79,7 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
         instr: MirInstr,
         args_raw: list[CallArgument],
     ) -> None:
-        """通过 clean callable code/env pair 生成间接函数调用。"""
+        """Emit an indirect function call through a clean callable code/env pair."""
 
         lhs = required_lhs(instr)
         func_type = operand_hir_type(lhs)
@@ -134,7 +134,7 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
 
     @override
     def _emit_callable_free(self, instr: MirInstr) -> None:
-        """释放 MIR CALLABLE_FREE 指令持有的 clean environment。"""
+        """Release the clean environment held by a MIR CALLABLE_FREE instruction."""
 
         lhs = required_lhs(instr)
         if not self._callable_value_uses_clean_abi(
@@ -151,7 +151,7 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
 
     @override
     def _emit_callable_copy(self, instr: MirInstr) -> None:
-        """复制 MIR CALLABLE_COPY 指令的 clean callable value。"""
+        """Copy the clean callable value for a MIR CALLABLE_COPY instruction."""
 
         lhs = required_lhs(instr)
         destination = required_destination(instr)
@@ -180,7 +180,7 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
         *,
         clean: bool,
     ) -> None:
-        """释放一个 clean callable value 的 environment。"""
+        """Release the environment of a clean callable value."""
 
         if not clean:
             reject_legacy_callable_value_generation("callable free helper")
@@ -198,7 +198,7 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
         env_ptr: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
-        """通过 environment header 的 copy callback 复制 closure。"""
+        """Copy a closure via the copy callback in its environment header."""
 
         header_type = self._struct_type(
             [self._ptr_to(self._int8), self._ptr_to(self._int8)]
@@ -222,7 +222,7 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
         env_ptr: ContainerIRValueLike,
         name: str,
     ) -> None:
-        """调用 release callback 并释放 environment storage。"""
+        """Invoke the release callback and free the environment storage."""
 
         is_null = self._icmp_unsigned(
             "==",
@@ -247,7 +247,7 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
         env_ptr: ContainerIRValueLike,
         name: str,
     ) -> None:
-        """读取并调用 environment header 的可选 release callback。"""
+        """Load and invoke the optional release callback from the environment header."""
 
         header_type = self._struct_type(
             [self._ptr_to(self._int8), self._ptr_to(self._int8)]
@@ -277,7 +277,7 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
         release_fn = self._bitcast(
             release_raw, self._ptr_to(release_type), name=f"{name}_release_fn"
         )
-        # 所有 capture 析构均不传播异常，直接调用 release callback 即可。
+        # Capture destructors never propagate exceptions; call the release callback directly.
         _ = self._call(release_fn, [env_ptr])
         _ = self._branch(done)
         self._position_at_end(done)

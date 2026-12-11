@@ -1,4 +1,4 @@
-"""验证同源多种导入方式的既有符号与缓存契约。"""
+"""Verify existing symbol and caching contracts across multiple import forms from the same source."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 
 class ImportIdentityContractIntegrationTests(unittest.TestCase):
-    """记录声明身份与导入绑定迁移必须保持的外部行为。"""
+    """Document external behaviors that must be preserved when migrating declaration identity and import bindings."""
 
     def test_same_function_imported_in_two_forms_runs_in_lljit(self) -> None:
         for imports in (

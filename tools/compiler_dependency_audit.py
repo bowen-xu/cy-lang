@@ -1,4 +1,4 @@
-"""编译器阶段依赖与 import 强连通分量审计。"""
+"""Audit compiler stage dependencies and import strongly connected components."""
 
 from __future__ import annotations
 
@@ -33,27 +33,27 @@ _FORBIDDEN_STAGE_TARGETS: Final[Mapping[str, frozenset[str]]] = {
 
 @dataclass(frozen=True, order=True, slots=True)
 class ImportEdge:
-    """表示两个 Python 模块之间的一条静态 import 边。"""
+    """Represent a static import edge between two Python modules."""
 
     source: str
     target: str
 
     def as_json(self) -> dict[str, str]:
-        """返回稳定、可机读的 JSON 对象。"""
+        """Return a stable, machine-readable JSON object."""
 
         return {"source": self.source, "target": self.target}
 
 
 @dataclass(frozen=True, slots=True)
 class ImportScc:
-    """表示 import graph 中一个非平凡强连通分量。"""
+    """Represent a nontrivial strongly connected component in the import graph."""
 
     stage: str
     category: str
     members: tuple[str, ...]
 
     def as_json(self) -> dict[str, object]:
-        """返回稳定、可机读的 JSON 对象。"""
+        """Return a stable, machine-readable JSON object."""
 
         return {
             "stage": self.stage,
@@ -64,7 +64,7 @@ class ImportScc:
 
 @dataclass(frozen=True, slots=True)
 class DependencyPolicy:
-    """记录迁移期允许保留的精确阶段边和 SCC 成员集合。"""
+    """Record the exact stage edges and SCC member sets allowed during migration."""
 
     schema_version: int
     stage_edges: frozenset[ImportEdge]
@@ -74,7 +74,7 @@ class DependencyPolicy:
 
 @dataclass(frozen=True, slots=True)
 class CompilerDependencyAuditResult:
-    """汇总阶段反向依赖、SCC 和 baseline 比较结果。"""
+    """Summarize reverse stage dependencies, SCCs, and baseline comparison results."""
 
     module_count: int
     edge_count: int
@@ -85,12 +85,12 @@ class CompilerDependencyAuditResult:
 
     @property
     def passed(self) -> bool:
-        """报告是否满足当前依赖 policy。"""
+        """Report whether the current dependency policy is satisfied."""
 
         return not self.violations
 
     def as_json(self) -> dict[str, object]:
-        """按阶段和 SCC 分类返回完整机器报告。"""
+        """Return the full machine-readable report categorized by stage and SCC."""
 
         stage_reports: dict[str, dict[str, object]] = {}
         for stage, _prefix in _STAGE_PACKAGE_PREFIXES:
@@ -119,17 +119,17 @@ class CompilerDependencyAuditResult:
 
 
 def dependency_policy_from_json(payload: object) -> DependencyPolicy:
-    """从已解析 JSON 构造依赖审计 policy。
+    """Construct a dependency audit policy from parsed JSON.
 
     Args:
-        payload: `json.loads()` 返回的 policy 根对象。
+        payload: Root policy object returned by `json.loads()`.
 
     Returns:
-        经过结构校验的依赖 policy。
+        Schema-validated dependency policy.
 
     Raises:
-        TypeError: policy 根对象或成员类型不正确。
-        ValueError: policy 结构或 schema version 不受支持。
+        TypeError: If the root policy object or any member has an invalid type.
+        ValueError: If the policy structure or schema version is unsupported.
     """
 
     if not isinstance(payload, dict):
@@ -174,14 +174,14 @@ def audit_compiler_dependencies(
     *,
     policy: DependencyPolicy | None = None,
 ) -> CompilerDependencyAuditResult:
-    """扫描编译器 import graph 并核对阶段边和 SCC baseline。
+    """Scan the compiler import graph and check stage edges and the SCC baseline.
 
     Args:
-        root: 仓库根目录。
-        policy: 允许保留的迁移期 residual；为 `None` 时只生成库存。
+        root: Repository root directory.
+        policy: Allowed migration residuals; when `None`, only an inventory is generated.
 
     Returns:
-        包含分类库存与 policy 违规的不可变报告。
+        Immutable report containing the categorized inventory and policy violations.
     """
 
     module_paths = _compiler_module_paths(root)

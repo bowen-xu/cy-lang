@@ -1,4 +1,4 @@
-"""HIR 单态化实例登记与调用点重绑定测试。"""
+"""Tests for HIR monomorphized instance registration and call-site rebinding."""
 
 import unittest
 
@@ -31,7 +31,7 @@ def _call(target: HirFunction, *args: HirLiteral) -> HirCall:
 
 
 class MonomorphizerInstanceTests(unittest.TestCase):
-    """验证同一 specialization 只登记一次且所有调用点均被重绑定。"""
+    """Verify that each specialization is registered only once and all call sites are rebound."""
 
     def test_reuses_one_generic_instance_for_repeated_call_sites(self) -> None:
         template = HirFunction(

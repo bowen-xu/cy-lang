@@ -27,79 +27,79 @@ _ReturnFieldWrites = dict[tuple[str, str], AbstractValue]
 
 
 class SummaryWriteStateView(Protocol):
-    """声明 return-field join 所需的当前写入快照。"""
+    """Declare the current write snapshot required for return-field join."""
 
     @property
     def current_global_writes(self) -> _GlobalWrites:
-        """返回当前确定的全局写入。"""
+        """Return current definite global writes."""
         ...
 
     @property
     def current_captured_writes(self) -> _GlobalWrites:
-        """返回当前确定的捕获写入。"""
+        """Return current definite capture writes."""
         ...
 
     @property
     def current_param_field_writes(self) -> _ParamFieldWrites:
-        """返回当前确定的参数字段写入。"""
+        """Return current definite parameter field writes."""
         ...
 
     @property
     def current_param_index_writes(self) -> _ParamIndexWrites:
-        """返回当前确定的参数索引写入。"""
+        """Return current definite parameter index writes."""
         ...
 
     @property
     def current_param_field_index_writes(self) -> _ParamFieldIndexWrites:
-        """返回当前确定的参数字段索引写入。"""
+        """Return current definite parameter field-index writes."""
         ...
 
     @property
     def current_param_index_field_writes(self) -> _ParamIndexFieldWrites:
-        """返回当前确定的参数索引字段写入。"""
+        """Return current definite parameter index-field writes."""
         ...
 
     @property
     def current_param_field_index_field_writes(
         self,
     ) -> _ParamFieldIndexFieldWrites:
-        """返回当前确定的参数字段索引字段写入。"""
+        """Return current definite parameter field-index-field writes."""
         ...
 
     @property
     def current_maybe_param_field_writes(self) -> _ParamFieldWrites:
-        """返回当前可能的参数字段写入。"""
+        """Return current maybe parameter field writes."""
         ...
 
     @property
     def current_maybe_param_index_writes(self) -> _ParamIndexWrites:
-        """返回当前可能的参数索引写入。"""
+        """Return current maybe parameter index writes."""
         ...
 
     @property
     def current_maybe_param_field_index_writes(
         self,
     ) -> _ParamFieldIndexWrites:
-        """返回当前可能的参数字段索引写入。"""
+        """Return current maybe parameter field-index writes."""
         ...
 
     @property
     def current_maybe_param_index_field_writes(
         self,
     ) -> _ParamIndexFieldWrites:
-        """返回当前可能的参数索引字段写入。"""
+        """Return current maybe parameter index-field writes."""
         ...
 
     @property
     def current_maybe_param_field_index_field_writes(
         self,
     ) -> _ParamFieldIndexFieldWrites:
-        """返回当前可能的参数字段索引字段写入。"""
+        """Return current maybe parameter field-index-field writes."""
         ...
 
     @property
     def current_maybe_param_contained_field_writes(self) -> _ParamFieldWrites:
-        """返回当前可能的参数包含对象字段写入。"""
+        """Return current maybe parameter contained-object field writes."""
         ...
 
 
@@ -115,7 +115,7 @@ def join_summary_return_field_writes(
     summary: FunctionSummary,
     write_state: SummaryWriteStateView,
 ) -> tuple[_ReturnFieldWrites, _ReturnFieldWrites]:
-    """合并一次 summary iteration 的 definite/maybe return-field writes。"""
+    """Merge definite/maybe return-field writes for a single summary iteration."""
 
     current_global_writes = write_state.current_global_writes
     current_captured_writes = write_state.current_captured_writes

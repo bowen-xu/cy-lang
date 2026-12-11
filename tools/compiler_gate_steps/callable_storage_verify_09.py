@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for the compiler gate."""
 
 from __future__ import annotations
 
@@ -114,13 +114,14 @@ class _CallableStorageVerifyState(Protocol):
 
 
 def run(state: _CallableStorageVerifyState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     _value_00 = state.mir_ref_deref_storage_scanner_consumes_recursive_abi
     _value_01 = state.array_constructor_assignment_lowering_ok
     _value_02 = state.array_scope_cleanup_lowering_ok

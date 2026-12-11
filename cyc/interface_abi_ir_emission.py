@@ -1,4 +1,4 @@
-"""生成和编辑 materialized interface ABI LLVM IR。"""
+"""Generate and edit materialized interface ABI LLVM IR."""
 
 from __future__ import annotations
 

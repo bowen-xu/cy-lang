@@ -1,4 +1,4 @@
-"""函数映射 callable storage 分析。"""
+"""Function map callable storage analysis."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionCallableMappingAnalysisMixin:
-    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _expr_is_clean_callable_list_literal(
         self: FunctionLoweringHost,
@@ -31,7 +31,7 @@ class FunctionCallableMappingAnalysisMixin:
         clean_tuple_names: set[str] | None,
         clean_dict_names: set[str] | None,
     ) -> bool:
-        """按元素的递归 storage 形态证明 list literal 的 callable ABI。"""
+        """Prove the callable ABI of a list literal by each element's recursive storage shape."""
 
         list_type = self._canonical_type((expr).resolved_type)
         if not isinstance(list_type, HirListType):
@@ -227,7 +227,7 @@ class FunctionCallableMappingAnalysisMixin:
     ) -> bool:
         if isinstance(expr, HirNameRef):
             return expr.name in (clean_dict_names or set())
-        # 容器元素读取沿来源 storage 递归证明，避免在 dispatcher 内混合类型组合。
+        # Prove container element reads recursively along source storage to avoid mixing type combinations in the dispatcher.
         if isinstance(expr, HirSubscript):
             return self._expr_is_clean_callable_dict_subscript(
                 expr,
@@ -301,7 +301,7 @@ class FunctionCallableMappingAnalysisMixin:
         clean_tuple_names: set[str] | None,
         clean_list_names: set[str] | None,
     ) -> bool:
-        """证明 dict subscript 结果继承来源容器的 clean callable storage。"""
+        """Prove that a dict subscript result inherits the source container's clean callable storage."""
 
         result_type = self._canonical_type((expr).resolved_type)
         obj_type = self._canonical_type((expr.obj).resolved_type)

@@ -1,4 +1,4 @@
-"""声明 variant lowering fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by variant lowering fragments."""
 
 from collections.abc import Mapping, Sequence
 from typing import Protocol
@@ -26,7 +26,7 @@ from cyc.mir.variant_contract import (
 __all__: list[str] = ["VariantLoweringHost"]
 
 class VariantLoweringHost(Protocol):
-    """声明 variant fragments 从完整 MIR lowerer 消费的能力。"""
+    """Declare capabilities consumed by variant fragments from the full MIR lowerer."""
 
     _current_func: MirFunction
     @property

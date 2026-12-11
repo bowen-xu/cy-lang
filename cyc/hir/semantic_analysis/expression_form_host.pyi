@@ -1,4 +1,4 @@
-"""声明 expression-form inference fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by expression-form inference fragments."""
 
 from typing import override
 
@@ -20,7 +20,7 @@ __all__: list[str] = ["ExpressionFormInferenceHost"]
 
 
 class ExpressionFormInferenceHost(TypeCheckMixinBase):
-    """汇总非 call expression forms 对完整 TypeInferrer 的窄能力需求。"""
+    """Aggregate narrow capability requirements of non-call expression forms on the full TypeInferrer."""
 
     @property
     def _match_narrowing_stack(self) -> list[dict[str, HirType]]: ...

@@ -1,4 +1,4 @@
-"""HIR 作用域的静态重载绑定、导入物化与候选解析。"""
+"""Static overload binding, import materialization, and candidate resolution for HIR scopes."""
 
 from __future__ import annotations
 
@@ -38,14 +38,14 @@ BindingMode = Literal["replace", "append"]
 
 
 class NamedModule(Protocol):
-    """导入来源模块用于符号前缀所需的最小只读契约。"""
+    """Minimal read-only contract required from an import source module for symbol prefixing."""
 
     name: str
 
 
 @dataclass(slots=True)
 class ImportedSymbol:
-    """记录物化后的本地重载集合来源。"""
+    """Record the origin of a materialized local overload set."""
 
     source_module: NamedModule | None
     source_name: str
@@ -63,7 +63,7 @@ def _import_sources(
 
 @dataclass(slots=True)
 class ImportBinding:
-    """保存在作用域中的延迟 import 绑定。"""
+    """Lazy import binding stored in a scope."""
 
     local_name: str
     source_overloads: Overloads
@@ -71,7 +71,7 @@ class ImportBinding:
     source_name: str | None = None
 
     def imported_symbol(self) -> ImportedSymbol:
-        """构造该绑定的来源描述。"""
+        """Build the origin descriptor for this binding."""
 
         return ImportedSymbol(
             source_module=self.source_module,
@@ -83,7 +83,7 @@ class ImportBinding:
         owner_scope: HirScope,
         local_name: str | None = None,
     ) -> Overloads:
-        """为目标作用域克隆独立的可扩展重载集合。"""
+        """Clone an independent extensible overload set for the target scope."""
 
         return self.source_overloads.clone_exported(
             owner_scope,
@@ -92,25 +92,25 @@ class ImportBinding:
         )
 
     def materialize(self, owner_scope: HirScope) -> Overloads:
-        """在目标作用域物化该 import 绑定。"""
+        """Materialize this import binding in the target scope."""
 
         return self.clone_for(owner_scope)
 
 
 @dataclass(slots=True)
 class ImportBindingGroup:
-    """合并多个来源重载集合的延迟 import 绑定。"""
+    """Lazy import binding that merges overload sets from multiple sources."""
 
     local_name: str
     sources: list[ImportBinding] = field(default_factory=list)
 
     def append(self, source: ImportBinding) -> None:
-        """追加一个同名 import 来源。"""
+        """Append a same-named import source."""
 
         self.sources.append(source)
 
     def materialize(self, owner_scope: HirScope) -> Overloads:
-        """将全部来源合并为目标作用域的本地集合。"""
+        """Merge all sources into a local set in the target scope."""
 
         cloned = Overloads(self.local_name, owner_scope=owner_scope)
         cloned.kind = "overload"
@@ -121,7 +121,7 @@ class ImportBindingGroup:
 
 @dataclass(slots=True)
 class HirScope:
-    """维护单个词法作用域的符号、重载与延迟 import 绑定。"""
+    """Maintain symbols, overloads, and lazy import bindings for a single lexical scope."""
 
     parent: HirScope | None
     symbols: dict[str, HirNode] = field(default_factory=dict)
@@ -133,7 +133,7 @@ class HirScope:
     is_lexical_subscope: bool = field(default=False, repr=False)
 
     def binding_scope(self) -> HirScope:
-        """返回普通用户变量声明应归属的作用域（越过 except/match 局部绑定子作用域）。"""
+        """Return the owning scope for ordinary user variable declarations, bypassing except/match local-binding child scopes."""
 
         scope: HirScope = self
         while scope.is_lexical_subscope and scope.parent is not None:
@@ -141,7 +141,7 @@ class HirScope:
         return scope
 
     def lookup_in_function_scope(self, name: str) -> HirNode | None:
-        """沿当前局部绑定链向上查询至所属函数根作用域（不含外层函数或模块）。"""
+        """Look up along the local-binding chain up to the enclosing function root scope, excluding outer functions or modules."""
 
         scope: HirScope | None = self
         while scope is not None:
@@ -153,7 +153,7 @@ class HirScope:
         return None
 
     def lookup(self, name: str) -> HirNode | None:
-        """沿父作用域查询名称绑定。"""
+        """Look up a name binding along parent scopes."""
 
         if name in self.symbols:
             return self.symbols[name]
@@ -162,22 +162,22 @@ class HirScope:
         return None
 
     def lookup_local(self, name: str) -> HirNode | None:
-        """只查询当前作用域的名称绑定。"""
+        """Look up a name binding in the current scope only."""
 
         return self.symbols.get(name)
 
     def define(self, name: str, node: HirNode) -> None:
-        """在当前作用域绑定名称。"""
+        """Bind a name in the current scope."""
 
         self.symbols[name] = node
 
     def add_definition(self, func: HirFunction) -> Overloads:
-        """将函数声明登记到当前作用域的最终重载集合。"""
+        """Register a function declaration in the current scope's final overload set."""
 
         return add_definition_to_scope(self, func)
 
     def get_or_create_local_overloads(self, name: str) -> Overloads:
-        """取得当前作用域的重载集合，不存在时创建。"""
+        """Get the current scope's overload set, creating it if absent."""
 
         overloads = self.overloads.get(name)
         if overloads is None:
@@ -186,7 +186,7 @@ class HirScope:
         return overloads
 
     def get_or_materialize_for_definition(self, name: str) -> Overloads:
-        """取得可追加声明的本地集合，并按需物化 import。"""
+        """Get an appendable local overload set, materializing imports as needed."""
 
         overloads = self.overloads.get(name)
         if overloads is not None:
@@ -197,7 +197,7 @@ class HirScope:
         return self.get_or_create_local_overloads(name)
 
     def materialize_import(self, name: str) -> Overloads | None:
-        """把延迟 import 绑定物化为当前作用域的重载集合。"""
+        """Materialize a lazy import binding into an overload set in the current scope."""
 
         binding = self.imports.get(name)
         if binding is None:
@@ -207,14 +207,14 @@ class HirScope:
         return overloads
 
     def lookup_overloads(self, name: str) -> Overloads | None:
-        """沿父作用域查询最终重载集合。"""
+        """Look up the final overload set along parent scopes."""
 
         return lookup_overloads(self, name)
 
 
 @dataclass(slots=True)
 class ScopeBinding:
-    """按源码顺序作用于当前作用域名称的一次绑定操作。"""
+    """A binding operation applied in source order to a name in the current scope."""
 
     target_name: str
     mode: BindingMode
@@ -222,7 +222,7 @@ class ScopeBinding:
 
 
 class Overloads:
-    """当前作用域内一个源码名称的最终重载集合。"""
+    """Final overload set for a source name within the current scope."""
 
     def __init__(
         self,
@@ -238,7 +238,7 @@ class Overloads:
         self.kind: str | None = None
 
     def add_definition(self, func: HirFunction) -> None:
-        """按函数装饰器语义追加或覆盖声明。"""
+        """Append or override a declaration according to function decorator semantics."""
 
         if decorators_mark_overload(func.decorator_calls):
             self.add_overload(func)
@@ -246,20 +246,20 @@ class Overloads:
             self.overwrite(func)
 
     def add_overload(self, func: HirFunction) -> None:
-        """将函数追加为 overload 候选。"""
+        """Append a function as an overload candidate."""
 
         self.funcs.append(func)
         if self.kind is None:
             self.kind = "overload"
 
     def overwrite(self, func: HirFunction) -> None:
-        """用普通声明重置当前候选集合。"""
+        """Reset the current candidate set with a plain declaration."""
 
         self.funcs = [func]
         self.kind = "overwrite"
 
     def extend(self, other: Overloads) -> None:
-        """追加另一个集合的候选与来源信息。"""
+        """Append candidates and source information from another set."""
 
         self.funcs.extend(other.funcs)
         self.imported_from.extend(other.imported_from)
@@ -277,7 +277,7 @@ class Overloads:
         arg_exprs: list[HirExpression] | None = None,
         kwarg_exprs: dict[str, HirExpression] | None = None,
     ) -> HirFunction | None:
-        """按定义顺序和语义特异度解析最终候选。"""
+        """Resolve final candidates by definition order and semantic specificity."""
 
         best_func: HirFunction | None = None
         best_specificity: int | None = None
@@ -314,7 +314,7 @@ class Overloads:
         *,
         imported_from: ImportedSymbol | Iterable[ImportedSymbol] | None = None,
     ) -> Overloads:
-        """为导入方深拷贝候选，避免修改来源模块。"""
+        """Deep-copy candidates for importers to avoid mutating the source module."""
 
         import_sources = _import_sources(imported_from)
         cloned = Overloads(
@@ -337,7 +337,7 @@ class Overloads:
 
 
 def add_definition_to_scope(scope: HirScope, func: HirFunction) -> Overloads:
-    """在作用域登记函数，并返回其最终重载集合。"""
+    """Register a function in the scope and return its final overload set."""
     source_name = func.source_name or func.name
     set_function_source_name(func, source_name)
     mode = function_decorator_binding_mode(func.decorator_calls)
@@ -354,7 +354,7 @@ def apply_binding_to_scope(
     scope: HirScope,
     binding: ScopeBinding,
 ) -> Overloads | None:
-    """按 replace/append 模式应用一个声明或 import 绑定。"""
+    """Apply a declaration or import binding in replace/append mode."""
     if binding.mode not in {"replace", "append"}:
         raise ValueError(f"unknown binding mode {binding.mode!r}")
     if isinstance(binding.source, HirFunction):
@@ -431,7 +431,7 @@ def _append_import_binding(
 
 
 def lookup_overloads(scope: HirScope, name: str) -> Overloads | None:
-    """沿作用域链查询最终重载集合。"""
+    """Look up the final overload set along the scope chain."""
     current = scope
     while current is not None:
         overloads = current.overloads.get(name)
@@ -445,24 +445,24 @@ def lookup_overloads(scope: HirScope, name: str) -> Overloads | None:
 
 
 class Overloader:
-    """为既有调用方保留的隔离作用域重载 facade。"""
+    """Isolated scope overload facade preserved for legacy callers."""
 
     def __init__(self) -> None:
         self.scope: HirScope = HirScope(parent=None)
 
     @property
     def bindings(self) -> dict[str, Overloads]:
-        """返回 facade 内部作用域的重载映射。"""
+        """Return the overload mapping of the facade's internal scope."""
 
         return self.scope.overloads
 
     def add_definition(self, func: HirFunction) -> None:
-        """向 facade 的隔离作用域登记函数。"""
+        """Register a function into the facade's isolated scope."""
 
         _ = self.scope.add_definition(func)
 
     def get(self, name: str) -> Overloads | None:
-        """查询 facade 当前作用域内的本地重载集合。"""
+        """Query the local overload set in the facade's current scope."""
 
         return self.scope.overloads.get(name)
 
@@ -476,7 +476,7 @@ class Overloader:
         check_assignable: AssignableChecker,
         skip_self: bool = False,
     ) -> HirFunction | None:
-        """在 facade 的隔离作用域内解析函数。"""
+        """Resolve a function within the facade's isolated scope."""
 
         overloads = self.scope.lookup_overloads(name)
         if overloads is None:

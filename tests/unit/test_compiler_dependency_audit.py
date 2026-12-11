@@ -1,4 +1,4 @@
-"""编译器阶段依赖与 import SCC 门禁测试。"""
+"""Gate tests for compiler phase dependencies and import SCCs."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def _write_module(root: Path, relative_path: str, source: str) -> None:
 
 
 class CompilerDependencyAuditTests(unittest.TestCase):
-    """验证阶段边、SCC 分类和精确 residual policy。"""
+    """Verifies phase edges, SCC classification, and the exact residual policy."""
 
     def test_detects_forbidden_stage_edges_and_classifies_json_by_stage(self) -> None:
         with TemporaryDirectory() as temporary_directory:

@@ -1,4 +1,4 @@
-"""Expression helper 的容器 callable metadata 应用。"""
+"""Container callable metadata application for expression helpers."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from cyc.mir.ir import MirVar
 
 
 class ExpressionContainerMetadataApplicationMixin:
-    """封装 container_metadata 相关的 MIR helper。"""
+    """Encapsulate MIR helpers related to container_metadata."""
 
     def _apply_list_element_callable_metadata(
         self: ExpressionHelperHost,

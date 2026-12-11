@@ -1,4 +1,4 @@
-"""提供 class layout codegen fragments 的运行时空宿主。"""
+"""Provide an empty runtime host for class layout codegen fragments."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["ClassCodegenHost"]
 
 
 class ClassCodegenHost:
-    """承载 class layout 的静态 capability；运行时由 LLVMCodeGen 组合。"""
+    """Provide static capabilities for class layout; composed at runtime by LLVMCodeGen."""

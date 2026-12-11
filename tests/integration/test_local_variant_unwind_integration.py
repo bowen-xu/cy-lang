@@ -1,4 +1,4 @@
-"""验证局部 variant 的析构 unraisable 报告、清理和活动成员替换。"""
+"""Verify destructor unraisable reporting, cleanup, and active-member replacement for local variants."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class LocalVariantUnwindIntegrationTests(unittest.TestCase):
-    """验证活动成员所有权以及析构 unraisable 异常后的有效目标。"""
+    """Verify active-member ownership and target validity after unraisable destructor exceptions."""
 
     def test_variant_tuple_local_cleans_remaining_members(self) -> None:
         _, ir = compile_source("""

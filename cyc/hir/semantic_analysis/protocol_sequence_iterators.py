@@ -1,4 +1,4 @@
-"""sequence 与 iterator 协议方法解析。"""
+"""Sequence and iterator protocol method resolution."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ __all__: list[str] = ["ProtocolSequenceIteratorMixin"]
 
 
 class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
-    """解析 sequence 与 iterator 约定的方法。"""
+    """Resolve sequence and iterator convention methods."""
 
     @override
     def _sequence_protocol_methods(

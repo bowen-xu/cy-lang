@@ -1,4 +1,4 @@
-"""验证引用差值使用目标 ABI 的元素跨度。"""
+"""Verify reference difference uses the target ABI element stride."""
 
 from __future__ import annotations
 

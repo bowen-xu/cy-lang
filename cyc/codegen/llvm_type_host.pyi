@@ -1,4 +1,4 @@
-"""声明 LLVM type fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by LLVM type fragments."""
 
 from collections.abc import Iterable
 from typing import Protocol
@@ -17,7 +17,7 @@ from cyc.mir.ir import MirVar
 __all__: list[str] = ["LLVMTypeCodegenHost"]
 
 class LLVMTypeCodegenHost(Protocol):
-    """声明 LLVM type fragments 从 composite codegen 消费的能力。"""
+    """Declare capabilities consumed by LLVM type fragments from composite codegen."""
 
     _int64: object
     _int32: object

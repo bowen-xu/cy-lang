@@ -28,7 +28,7 @@ __all__: list[str] = [
 if TYPE_CHECKING:
 
     class MembershipExpressionLoweringHost(FunctionLoweringHost, Protocol):
-        """声明 membership dispatch 的容器 lowering 能力。"""
+        """Declare container lowering capabilities for membership dispatch."""
 
         def _lower_sequence_protocol_membership(self, _expr: HirBinOp) -> MirVar: ...
         @override
@@ -67,12 +67,12 @@ _MembershipHost = MembershipExpressionLoweringHost
 def lower_membership_expr(
     host: MembershipExpressionLoweringHost, expr: HirBinOp
 ) -> tuple[MirVar, HirType]:
-    """通过显式 host lower membership expression。"""
+    """Lower a membership expression through an explicit host."""
 
     mixin = MembershipExpressionLoweringMixin
     lower_impl = cast(
         Callable[..., tuple[MirVar, HirType]],
-        mixin._lower_membership_expr,  # pyright: ignore[reportPrivateUsage] 兼容委托
+        mixin._lower_membership_expr,  # pyright: ignore[reportPrivateUsage] Compatibility delegation
     )
     return lower_impl(host, expr)
 
@@ -80,12 +80,12 @@ def lower_membership_expr(
 def lower_positive_membership_expr(
     host: MembershipExpressionLoweringHost, expr: HirBinOp
 ) -> MirVar:
-    """通过显式 host lower 非取反 membership expression。"""
+    """Lower a non-negated membership expression through an explicit host."""
 
     mixin = MembershipExpressionLoweringMixin
     lower_impl = cast(
         Callable[..., MirVar],
-        mixin._lower_positive_membership_expr,  # pyright: ignore[reportPrivateUsage] 兼容委托
+        mixin._lower_positive_membership_expr,  # pyright: ignore[reportPrivateUsage] Compatibility delegation
     )
     return lower_impl(host, expr)
 
@@ -98,7 +98,7 @@ class MembershipExpressionLoweringMixin:
     ) -> tuple[MirVar, HirType]:
         host = cast(_MembershipHost, self)
         lower_positive = (
-            host._lower_positive_membership_expr  # pyright: ignore[reportPrivateUsage] 窄 host
+            host._lower_positive_membership_expr  # pyright: ignore[reportPrivateUsage] Narrow host
         )
         result_type = expr.resolved_type
         if result_type is None:
@@ -124,17 +124,17 @@ class MembershipExpressionLoweringMixin:
     ) -> MirVar:
         host = cast(_MembershipHost, self)
         lower_seq = (
-            host._lower_sequence_protocol_membership  # pyright: ignore[reportPrivateUsage] 窄 host
+            host._lower_sequence_protocol_membership  # pyright: ignore[reportPrivateUsage] Narrow host
         )
-        is_dict_view = host._is_dict_view_type  # pyright: ignore[reportPrivateUsage] 窄 host
+        is_dict_view = host._is_dict_view_type  # pyright: ignore[reportPrivateUsage] Narrow host
         lower_dict = (
-            host._lower_dict_view_membership  # pyright: ignore[reportPrivateUsage] 窄 host
+            host._lower_dict_view_membership  # pyright: ignore[reportPrivateUsage] Narrow host
         )
-        lower_array = host._lower_array_membership  # pyright: ignore[reportPrivateUsage] 窄 host
-        lower_list = host._lower_list_membership  # pyright: ignore[reportPrivateUsage] 窄 host
-        lower_tuple = host._lower_tuple_membership  # pyright: ignore[reportPrivateUsage] 窄 host
+        lower_array = host._lower_array_membership  # pyright: ignore[reportPrivateUsage] Narrow host
+        lower_list = host._lower_list_membership  # pyright: ignore[reportPrivateUsage] Narrow host
+        lower_tuple = host._lower_tuple_membership  # pyright: ignore[reportPrivateUsage] Narrow host
         lower_hash = (
-            host._lower_hash_container_contains  # pyright: ignore[reportPrivateUsage] 窄 host
+            host._lower_hash_container_contains  # pyright: ignore[reportPrivateUsage] Narrow host
         )
         result_type = expr.resolved_type
         if result_type is None:

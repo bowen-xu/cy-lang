@@ -35,7 +35,7 @@ __all__: list[str] = [
 if TYPE_CHECKING:
 
     class ClassAssignLoweringHost(FunctionLoweringHost, Protocol):
-        """声明 class assignment hook 的 global cleanup 协作能力。"""
+        """Declare global cleanup collaboration capabilities for the class assignment hook."""
 
         @property
         @override
@@ -72,7 +72,7 @@ if TYPE_CHECKING:
 else:
 
     class ClassAssignLoweringHost:
-        """运行时为空的 class-assignment host 标记。"""
+        """No-op runtime marker for the class-assignment host."""
 
 
 def emit_class_assign_for_decl(
@@ -82,9 +82,9 @@ def emit_class_assign_for_decl(
 ) -> bool:
     """Emit a declaration assignment while preserving module-global cleanup."""
 
-    global_init_stack = host._global_init_stack  # pyright: ignore[reportPrivateUsage] 跨 host
+    global_init_stack = host._global_init_stack  # pyright: ignore[reportPrivateUsage] cross-host
     cleanup_region = (
-        host._module_global_cleanup_eh_region  # pyright: ignore[reportPrivateUsage] 跨
+        host._module_global_cleanup_eh_region  # pyright: ignore[reportPrivateUsage] cross-host
     )
     if (
         host._uses_zero_cost_exceptions()
@@ -125,7 +125,7 @@ def emit_class_assign_from_vars(
     if assign_func is None:
         return False
     source_parameter = assign_func.params[1]
-    source = host._adjust_reference_base_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 class-assignment host contract
+    source = host._adjust_reference_base_addr(  # pyright: ignore[reportPrivateUsage]  # Narrow class-assignment host contract
         sources[0],
         mir_hir_type(sources[0]),
         source_parameter.type_annotation or source_parameter.resolved_type,
@@ -153,10 +153,10 @@ def emit_class_assign_call(
     if receiver_class is not None:
         owner_class = (
             assign_func.symbol_identity.owner_name
-            or host._owner_class_name_for_resolved_method(receiver_class, assign_func)  # pyright: ignore[reportPrivateUsage]  # 窄 class-assignment host contract
+            or host._owner_class_name_for_resolved_method(receiver_class, assign_func)  # pyright: ignore[reportPrivateUsage]  # Narrow class-assignment host contract
             or receiver_class
         )
-        receiver = host._adjust_reference_base_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 class-assignment host contract
+        receiver = host._adjust_reference_base_addr(  # pyright: ignore[reportPrivateUsage]  # Narrow class-assignment host contract
             receiver,
             receiver_type,
             HirCrefType(inner=HirUnresolvedType(name=owner_class)),

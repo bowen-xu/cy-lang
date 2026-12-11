@@ -30,7 +30,7 @@ __all__: list[str] = [
 if TYPE_CHECKING:
 
     class ContainsCallLoweringHost(FunctionLoweringHost, Protocol):
-        """声明 contains lowering 消费的 membership 协作能力。"""
+        """Declare membership collaboration capabilities consumed by contains lowering."""
 
         def _lower_list_membership(
             self, _obj: HirExpression, _needle: HirExpression, _collection_type: HirListType
@@ -76,15 +76,15 @@ def lower_builtin_contains_method_call(
         raise TypeError("contains call requires a resolved result type")
     needle_expr = expr.args[0]
     if isinstance(collection_type, HirListType):
-        return host._lower_list_membership(  # pyright: ignore[reportPrivateUsage] 跨职责
+        return host._lower_list_membership(  # pyright: ignore[reportPrivateUsage] cross-responsibility
             obj, needle_expr, collection_type
         ), result_type
     if isinstance(collection_type, HirArrayType):
-        return host._lower_array_membership(  # pyright: ignore[reportPrivateUsage] 跨职责
+        return host._lower_array_membership(  # pyright: ignore[reportPrivateUsage] cross-responsibility
             obj, needle_expr, collection_type
         ), result_type
     if isinstance(collection_type, HirTupleType):
-        return host._lower_tuple_membership(  # pyright: ignore[reportPrivateUsage] 跨职责
+        return host._lower_tuple_membership(  # pyright: ignore[reportPrivateUsage] cross-responsibility
             obj, needle_expr, collection_type
         ), result_type
     if isinstance(collection_type, (HirDictType, HirSetType)):
@@ -122,7 +122,7 @@ def lower_hash_container_contains(
         opcode = Opcode.SET_CONTAINS
         set_callable_storage_abi = obj_var.callable_storage_abi
         projected_metadata = (
-            host._project_set_element_callable_metadata(  # pyright: ignore[reportPrivateUsage] 跨职责
+            host._project_set_element_callable_metadata(  # pyright: ignore[reportPrivateUsage] cross-responsibility
                 obj_var, set_callable_storage_abi
             )
         )
@@ -138,9 +138,9 @@ def lower_hash_container_contains(
         lhs=MirOperand(kind="var", value=obj_var),
         rhs=MirOperand(kind="const", value=meta),
     )
-    unwind = host._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 跨职责宿主
+    unwind = host._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # cross-responsibility host
     if unwind is None:
-        unwind = host._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 跨职责宿主
+        unwind = host._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # cross-responsibility host
     if unwind is not None:
         normal = host._current_func.new_block("hash_query_normal")
         host._current_block.terminator = MirHashQueryInvokeTerminator(

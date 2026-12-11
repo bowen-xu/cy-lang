@@ -85,7 +85,7 @@ REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS = (
 )
 
 GateCommandResult = _schema_runtime.GateCommandResult
-_run_command = _schema_runtime._run_command  # pyright: ignore[reportPrivateUsage] 保留历史 seam
+_run_command = _schema_runtime._run_command  # pyright: ignore[reportPrivateUsage] Preserve legacy seam
 build_exception_audit_command = _schema_runtime.build_exception_audit_command
 build_fibonacci_command = _schema_runtime.build_fibonacci_command
 combine_gate_summary = _combine.combine_gate_summary
@@ -112,10 +112,10 @@ _CALLABLE_STORAGE_CHILD_ACCESSOR_PATTERN = r"\.children\b|getattr\([^)]*,\s*[\"'
 
 
 class _CompilerGateStep(Protocol):
-    """声明动态 gate step module 的最小执行 contract。"""
+    """Declare the minimal execution contract for dynamic gate step modules."""
 
     def run(self, _state: CompilerGateState) -> object:
-        """执行一步 gate 并返回 JSON-compatible summary。"""
+        """Run one gate step and return a JSON-compatible summary."""
         ...
 
 
@@ -147,10 +147,10 @@ def _run_compiler_gate_summary(state: CompilerGateState, name: str) -> dict[str,
     return cast(dict[str, object], _run_compiler_gate_step(state, name))
 
 
-def _read_gate_source(  # pyright: ignore[reportUnusedFunction] 兼容结构测试 seam
+def _read_gate_source(  # pyright: ignore[reportUnusedFunction] Compatibility seam for structural tests
     root: Path, relative_path: str
 ) -> str:
-    """读取 gate 权威源码，并聚合已模块化的 MIR lowering 家族。"""
+    """Read the authoritative gate source and aggregate modularized MIR lowering families."""
 
     return read_gate_source(root, relative_path)
 
@@ -272,7 +272,7 @@ def run_gate(
     cy_globs: list[str],
     cpp_exe: Path | None = None,
 ) -> dict[str, object]:
-    """提供工具层的 run_gate 操作。"""
+    """Provide the tooling-layer run_gate operation."""
     with tempfile.TemporaryDirectory(prefix="cy-compiler-runtime-gate-") as tmp:
         tmp_path = Path(tmp)
         exception_summary = tmp_path / "exception_abi.json"

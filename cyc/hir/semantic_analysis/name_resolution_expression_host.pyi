@@ -1,4 +1,4 @@
-"""声明表达式名称解析职责消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the expression name resolution responsibility."""
 
 from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.nodes import HirExpression, HirScope, HirVarDecl
@@ -7,7 +7,7 @@ __all__: list[str] = ["ExpressionNameResolutionHost"]
 
 
 class ExpressionNameResolutionHost:
-    """汇总表达式名称解析对 NameResolver 的窄能力需求。"""
+    """Aggregate narrow capability requirements of expression name resolution on NameResolver."""
 
     _diagnostic_sink: DiagnosticSink | None
     @property

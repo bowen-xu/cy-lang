@@ -1,4 +1,4 @@
-"""异常语法特性 HIR 契约测试。"""
+"""HIR contract tests for exception syntax features."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ _HIR_EXCEPTION_CONSUMERS: tuple[str, ...] = (
 
 
 def _mir_imports(source_path: Path) -> tuple[str, ...]:
-    """返回模块中指向 MIR 层的静态 import。"""
+    """Return static imports in the module that point to the MIR layer."""
 
     tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
     imported_modules: list[str] = []
@@ -54,10 +54,10 @@ def _mir_imports(source_path: Path) -> tuple[str, ...]:
 
 
 class ExceptionFeatureContractTests(unittest.TestCase):
-    """验证异常 HIR 值模型与 MIR 兼容 facade。"""
+    """Verify the exception HIR value model and MIR compatibility facade."""
 
     def test_nominal_value_types_have_stable_names(self) -> None:
-        """异常对象和捕获记录应使用稳定且互不混淆的名义类型。"""
+        """Exception objects and catch records should use stable, distinct nominal types."""
 
         object_type = exception_object_value_type()
         record_type = exception_record_value_type()
@@ -72,7 +72,7 @@ class ExceptionFeatureContractTests(unittest.TestCase):
         self.assertFalse(is_exception_record_type(None))
 
     def test_object_and_record_fields_preserve_semantic_layout(self) -> None:
-        """字段查询应保持既有名称、顺序和 HIR 类型。"""
+        """Field lookups should preserve existing names, ordering, and HIR types."""
 
         self.assertEqual(
             [field.name for field in EXCEPTION_OBJECT_FIELDS],
@@ -105,7 +105,7 @@ class ExceptionFeatureContractTests(unittest.TestCase):
             )
 
     def test_mir_exception_abi_reexports_existing_public_contract(self) -> None:
-        """MIR 旧导入路径应继续导出同一份异常字段模型。"""
+        """Legacy MIR import paths should continue exporting the same exception field model."""
 
         self.assertIs(mir_exception_abi.EXCEPTION_OBJECT_FIELDS, EXCEPTION_OBJECT_FIELDS)
         self.assertIs(mir_exception_abi.EXCEPTION_RECORD_FIELDS, EXCEPTION_RECORD_FIELDS)
@@ -114,7 +114,7 @@ class ExceptionFeatureContractTests(unittest.TestCase):
         self.assertIs(mir_exception_abi.exception_record_field, exception_record_field)
 
     def test_hir_exception_consumers_do_not_import_mir(self) -> None:
-        """异常 HIR consumer 不应反向依赖 MIR lowering 模块。"""
+        """Exception HIR consumers must not back-depend on MIR lowering modules."""
 
         semantic_root = _PROJECT_ROOT / "cyc" / "hir" / "semantic_analysis"
         violations = {

@@ -1,17 +1,17 @@
-"""验证析构策略 gate 沿真实 unwind 控制流检查 cleanup。"""
+"""Verify that the destructor policy gate checks cleanup along actual unwind control flow."""
 
 from __future__ import annotations
 
 import unittest
 
-# 直接验证 gate 内部的控制流分析，避免测试依赖完整 gate 执行时间。
+# Verify internal gate control-flow analysis directly to avoid depending on full gate execution time.
 from tools.compiler_gate_steps.destructor_policy_workspace_08 import (
     _unwind_cleanup_ir,  # pyright: ignore[reportPrivateUsage]
 )
 
 
 class DestructorCleanupGateTests(unittest.TestCase):
-    """正常路径上的析构不能替代异常路径检查。"""
+    """Normal-path destruction cannot substitute for exception-path checks."""
 
     def test_unwind_reaches_guarded_cleanup_but_not_normal_path(self) -> None:
         function_ir = """

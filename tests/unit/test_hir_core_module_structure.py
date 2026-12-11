@@ -1,4 +1,4 @@
-"""HIR 核心节点、身份与重载模块的结构门禁。"""
+"""Structural gate for HIR core node, identity, and overload modules."""
 
 from __future__ import annotations
 
@@ -41,20 +41,20 @@ _LEGACY_MODULES: Final[tuple[str, ...]] = (
 
 
 def _module_path(module: str) -> Path:
-    """把模块名转换为仓库内 Python 文件路径。"""
+    """Convert a module name into a repository Python file path."""
 
     return _ROOT.joinpath(*module.split(".")).with_suffix(".py")
 
 
 def _tree(module: str) -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the abstract syntax tree of the target module."""
 
     path = _module_path(module)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(module: str) -> frozenset[str]:
-    """读取模块字面量 ``__all__``。"""
+    """Read the module literal ``__all__``."""
 
     for statement in _tree(module).body:
         if not isinstance(statement, ast.AnnAssign):
@@ -71,10 +71,10 @@ def _exported_names(module: str) -> frozenset[str]:
 
 
 class HirCoreModuleStructureTests(unittest.TestCase):
-    """验证节点层级、公开 facade 与中性 metadata 边界。"""
+    """Verify node hierarchy, public facade, and neutral metadata boundaries."""
 
     def test_core_modules_have_no_import_scc(self) -> None:
-        """原核心节点族不得属于任何非平凡 import SCC。"""
+        """Original core node families must not belong to any nontrivial import SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         offenders = [
@@ -85,7 +85,7 @@ class HirCoreModuleStructureTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_nodes_is_only_a_public_compatibility_facade(self) -> None:
-        """nodes facade 应单向聚合公开职责模块。"""
+        """The nodes facade should unidirectionally aggregate public responsibility modules."""
 
         imports = {
             node.module
@@ -111,7 +111,7 @@ class HirCoreModuleStructureTests(unittest.TestCase):
         )
 
     def test_core_imports_use_public_module_and_symbol_names(self) -> None:
-        """核心模块不得跨模块导入下划线模块或私有符号。"""
+        """Core modules must not import underscore-prefixed modules or private symbols across modules."""
 
         for module in _CORE_MODULES | _DATA_MODULES:
             with self.subTest(module=module):
@@ -137,7 +137,7 @@ class HirCoreModuleStructureTests(unittest.TestCase):
                 self.assertEqual([], private_names)
 
     def test_legacy_private_core_paths_are_removed(self) -> None:
-        """旧私有节点与 overload 模块路径必须消失。"""
+        """Legacy private node and overload module paths must no longer exist."""
 
         directory = _ROOT / "cyc" / "hir"
         self.assertFalse(
@@ -152,7 +152,7 @@ class HirCoreModuleStructureTests(unittest.TestCase):
         self.assertEqual([], old_imports)
 
     def test_core_has_no_dynamic_probes_or_suppressions(self) -> None:
-        """核心模块不得依赖动态字段探测或类型检查抑制。"""
+        """Core modules must not rely on dynamic field probing or type-check suppressions."""
 
         forbidden_calls = {"getattr", "hasattr", "setattr"}
         for module in _CORE_MODULES | _DATA_MODULES:
@@ -169,7 +169,7 @@ class HirCoreModuleStructureTests(unittest.TestCase):
                 self.assertNotIn("noqa", source)
 
     def test_public_construction_and_metadata_defaults_remain_compatible(self) -> None:
-        """公共 facade 构造方式和显式 metadata 默认值保持不变。"""
+        """Public facade constructors and explicit metadata defaults remain unchanged."""
 
         function = HirFunction("run")
         call = HirCall(HirNameRef("run"), [])
@@ -183,7 +183,7 @@ class HirCoreModuleStructureTests(unittest.TestCase):
         self.assertEqual({}, scope.symbols)
 
     def test_updated_core_has_no_python_standard_findings(self) -> None:
-        """更新后的核心与中性数据模块必须满足项目 Python 规范。"""
+        """Updated core and neutral data modules must comply with the project Python standard."""
 
         result = audit_python_coding_standard(_ROOT)
         target_modules = _CORE_MODULES | _DATA_MODULES

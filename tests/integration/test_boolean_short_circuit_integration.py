@@ -1,4 +1,4 @@
-"""验证布尔运算的求值顺序和异常边界。"""
+"""Verify evaluation order and exception boundaries of boolean operations."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def _run(source: str, module_name: str) -> int:
 
 
 class BooleanShortCircuitIntegrationTests(unittest.TestCase):
-    """通过真实编译和 LLJIT 验证右操作数是否执行。"""
+    """Verify whether the right operand executes via full compilation and LLJIT."""
 
     def test_dynamic_operands_evaluate_right_only_when_needed(self) -> None:
         result = _run(

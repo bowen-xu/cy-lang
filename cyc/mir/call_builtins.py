@@ -181,7 +181,7 @@ class BuiltinCallLoweringMixin:
         )
         if iter_method is None and self._is_tuple_iterator_type(expr.resolved_type):
             return self._lower_tuple_iter_call(expr)
-        # 数组 iterator 需要来源的原地址或临时槽，由专用路径负责唯一求值。
+        # Array iterators need the source's original address or a temporary slot, evaluated once via a dedicated path.
         if iter_method is None and self._is_array_iterator_type(expr.resolved_type):
             return self._lower_array_iter_call(expr)
         if iter_method is None and self._is_dict_view_iterator_type(expr.resolved_type):
@@ -220,7 +220,7 @@ class BuiltinCallLoweringMixin:
         storage_type = self._list_iterator_storage_type(iterator_type)
         iterator_var.type = storage_type
         self._copy_callable_storage_abi(iterator_var, obj_var)
-        # 堆分配引用计数控制块，使保存的 iterator 在复制、逃逸返回与异常清理中共享游标且安全释放。
+        # Heap-allocate a ref-counted control block so saved iterators share the cursor and release safely across copies, escaping returns, and exception cleanup.
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.HEAP_ALLOC_TEMP,
@@ -232,7 +232,7 @@ class BuiltinCallLoweringMixin:
         list_slot = self._list_iterator_list_slot(iterator_var, iterator_type)
         self._copy_callable_storage_abi(list_slot, obj_var)
         if not owns_source:
-            # 借用已有容器时直接存放容器句柄，不复制也不延长其生命周期。
+            # When borrowing an existing container, store its handle directly without copying or extending its lifetime.
             list_slot.borrowed_container_slot = True
         self._current_block.instructions.append(
             MirInstr(
@@ -609,7 +609,7 @@ def _store_iterator_initial_refcount(
     host: FunctionLoweringHost,
     iterator_var: MirVar,
 ) -> None:
-    """将新建堆分配 iterator 控制块的引用计数初始化为 1。"""
+    """Initialize the reference count of a newly heap-allocated iterator control block to 1."""
 
     int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
     rc_slot = host._current_func.new_var("iter_rc_slot")

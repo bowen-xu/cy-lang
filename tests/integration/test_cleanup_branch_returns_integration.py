@@ -1,4 +1,4 @@
-"""验证不同返回路径各自执行作用域清理。"""
+"""Verify that distinct return paths each execute their own scope cleanup."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class CleanupBranchReturnsIntegrationTests(unittest.TestCase):
-    """通过析构副作用检查分支之间的清理状态。"""
+    """Check cleanup state across branches via destructor side effects."""
 
     def test_outer_local_is_destroyed_on_each_return_path(self) -> None:
         _, ir = compile_source(

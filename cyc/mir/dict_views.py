@@ -43,7 +43,7 @@ _ResultT = TypeVar("_ResultT")
 def _invoke_dict_view_kernel(
     method: Callable[..., _ResultT], host: object, *args: object
 ) -> _ResultT:
-    """以显式 callable contract 调用 legacy fragment kernel。"""
+    """Invoke the legacy fragment kernel via an explicit callable contract."""
 
     return method(host, *args)
 
@@ -51,7 +51,7 @@ def _invoke_dict_view_kernel(
 if TYPE_CHECKING:
 
     class _DictViewHost(LoweringHost, Protocol):
-        """声明 dict-view fragment 消费的存储、循环与 metadata 能力。"""
+        """Declare the storage, loop, and metadata capabilities consumed by dict-view fragments."""
 
         _current_func: MirFunction
         @property
@@ -194,11 +194,11 @@ if TYPE_CHECKING:
 else:
 
     class _DictViewHost:
-        """运行时空基类；静态检查阶段由 dict-view contract 替代。"""
+        """Empty runtime base class; substituted by the dict-view contract during static checking."""
 
 
 class _DictViewKernel(Protocol):
-    """以 callable 成员暴露 legacy dict-view fragment 的静态入口。"""
+    """Expose the static entry point of the legacy dict-view fragment as callable members."""
 
     _is_dict_view_type: Callable[..., object]
     _dict_view_source_expr: Callable[..., object]
@@ -224,7 +224,7 @@ class _DictViewKernel(Protocol):
 
 
 class _DictViewValueKernel(Protocol):
-    """以 callable 成员暴露 dict-view value fragment 的静态入口。"""
+    """Expose the static entry point of the dict-view value fragment as callable members."""
 
     _lower_dict_view_key: Callable[..., object]
     _lower_dict_view_value: Callable[..., object]
@@ -240,7 +240,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # 兼容属性 setter contract 的参数名
+        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # Parameter name matching the property setter contract
 
     def _is_dict_view_type(self: _DictViewHost, typ: HirType | None) -> bool:
         return is_dict_view_type(typ)
@@ -253,16 +253,16 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         expr: HirCall,
     ) -> tuple[MirVar, HirUnresolvedType] | None:
         view_type = self._canonical_type(expr.resolved_type)
-        if not isinstance(view_type, HirUnresolvedType) or not self._is_dict_view_type(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        if not isinstance(view_type, HirUnresolvedType) or not self._is_dict_view_type(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             view_type
         ):
             return None
-        view_var = self._current_func.new_var("dict_view")  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        view_var.type = self._dict_view_storage_type(view_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        view_var = self._current_func.new_var("dict_view")  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        view_var.type = self._dict_view_storage_type(view_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(opcode=Opcode.ALLOCA, dest=view_var)
         )
-        self._init_dict_view_storage(expr, view_var, view_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._init_dict_view_storage(expr, view_var, view_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         return view_var, view_type
 
     def _init_dict_view_storage(
@@ -275,42 +275,42 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         view_type = (
             candidate_type if isinstance(candidate_type, HirUnresolvedType) else None
         )
-        if not isinstance(view_type, HirUnresolvedType) or not self._is_dict_view_type(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        if not isinstance(view_type, HirUnresolvedType) or not self._is_dict_view_type(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             view_type
         ):
             raise TypeError(
                 f"dict view initializer expected dict view type, got {view_type}"
             )
-        source_expr = self._dict_view_source_expr(expr)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        source_expr = self._dict_view_source_expr(expr)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         dict_var, _ = self._lower_expr(source_expr)
         self._copy_callable_storage_abi(view_var, dict_var)
-        dict_slot = self._dict_view_dict_slot(view_var, view_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        dict_slot = self._dict_view_dict_slot(view_var, view_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         self._copy_callable_storage_abi(dict_slot, dict_var)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=dict_var),
                 rhs=MirOperand(kind="var", value=dict_slot),
             )
         )
-        self._store_iterator_owned_flag(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-            self._dict_view_owned_slot(view_var, view_type),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-            self._iterator_source_is_owned(source_expr),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._store_iterator_owned_flag(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+            self._dict_view_owned_slot(view_var, view_type),  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+            self._iterator_source_is_owned(source_expr),  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         )
 
     def _lower_dict_view_source(self: _DictViewHost, expr: HirExpression) -> MirVar:
         if isinstance(expr, HirCall):
-            lowered = self._lower_dict_view_expr(expr)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            lowered = self._lower_dict_view_expr(expr)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             if lowered is None:
                 raise TypeError("dict view source requires a dict view call")
             view_var, view_type = lowered
-            dict_var = self._load_dict_view_dict(view_var, view_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            dict_var = self._load_dict_view_dict(view_var, view_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             return dict_var
-        view_var = self._lower_lvalue_addr(expr)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        view_var = self._lower_lvalue_addr(expr)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         view_type = self._canonical_type(expr.resolved_type)
         if not isinstance(view_type, HirUnresolvedType):
             raise TypeError("dict view source requires a resolved view type")
-        return self._load_dict_view_dict(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        return self._load_dict_view_dict(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             view_var, view_type
         )
 
@@ -323,13 +323,13 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
     def _dict_view_dict_slot(
         self: _DictViewHost, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
-        slot = self._current_func.new_var("dict_view_dict_slot")  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        slot = self._current_func.new_var("dict_view_dict_slot")  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         slot.type = HirDictType(
-            key=self._dict_view_key_type(view_type),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-            value=self._dict_view_value_type(view_type),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            key=self._dict_view_key_type(view_type),  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+            value=self._dict_view_value_type(view_type),  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         )
         self._copy_callable_storage_abi(slot, view_var)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -342,9 +342,9 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
     def _dict_view_owned_slot(
         self: _DictViewHost, view_var: MirVar, _view_type: HirUnresolvedType
     ) -> MirVar:
-        slot = self._current_func.new_var("dict_view_owned_slot")  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        slot = self._current_func.new_var("dict_view_owned_slot")  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -357,14 +357,14 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
     def _load_dict_view_dict(
         self: _DictViewHost, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
-        dict_slot = self._dict_view_dict_slot(view_var, view_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        dict_var = self._current_func.new_var("dict_view_dict")  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        dict_slot = self._dict_view_dict_slot(view_var, view_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        dict_var = self._current_func.new_var("dict_view_dict")  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         dict_var.type = HirDictType(
-            key=self._dict_view_key_type(view_type),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-            value=self._dict_view_value_type(view_type),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            key=self._dict_view_key_type(view_type),  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+            value=self._dict_view_value_type(view_type),  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         )
         self._copy_callable_storage_abi(dict_var, view_var)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=dict_var,
@@ -387,17 +387,17 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
     ) -> None:
         if view_type.name == "dict.items" and len(stmt.targets) == 2:
             target_specs = [
-                (stmt.targets[0], self._dict_view_key_type(view_type), "key"),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-                (stmt.targets[1], self._dict_view_value_type(view_type), "dict_value"),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+                (stmt.targets[0], self._dict_view_key_type(view_type), "key"),  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+                (stmt.targets[1], self._dict_view_value_type(view_type), "dict_value"),  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             ]
         else:
-            target_specs = self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            target_specs = self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
                 stmt.targets,
-                self._dict_view_iter_type(view_type),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+                self._dict_view_iter_type(view_type),  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
                 f"for over {view_type.name} expects one target or tuple-arity targets",
             )
-        dict_var = self._lower_dict_view_source(stmt.iterable)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        self._lower_dict_view_index_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        dict_var = self._lower_dict_view_source(stmt.iterable)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        self._lower_dict_view_index_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             stmt,
             dict_var,
             view_type,
@@ -411,15 +411,15 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
             raise TypeError(f"enumerate({view_type.name}) expects two targets")
         if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
             raise TypeError("enumerate(dict view) requires a call source")
-        dict_var = self._lower_dict_view_source(stmt.iterable.args[0])  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        dict_var = self._lower_dict_view_source(stmt.iterable.args[0])  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._lower_dict_view_index_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._lower_dict_view_index_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             stmt,
             dict_var,
             view_type,
             [
                 (stmt.targets[0], int64_type, "index"),
-                (stmt.targets[1], self._dict_view_iter_type(view_type), "value"),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+                (stmt.targets[1], self._dict_view_iter_type(view_type), "value"),  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             ],
         )
 
@@ -431,20 +431,20 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        key_type = self._dict_view_key_type(view_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        value_type = self._dict_view_value_type(view_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        iter_type = self._dict_view_iter_type(view_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        key_type = self._dict_view_key_type(view_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        value_type = self._dict_view_value_type(view_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        iter_type = self._dict_view_iter_type(view_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
 
-        old_bindings, target_allocs = self._prepare_dict_view_loop_targets(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        old_bindings, target_allocs = self._prepare_dict_view_loop_targets(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             view_type,
             target_specs,
             dict_var,
         )
-        len_var, idx_alloc = self._initialize_dict_view_loop(dict_var, int64_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        len_var, idx_alloc = self._initialize_dict_view_loop(dict_var, int64_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         cond_block, body_block, step_block, merge_block = (
-            self._create_dict_view_loop_blocks()  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            self._create_dict_view_loop_blocks()  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         )
-        idx_val = self._emit_dict_view_loop_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        idx_val = self._emit_dict_view_loop_condition(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             cond_block,
             body_block,
             merge_block,
@@ -452,7 +452,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
             len_var,
             int64_type,
         )
-        self._emit_dict_view_loop_body(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._emit_dict_view_loop_body(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             stmt,
             dict_var,
             view_type,
@@ -465,11 +465,11 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
             iter_type,
             step_block,
         )
-        self._lower_dict_view_step(step_block, idx_alloc, cond_block.label)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._lower_dict_view_step(step_block, idx_alloc, cond_block.label)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
 
     def _prepare_dict_view_loop_targets(
         self: _DictViewHost,
@@ -477,12 +477,12 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         target_specs: list[tuple[str, HirType, str]],
         dict_var: MirVar,
     ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]:
-        """绑定 dict view 循环目标并传播 callable storage 元数据。"""
+        """Bind dict view loop target and propagate callable storage metadata."""
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         dict_callable_storage_abi = dict_var.callable_storage_abi
-        value_metadata = self._project_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        value_metadata = self._project_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             dict_var, dict_callable_storage_abi
         )
         value_callable_abi = cast(str | None, value_metadata["value_callable_abi"])
@@ -490,15 +490,15 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
             str | None, value_metadata["value_list_elem_callable_abi"]
         )
         for target_name, target_type, source in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-            if self._dict_view_target_uses_clean_callable_value(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+            if self._dict_view_target_uses_clean_callable_value(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
                 view_type, target_type, source
             ):
                 alloc.callable_abi = value_callable_abi
-            if self._dict_view_target_uses_clean_callable_list_value(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            if self._dict_view_target_uses_clean_callable_list_value(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
                 view_type, target_type, source
             ):
-                self._apply_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+                self._apply_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
                     alloc,
                     target_type,
                     value_list_elem_callable_abi=value_list_elem_callable_abi,
@@ -523,12 +523,12 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
     def _initialize_dict_view_loop(
         self: _DictViewHost, dict_var: MirVar, int64_type: HirPrimitiveType
     ) -> tuple[MirVar, MirVar]:
-        """发射 dict view 长度和索引地址初始化。"""
+        """Emit initialization for dict view length and index address."""
 
-        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         len_var = mf.new_var("dict_view_len")
         len_var.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.DICT_LEN,
                 dest=len_var,
@@ -538,11 +538,11 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
 
         idx_alloc = mf.new_var("dict_view_idx_addr")
         idx_alloc.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc)
         )
-        zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=zero),
@@ -554,16 +554,16 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
     def _create_dict_view_loop_blocks(
         self: _DictViewHost,
     ) -> tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]:
-        """创建 dict view 循环控制流块并发射入口跳转。"""
+        """Create dict view loop control-flow blocks and emit entry branch."""
 
-        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         cond_block = mf.new_block("for_dict_view_cond")
         body_block = mf.new_block("for_dict_view_body")
         step_block = mf.new_block("for_dict_view_step")
         merge_block = mf.new_block("for_dict_view_merge")
-        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
 
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
@@ -578,13 +578,13 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         len_var: MirVar,
         int64_type: HirPrimitiveType,
     ) -> MirVar:
-        """发射 dict view 索引循环的条件块并返回当前索引值。"""
+        """Emit condition block for dict view index loop and return current index value."""
 
-        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         idx_val = mf.new_var("dict_view_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=idx_val,
@@ -593,7 +593,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         )
         cond_val = mf.new_var("dict_view_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.CMP_LT,
                 dest=cond_val,
@@ -601,7 +601,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
                 rhs=MirOperand(kind="var", value=len_var),
             )
         )
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=cond_val),
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
@@ -622,12 +622,12 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         iter_type: HirType,
         step_block: MirBasicBlock,
     ) -> None:
-        """发射当前元素绑定、循环体和隐式回边。"""
+        """Emit current element binding, loop body, and implicit backedge."""
 
-        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         for target_name, _, source in target_specs:
             if source == "index":
-                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
                     MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind="var", value=idx_val),
@@ -639,22 +639,22 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
             source == "key" for _, _, source in target_specs
         )
         key_var = (
-            self._lower_dict_view_key(dict_var, key_type, idx_val)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            self._lower_dict_view_key(dict_var, key_type, idx_val)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             if needs_key
             else None
         )
-        value_var = self._lower_dict_view_value(dict_var, value_type, idx_val)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        value_var = self._lower_dict_view_value(dict_var, value_type, idx_val)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         iter_var = value_var
         if view_type.name == "dict.items":
             if key_var is None:
                 raise RuntimeError("dict.items loop requires a lowered key")
-            iter_var = self._lower_dict_view_item_tuple(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            iter_var = self._lower_dict_view_item_tuple(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
                 key_var, value_var, key_type, value_type, iter_type
             )
 
         for target_name, _, source in target_specs:
             if source == "key":
-                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
                     MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind="var", value=key_var),
@@ -663,7 +663,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
                 )
                 continue
             if source == "dict_value":
-                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
                     MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind="var", value=value_var),
@@ -671,14 +671,14 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
                     )
                 )
                 continue
-        self._store_loop_value_targets(target_specs, target_allocs, iter_var, iter_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._store_loop_value_targets(target_specs, target_allocs, iter_var, iter_type)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
 
-        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         for statement in stmt.body:
-            self._lower_stmt(statement)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+            self._lower_stmt(statement)  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=step_block.label),
             )
@@ -690,19 +690,19 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         cond_label: str,
     ) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        step_idx = self._current_func.new_var("dict_view_idx")  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        step_idx = self._current_func.new_var("dict_view_idx")  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         step_idx.type = int64_type
-        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=step_idx,
                 lhs=MirOperand(kind="var", value=idx_alloc),
             )
         )
-        one = self._current_func.new_var("one")  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        one = self._current_func.new_var("one")  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         one.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.ADD,
                 dest=one,
@@ -710,9 +710,9 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
                 rhs=MirOperand(kind="const", value=0, type=int64_type),
             )
         )
-        next_idx = self._current_func.new_var("dict_view_next_idx")  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        next_idx = self._current_func.new_var("dict_view_next_idx")  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
         next_idx.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.ADD,
                 dest=next_idx,
@@ -720,14 +720,14 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
                 rhs=MirOperand(kind="var", value=one),
             )
         )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=next_idx),
                 rhs=MirOperand(kind="var", value=idx_alloc),
             )
         )
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow dict-view host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_label),
         )
@@ -740,31 +740,31 @@ _DICT_VIEW_VALUE_KERNEL = cast(
 
 
 class DictViewLoweringOrchestrator:
-    """通过显式 host 转发 dict-view lowering 的完整职责闭包。"""
+    """Forward the full responsibility closure for dict-view lowering via an explicit host."""
 
     _host: _DictViewHost
 
     def __init__(self, host: object) -> None:
-        """保存 composition root 提供的窄 dict-view host。"""
+        """Store the narrow dict-view host provided by the composition root."""
 
         self._host = cast(_DictViewHost, host)
 
     def is_dict_view_type(self, typ: HirType | None) -> bool:
-        """判断类型是否为 borrowed dict view。"""
+        """Check whether the type is a borrowed dict view."""
 
         return _invoke_dict_view_kernel(
-            cast(Callable[..., bool], _DICT_VIEW_KERNEL._is_dict_view_type),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., bool], _DICT_VIEW_KERNEL._is_dict_view_type),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             typ,
         )
 
     def dict_view_source_expr(self, expr: HirExpression) -> HirExpression:
-        """提取 dict-view 的权威源表达式。"""
+        """Extract the canonical source expression of a dict-view."""
 
         return _invoke_dict_view_kernel(
             cast(
                 Callable[..., HirExpression],
-                _DICT_VIEW_KERNEL._dict_view_source_expr,  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+                _DICT_VIEW_KERNEL._dict_view_source_expr,  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             ),
             self._host,
             expr,
@@ -773,12 +773,12 @@ class DictViewLoweringOrchestrator:
     def lower_dict_view_expr(
         self, expr: HirCall
     ) -> tuple[MirVar, HirUnresolvedType] | None:
-        """lower 一个 dict.values/items view 构造表达式。"""
+        """Lower a dict.values/items view construction expression."""
 
         return _invoke_dict_view_kernel(
             cast(
                 Callable[..., tuple[MirVar, HirUnresolvedType] | None],
-                _DICT_VIEW_KERNEL._lower_dict_view_expr,  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+                _DICT_VIEW_KERNEL._lower_dict_view_expr,  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             ),
             self._host,
             expr,
@@ -790,10 +790,10 @@ class DictViewLoweringOrchestrator:
         view_var: MirVar,
         view_type: HirType | None = None,
     ) -> None:
-        """初始化 borrowed dict view 的底层 storage。"""
+        """Initialize the underlying storage of a borrowed dict view."""
 
         _invoke_dict_view_kernel(
-            cast(Callable[..., None], _DICT_VIEW_KERNEL._init_dict_view_storage),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., None], _DICT_VIEW_KERNEL._init_dict_view_storage),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             expr,
             view_var,
@@ -801,19 +801,19 @@ class DictViewLoweringOrchestrator:
         )
 
     def lower_dict_view_source(self, expr: HirExpression) -> MirVar:
-        """lower 一个 dict-view source 为底层 dict value。"""
+        """Lower a dict-view source to the underlying dict value."""
 
         return _invoke_dict_view_kernel(
-            cast(Callable[..., MirVar], _DICT_VIEW_KERNEL._lower_dict_view_source),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., MirVar], _DICT_VIEW_KERNEL._lower_dict_view_source),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             expr,
         )
 
     def dict_view_storage_type(self, typ: HirType | None) -> HirType:
-        """返回 dict-view 的 storage 类型。"""
+        """Return the storage type of a dict-view."""
 
         return _invoke_dict_view_kernel(
-            cast(Callable[..., HirType], _DICT_VIEW_KERNEL._dict_view_storage_type),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., HirType], _DICT_VIEW_KERNEL._dict_view_storage_type),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             typ,
         )
@@ -821,10 +821,10 @@ class DictViewLoweringOrchestrator:
     def dict_view_dict_slot(
         self, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
-        """返回 view 内部 dict slot 地址。"""
+        """Return the address of the internal dict slot in the view."""
 
         return _invoke_dict_view_kernel(
-            cast(Callable[..., MirVar], _DICT_VIEW_KERNEL._dict_view_dict_slot),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., MirVar], _DICT_VIEW_KERNEL._dict_view_dict_slot),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             view_var,
             view_type,
@@ -833,10 +833,10 @@ class DictViewLoweringOrchestrator:
     def dict_view_owned_slot(
         self, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
-        """返回 view 内部 ownership flag 地址。"""
+        """Return the address of the internal ownership flag in the view."""
 
         return _invoke_dict_view_kernel(
-            cast(Callable[..., MirVar], _DICT_VIEW_KERNEL._dict_view_owned_slot),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., MirVar], _DICT_VIEW_KERNEL._dict_view_owned_slot),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             view_var,
             view_type,
@@ -845,38 +845,38 @@ class DictViewLoweringOrchestrator:
     def load_dict_view_dict(
         self, view_var: MirVar, view_type: HirUnresolvedType
     ) -> MirVar:
-        """从 view storage 读取底层 dict value。"""
+        """Load the underlying dict value from view storage."""
 
         return _invoke_dict_view_kernel(
-            cast(Callable[..., MirVar], _DICT_VIEW_KERNEL._load_dict_view_dict),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., MirVar], _DICT_VIEW_KERNEL._load_dict_view_dict),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             view_var,
             view_type,
         )
 
     def dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType:
-        """返回 view key 类型。"""
+        """Return the view key type."""
 
         return _invoke_dict_view_kernel(
-            cast(Callable[..., HirType], _DICT_VIEW_KERNEL._dict_view_key_type),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., HirType], _DICT_VIEW_KERNEL._dict_view_key_type),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             view_type,
         )
 
     def dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType:
-        """返回 view value 类型。"""
+        """Return the view value type."""
 
         return _invoke_dict_view_kernel(
-            cast(Callable[..., HirType], _DICT_VIEW_KERNEL._dict_view_value_type),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., HirType], _DICT_VIEW_KERNEL._dict_view_value_type),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             view_type,
         )
 
     def dict_view_iter_type(self, view_type: HirUnresolvedType) -> HirType:
-        """返回 view 迭代产出类型。"""
+        """Return the yielded element type of view iteration."""
 
         return _invoke_dict_view_kernel(
-            cast(Callable[..., HirType], _DICT_VIEW_KERNEL._dict_view_iter_type),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., HirType], _DICT_VIEW_KERNEL._dict_view_iter_type),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             view_type,
         )
@@ -884,10 +884,10 @@ class DictViewLoweringOrchestrator:
     def lower_for_dict_view(
         self, stmt: HirFor, view_type: HirUnresolvedType
     ) -> None:
-        """lower 直接遍历 dict view 的 for 语句。"""
+        """Lower a for statement iterating directly over a dict view."""
 
         _invoke_dict_view_kernel(
-            cast(Callable[..., None], _DICT_VIEW_KERNEL._lower_for_dict_view),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., None], _DICT_VIEW_KERNEL._lower_for_dict_view),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             stmt,
             view_type,
@@ -896,12 +896,12 @@ class DictViewLoweringOrchestrator:
     def lower_for_enumerate_dict_view(
         self, stmt: HirFor, view_type: HirUnresolvedType
     ) -> None:
-        """lower enumerate(dict view) 的 for 语句。"""
+        """Lower a for statement over enumerate(dict view)."""
 
         _invoke_dict_view_kernel(
             cast(
                 Callable[..., None],
-                _DICT_VIEW_KERNEL._lower_for_enumerate_dict_view,  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+                _DICT_VIEW_KERNEL._lower_for_enumerate_dict_view,  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             ),
             self._host,
             stmt,
@@ -915,12 +915,12 @@ class DictViewLoweringOrchestrator:
         view_type: HirUnresolvedType,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
-        """lower 基于索引的 dict-view 循环内核。"""
+        """Lower an index-based dict-view loop kernel."""
 
         _invoke_dict_view_kernel(
             cast(
                 Callable[..., None],
-                _DICT_VIEW_KERNEL._lower_dict_view_index_loop,  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+                _DICT_VIEW_KERNEL._lower_dict_view_index_loop,  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             ),
             self._host,
             stmt,
@@ -935,12 +935,12 @@ class DictViewLoweringOrchestrator:
         target_specs: list[tuple[str, HirType, str]],
         dict_var: MirVar,
     ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]:
-        """准备 dict-view loop 的 target storage。"""
+        """Prepare target storage for a dict-view loop."""
 
         return _invoke_dict_view_kernel(
             cast(
                 Callable[..., tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]],
-                _DICT_VIEW_KERNEL._prepare_dict_view_loop_targets,  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+                _DICT_VIEW_KERNEL._prepare_dict_view_loop_targets,  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             ),
             self._host,
             view_type,
@@ -951,12 +951,12 @@ class DictViewLoweringOrchestrator:
     def initialize_dict_view_loop(
         self, dict_var: MirVar, int64_type: HirPrimitiveType
     ) -> tuple[MirVar, MirVar]:
-        """初始化 dict-view loop 的长度与索引 slot。"""
+        """Initialize length and index slots for a dict-view loop."""
 
         return _invoke_dict_view_kernel(
             cast(
                 Callable[..., tuple[MirVar, MirVar]],
-                _DICT_VIEW_KERNEL._initialize_dict_view_loop,  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+                _DICT_VIEW_KERNEL._initialize_dict_view_loop,  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             ),
             self._host,
             dict_var,
@@ -966,12 +966,12 @@ class DictViewLoweringOrchestrator:
     def create_dict_view_loop_blocks(
         self,
     ) -> tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]:
-        """创建 dict-view loop 的 condition/body/step/merge blocks。"""
+        """Create condition/body/step/merge blocks for a dict-view loop."""
 
         return _invoke_dict_view_kernel(
             cast(
                 Callable[..., tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]],
-                _DICT_VIEW_KERNEL._create_dict_view_loop_blocks,  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+                _DICT_VIEW_KERNEL._create_dict_view_loop_blocks,  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             ),
             self._host,
         )
@@ -985,10 +985,10 @@ class DictViewLoweringOrchestrator:
         len_var: MirVar,
         int64_type: HirPrimitiveType,
     ) -> MirVar:
-        """发射 dict-view loop 的边界判断。"""
+        """Emit bounds check for a dict-view loop."""
 
         return _invoke_dict_view_kernel(
-            cast(Callable[..., MirVar], _DICT_VIEW_KERNEL._emit_dict_view_loop_condition),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., MirVar], _DICT_VIEW_KERNEL._emit_dict_view_loop_condition),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             cond_block,
             body_block,
@@ -1012,10 +1012,10 @@ class DictViewLoweringOrchestrator:
         iter_type: HirType,
         step_block: MirBasicBlock,
     ) -> None:
-        """发射 dict-view loop 的 body 与 cleanup。"""
+        """Emit body and cleanup for a dict-view loop."""
 
         _invoke_dict_view_kernel(
-            cast(Callable[..., None], _DICT_VIEW_KERNEL._emit_dict_view_loop_body),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., None], _DICT_VIEW_KERNEL._emit_dict_view_loop_body),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             stmt,
             dict_var,
@@ -1033,10 +1033,10 @@ class DictViewLoweringOrchestrator:
     def lower_dict_view_step(
         self, step_block: MirBasicBlock, idx_alloc: MirVar, cond_label: str
     ) -> None:
-        """发射 dict-view loop 的索引递增边。"""
+        """Emit the index increment edge for a dict-view loop."""
 
         _invoke_dict_view_kernel(
-            cast(Callable[..., None], _DICT_VIEW_KERNEL._lower_dict_view_step),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., None], _DICT_VIEW_KERNEL._lower_dict_view_step),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             self._host,
             step_block,
             idx_alloc,
@@ -1046,35 +1046,35 @@ class DictViewLoweringOrchestrator:
     def lower_dict_view_key(
         self, dict_var: MirVar, key_type: HirType, idx_val: MirVar
     ) -> MirVar:
-        """读取 dict-view loop 的 key。"""
+        """Read the key in a dict-view loop."""
 
         host = cast(DictViewValueLoweringHost, cast(object, self._host))
         return _invoke_dict_view_kernel(
-            cast(Callable[..., MirVar], _DICT_VIEW_VALUE_KERNEL._lower_dict_view_key),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., MirVar], _DICT_VIEW_VALUE_KERNEL._lower_dict_view_key),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             host, dict_var, key_type, idx_val
         )
 
     def lower_dict_view_value(
         self, dict_var: MirVar, value_type: HirType, idx_val: MirVar
     ) -> MirVar:
-        """读取 dict-view loop 的 value。"""
+        """Read the value in a dict-view loop."""
 
         host = cast(DictViewValueLoweringHost, cast(object, self._host))
         return _invoke_dict_view_kernel(
-            cast(Callable[..., MirVar], _DICT_VIEW_VALUE_KERNEL._lower_dict_view_value),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., MirVar], _DICT_VIEW_VALUE_KERNEL._lower_dict_view_value),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             host, dict_var, value_type, idx_val
         )
 
     def dict_view_target_uses_clean_callable_value(
         self, view_type: HirUnresolvedType, target_type: HirType, source: str
     ) -> bool:
-        """判断 dict-view value target 是否使用 clean callable ABI。"""
+        """Determine whether the dict-view value target uses the clean callable ABI."""
 
         host = cast(DictViewValueLoweringHost, cast(object, self._host))
         return _invoke_dict_view_kernel(
             cast(
                 Callable[..., bool],
-                _DICT_VIEW_VALUE_KERNEL._dict_view_target_uses_clean_callable_value,  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+                _DICT_VIEW_VALUE_KERNEL._dict_view_target_uses_clean_callable_value,  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             ),
             host, view_type, target_type, source
         )
@@ -1082,13 +1082,13 @@ class DictViewLoweringOrchestrator:
     def dict_view_target_uses_clean_callable_list_value(
         self, view_type: HirUnresolvedType, target_type: HirType, source: str
     ) -> bool:
-        """判断 dict-view list target 是否使用 clean callable ABI。"""
+        """Determine whether the dict-view list target uses the clean callable ABI."""
 
         host = cast(DictViewValueLoweringHost, cast(object, self._host))
         return _invoke_dict_view_kernel(
             cast(
                 Callable[..., bool],
-                _DICT_VIEW_VALUE_KERNEL._dict_view_target_uses_clean_callable_list_value,  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+                _DICT_VIEW_VALUE_KERNEL._dict_view_target_uses_clean_callable_list_value,  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             ),
             host, view_type, target_type, source
         )
@@ -1101,10 +1101,10 @@ class DictViewLoweringOrchestrator:
         value_type: HirType,
         iter_type: HirType,
     ) -> MirVar:
-        """物化 dict.items() 的 tuple 迭代值。"""
+        """Materialize the tuple iteration value of dict.items()."""
 
         host = cast(DictViewValueLoweringHost, cast(object, self._host))
         return _invoke_dict_view_kernel(
-            cast(Callable[..., MirVar], _DICT_VIEW_VALUE_KERNEL._lower_dict_view_item_tuple),  # pyright: ignore[reportPrivateUsage]  # 显式 kernel contract
+            cast(Callable[..., MirVar], _DICT_VIEW_VALUE_KERNEL._lower_dict_view_item_tuple),  # pyright: ignore[reportPrivateUsage]  # Explicit kernel contract
             host, key_var, value_var, key_type, value_type, iter_type
         )

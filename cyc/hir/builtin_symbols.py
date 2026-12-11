@@ -74,7 +74,7 @@ GLOBAL_BUILTIN_NAMES = frozenset(
 
 
 def builtin_semantic_type(name: str) -> str | None:
-    """返回全局内建名称在语义高亮中的类别。"""
+    """Return the semantic highlighting category for a global built-in name."""
 
     if name in GLOBAL_BUILTIN_FUNCTIONS:
         return "function"

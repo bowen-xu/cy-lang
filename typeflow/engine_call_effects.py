@@ -35,7 +35,7 @@ from typeflow.types import TypeAliasResolver, TypeKey, TypeKind
 
 
 class _CallEffectAnalysisHost(Protocol):
-    """声明 call effects 与 user-call candidate 分析所需的最小宿主协作面。"""
+    """Declare the minimal host surface required for call effects and user-call candidate analysis."""
 
     max_variant_members: int
     current_module: str | None
@@ -88,7 +88,7 @@ class _CallEffectAnalysisHost(Protocol):
 
 
 class CallEffectAnalysis:
-    """分析调用 effects、参数消费和 user-call candidates。"""
+    """Analyze call effects, argument consumption, and user-call candidates."""
 
     def _apply_effect_set(
         self: _CallEffectAnalysisHost,
@@ -98,43 +98,43 @@ class CallEffectAnalysis:
         env: TypeEnv,
     ) -> TypeEnv:
         record_param_mutation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
         )
         apply_ref_argument_mutation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_ref_argument_mutation  # pyright: ignore[reportPrivateUsage]
         )
         invalidate_mutated_argument_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._invalidate_mutated_argument_value  # pyright: ignore[reportPrivateUsage]
         )
         record_param_consume = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_consume  # pyright: ignore[reportPrivateUsage]
         )
         consume_argument = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._consume_argument  # pyright: ignore[reportPrivateUsage]
         )
         mark_param_child_delete_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._mark_param_child_delete_fact  # pyright: ignore[reportPrivateUsage]
         )
         mark_region_deleted = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
         )
         record_param_escape = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_escape  # pyright: ignore[reportPrivateUsage]
         )
         escape_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._escape_value  # pyright: ignore[reportPrivateUsage]
         )
         record_effect_escape_site = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_effect_escape_site  # pyright: ignore[reportPrivateUsage]
         )
         current = env
@@ -182,15 +182,15 @@ class CallEffectAnalysis:
         env: TypeEnv,
     ) -> None:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         effect_escape_subject = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_escape_subject  # pyright: ignore[reportPrivateUsage]
         )
         effect_escape_site_contexts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_escape_site_contexts  # pyright: ignore[reportPrivateUsage]
         )
         if effect_stack:
@@ -210,7 +210,7 @@ class CallEffectAnalysis:
 
     def _effect_escape_subject(self: _CallEffectAnalysisHost, arg_expr: Expr) -> str:
         effect_escape_subject = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_escape_subject  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(arg_expr, Name):
@@ -232,15 +232,15 @@ class CallEffectAnalysis:
         env: TypeEnv,
     ) -> TypeEnv:
         updated_container_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._updated_container_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         assign_lvalue_expr_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_lvalue_expr_value  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         updated = replace(
@@ -263,19 +263,19 @@ class CallEffectAnalysis:
         self: _CallEffectAnalysisHost, arg: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         is_writable_typed_ref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_writable_typed_ref_value  # pyright: ignore[reportPrivateUsage]
         )
         writable_ref_value_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._writable_ref_value_type_set  # pyright: ignore[reportPrivateUsage]
         )
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         assign_ref_lvalue_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_ref_lvalue_target  # pyright: ignore[reportPrivateUsage]
         )
         if not is_writable_typed_ref_value(arg):
@@ -308,7 +308,7 @@ class CallEffectAnalysis:
         self: _CallEffectAnalysisHost, name: str, env: TypeEnv
     ) -> TypeEnv:
         live_callable_capture_borrowers_for = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._live_callable_capture_borrowers_for  # pyright: ignore[reportPrivateUsage]
         )
         binding = env.lookup(name)
@@ -342,7 +342,7 @@ class CallEffectAnalysis:
         self: _CallEffectAnalysisHost, name: str, env: TypeEnv
     ) -> frozenset[str]:
         callable_captures_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_captures_binding  # pyright: ignore[reportPrivateUsage]
         )
         source = env.lookup(name)
@@ -375,15 +375,15 @@ class CallEffectAnalysis:
         visited: frozenset[str],
     ) -> bool:
         lambda_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_defs  # pyright: ignore[reportPrivateUsage]
         )
         lambda_captures = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_captures  # pyright: ignore[reportPrivateUsage]
         )
         callable_captures_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_captures_binding  # pyright: ignore[reportPrivateUsage]
         )
         if callable_id in visited:
@@ -425,15 +425,15 @@ class CallEffectAnalysis:
         call_site: str | None = None,
     ) -> AbstractValue:
         complete_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_args  # pyright: ignore[reportPrivateUsage]
         )
         function_call_narrowed_candidates = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
         )
         infer_function_candidate = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_function_candidate  # pyright: ignore[reportPrivateUsage]
         )
         candidates: list[tuple[FunctionDef, list[AbstractValue]]] = []
@@ -475,19 +475,19 @@ class CallEffectAnalysis:
         call_site: str | None = None,
     ) -> AbstractValue:
         complete_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_args  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
         )
         function_call_narrowed_candidates = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
         )
         infer_function_candidate = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_function_candidate  # pyright: ignore[reportPrivateUsage]
         )
         candidates: list[tuple[FunctionDef, list[AbstractValue]]] = []
@@ -534,11 +534,11 @@ class CallEffectAnalysis:
         env: TypeEnv | None,
     ) -> tuple[list[AbstractValue], ...]:
         generic_invariant_variant_branch_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._generic_invariant_variant_branch_args  # pyright: ignore[reportPrivateUsage]
         )
         narrow_or_bind_args_for_params = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         branch_arg_lists = generic_invariant_variant_branch_args(function, ordered)
@@ -564,11 +564,11 @@ class CallEffectAnalysis:
         ordered: list[AbstractValue],
     ) -> tuple[list[AbstractValue], ...]:
         effective_param_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effective_param_annotation  # pyright: ignore[reportPrivateUsage]
         )
         generic_invariant_variant_arg_candidates = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._generic_invariant_variant_arg_candidates  # pyright: ignore[reportPrivateUsage]
         )
         if not function.type_params or len(function.params) != len(ordered):
@@ -619,19 +619,19 @@ class CallEffectAnalysis:
         type_params: set[str],
     ) -> tuple[AbstractValue, ...] | None:
         annotation_contains_generic = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage]
         )
         resolve_import_alias_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         generic_actual_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._generic_actual_members  # pyright: ignore[reportPrivateUsage]
         )
         bind_generic_member = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_generic_member  # pyright: ignore[reportPrivateUsage]
         )
         if param_annotation is None or arg.type_set.is_top or arg.type_set.is_bottom:

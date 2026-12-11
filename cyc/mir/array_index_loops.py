@@ -26,7 +26,7 @@ __all__: list[str] = ["ArrayIndexLoopLoweringMixin"]
 if TYPE_CHECKING:
 
     class _ArrayIndexLoopHost(LoweringHost, Protocol):
-        """声明 array index-loop fragment 消费的循环与 metadata 能力。"""
+        """Declare loop and metadata capabilities consumed by array index-loop fragments."""
 
         _loop_stack: list[CleanupLoopInfo]
 
@@ -70,7 +70,7 @@ if TYPE_CHECKING:
 else:
 
     class _ArrayIndexLoopHost:
-        """运行时空基类；静态检查阶段由 loop contract 替代。"""
+        """Empty runtime base class; substituted by the loop contract during static checking."""
 
 
 def _apply_array_metadata(
@@ -79,9 +79,9 @@ def _apply_array_metadata(
     target_type: HirType | None,
     array_var: MirVar | None,
 ) -> None:
-    """通过显式 host contract 写入 array element callable metadata。"""
+    """Write array element callable metadata via an explicit host contract."""
 
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     _ = host._apply_array_element_callable_storage_metadata  # pyright: ignore[reportPrivateUsage]
     _ = _(target, target_type, array_var)
 
@@ -99,16 +99,16 @@ class ArrayIndexLoopLoweringMixin:
         self: _ArrayIndexLoopHost, stmt: HirFor, array_type: HirArrayType
     ) -> None:
         """Lower `for x in array[T, N]` to a fixed-size index loop."""
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         array_var = self._lower_lvalue_addr(  # pyright: ignore[reportPrivateUsage]
             stmt.iterable
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._lower_array_index_loop(  # pyright: ignore[reportPrivateUsage]
             stmt,
             array_type,
             array_var,
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]
                 stmt.targets,
                 array_type.inner,
@@ -125,12 +125,12 @@ class ArrayIndexLoopLoweringMixin:
             raise TypeError("enumerate(array) expects two targets")
         if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
             raise TypeError("enumerate(array) requires a call source")
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         array_var = self._lower_lvalue_addr(  # pyright: ignore[reportPrivateUsage]
             stmt.iterable.args[0]
         )
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._lower_array_index_loop(  # pyright: ignore[reportPrivateUsage]
             stmt,
             array_type,
@@ -155,7 +155,7 @@ class ArrayIndexLoopLoweringMixin:
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, _ in target_specs:
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             old_binding, alloc = self._bind_loop_target(  # pyright: ignore[reportPrivateUsage]
                 target_name, target_type
             )
@@ -166,7 +166,7 @@ class ArrayIndexLoopLoweringMixin:
         self._current_block.instructions.append(
             MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc)
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         zero = self._zero_value(  # pyright: ignore[reportPrivateUsage]
             mf, int64_type
         )
@@ -182,9 +182,9 @@ class ArrayIndexLoopLoweringMixin:
         body_block = mf.new_block("for_array_body")
         step_block = mf.new_block("for_array_step")
         merge_block = mf.new_block("for_array_merge")
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._loop_stack.append(  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._loop_info(  # pyright: ignore[reportPrivateUsage]
                 merge_block.label, step_block.label
             )
@@ -214,7 +214,7 @@ class ArrayIndexLoopLoweringMixin:
                 lhs=MirOperand(kind="var", value=idx_val),
                 rhs=MirOperand(
                     kind="const",
-                    # 跨职责 host contract。
+                    # Cross-responsibility host contract.
                     value=self._array_size(  # pyright: ignore[reportPrivateUsage]
                         array_type
                     ),
@@ -269,7 +269,7 @@ class ArrayIndexLoopLoweringMixin:
                 lhs=MirOperand(kind="var", value=elem_addr),
             )
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]
             target_specs, target_allocs, elem_val, array_type.inner
         )
@@ -327,10 +327,10 @@ class ArrayIndexLoopLoweringMixin:
         )
 
         self._current_block = merge_block
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]
         for target_name, old_binding in reversed(old_bindings):
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._restore_loop_target(  # pyright: ignore[reportPrivateUsage]
                 target_name, old_binding
             )

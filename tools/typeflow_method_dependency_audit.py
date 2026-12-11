@@ -1,4 +1,4 @@
-"""审计 TypeFlow engine 方法调用图与真实递归职责闭包。"""
+"""Audit the TypeFlow engine method call graph and true recursive responsibility closures."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ _ENGINE_PART_GLOBS: Final[tuple[str, ...]] = (
 
 @dataclass(frozen=True, order=True, slots=True)
 class MethodNode:
-    """表示 TypeFlow engine 中一个有明确职责归属的方法。"""
+    """Represents a method in the TypeFlow engine with explicit responsibility ownership."""
 
     owner: str
     method: str
@@ -32,12 +32,12 @@ class MethodNode:
 
     @property
     def key(self) -> str:
-        """返回稳定的方法节点标识。"""
+        """Return a stable method node identifier."""
 
         return f"{self.owner}.{self.method}"
 
     def as_json(self) -> dict[str, object]:
-        """返回机器可读节点。"""
+        """Return a machine-readable node representation."""
 
         return {
             "key": self.key,
@@ -50,20 +50,20 @@ class MethodNode:
 
 @dataclass(frozen=True, order=True, slots=True)
 class MethodEdge:
-    """表示两个 TypeFlow engine 方法间的一条静态调用边。"""
+    """Represents a static call edge between two TypeFlow engine methods."""
 
     source: str
     target: str
 
     def as_json(self) -> dict[str, str]:
-        """返回机器可读调用边。"""
+        """Return a machine-readable call edge representation."""
 
         return {"source": self.source, "target": self.target}
 
 
 @dataclass(frozen=True, slots=True)
 class TypeFlowMethodAuditResult:
-    """汇总 TypeFlow 方法图、递归闭包和未解析 capability。"""
+    """Summarize the TypeFlow method graph, recursive closures, and unresolved capabilities."""
 
     nodes: tuple[MethodNode, ...]
     edges: tuple[MethodEdge, ...]
@@ -72,7 +72,7 @@ class TypeFlowMethodAuditResult:
     unresolved_calls: tuple[tuple[str, str], ...]
 
     def as_json(self) -> dict[str, object]:
-        """返回稳定的机器可读报告。"""
+        """Return a stable machine-readable report."""
 
         return {
             "summary": {
@@ -93,13 +93,13 @@ class TypeFlowMethodAuditResult:
 
 
 def audit_typeflow_method_dependencies(root: Path) -> TypeFlowMethodAuditResult:
-    """扫描 TypeFlow engine 分片并构造方法调用图。
+    """Scan TypeFlow engine shards and build the method call graph.
 
     Args:
-        root: 仓库根目录。
+        root: Repository root directory.
 
     Returns:
-        方法节点、调用边、递归 SCC、跨职责边与未解析调用的审计结果。
+        Audit result containing method nodes, call edges, recursive SCCs, cross-responsibility edges, and unresolved calls.
     """
 
     typeflow_root = root / "typeflow"

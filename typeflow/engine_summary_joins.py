@@ -10,7 +10,7 @@ from typeflow.domain import AbstractValue
 
 
 class _SummaryJoinsHost(Protocol):
-    """summary join 运算所需的最小宿主策略契约。"""
+    """Minimal host policy contract required for summary join operations."""
 
     max_variant_members: int
 
@@ -19,7 +19,7 @@ SummaryJoinsHost = _SummaryJoinsHost
 
 
 class SummaryJoins:
-    """合并多条 summary 路径的 field/index/return writes。"""
+    """Merge field/index/return writes across multiple summary paths."""
 
     def _join_field_writes(
         self: _SummaryJoinsHost,

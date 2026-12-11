@@ -1,4 +1,4 @@
-"""函数、方法与模块生命周期 lowering 的组合入口。"""
+"""Composed entry point for function, method, and module lifecycle lowering."""
 
 from cyc.mir.callable_tracking import CallableTrackingMixin
 from cyc.mir.exception_context import ExceptionAbiContextMixin
@@ -100,4 +100,4 @@ class FunctionLoweringMixin(
     CallableTrackingMixin,
     ExceptionAbiContextMixin,
 ):
-    """组合函数 lowering 的独立职责实现。"""
+    """Compose independent responsibility implementations for function lowering."""

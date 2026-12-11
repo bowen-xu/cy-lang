@@ -1,4 +1,4 @@
-"""fixtures 的第 5 个函数职责分片。"""
+"""Function responsibility shard 5 for fixtures."""
 
 from __future__ import annotations
 
@@ -193,7 +193,7 @@ from .fixture_writes import (
 
 
 def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
-    """运行一个声明式 TypeFlow fixture 并返回分析结果。"""
+    """Run a declarative TypeFlow fixture and return the analysis result."""
     engine_factory = cast(TypeFlowEngineFactory, cast(object, TypeFlowEngine))
     engine: TypeFlowEngineAPI = engine_factory(
         functions=tuple(

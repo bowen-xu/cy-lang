@@ -30,7 +30,7 @@ from typeflow.types import (
 
 
 class _ValueCoercionHost(Protocol):
-    """value/callable coercion 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for value/callable coercion."""
 
     _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
 
@@ -117,17 +117,17 @@ class _ValueCoercionHost(Protocol):
 
 
 class ValueCoercion:
-    """处理 type-object、callable、numeric 和 container value coercion。"""
+    """Handle type-object, callable, numeric, and container value coercion."""
 
     def _coerce_ilist_list_storage(
         self: _ValueCoercionHost, expected: str, actual: AbstractValue
     ) -> AbstractValue | None:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         expected_members = annotation_members(expected)
@@ -168,15 +168,15 @@ class ValueCoercion:
         self: _ValueCoercionHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_mro = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         class_name_matches = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_name_matches  # pyright: ignore[reportPrivateUsage]
         )
         if (
@@ -202,15 +202,15 @@ class ValueCoercion:
         self: _ValueCoercionHost, expected: str, actual: AbstractValue
     ) -> AbstractValue | None:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         type_object_storage_coercion_preserves_witness = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_storage_coercion_preserves_witness  # pyright: ignore[reportPrivateUsage]
         )
         expected_members = annotation_members(expected)
@@ -257,7 +257,7 @@ class ValueCoercion:
         expected_members: tuple[TypeKey, ...],
     ) -> bool:
         type_object_targets_share_class_identity = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_targets_share_class_identity  # pyright: ignore[reportPrivateUsage]
         )
         if actual.is_top or actual.is_bottom:
@@ -281,7 +281,7 @@ class ValueCoercion:
         self: _ValueCoercionHost, actual_target: TypeKey, expected_target: TypeKey
     ) -> bool:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         if (
@@ -297,11 +297,11 @@ class ValueCoercion:
         self: _ValueCoercionHost, actual: AbstractValue, expected: str
     ) -> bool:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         callable_id_assignable_to_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_id_assignable_to_type  # pyright: ignore[reportPrivateUsage]
         )
         if not actual.callable_ids:
@@ -324,19 +324,19 @@ class ValueCoercion:
         self: _ValueCoercionHost, callable_id: str, expected_type: TypeKey
     ) -> bool:
         lambda_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_defs  # pyright: ignore[reportPrivateUsage]
         )
         abstract_value_for_callable_param_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._abstract_value_for_callable_param_type  # pyright: ignore[reportPrivateUsage]
         )
         infer_callable_candidate = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         function_info = lambda_defs.get(callable_id)
@@ -381,11 +381,11 @@ class ValueCoercion:
         self: _ValueCoercionHost, expected: str, actual: AbstractValue
     ) -> bool:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         expected_members = annotation_members(expected)
@@ -410,11 +410,11 @@ class ValueCoercion:
         actual: AbstractValue,
     ) -> AbstractValue | None:
         primitive_is_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
         )
         integer_literal_fits_primitive = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._integer_literal_fits_primitive  # pyright: ignore[reportPrivateUsage]
         )
         if len(expected_members) != 1 or actual.const_value is UNKNOWN_CONST:
@@ -478,11 +478,11 @@ class ValueCoercion:
         actual: AbstractValue,
     ) -> AbstractValue | None:
         primitive_is_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
         )
         coerce_numeric_literal_to_declared_primitive = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_numeric_literal_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
         )
         if len(expected_members) != 1:
@@ -528,7 +528,7 @@ class ValueCoercion:
         self: _ValueCoercionHost, actual: AbstractValue, expected: str
     ) -> bool:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         if actual.const_value != ():
@@ -563,19 +563,19 @@ class ValueCoercion:
         allow_storage_container_variance: bool = False,
     ) -> bool:
         resolve_annotation_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation_storage  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to_any = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         if actual.is_bottom:
@@ -603,7 +603,7 @@ class ValueCoercion:
         self: _ValueCoercionHost, left: TypeSet, right: TypeSet
     ) -> bool:
         type_equivalent_for_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_equivalent_for_overlap  # pyright: ignore[reportPrivateUsage]
         )
         if left.is_bottom or right.is_bottom:
@@ -620,11 +620,11 @@ class ValueCoercion:
         self: _ValueCoercionHost, left_type: TypeKey, right_type: TypeKey
     ) -> bool:
         types_have_equivalent_class_identity = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if left_type == right_type:
@@ -639,11 +639,11 @@ class ValueCoercion:
         self: _ValueCoercionHost, actual: str, expected: str
     ) -> bool:
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         return type_set_assignable_to(
@@ -658,7 +658,7 @@ class ValueCoercion:
         allow_storage_container_variance: bool = False,
     ) -> bool:
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         return any(

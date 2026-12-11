@@ -1,11 +1,11 @@
-"""声明 LLVM 类型判定职责依赖的宿主能力。"""
+"""Declare host capabilities required for LLVM type predicate responsibilities."""
 
 from typing import Protocol
 
 __all__: list[str] = ["LLVMTypePredicateHost"]
 
 class LLVMTypePredicateHost(Protocol):
-    """声明 IR backend 类型查询能力。"""
+    """Declare IR backend type query capabilities."""
 
     _void: object
 

@@ -86,7 +86,7 @@ def _builtin_exception_classes() -> tuple[ClassDef, ...]:
 
 class CyHIRAdapterTests(unittest.TestCase):
     def test_adapter_runtime_mro_keeps_static_host_protocols_out(self):
-        """分片的静态 host contract 不得进入运行时组合根 MRO。"""
+        """Sharded static host contracts must not enter the runtime composition root MRO."""
 
         self.assertTrue(all(base.__module__ != "typing" for base in CyHIRAdapter.__mro__))
 

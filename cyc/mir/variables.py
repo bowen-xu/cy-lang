@@ -60,7 +60,7 @@ def _reusable_local_storage(
     host: FunctionLoweringHost,
     name: str,
 ) -> MirVar | None:
-    """当同一非重定义声明（如 finally 克隆路径）已分配入口槽时复用该存储槽。"""
+    """Reuse the entry slot when already allocated for the same non-redefined declaration (e.g., cloned finally paths)."""
 
     existing = host._var_map.get(name)
     if existing is not None and existing in host._current_func.locals:
@@ -72,7 +72,7 @@ def _destroy_prior_loop_slot_if_active(
     host: FunctionLoweringHost,
     alloc_var: MirVar,
 ) -> None:
-    """循环体内首次声明重入时，先销毁上一轮留下的动态活动对象（未初始化则为空操作）。"""
+    """Destroy any active dynamic object from the previous iteration on loop-body first-declaration reentry (no-op if uninitialized)."""
 
     if not host._loop_stack or host._dynamic_cleanup_stack is None:
         return
@@ -81,7 +81,7 @@ def _destroy_prior_loop_slot_if_active(
 
 
 def _allocate_local_storage(host: FunctionLoweringHost, allocation: MirVar) -> None:
-    """在函数入口分配局部槽，初始化与清理仍留在原控制流位置。"""
+    """Allocate the local slot at function entry while keeping initialization and cleanup at their original control-flow positions."""
     function = host._current_func
     used_names = {local.name for local in (*function.params, *function.locals)}
     if allocation.name in used_names:
@@ -105,7 +105,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
     """Lower variable declarations and constructor-backed locals."""
 
     def lower_var_decl(self, decl: HirVarDecl) -> None:
-        """通过公开职责入口降低变量声明。"""
+        """Lower variable declarations through the public responsibility entry point."""
 
         host: FunctionLoweringHost = cast(FunctionLoweringHost, cast(object, self))
         VariableLoweringMixin._lower_var_decl(host, decl)
@@ -477,8 +477,8 @@ class VariableLoweringMixin(FunctionLoweringHost):
             and prior_class_initialized is not None
             and not has_owned_class_fields
         ):
-            # POD class 浅值复制不改变原有构造状态；拥有托管字段的 class 已完成深复制，
-            # 必须由目标接管新副本的生命周期。
+            # Shallow value copy of a POD class leaves construction state unchanged; classes with managed fields are already deep-copied,
+            # so the target must take ownership of the new copy's lifetime.
             self._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.STORE,
@@ -801,9 +801,9 @@ def lower_var_initializer_kernel(
     force_legacy_callable_storage: bool,
     struct_hint: str | None,
 ) -> None:
-    """通过显式 host contract 调用变量初始化 kernel。"""
+    """Invoke the variable initialization kernel via an explicit host contract."""
 
-    VariableLoweringMixin._lower_var_initializer(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    VariableLoweringMixin._lower_var_initializer(  # pyright: ignore[reportPrivateUsage]  # Module facade invoking compatibility kernel
         host,
         decl=decl,
         alloc_var=alloc_var,
@@ -816,9 +816,9 @@ def lower_var_initializer_kernel(
 def lower_var_redefinition_kernel(
     host: FunctionLoweringHost, decl: HirVarDecl
 ) -> bool:
-    """通过显式 host contract 调用变量重定义 kernel。"""
+    """Invoke the variable redefinition kernel via an explicit host contract."""
 
-    return VariableLoweringMixin._lower_var_redefinition(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    return VariableLoweringMixin._lower_var_redefinition(  # pyright: ignore[reportPrivateUsage]  # Module facade invoking compatibility kernel
         host, decl
     )
 
@@ -828,9 +828,9 @@ def callable_decl_has_later_legacy_redefinition_kernel(
     decl: HirVarDecl,
     current_func: HirFunction | None = None,
 ) -> bool:
-    """通过显式 host contract 查询 callable 声明的后续 legacy 重定义。"""
+    """Query subsequent legacy redefinitions of a callable declaration via an explicit host contract."""
 
-    return VariableLoweringMixin._callable_decl_has_later_legacy_redefinition(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    return VariableLoweringMixin._callable_decl_has_later_legacy_redefinition(  # pyright: ignore[reportPrivateUsage]  # Module facade invoking compatibility kernel
         host, decl, current_func
     )
 
@@ -840,9 +840,9 @@ def callable_param_has_later_legacy_redefinition_kernel(
     param: HirParam,
     current_func: HirFunction | None = None,
 ) -> bool:
-    """通过显式 host contract 查询 callable 参数的后续 legacy 重定义。"""
+    """Query subsequent legacy redefinitions of a callable parameter via an explicit host contract."""
 
-    return VariableLoweringMixin._callable_param_has_later_legacy_redefinition(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    return VariableLoweringMixin._callable_param_has_later_legacy_redefinition(  # pyright: ignore[reportPrivateUsage]  # Module facade invoking compatibility kernel
         host, param, current_func
     )
 
@@ -855,9 +855,9 @@ def callable_name_has_later_legacy_assignment_kernel(
     start_after: HirStatement | None = None,
     redefinition_only: bool = False,
 ) -> bool:
-    """通过显式 host contract 查询后续 legacy callable 赋值。"""
+    """Query subsequent legacy callable assignments via an explicit host contract."""
 
-    return VariableLoweringMixin._callable_name_has_later_legacy_assignment(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    return VariableLoweringMixin._callable_name_has_later_legacy_assignment(  # pyright: ignore[reportPrivateUsage]  # Module facade invoking compatibility kernel
         host,
         name,
         current_func=current_func,
@@ -871,9 +871,9 @@ def tuple_iterator_decl_callable_abis_kernel(
     decl: HirVarDecl,
     decl_type: HirType | None,
 ) -> tuple[str | None, ...] | None:
-    """通过显式 host contract 查询 tuple iterator ABI。"""
+    """Query the tuple iterator ABI via an explicit host contract."""
 
-    return VariableLoweringMixin._tuple_iterator_decl_callable_abis(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    return VariableLoweringMixin._tuple_iterator_decl_callable_abis(  # pyright: ignore[reportPrivateUsage]  # Module facade invoking compatibility kernel
         host, decl, decl_type
     )
 
@@ -882,9 +882,9 @@ def tuple_initializer_source_callable_abis_kernel(
     host: FunctionLoweringHost,
     initializer: HirExpression | None,
 ) -> tuple[str | None, ...] | None:
-    """通过显式 host contract 查询 tuple initializer ABI。"""
+    """Query the tuple initializer ABI through an explicit host contract."""
 
-    return VariableLoweringMixin._tuple_initializer_source_callable_abis(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    return VariableLoweringMixin._tuple_initializer_source_callable_abis(  # pyright: ignore[reportPrivateUsage]  # Module facade invokes compatibility kernel
         host, initializer
     )
 
@@ -892,9 +892,9 @@ def tuple_initializer_source_callable_abis_kernel(
 def function_alias_is_runtime_value_kernel(
     host: FunctionLoweringHost, decl: HirVarDecl
 ) -> bool:
-    """通过显式 host contract 判断 function alias 是否为运行时值。"""
+    """Determine whether a function alias is a runtime value through an explicit host contract."""
 
-    return VariableLoweringMixin._function_alias_is_runtime_value(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    return VariableLoweringMixin._function_alias_is_runtime_value(  # pyright: ignore[reportPrivateUsage]  # Module facade invokes compatibility kernel
         host, decl
     )
 
@@ -902,9 +902,9 @@ def function_alias_is_runtime_value_kernel(
 def function_alias_has_duck_params_kernel(
     host: FunctionLoweringHost, target: HirFunction
 ) -> bool:
-    """通过显式 host contract 判断 alias 是否含 duck 参数。"""
+    """Determine whether an alias has duck parameters through an explicit host contract."""
 
-    return VariableLoweringMixin._function_alias_has_duck_params(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    return VariableLoweringMixin._function_alias_has_duck_params(  # pyright: ignore[reportPrivateUsage]  # Module facade invokes compatibility kernel
         host, target
     )
 
@@ -912,25 +912,25 @@ def function_alias_has_duck_params_kernel(
 def lower_runtime_function_alias_decl_kernel(
     host: FunctionLoweringHost, decl: HirVarDecl
 ) -> None:
-    """通过显式 host contract lower runtime function alias。"""
+    """Lower a runtime function alias through an explicit host contract."""
 
-    VariableLoweringMixin._lower_runtime_function_alias_decl(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    VariableLoweringMixin._lower_runtime_function_alias_decl(  # pyright: ignore[reportPrivateUsage]  # Module facade invokes compatibility kernel
         host, decl
     )
 
 
 def is_ref_like_type_kernel(host: FunctionLoweringHost, typ: HirType | None) -> bool:
-    """通过显式 host contract 判断引用类类型。"""
+    """Determine reference-class types through an explicit host contract."""
 
-    return VariableLoweringMixin._is_ref_like_type(host, typ)  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    return VariableLoweringMixin._is_ref_like_type(host, typ)  # pyright: ignore[reportPrivateUsage]  # Module facade invokes compatibility kernel
 
 
 def invalidate_match_narrowing_for_var_redefinition_kernel(
     host: FunctionLoweringHost, decl: HirVarDecl, alloc: MirVar
 ) -> None:
-    """通过显式 host contract 失效重定义后的 match narrowing。"""
+    """Invalidate match narrowing after redefinition through an explicit host contract."""
 
-    VariableLoweringMixin._invalidate_match_narrowing_for_var_redefinition(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    VariableLoweringMixin._invalidate_match_narrowing_for_var_redefinition(  # pyright: ignore[reportPrivateUsage]  # Module facade invokes compatibility kernel
         host, decl, alloc
     )
 
@@ -938,22 +938,22 @@ def invalidate_match_narrowing_for_var_redefinition_kernel(
 def lower_ctor_var_decl_kernel(
     host: FunctionLoweringHost, decl: HirVarDecl, call: HirCall
 ) -> None:
-    """通过显式 host contract lower constructor-backed local。"""
+    """Lower a constructor-backed local through an explicit host contract."""
 
-    VariableLoweringMixin._lower_ctor_var_decl(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+    VariableLoweringMixin._lower_ctor_var_decl(  # pyright: ignore[reportPrivateUsage]  # Module facade invokes compatibility kernel
         host, decl, call
     )
 
 
 @dataclass(slots=True)
 class VariableLoweringOrchestrator:
-    """拥有变量声明 lowering 入口的显式 dispatch 协作者。"""
+    """Explicit dispatch collaborator owning variable declaration lowering entry points."""
 
     host: FunctionLoweringHost
 
     def lower_var_decl(self, decl: HirVarDecl) -> None:
-        """降低变量声明并保留旧变量 mixin 作为兼容内核。"""
+        """Lower variable declarations while retaining the legacy variable mixin as a compatibility kernel."""
 
-        VariableLoweringMixin._lower_var_decl(  # pyright: ignore[reportPrivateUsage]  # orchestrator 调用兼容 kernel
+        VariableLoweringMixin._lower_var_decl(  # pyright: ignore[reportPrivateUsage]  # Orchestrator invokes compatibility kernel
             self.host, decl
         )

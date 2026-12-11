@@ -33,7 +33,7 @@ __all__: list[str] = []
 def producer_ir_surface_summary_dict(
     uses: Iterable[ProducerIRSurfaceUse], *, root: Path | None = None
 ) -> dict[str, object]:
-    """提供工具层的 producer_ir_surface_summary_dict 操作。"""
+    """Provide the tooling-layer producer_ir_surface_summary_dict operation."""
     use_tuple = tuple(uses)
     by_symbol = Counter(use.symbol for use in use_tuple)
     by_access = Counter(use.access for use in use_tuple)
@@ -64,7 +64,7 @@ def producer_ir_surface_summary_dict(
 def producer_ir_shim_import_summary_dict(
     imports: Iterable[ProducerIRShimImport],
 ) -> dict[str, object]:
-    """提供工具层的 producer_ir_shim_import_summary_dict 操作。"""
+    """Provide the tooling-layer producer_ir_shim_import_summary_dict operation."""
     import_tuple = tuple(imports)
     by_scope = Counter(item.scope for item in import_tuple)
     by_path = Counter(item.path for item in import_tuple)

@@ -1,4 +1,4 @@
-"""TypeFlow 引擎各职责 mixin 共享的数据结构、常量与纯函数。"""
+"""Data structures, constants, and pure functions shared across TypeFlow engine mixins."""
 
 from __future__ import annotations
 

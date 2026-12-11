@@ -1,4 +1,4 @@
-"""验证分离对象结果布局的析构导出与同名隔离。"""
+"""Verify destructor exports and same-name isolation for separate object result layouts."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ _OTHER = "drops: int64 = 0\nclass Tool(Protocol):\n    @interface\n    def read(
 
 
 class DependencyResultDropExportTests(unittest.TestCase):
-    """多依赖独立 object 的 descriptor 必须有自己的 drop。"""
+    """Descriptors for independent multi-dependency objects must each have their own drop."""
 
     def test_result_layout_in_separate_dependency(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

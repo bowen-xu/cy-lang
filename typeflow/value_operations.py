@@ -1,4 +1,4 @@
-"""TypeFlow 抽象值共享的无状态运算。"""
+"""Stateless operations shared by TypeFlow abstract values."""
 
 from __future__ import annotations
 
@@ -25,23 +25,23 @@ __all__: list[str] = [
 
 
 class _AbstractValueLike(Protocol):
-    """抽象值运算所需的最小结构化契约。"""
+    """Minimal structural contract required by abstract value operations."""
 
     @property
     def type_set(self) -> TypeSet:
-        """提供值的有限类型集合。"""
+        """Provide the value's finite type set."""
 
         ...
 
     @property
     def storage_type(self) -> str | None:
-        """提供值的存储类型文本。"""
+        """Provide the value's storage type text."""
 
         ...
 
     @property
     def origins(self) -> tuple[Origin, ...]:
-        """提供值的来源标签。"""
+        """Provide the value's origin tags."""
 
         ...
 
@@ -50,7 +50,7 @@ def join_lazy_iterator_effects(
     left: tuple[LazyIteratorEffect, ...],
     right: tuple[LazyIteratorEffect, ...],
 ) -> tuple[LazyIteratorEffect, ...]:
-    """去重合并 lazy iterator effect。"""
+    """Merge and deduplicate lazy iterator effects."""
 
     joined: list[LazyIteratorEffect] = []
     for effect in (*left, *right):
@@ -60,7 +60,7 @@ def join_lazy_iterator_effects(
 
 
 def type_set_may_be_iterator(type_set: TypeSet) -> bool:
-    """判断类型集合是否可能表示 iterator。"""
+    """Return whether the type set may represent an iterator."""
 
     if type_set.is_top:
         return True
@@ -70,7 +70,7 @@ def type_set_may_be_iterator(type_set: TypeSet) -> bool:
 
 
 def normalize_storage_type(typ: str) -> str:
-    """解析并规范化存储类型文本。"""
+    """Parse and normalize storage type text."""
 
     return str(parse_type(typ))
 
@@ -78,7 +78,7 @@ def normalize_storage_type(typ: str) -> str:
 def variant_fact_for_storage(
     storage_type: str | None, type_set: TypeSet
 ) -> VariantFact | None:
-    """根据存储类型和成员集合构造 variant fact。"""
+    """Construct a variant fact from storage type and member set."""
 
     if not storage_type or type_set.is_top or type_set.is_bottom:
         return None
@@ -91,7 +91,7 @@ def variant_fact_for_storage(
 def join_storage_type(
     left: str | None, right: str | None, type_set: TypeSet
 ) -> str | None:
-    """合并两个存储类型并处理 bottom/top 情况。"""
+    """Merge two storage types and handle bottom/top cases."""
 
     if left and right and normalize_storage_type(left) == normalize_storage_type(right):
         return normalize_storage_type(left)
@@ -101,7 +101,7 @@ def join_storage_type(
 
 
 def top_bound_from_storage_type(storage_type: str | None) -> TypeKey | None:
-    """从存储类型文本解析类型上界。"""
+    """Resolve the upper bound type from storage type text."""
 
     if storage_type is None or storage_type in {"unknown", "never"}:
         return None
@@ -115,7 +115,7 @@ def top_bound_from_joined_values(
     left: _AbstractValueLike,
     right: _AbstractValueLike,
 ) -> TypeKey | None:
-    """从两个已合并值推导共同类型上界。"""
+    """Infer a common upper bound type from two joined values."""
 
     bound = join_top_bounds(left.type_set.top_bound, right.type_set.top_bound)
     if bound is not None:
@@ -128,14 +128,14 @@ def top_bound_from_joined_values(
 
 
 def join_origins(left: _AbstractValueLike, right: _AbstractValueLike) -> str:
-    """合并两个值的来源标签。"""
+    """Merge origin tags from two values."""
 
     origins = tuple(dict.fromkeys((*left.origins, *right.origins)))
     return ", ".join(origin.label() for origin in origins) if origins else "join"
 
 
 def origin_tuple(origin: str | Origin | None) -> tuple[Origin, ...]:
-    """将来源输入规范化为不可变元组。"""
+    """Normalize origin inputs into an immutable tuple."""
 
     if origin is None:
         return ()

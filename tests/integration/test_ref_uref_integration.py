@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import function
 from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
 
-# ref/uref 套件执行行为并保留 legacy typed-pointer 原始内存 IR 断言。
+# The ref/uref suite executes behavior and retains legacy typed-pointer raw-memory IR assertions.
 compile_source = partial(
     _compile_source,
     ir_backend_provider=create_test_ir_backend_provider(),
@@ -228,7 +228,7 @@ class RefUrefIntegrationTests(unittest.TestCase):
         self.assertIn('call i8* @"cy_alloc"', ir)
         self.assertIn('call void @"cy_dealloc"', ir)
 
-        # 默认 native producer 必须采用相同的直接构造 ownership 语义。
+        # Default native producer must adopt the same direct-construction ownership semantics.
         _, native_ir = _compile_source(source)
         native_linked = link_support_into_module(native_ir)
         native_result = run_linked_main_result_isolated(

@@ -1,4 +1,4 @@
-"""定义 vref table lowering 的固定 MIR payload 与 provider IR 契约。"""
+"""Define the fixed MIR payload and provider IR contracts for vref table lowering."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ type VrefTableIRFunctionLike = VrefIRFunctionLike
 
 
 def dispatch_payload(instruction: MirInstr) -> TypeObjectDispatchPayload:
-    """返回已由 MIR lowering 固定的 type-object dispatch payload。"""
+    """Return the type-object dispatch payload fixed by MIR lowering."""
 
     if instruction.rhs is None:
         raise TypeError("TYPE_OBJECT_TABLE_DISPATCH requires a mapping payload")
@@ -45,7 +45,7 @@ def dispatch_payload(instruction: MirInstr) -> TypeObjectDispatchPayload:
 
 
 def static_call_payload(instruction: MirInstr) -> TypeObjectStaticCallPayload:
-    """返回已由 MIR lowering 固定的 type-object static-call payload。"""
+    """Return the type-object static-call payload fixed by MIR lowering."""
 
     if instruction.rhs is None:
         raise TypeError("TYPE_OBJECT_STATIC_CALL requires a mapping payload")
@@ -58,7 +58,7 @@ def static_call_payload(instruction: MirInstr) -> TypeObjectStaticCallPayload:
 def constructor_call_payload(
     instruction: MirInstr,
 ) -> TypeObjectConstructorCallPayload:
-    """返回已由 MIR lowering 固定的 type-object constructor payload。"""
+    """Return the type-object constructor payload fixed by MIR lowering."""
 
     if instruction.rhs is None:
         raise TypeError("TYPE_OBJECT_CONSTRUCTOR_CALL requires a mapping payload")
@@ -69,7 +69,7 @@ def constructor_call_payload(
 
 
 def mir_instruction_lhs(instruction: MirInstr) -> MirOperand:
-    """返回要求存在的 MIR 指令左操作数。"""
+    """Return the required left operand of a MIR instruction."""
 
     if instruction.lhs is None:
         raise TypeError(f"{instruction.opcode.name} requires lhs")
@@ -77,7 +77,7 @@ def mir_instruction_lhs(instruction: MirInstr) -> MirOperand:
 
 
 def mir_instruction_dest(instruction: MirInstr) -> MirVar:
-    """返回要求存在的 MIR 指令目标变量。"""
+    """Return the required destination variable of a MIR instruction."""
 
     if instruction.dest is None:
         raise TypeError(f"{instruction.opcode.name} requires dest")
@@ -85,7 +85,7 @@ def mir_instruction_dest(instruction: MirInstr) -> MirVar:
 
 
 def mir_operand_string(operand: MirOperand | None, *, field: str) -> str:
-    """返回要求为字符串的 MIR operand payload。"""
+    """Return the MIR operand payload required to be a string."""
 
     if operand is None:
         raise TypeError(f"missing MIR operand for {field}")
@@ -96,13 +96,13 @@ def mir_operand_string(operand: MirOperand | None, *, field: str) -> str:
 
 
 def mir_var_hir_type(variable: MirVar) -> HirType | None:
-    """返回 MIR variable 携带的 HIR type metadata。"""
+    """Return the HIR type metadata carried by a MIR variable."""
 
     return cast(HirType | None, cast(object, variable.type))
 
 
 def required_mir_var_hir_type(variable: MirVar) -> HirType:
-    """返回 vref ABI boundary 要求存在的 MIR HIR type。"""
+    """Return the required MIR HIR type at the vref ABI boundary."""
 
     value = mir_var_hir_type(variable)
     if value is None:

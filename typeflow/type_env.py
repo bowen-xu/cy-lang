@@ -1,4 +1,4 @@
-"""TypeFlow 类型环境领域对象及生命周期运算。"""
+"""TypeFlow type environment domain objects and lifetime operations."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = ["OwnershipFact", "TypeEnv"]
 
 @dataclass(frozen=True)
 class OwnershipFact:
-    """保存对象身份、所有者集合和逃逸状态。"""
+    """Store object identity, owner set, and escape state."""
 
     object_id: str
     owners: frozenset[str] = field(default_factory=frozenset)
@@ -32,14 +32,14 @@ class OwnershipFact:
 
     @property
     def unique(self) -> bool:
-        """判断对象是否只有一个未逃逸所有者。"""
+        """Check whether the object has a single non-escaped owner."""
 
         return len(self.owners) == 1 and not self.escaped
 
 
 @dataclass(frozen=True)
 class TypeEnv:
-    """保存 TypeFlow 的绑定、字段、生命周期和可达性事实。"""
+    """Store TypeFlow bindings, fields, lifetimes, and reachability facts."""
 
     bindings: dict[str, BindingFact] = field(default_factory=dict)
 
@@ -99,17 +99,17 @@ class TypeEnv:
 
     @classmethod
     def unreachable(cls) -> TypeEnv:
-        """执行 TypeEnv 的 `unreachable` 操作。"""
+        """Perform the `unreachable` operation on TypeEnv."""
 
         return cls(reachable=False)
 
     def lookup(self, name: str) -> BindingFact | None:
-        """执行 TypeEnv 的 `lookup` 操作。"""
+        """Perform the `lookup` operation on TypeEnv."""
 
         return self.bindings.get(name)
 
     def lookup_field(self, object_name: str, field_name: str) -> AbstractValue | None:
-        """执行 TypeEnv 的 `lookup_field` 操作。"""
+        """Perform the `lookup_field` operation on TypeEnv."""
 
         binding = self.lookup(object_name)
         if binding is None or not binding.value.object_ids:
@@ -125,7 +125,7 @@ class TypeEnv:
     def ownership_facts(
         self, value: AbstractValue | None = None
     ) -> tuple[OwnershipFact, ...]:
-        """执行 TypeEnv 的 `ownership_facts` 操作。"""
+        """Perform the `ownership_facts` operation on TypeEnv."""
 
         object_ids = (
             value.object_ids
@@ -159,7 +159,7 @@ class TypeEnv:
         return tuple(facts)
 
     def ownership_for(self, name: str) -> tuple[OwnershipFact, ...]:
-        """执行 TypeEnv 的 `ownership_for` 操作。"""
+        """Perform the `ownership_for` operation on TypeEnv."""
 
         binding = self.lookup(name)
         if binding is None or binding.deleted or binding.moved:
@@ -167,14 +167,14 @@ class TypeEnv:
         return self.ownership_facts(binding.value)
 
     def unique_owned_object_ids(self, name: str) -> frozenset[str]:
-        """执行 TypeEnv 的 `unique_owned_object_ids` 操作。"""
+        """Perform the `unique_owned_object_ids` operation on TypeEnv."""
 
         return frozenset(
             fact.object_id for fact in self.ownership_for(name) if fact.unique
         )
 
     def live_ref_borrowers_for(self, name: str) -> frozenset[str]:
-        """执行 TypeEnv 的 `live_ref_borrowers_for` 操作。"""
+        """Perform the `live_ref_borrowers_for` operation on TypeEnv."""
 
         return frozenset(
             borrower
@@ -191,7 +191,7 @@ class TypeEnv:
         )
 
     def with_binding(self, binding: BindingFact) -> TypeEnv:
-        """执行 TypeEnv 的 `with_binding` 操作。"""
+        """Perform the `with_binding` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -200,7 +200,7 @@ class TypeEnv:
         return replace(self, bindings=bindings)
 
     def declare_global(self, name: str) -> TypeEnv:
-        """执行 TypeEnv 的 `declare_global` 操作。"""
+        """Perform the `declare_global` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -232,7 +232,7 @@ class TypeEnv:
         )
 
     def declare_nonlocal(self, name: str) -> TypeEnv:
-        """执行 TypeEnv 的 `declare_nonlocal` 操作。"""
+        """Perform the `declare_nonlocal` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -282,7 +282,7 @@ class TypeEnv:
     def with_field(
         self, object_name: str, field_name: str, value: AbstractValue
     ) -> TypeEnv:
-        """执行 TypeEnv 的 `with_field` 操作。"""
+        """Perform the `with_field` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -305,7 +305,7 @@ class TypeEnv:
     def with_value_field(
         self, object_value: AbstractValue, field_name: str, value: AbstractValue
     ) -> TypeEnv:
-        """执行 TypeEnv 的 `with_value_field` 操作。"""
+        """Perform the `with_value_field` operation on TypeEnv."""
 
         if not self.reachable or not object_value.object_ids:
             return self
@@ -321,7 +321,7 @@ class TypeEnv:
     def with_maybe_value_field(
         self, object_value: AbstractValue, field_name: str, value: AbstractValue
     ) -> TypeEnv:
-        """执行 TypeEnv 的 `with_maybe_value_field` 操作。"""
+        """Perform the `with_maybe_value_field` operation on TypeEnv."""
 
         if not self.reachable or not object_value.object_ids:
             return self
@@ -333,7 +333,7 @@ class TypeEnv:
         return replace(self, maybe_field_facts=maybe_field_facts)
 
     def possible_field_facts(self) -> dict[tuple[str, str], AbstractValue]:
-        """执行 TypeEnv 的 `possible_field_facts` 操作。"""
+        """Perform the `possible_field_facts` operation on TypeEnv."""
 
         facts = dict(self.field_facts)
         for key, value in self.maybe_field_facts.items():
@@ -344,7 +344,7 @@ class TypeEnv:
     def with_param_index_write(
         self, name: str, index_value: object, value: AbstractValue
     ) -> TypeEnv:
-        """执行 TypeEnv 的 `with_param_index_write` 操作。"""
+        """Perform the `with_param_index_write` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -366,7 +366,7 @@ class TypeEnv:
     def possible_param_index_write_facts(
         self,
     ) -> dict[tuple[str, object], AbstractValue]:
-        """执行 TypeEnv 的 `possible_param_index_write_facts` 操作。"""
+        """Perform the `possible_param_index_write_facts` operation on TypeEnv."""
 
         facts = dict(self.param_index_write_facts)
         for key, value in self.maybe_param_index_write_facts.items():
@@ -381,7 +381,7 @@ class TypeEnv:
         index_value: object,
         value: AbstractValue,
     ) -> TypeEnv:
-        """执行 TypeEnv 的 `with_param_field_index_write` 操作。"""
+        """Perform the `with_param_field_index_write` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -403,7 +403,7 @@ class TypeEnv:
     def possible_param_field_index_write_facts(
         self,
     ) -> dict[tuple[str, tuple[str, ...], object], AbstractValue]:
-        """执行 TypeEnv 的 `possible_param_field_index_write_facts` 操作。"""
+        """Perform the `possible_param_field_index_write_facts` operation on TypeEnv."""
 
         facts = dict(self.param_field_index_write_facts)
         for key, value in self.maybe_param_field_index_write_facts.items():
@@ -418,7 +418,7 @@ class TypeEnv:
         field_path: tuple[str, ...],
         value: AbstractValue,
     ) -> TypeEnv:
-        """执行 TypeEnv 的 `with_param_index_field_write` 操作。"""
+        """Perform the `with_param_index_field_write` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -440,7 +440,7 @@ class TypeEnv:
     def possible_param_index_field_write_facts(
         self,
     ) -> dict[tuple[str, object, tuple[str, ...]], AbstractValue]:
-        """执行 TypeEnv 的 `possible_param_index_field_write_facts` 操作。"""
+        """Perform the `possible_param_index_field_write_facts` operation on TypeEnv."""
 
         facts = dict(self.param_index_field_write_facts)
         for key, value in self.maybe_param_index_field_write_facts.items():
@@ -456,7 +456,7 @@ class TypeEnv:
         field_path: tuple[str, ...],
         value: AbstractValue,
     ) -> TypeEnv:
-        """执行 TypeEnv 的 `with_param_field_index_field_write` 操作。"""
+        """Perform the `with_param_field_index_field_write` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -478,7 +478,7 @@ class TypeEnv:
     def possible_param_field_index_field_write_facts(
         self,
     ) -> dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
-        """执行 TypeEnv 的 `possible_param_field_index_field_write_facts` 操作。"""
+        """Perform the `possible_param_field_index_field_write_facts` operation on TypeEnv."""
 
         facts = dict(self.param_field_index_field_write_facts)
         for key, value in self.maybe_param_field_index_field_write_facts.items():
@@ -487,7 +487,7 @@ class TypeEnv:
         return facts
 
     def without_bindings(self, names: Iterable[str]) -> TypeEnv:
-        """执行 TypeEnv 的 `without_bindings` 操作。"""
+        """Perform the `without_bindings` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -497,7 +497,7 @@ class TypeEnv:
         return replace(self, bindings=bindings)
 
     def escape_value(self, value: AbstractValue) -> TypeEnv:
-        """标记值及其关联对象逃逸，并清理确定字段事实。"""
+        """Mark a value and its associated objects as escaped, and clear definite field facts."""
         if not self.reachable or not (value.object_ids or value.contained_object_ids):
             return self
         escaped_ids = self.value_contained_object_ids(value)
@@ -548,7 +548,7 @@ class TypeEnv:
         )
 
     def value_local_ref_targets(self, value: AbstractValue) -> frozenset[str]:
-        """递归收集值及其字段中的 local-ref 目标。"""
+        """Recursively collect local-ref targets from a value and its fields."""
         return self._value_local_ref_targets(
             value,
             visited_objects=frozenset(),
@@ -556,7 +556,7 @@ class TypeEnv:
         )
 
     def value_contained_object_ids(self, value: AbstractValue) -> frozenset[str]:
-        """递归收集值及其字段包含的对象身份。"""
+        """Recursively collect object identities contained in a value and its fields."""
         return self._value_contained_object_ids(
             value,
             visited_objects=frozenset(),
@@ -713,11 +713,11 @@ class TypeEnv:
     def static_child_values(
         self, value: AbstractValue
     ) -> tuple[tuple[str, AbstractValue], ...]:
-        """返回值中由常量结构编码的静态子值。"""
+        """Return static subvalues encoded by constant structures in a value."""
         return tuple(static_child_values(value))
 
     def mark_value_escaped(self, name: str) -> TypeEnv:
-        """按绑定名称标记值逃逸并传播 local-ref 事实。"""
+        """Mark a value as escaped by binding name and propagate local-ref facts."""
         if not self.reachable:
             return self
         binding = self.lookup(name)
@@ -745,7 +745,7 @@ class TypeEnv:
     def invalidate_value_fields(
         self, value: AbstractValue, *, preserve_possible: bool = False
     ) -> TypeEnv:
-        """使值关联字段失效，并按策略保留可能事实。"""
+        """Invalidate value-associated fields and retain possible facts according to policy."""
         if not self.reachable or not value.object_ids:
             return self
         invalidated_ids = value.object_ids
@@ -781,7 +781,7 @@ class TypeEnv:
         initialized: bool = True,
         scope: str | None = None,
     ) -> TypeEnv:
-        """执行 TypeEnv 的 `assign` 操作。"""
+        """Perform the `assign` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -850,7 +850,7 @@ class TypeEnv:
         return replace(self, bindings=bindings)
 
     def mark_deleted(self, name: str) -> TypeEnv:
-        """执行 TypeEnv 的 `mark_deleted` 操作。"""
+        """Perform the `mark_deleted` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -881,7 +881,7 @@ class TypeEnv:
         )
 
     def mark_moved(self, name: str) -> TypeEnv:
-        """执行 TypeEnv 的 `mark_moved` 操作。"""
+        """Perform the `mark_moved` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -906,7 +906,7 @@ class TypeEnv:
         return replace(self, bindings=bindings)
 
     def mark_object_ids_deleted(self, object_ids: Iterable[str]) -> TypeEnv:
-        """执行 TypeEnv 的 `mark_object_ids_deleted` 操作。"""
+        """Perform the `mark_object_ids_deleted` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -920,7 +920,7 @@ class TypeEnv:
         )
 
     def mark_object_ids_maybe_deleted(self, object_ids: Iterable[str]) -> TypeEnv:
-        """执行 TypeEnv 的 `mark_object_ids_maybe_deleted` 操作。"""
+        """Perform the `mark_object_ids_maybe_deleted` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -932,7 +932,7 @@ class TypeEnv:
         )
 
     def mark_param_child_path_deleted(self, path: tuple[object, ...]) -> TypeEnv:
-        """执行 TypeEnv 的 `mark_param_child_path_deleted` 操作。"""
+        """Perform the `mark_param_child_path_deleted` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -944,12 +944,12 @@ class TypeEnv:
         )
 
     def allocation_generation(self, site_key: object) -> int:
-        """执行 TypeEnv 的 `allocation_generation` 操作。"""
+        """Perform the `allocation_generation` operation on TypeEnv."""
 
         return self.allocation_generations.get(site_key, 0)
 
     def with_allocation_generation(self, site_key: object, generation: int) -> TypeEnv:
-        """执行 TypeEnv 的 `with_allocation_generation` 操作。"""
+        """Perform the `with_allocation_generation` operation on TypeEnv."""
 
         if not self.reachable:
             return self
@@ -960,7 +960,7 @@ class TypeEnv:
         return replace(self, allocation_generations=generations)
 
     def join(self, other: TypeEnv, *, max_members: int | None = None) -> TypeEnv:
-        """执行 TypeEnv 的 `join` 操作。"""
+        """Perform the `join` operation on TypeEnv."""
 
         if not self.reachable:
             return other
@@ -1118,7 +1118,7 @@ class TypeEnv:
         )
 
     def overlay(self, other: TypeEnv) -> TypeEnv:
-        """覆盖合并两个环境并保留可能字段与生命周期事实。"""
+        """Overlay-merge two environments while preserving possible field and lifetime facts."""
         if not self.reachable:
             return other
         if not other.reachable:

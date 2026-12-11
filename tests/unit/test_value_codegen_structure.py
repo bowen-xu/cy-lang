@@ -1,4 +1,4 @@
-"""Value codegen 边界与静态契约回归测试。"""
+"""Value codegen boundary and static contract regression tests."""
 
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ _FAMILY_MODULES: Final[frozenset[str]] = frozenset(
 
 
 class ValueCodegenStructureTests(unittest.TestCase):
-    """验证 value codegen 只通过显式 backend 与宿主契约协作。"""
+    """Verify that value codegen collaborates only through explicit backend and host contracts."""
 
     def test_family_is_absent_from_import_sccs(self) -> None:
-        """验证 value codegen family 不属于 import SCC。"""
+        """Verify that the value codegen family does not belong to an import SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         family_sccs = tuple(
@@ -36,7 +36,7 @@ class ValueCodegenStructureTests(unittest.TestCase):
         self.assertEqual((), family_sccs)
 
     def test_runtime_host_is_empty_and_does_not_shadow_mixin(self) -> None:
-        """验证 runtime host 不包含静态 capability 实现。"""
+        """Verify that the runtime host contains no static capability implementations."""
 
         runtime_capabilities = {
             name
@@ -47,7 +47,7 @@ class ValueCodegenStructureTests(unittest.TestCase):
         self.assertIs(ValueCodegenHost, LLVMValueCodegenMixin.__mro__[1])
 
     def test_family_uses_no_dynamic_field_helpers(self) -> None:
-        """验证生产实现不再探测 backend 或阶段私有字段。"""
+        """Verify that production implementations no longer probe backend or stage-private fields."""
 
         for filename in ("values.py", "value_codegen_contracts.py"):
             tree = ast.parse(
@@ -65,7 +65,7 @@ class ValueCodegenStructureTests(unittest.TestCase):
                 self.assertEqual(set(), dynamic_calls)
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """验证 value codegen family 满足项目 Python 规范。"""
+        """Verify that the value codegen family complies with the project Python standard."""
 
         result = audit_python_coding_standard(_ROOT)
         findings = {

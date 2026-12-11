@@ -1,4 +1,4 @@
-"""实现 native IR provider 的 basic block 与控制流职责。"""
+"""Implement basic block and control-flow responsibilities for the native IR provider."""
 
 from __future__ import annotations
 
@@ -13,10 +13,10 @@ __all__: list[str] = ["NativeIRProviderControlFlowMixin"]
 
 
 class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
-    """提供 block、builder insertion point 与 terminator capability。"""
+    """Provide block, builder insertion point, and terminator capabilities."""
 
     def append_basic_block(self, function: object, name: str) -> NativeIRHandle:
-        """向 function 追加 basic block。"""
+        """Append a basic block to a function."""
 
         return self.native_call_handle(
             "lljit_cy_ir_append_basic_block",
@@ -27,7 +27,7 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         )
 
     def block_is_terminated(self, block: object) -> bool:
-        """返回 block 是否已有 terminator。"""
+        """Return whether the block already has a terminator."""
 
         return bool(
             self.native_call_u64(
@@ -37,7 +37,7 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         )
 
     def block_is_empty(self, block: object) -> bool:
-        """返回 block 是否没有 instruction。"""
+        """Return whether the block has no instructions."""
 
         return bool(
             self.native_call_u64(
@@ -47,14 +47,14 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         )
 
     def block_name(self, block: object) -> str:
-        """返回 block 名称。"""
+        """Return the block name."""
 
         return self.native_call_string(
             "lljit_cy_ir_block_name", native_ir_pointer(block)
         )
 
     def builder_at(self, block: object) -> NativeIRHandle:
-        """创建定位到指定 block 的 IR builder。"""
+        """Create an IR builder positioned at the specified block."""
 
         return self.native_call_handle(
             "lljit_cy_ir_builder_at",
@@ -64,7 +64,7 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         )
 
     def builder_position_at_end(self, builder: object, block: object) -> None:
-        """把 builder insertion point 移到 block 末尾。"""
+        """Move the builder insertion point to the end of the block."""
 
         self.native_call_status(
             "lljit_cy_ir_builder_position_at_end",
@@ -73,7 +73,7 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         )
 
     def builder_current_block(self, builder: object) -> NativeIRHandle:
-        """返回 builder 当前 block。"""
+        """Return the builder's current block."""
 
         return self.native_call_handle(
             "lljit_cy_ir_builder_current_block",
@@ -83,7 +83,7 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         )
 
     def builder_current_function(self, builder: object) -> NativeIRHandle:
-        """返回 builder 当前 function。"""
+        """Return the builder's current function."""
 
         return self.native_call_handle(
             "lljit_cy_ir_builder_current_function",
@@ -93,7 +93,7 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         )
 
     def builder_return(self, builder: object, value: object) -> NativeIRHandle:
-        """生成带返回值的 return terminator。"""
+        """Emit a return terminator with a return value."""
 
         return self._terminator(
             "lljit_cy_ir_builder_return",
@@ -102,17 +102,17 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         )
 
     def builder_return_void(self, builder: object) -> NativeIRHandle:
-        """生成 void return terminator。"""
+        """Emit a void return terminator."""
 
         return self._terminator("lljit_cy_ir_builder_return_void", builder)
 
     def builder_unreachable(self, builder: object) -> NativeIRHandle:
-        """生成 unreachable terminator。"""
+        """Emit an unreachable terminator."""
 
         return self._terminator("lljit_cy_ir_builder_unreachable", builder)
 
     def builder_branch(self, builder: object, target_block: object) -> NativeIRHandle:
-        """生成无条件 branch。"""
+        """Emit an unconditional branch."""
 
         return self._terminator(
             "lljit_cy_ir_builder_branch",
@@ -127,7 +127,7 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         true_block: object,
         false_block: object,
     ) -> NativeIRHandle:
-        """生成条件 branch。"""
+        """Emit a conditional branch."""
 
         return self._terminator(
             "lljit_cy_ir_builder_conditional_branch",
@@ -143,7 +143,7 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         value: object,
         default_block: object,
     ) -> NativeIRHandle:
-        """生成可继续添加 case 的 switch terminator。"""
+        """Emit a switch terminator to which cases can be added."""
 
         return self.native_call_handle(
             "lljit_cy_ir_builder_switch",
@@ -161,7 +161,7 @@ class NativeIRProviderControlFlowMixin(NativeIRProviderHost):
         value: NativeIRHandle,
         block: NativeIRHandle,
     ) -> None:
-        """向 switch handle 添加一个 case。"""
+        """Add a case to the switch handle."""
 
         self.native_call_status(
             "lljit_cy_ir_switch_add_case",

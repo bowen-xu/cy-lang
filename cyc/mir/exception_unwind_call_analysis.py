@@ -1,4 +1,4 @@
-"""汇总语句、表达式与 resolved 调用目标可能传播的异常名称。"""
+"""Collect exception names that statements, expressions, and resolved call targets may propagate."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = ["ExceptionUnwindCallAnalysisMixin"]
 
 
 class ExceptionUnwindCallAnalysisMixin:
-    """沿 resolved call graph 汇总 zero-cost 上下文中的异常集合。"""
+    """Collect exception sets in a zero-cost context along the resolved call graph."""
 
     def _stmt_call_unwind_exception_names(
         self: ExceptionUnwindHost,
@@ -45,7 +45,7 @@ class ExceptionUnwindCallAnalysisMixin:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
-        """返回语句内所有调用可能传播的异常名称。"""
+        """Return exception names that all calls within a statement may propagate."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         names: set[str] = set()
@@ -153,7 +153,7 @@ class ExceptionUnwindCallAnalysisMixin:
         *,
         current_func: HirFunction | None = None,
     ) -> set[str] | None:
-        """汇总语句 resolved metadata 目标可能传播的异常。"""
+        """Collect exceptions that resolved metadata targets of a statement may propagate."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         return self._metadata_targets_unwind_exception_names(
@@ -169,7 +169,7 @@ class ExceptionUnwindCallAnalysisMixin:
         *,
         current_func: HirFunction | None = None,
     ) -> set[str] | None:
-        """汇总表达式 resolved metadata 目标可能传播的异常。"""
+        """Collect exceptions that resolved metadata targets of an expression may propagate."""
 
         container: HirExpression | None = None
         if isinstance(expression, HirSubscript):
@@ -194,7 +194,7 @@ class ExceptionUnwindCallAnalysisMixin:
         if container is not None and isinstance(
             self._canonical_type(container.resolved_type), expected
         ):
-            # 回调由运行时容器持有；类型本身不能证明传入容器的回调不会抛异常。
+            # Callbacks are held by runtime containers; the type alone cannot prove they will not throw.
             return None
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         return self._metadata_targets_unwind_exception_names(
@@ -210,7 +210,7 @@ class ExceptionUnwindCallAnalysisMixin:
         *,
         current_func: HirFunction | None = None,
     ) -> set[str] | None:
-        """汇总一组已去重静态目标可能传播的异常。"""
+        """Collect exceptions that a deduplicated set of static targets may propagate."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         names: set[str] = set()
@@ -247,7 +247,7 @@ class ExceptionUnwindCallAnalysisMixin:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
-        """返回一个调用在 zero-cost 上下文中可能传播的异常。"""
+        """Return exceptions that a call may propagate in a zero-cost context."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         type_object_names = self._type_object_constructor_call_unwind_exception_names(
@@ -309,7 +309,7 @@ class ExceptionUnwindCallAnalysisMixin:
         *,
         current_func: HirFunction | None,
     ) -> set[str] | None:
-        """返回 class value 构造器调用可能传播的异常。"""
+        """Return exceptions that a class value constructor call may propagate."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         callee_definition = (
@@ -345,7 +345,7 @@ class ExceptionUnwindCallAnalysisMixin:
         *,
         current_func: HirFunction | None,
     ) -> set[str] | None:
-        """返回 type-object constructor dispatch 可能传播的异常。"""
+        """Return exceptions that a type-object constructor dispatch may propagate."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         cases = resolved_type_object_constructor_cases(
@@ -397,7 +397,7 @@ class ExceptionUnwindCallAnalysisMixin:
         call: HirCall | None,
         current_func: HirFunction | None,
     ) -> set[str] | None:
-        """返回一个 resolved 调用目标可能传播的异常。"""
+        """Return exceptions that a resolved call target may propagate."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         if self._function_is_unsupported_exception_abi_boundary(target) and (

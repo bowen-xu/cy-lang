@@ -1,4 +1,4 @@
-"""组合 function declaration、body 与 terminator codegen 职责。"""
+"""Compose function declaration, body, and terminator codegen responsibilities."""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ else:
 __all__: list[str] = ["FunctionCodegenMixin"]
 
 
-# LLVMCodeGen 会在组合根补齐 FunctionCodegenHost 的运行时能力。
+# LLVMCodeGen provides the remaining runtime capabilities of FunctionCodegenHost at the composition root.
 class FunctionCodegenMixin(
     FunctionCodegenDeclarationsMixin,
     FunctionCodegenBodyMixin,
     FunctionCodegenTerminatorsMixin,
     _FunctionCodegenHostBase,
 ):
-    """组合 function signature、basic block body 与 terminator translation。"""
+    """Compose function signature, basic block body, and terminator translation."""

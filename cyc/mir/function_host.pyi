@@ -1,4 +1,4 @@
-"""声明函数 lowering fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by function lowering fragments."""
 
 from collections.abc import (
     Callable,
@@ -101,7 +101,7 @@ _HashIteratorSpec = HashIteratorSpec
 _DictViewMembershipBlocks = DictViewMembershipBlocks
 
 class FunctionLoweringHost(Protocol):
-    """声明函数 fragments 从完整 MIR lowerer 消费的能力。"""
+    """Declare capabilities consumed by function fragments from the full MIR lowerer."""
 
     @property
     def _by_ref_capture_names(self) -> set[str]: ...

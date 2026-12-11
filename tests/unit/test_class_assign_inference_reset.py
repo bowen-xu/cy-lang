@@ -1,4 +1,4 @@
-"""验证重推断不会复用旧 class assignment 解析结果。"""
+"""Verify that re-inference does not reuse stale class assignment resolution results."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def _assert_template_preserved(function: HirFunction) -> None:
 
 def test_direct_reinference_reset_clears_owned_metadata() -> None:
     instance = _template()
-    InferenceStateResetMixin()._clear_inference_state(instance)  # pyright: ignore[reportPrivateUsage]  # 验证重推断入口
+    InferenceStateResetMixin()._clear_inference_state(instance)  # pyright: ignore[reportPrivateUsage]  # Verify re-inference entry point
     _assert_assignments_cleared(instance)
 
 
@@ -85,7 +85,7 @@ def test_both_specialization_reinference_entries_clear_only_instance() -> None:
     inferrer = new_type_inferrer()
     for clear in (
         inferrer.type_check_clear_inferred_function,
-        inferrer._call_inference_analyzer._clear_inferred_function,  # pyright: ignore[reportPrivateUsage]  # 验证另一推断协作者
+        inferrer._call_inference_analyzer._clear_inferred_function,  # pyright: ignore[reportPrivateUsage]  # Verify another inference collaborator
     ):
         instance = copy.deepcopy(template)
         clear(instance)
@@ -95,7 +95,7 @@ def test_both_specialization_reinference_entries_clear_only_instance() -> None:
 
 def test_post_inference_generic_instance_does_not_keep_template_assignments() -> None:
     template = _template()
-    instance = Monomorphizer()._get_or_create_instance(  # pyright: ignore[reportPrivateUsage]  # 验证后置单态化复制边界
+    instance = Monomorphizer()._get_or_create_instance(  # pyright: ignore[reportPrivateUsage]  # Verify post-monomorphization copy boundary
         template, {"T": HirPrimitiveType(kind=PrimitiveKind.INT64)}
     )
     _assert_assignments_cleared(instance)
@@ -106,7 +106,7 @@ def test_post_inference_varargs_instance_does_not_keep_template_assignments() ->
     template = _template()
     template.generic_params = []
     template.params.append(HirParam(name="items", is_args=True))
-    instance = Monomorphizer()._get_or_create_varargs_instance(template, [])  # pyright: ignore[reportPrivateUsage]  # 验证变参实例复制边界
+    instance = Monomorphizer()._get_or_create_varargs_instance(template, [])  # pyright: ignore[reportPrivateUsage]  # Verify variadic instance copy boundary
     assert instance is not None
     _assert_assignments_cleared(instance)
     _assert_template_preserved(template)
@@ -118,7 +118,7 @@ def test_reanalysis_clears_old_hook_when_new_case_has_no_hook() -> None:
     declaration = HirVarDecl(name="empty", initializer=None)
     declaration.class_assign_function = old_assign
     declaration.class_assign_arguments = [HirNameRef(name="old_source")]
-    inferrer._resolve_class_assign_initializer(declaration)  # pyright: ignore[reportPrivateUsage]  # 验证声明重新解析入口
+    inferrer._resolve_class_assign_initializer(declaration)  # pyright: ignore[reportPrivateUsage]  # Verify declaration re-resolution entry point
     assert declaration.class_assign_function is None
     assert not declaration.class_assign_arguments
 
@@ -129,7 +129,7 @@ def test_reanalysis_clears_old_hook_when_new_case_has_no_hook() -> None:
     assignment = HirAssign(target=target, value=HirNameRef(name="new_source"))
     assignment.class_assign_function = old_assign
     assignment.class_assign_arguments = [HirNameRef(name="old_source")]
-    inferrer._resolve_class_assignment(assignment)  # pyright: ignore[reportPrivateUsage]  # 验证 setitem 重新解析入口
+    inferrer._resolve_class_assignment(assignment)  # pyright: ignore[reportPrivateUsage]  # Verify setitem re-resolution entry point
     assert assignment.class_assign_function is None
     assert not assignment.class_assign_arguments
 
@@ -138,7 +138,7 @@ def test_reanalysis_clears_old_hook_when_new_case_has_no_hook() -> None:
     )
     param.class_assign_function = old_assign
     param.class_assign_arguments = [HirNameRef(name="old_source")]
-    inferrer._resolve_class_value_param_assign(  # pyright: ignore[reportPrivateUsage]  # 验证参数重新解析入口
+    inferrer._resolve_class_value_param_assign(  # pyright: ignore[reportPrivateUsage]  # Verify parameter re-resolution entry point
         HirFunction(name="plain", params=[param])
     )
     assert param.class_assign_function is None
@@ -150,10 +150,10 @@ def test_post_inference_instance_clears_nested_function_parameter_metadata() -> 
     nested_param = HirParam(name="inner")
     nested_param.class_assign_function = HirFunction(name="Box____assign__")
     nested_param.class_assign_arguments = [HirNameRef(name="old_source")]
-    # 语法可在函数体包含嵌套声明，HIR body 当前仅标注了 HirStatement。
+    # Grammar allows nested declarations in function bodies; HIR body currently annotates only HirStatement.
     nested_declaration = HirFunction(name="nested", params=[nested_param])
     template.body.append(cast(HirStatement, cast(object, nested_declaration)))
-    instance = Monomorphizer()._get_or_create_instance(  # pyright: ignore[reportPrivateUsage]  # 验证嵌套函数实例清理
+    instance = Monomorphizer()._get_or_create_instance(  # pyright: ignore[reportPrivateUsage]  # Verify nested function instance cleanup
         template, {"T": HirPrimitiveType(kind=PrimitiveKind.INT64)}
     )
     nested = instance.body[-1]

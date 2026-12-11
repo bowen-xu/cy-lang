@@ -21,12 +21,12 @@ OptimizationLevel = Literal[0, 1, 2, 3]
 
 
 class _LLJITOptimizationModule(Protocol):
-    """声明 optimization service 所需的 LLJIT 能力。"""
+    """Declare the LLJIT capabilities required by the optimization service."""
 
     def optimize_ir(
         self, ir: str, *, opt_level: int = 0, module_name: str | None = None
     ) -> str:
-        """按指定优化级别返回 LLVM IR。"""
+        """Return LLVM IR at the specified optimization level."""
 
         ...
 
@@ -177,6 +177,6 @@ def matched_llvm_global_name(
     quoted_group: int = 1,
     unquoted_group: int = 2,
 ) -> str:
-    """从 LLVM 全局符号匹配结果中提取实际名称。"""
+    """Extract the actual name from an LLVM global symbol match."""
 
     return match.group(quoted_group) or match.group(unquoted_group)

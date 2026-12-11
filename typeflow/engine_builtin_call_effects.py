@@ -21,7 +21,7 @@ from typeflow.policy import TypeFlowPolicy
 
 
 class _BuiltinCallEffectsHost(Protocol):
-    """builtin call effect 应用所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for applying builtin call effects."""
 
     policy: TypeFlowPolicy
     functions: dict[str, list[FunctionDef]]
@@ -91,7 +91,7 @@ class _BuiltinCallEffectsHost(Protocol):
 
 
 class BuiltinCallEffects:
-    """应用普通和 builtin call 的 ownership/effect 变化。"""
+    """Apply ownership/effect changes for regular and builtin calls."""
 
     def _apply_call_effects(
         self: _BuiltinCallEffectsHost,
@@ -104,63 +104,63 @@ class BuiltinCallEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         apply_builtin_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_builtin_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         resolve_function_lookup = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage]
         )
         type_object_call_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_call_target  # pyright: ignore[reportPrivateUsage]
         )
         apply_type_object_call_effects_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage]
         )
         apply_unknown_external_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_args  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
         )
         function_call_narrowed_candidates = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
         )
         specialize_function = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._specialize_function  # pyright: ignore[reportPrivateUsage]
         )
         record_generic_specialization = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
         )
         function_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         function_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_key  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         infer_function_candidate = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_function_candidate  # pyright: ignore[reportPrivateUsage]
         )
         apply_summary_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
         )
         builtin_effect = apply_builtin_call_effects(
@@ -237,7 +237,7 @@ class BuiltinCallEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv | None:
         apply_named = (
-            # 跨 host
+            # Cross-host
             self._apply_builtin_named_effects  # pyright: ignore[reportPrivateUsage]
         )
         named = apply_named(
@@ -251,7 +251,7 @@ class BuiltinCallEffects:
         if named is not None:
             return named
         apply_cleanup = (
-            # 跨 host
+            # Cross-host
             self._apply_builtin_cleanup_effects  # pyright: ignore[reportPrivateUsage]
         )
         return apply_cleanup(
@@ -272,50 +272,50 @@ class BuiltinCallEffects:
         call_site: str | None,
         stop_iteration_only: bool,
     ) -> TypeEnv | None:
-        """应用普通 builtin、dunder 和 bool-reduction effects。"""
+        """Apply regular builtin, dunder, and bool-reduction effects."""
 
         apply_sequence_len_effects = (
-            # 跨 host
+            # Cross-host
             self._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨 host
+            # Cross-host
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         apply_iterator_next_effects = (
-            # 跨 host
+            # Cross-host
             self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_print_call_effects = (
-            # 跨 host
+            # Cross-host
             self._apply_print_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         dunder_name = (
-            # 跨 host
+            # Cross-host
             self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage]
         )
         apply_dunder = (
-            # 跨 host
+            # Cross-host
             self._apply_dunder_backed_builtin_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_sorted = (
-            # 跨 host
+            # Cross-host
             self._apply_sorted_builtin_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_min_max = (
-            # 跨 host
+            # Cross-host
             self._apply_min_max_builtin_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         zip_call_parts = (
-            # 跨 host
+            # Cross-host
             self._zip_call_parts  # pyright: ignore[reportPrivateUsage]
         )
         apply_bool = (
-            # 跨 host
+            # Cross-host
             self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_reduction = (
-            # 跨 host
+            # Cross-host
             self._apply_iterable_bool_reduction_effects  # pyright: ignore[reportPrivateUsage]
         )
         if name == "len":
@@ -393,22 +393,22 @@ class BuiltinCallEffects:
         *,
         stop_iteration_only: bool,
     ) -> TypeEnv | None:
-        """应用 iterable consumption 与 dealloc cleanup effects。"""
+        """Apply iterable consumption and dealloc cleanup effects."""
 
         consumed_indices = (
-            # 跨 host
+            # Cross-host
             self._builtin_consumed_iterable_indices  # pyright: ignore[reportPrivateUsage]
         )
         apply_consumed = (
-            # 跨 host
+            # Cross-host
             self._apply_consumed_builtin_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         mark_param_delete = (
-            # 跨 host
+            # Cross-host
             self._mark_param_child_delete_fact  # pyright: ignore[reportPrivateUsage]
         )
         mark_region = (
-            # 跨 host
+            # Cross-host
             self._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
         )
         consumed = consumed_indices(name, args)
@@ -436,41 +436,41 @@ class BuiltinCallEffects:
         *,
         stop_iteration_only: bool,
     ) -> TypeEnv:
-        """应用 sorted 的 iterable、reverse 与 key callback effects。"""
+        """Apply iterable, reverse, and key callback effects for sorted."""
         sorted_key_reverse_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._sorted_key_reverse_args  # pyright: ignore[reportPrivateUsage]
         )
         arg_expr_for_value_slot = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage]
         )
         apply_bool_like_stop_prefix_and_normal_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_bool_like_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_bool_like_value_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         iterable_consumption_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         apply_iterable_consumption_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
         )
         sort_key_callback_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         apply_sort_key_callback_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -548,21 +548,21 @@ class BuiltinCallEffects:
         *,
         stop_iteration_only: bool,
     ) -> TypeEnv:
-        """应用 min/max 的 iterable 与 key callback effects。"""
+        """Apply iterable and key callback effects for min/max."""
         min_max_call_parts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._min_max_call_parts  # pyright: ignore[reportPrivateUsage]
         )
         apply_iterable_consumption_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         apply_min_max_key_callback_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_min_max_key_callback_effects  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -605,17 +605,17 @@ class BuiltinCallEffects:
         *,
         stop_iteration_only: bool,
     ) -> TypeEnv:
-        """应用按参数索引声明的 builtin iterable consumption effects。"""
+        """Apply builtin iterable consumption effects declared by argument index."""
         apply_iterable_consumption_stop_prefix_and_normal_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_iterable_consumption_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         apply_iterable_consumption_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
         )
         current = env
@@ -659,15 +659,15 @@ class BuiltinCallEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         print_call_parts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._print_call_parts  # pyright: ignore[reportPrivateUsage]
         )
         dunder_backed_builtin_value_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         apply_dunder_backed_builtin_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_dunder_backed_builtin_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         ordinary_args, _, _ = print_call_parts(args)

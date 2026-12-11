@@ -1,4 +1,4 @@
-"""编译器 gate 输出 schema 校验。"""
+"""Compiler gate output schema validation."""
 
 from __future__ import annotations
 
@@ -14,19 +14,20 @@ __all__: list[str] = []
 
 
 def _missing_field(field_kind: str, field_name: str) -> str:
-    """构造 primitive-support schema 的统一缺失字段错误。"""
+    """Build a unified missing-field error for the primitive-support schema."""
 
     return f"primitive_support summary JSON is missing {field_kind} field: {field_name}"
 
 
 def validate(summary: dict[str, object]) -> str | None:
-    """校验 gate 摘要。
+    """Validate the gate summary.
 
     Args:
-        summary: 待校验的 gate 摘要。
+        summary: Gate summary to validate.
 
     Returns:
-        错误信息；校验通过时返回 None。"""
+        Error message, or None if validation passes.
+    """
     if not isinstance(summary.get("passed"), bool):
         return _missing_field("boolean", "passed")
     symbol_count = summary.get("inline_primitive_symbol_count")

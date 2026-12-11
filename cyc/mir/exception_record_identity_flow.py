@@ -33,7 +33,7 @@ __all__: list[str] = ["ExceptionRecordIdentityFlowMixin"]
 
 
 class ExceptionRecordIdentityFlowMixin:
-    """封装 exception record identity 的递归语句流闭包。"""
+    """Encapsulate the recursive statement-flow closure for exception record identity."""
 
     host: ExceptionAnalysisHost = cast(ExceptionAnalysisHost, object())
     queries: ExceptionRecordBaseQueries = cast(ExceptionRecordBaseQueries, object())
@@ -44,7 +44,7 @@ class ExceptionRecordIdentityFlowMixin:
         record_names: set[str],
         container_names: set[str] | None = None,
     ) -> bool:
-        """判断语句是否重新抛出当前 exception record view。"""
+        """Determine whether a statement rethrows the current exception record view."""
 
         return isinstance(stmt, HirRaise) and self.expr_is_exception_record_view_expr(
             stmt.expr, record_names, container_names
@@ -56,7 +56,7 @@ class ExceptionRecordIdentityFlowMixin:
         record_names: set[str],
         container_names: set[str] | None = None,
     ) -> bool:
-        """判断表达式是否保持 exception record view 身份。"""
+        """Determine whether an expression preserves exception record view identity."""
 
         if self.queries.expr_is_exception_record_name(expr, record_names):
             return True
@@ -76,7 +76,7 @@ class ExceptionRecordIdentityFlowMixin:
         record_names: set[str],
         visiting: set[RecordIdentityVisitKey],
     ) -> bool:
-        """判断函数体是否 identity-preserving 地返回 exception record。"""
+        """Determine whether a function body returns an exception record in an identity-preserving manner."""
 
         all_return, _ = self.statements_exception_record_identity_flow(
             body, record_names, visiting=visiting
@@ -89,7 +89,7 @@ class ExceptionRecordIdentityFlowMixin:
         record_names: set[str],
         visiting: set[RecordIdentityVisitKey],
     ) -> tuple[bool, set[str] | None]:
-        """计算一组语句的 identity-preserving 返回与 fallthrough 状态。"""
+        """Compute the identity-preserving return and fallthrough status for a sequence of statements."""
 
         current_names = set(record_names)
         for stmt in body:
@@ -109,7 +109,7 @@ class ExceptionRecordIdentityFlowMixin:
         record_names: set[str],
         visiting: set[RecordIdentityVisitKey],
     ) -> tuple[bool, set[str] | None]:
-        """计算单条语句的 identity-preserving flow。"""
+        """Compute the identity-preserving flow for a single statement."""
 
         alias_name, source_name = self.except_binding_alias_pair(stmt)
         if alias_name is not None and source_name in record_names:
@@ -142,7 +142,7 @@ class ExceptionRecordIdentityFlowMixin:
         record_names: set[str],
         visiting: set[RecordIdentityVisitKey],
     ) -> bool:
-        """判断语句是否只观察 exception record view。"""
+        """Determine whether a statement only observes the exception record view."""
 
         if isinstance(
             stmt, (HirTypeAlias, HirFunction, HirPass, HirGlobal, HirNonlocal)
@@ -170,7 +170,7 @@ class ExceptionRecordIdentityFlowMixin:
         record_names: set[str],
         visiting: set[RecordIdentityVisitKey],
     ) -> bool:
-        """判断 return 值是否保持 exception record identity。"""
+        """Determine whether a return value preserves exception record identity."""
 
         if isinstance(value, HirNameRef):
             return value.name in record_names
@@ -182,7 +182,7 @@ class ExceptionRecordIdentityFlowMixin:
     def if_exception_record_identity_flow(
         self, stmt: HirIf, record_names: set[str], visiting: set[RecordIdentityVisitKey]
     ) -> tuple[bool, set[str] | None]:
-        """计算 if/elif/else 的 identity-preserving flow。"""
+        """Compute the identity-preserving flow for if/elif/else."""
 
         if not self.expr_is_exception_record_identity_view_condition(
             stmt.cond, record_names, visiting
@@ -216,7 +216,7 @@ class ExceptionRecordIdentityFlowMixin:
         record_names: set[str],
         visiting: set[RecordIdentityVisitKey],
     ) -> tuple[bool, set[str] | None]:
-        """计算 match 的 identity-preserving flow。"""
+        """Compute the identity-preserving flow for match."""
 
         if not self.expr_is_exception_record_identity_view_condition(
             stmt.subject, record_names, visiting
@@ -270,7 +270,7 @@ class ExceptionRecordIdentityFlowMixin:
         record_names: set[str],
         visiting: set[RecordIdentityVisitKey],
     ) -> bool:
-        """判断条件是否只观察 exception record view。"""
+        """Determine whether a condition only observes the exception record view."""
 
         use_kind = self.expr_exception_record_param_use_kind(
             record_names, expr, visiting=visiting
@@ -281,7 +281,7 @@ class ExceptionRecordIdentityFlowMixin:
         }
 
     def stmt_redefines_name(self, stmt: HirStatement, name: str) -> bool:
-        """判断语句是否重新定义 tracked exception record 名称。"""
+        """Determine whether a statement redefines a tracked exception record name."""
 
         if isinstance(stmt, HirVarDecl) and stmt.name == name:
             return True
@@ -302,13 +302,13 @@ class ExceptionRecordIdentityFlowMixin:
             expr: HirExpression | None,
             visiting: set[RecordIdentityVisitKey] | None = None,
         ) -> str | None:
-            """解析 identity call 的来源名称。"""
+            """Resolve the source name of an identity call."""
             _ = (expr, visiting)
             raise NotImplementedError
         def except_binding_alias_pair(
             self, stmt: HirStatement
         ) -> tuple[str | None, str | None]:
-            """提取 except binding 的别名与来源名称。"""
+            """Extract the alias and source name of an except binding."""
             _ = stmt
             raise NotImplementedError
         def expr_exception_record_param_use_kind(
@@ -317,7 +317,7 @@ class ExceptionRecordIdentityFlowMixin:
             expr: HirNode | None,
             visiting: set[tuple[int, str]] | None = None,
         ) -> ExceptBindingUseKind:
-            """分析表达式中的 exception record 参数用途。"""
+            """Analyze exception record parameter usage in an expression."""
             _ = (record_names, expr, visiting)
             raise NotImplementedError
         def expr_except_binding_use_kind(
@@ -326,6 +326,6 @@ class ExceptionRecordIdentityFlowMixin:
             expr: HirNode | None,
             record_view_aliases: set[str] | None = None,
         ) -> ExceptBindingUseKind:
-            """分析表达式中的 except binding 用途。"""
+            """Analyze except binding usage in an expression."""
             _ = (name, expr, record_view_aliases)
             raise NotImplementedError

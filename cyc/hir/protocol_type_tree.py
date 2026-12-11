@@ -1,4 +1,4 @@
-"""协议推导使用的 HIR 类型子节点查询。"""
+"""HIR type child-node queries for protocol inference."""
 
 from __future__ import annotations
 
@@ -24,13 +24,13 @@ __all__: list[str] = ["protocol_type_children"]
 
 
 def protocol_type_children(typ: HirType) -> tuple[HirType, ...]:
-    """返回协议签名类型的直接子类型。
+    """Return direct child types of a protocol signature type.
 
     Args:
-        typ: 待遍历的 HIR 类型。
+        typ: HIR type to traverse.
 
     Returns:
-        按源码结构排列的直接子类型。
+        Direct child types ordered by source structure.
     """
 
     if isinstance(

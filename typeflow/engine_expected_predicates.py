@@ -1,4 +1,4 @@
-"""TypeFlow 谓词与比较表达式的期望类型推导职责。"""
+"""Expected-type inference responsibility for TypeFlow predicate and comparison expressions."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from typeflow.types import (
 
 
 class _ExpectedPredicateHost(Protocol):
-    """谓词期望推导所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for predicate expectation inference."""
 
     def _static_expected_binding_value_for_expr(
         self, *args: object, **kwargs: object
@@ -139,7 +139,7 @@ class _ExpectedPredicateHost(Protocol):
 
 
 class ExpectedPredicateAnalysis:
-    """推导谓词、比较和模式匹配的期望类型。"""
+    """Infer expected types for predicates, comparisons, and pattern matching."""
 
     def _pop_receiver_expected_annotation(
         self: _ExpectedPredicateHost,
@@ -172,7 +172,7 @@ class ExpectedPredicateAnalysis:
             or (len(projected_args) == 1 and "default" in keyword_names)
         ):
             pop_dict_key_expected_annotation = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._pop_dict_key_expected_annotation  # pyright: ignore[reportPrivateUsage]
             )
             key_expected = pop_dict_key_expected_annotation(
@@ -200,7 +200,7 @@ class ExpectedPredicateAnalysis:
         if key_expr is None:
             return None
         static_expected_binding_value_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         key_value = static_expected_binding_value_for_expr(key_expr, env)
@@ -236,7 +236,7 @@ class ExpectedPredicateAnalysis:
         if not supplied_default:
             return None
         pop_dict_key_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._pop_dict_key_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         key_expected = pop_dict_key_expected_annotation(
@@ -252,19 +252,19 @@ class ExpectedPredicateAnalysis:
         self: _ExpectedPredicateHost, method_name: str, expected: str
     ) -> str | None:
         expected_accepts_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage]
         )
         expected_accepts_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_accepts_type  # pyright: ignore[reportPrivateUsage]
         )
         expected_container_element_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
         )
         expected_tuple_element_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_tuple_element_annotations  # pyright: ignore[reportPrivateUsage]
         )
         if method_name in {
@@ -331,35 +331,35 @@ class ExpectedPredicateAnalysis:
         if expr.op in {"and", "or"}:
             return None
         static_expected_binding_value_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         binop_operand_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_operand_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         read_cref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_cref_value  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_binop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_binop  # pyright: ignore[reportPrivateUsage]
         )
         apply_binop_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_binop_effects  # pyright: ignore[reportPrivateUsage]
         )
         left_expected: str | None = None
@@ -406,23 +406,23 @@ class ExpectedPredicateAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         expected_accepts_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage]
         )
         literal_pattern_subject_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._literal_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         literal_pattern_match_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._literal_pattern_match_value  # pyright: ignore[reportPrivateUsage]
         )
         if not expected_accepts_bool(expected):
@@ -445,19 +445,19 @@ class ExpectedPredicateAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         expected_accepts_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage]
         )
         isinstance_subject_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._isinstance_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_isinstance_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_isinstance_expr  # pyright: ignore[reportPrivateUsage]
         )
         if not expected_accepts_bool(expected):
@@ -477,19 +477,19 @@ class ExpectedPredicateAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         expected_accepts_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage]
         )
         type_is_subject_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_is_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_type_is_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_type_is_expr  # pyright: ignore[reportPrivateUsage]
         )
         if not expected_accepts_bool(expected):
@@ -509,35 +509,35 @@ class ExpectedPredicateAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         expected_accepts_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage]
         )
         typeof_subject_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._typeof_subject_expr  # pyright: ignore[reportPrivateUsage]
         )
         typeof_comparison_subject_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._typeof_comparison_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         type_of_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_of_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_binop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_binop  # pyright: ignore[reportPrivateUsage]
         )
         apply_binop_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_binop_effects  # pyright: ignore[reportPrivateUsage]
         )
         if not expected_accepts_bool(expected):
@@ -600,11 +600,11 @@ class ExpectedPredicateAnalysis:
         self: _ExpectedPredicateHost, type_expr: Expr, env: TypeEnv
     ) -> str | None:
         static_expected_binding_value_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         type_object_target_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_target_type_set  # pyright: ignore[reportPrivateUsage]
         )
         type_value = static_expected_binding_value_for_expr(type_expr, env)
@@ -627,23 +627,23 @@ class ExpectedPredicateAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         expected_accepts_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage]
         )
         tuple_pattern_subject_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_match_pattern_literals_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_match_pattern_literals_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         tuple_pattern_match_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_match_value  # pyright: ignore[reportPrivateUsage]
         )
         if not expected_accepts_bool(expected):
@@ -664,23 +664,23 @@ class ExpectedPredicateAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         expected_accepts_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_subject_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_match_pattern_literals_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_match_pattern_literals_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_match_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_match_value  # pyright: ignore[reportPrivateUsage]
         )
         if not expected_accepts_bool(expected):
@@ -698,7 +698,7 @@ class ExpectedPredicateAnalysis:
 
     def _expected_accepts_bool(self: _ExpectedPredicateHost, expected: str) -> bool:
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -710,7 +710,7 @@ class ExpectedPredicateAnalysis:
         self: _ExpectedPredicateHost, expected: str, typ: str
     ) -> bool:
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -722,7 +722,7 @@ class ExpectedPredicateAnalysis:
         self: _ExpectedPredicateHost, literal_expr: Expr, env: TypeEnv
     ) -> str | None:
         static_expected_binding_value_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         literal = static_expected_binding_value_for_expr(literal_expr, env)
@@ -738,7 +738,7 @@ class ExpectedPredicateAnalysis:
         if any(element.kind == "rest" for element in elements):
             return None
         match_pattern_subject_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._match_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         element_annotations: list[str] = []

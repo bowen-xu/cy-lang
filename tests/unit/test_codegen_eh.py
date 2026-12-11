@@ -55,9 +55,9 @@ from tests.unit.codegen_ir_helpers import LLVMCodeGen, create_test_ir_backend_pr
 
 LEGACY_EXCEPTION_STATE_TYPE_NAME = "LegacyExplicitState"
 
-# Step 1: 此文件验证 legacy typed-pointer IR 的细粒度 lowering 形状。
-# Step 2: 显式注入 test-only provider，避免默认 native opaque-pointer producer
-#         改变这些单元测试的观察层；native producer 由其专项及集成测试覆盖。
+# Step 1: Verify fine-grained lowering shapes for legacy typed-pointer IR.
+# Step 2: Inject a test-only provider so the default native opaque-pointer producer
+#         does not alter this layer; native producers have dedicated and integration tests.
 compile_file = partial(
     _compile_file,
     ir_backend_provider=create_test_ir_backend_provider(),
@@ -81,7 +81,7 @@ def _parse_ir(ir: str) -> _VerifiedIR:
 
 
 def _with_reachable_cleanup(ir: str, function_ir: str) -> str:
-    """包含目标函数实际调用或注册到动态清理栈的内部 owned cleanup，以核对递归生命周期。"""
+    """Includes inner owned cleanups called or registered on the dynamic cleanup stack to verify recursive lifetimes."""
 
     pattern = re.compile(
         r'@"(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|set_dtor|tuple_dtor|array_dtor|dtor_variant|callable_clean_dtor|class_dtor|class_guarded_fields_dtor|iterator_dtor|dyn_[^"]*dtor|cleanup_[^"]*)[^"]*)"'
@@ -42476,8 +42476,8 @@ class CodegenEHTests(unittest.TestCase):
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        # make_success(9) 按移动语义返回匿名临时对象（不提前析构），
-        # 故 success_marker = 7 + 9 = 16，fail_marker = 7，a = 1，b = 10，总计 34。
+        # make_success(9) returns an anonymous temporary by move (no early destruction),
+        # so success_marker = 7 + 9 = 16, fail_marker = 7, a = 1, b = 10, total 34.
         self.assertEqual(result.returncode, 34)
 
     def test_zero_cost_owned_container_redefinition_success_cleans_old_value_before_store(self):
@@ -42824,8 +42824,8 @@ class CodegenEHTests(unittest.TestCase):
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        # 闭包环境已持有深拷贝的 box，调用 f() 借用环境槽不再每次重复拷贝/析构：
-        # marker = (7+7) + (9+9) + (7+7) = 46，a + b = 9 + 7 = 16，总计 62。
+        # Closure env holds a deep-copied box; calling f() borrows the env slot without extra copies/dtors:
+        # marker = (7+7) + (9+9) + (7+7) = 46, a + b = 9 + 7 = 16, total 62.
         self.assertEqual(result.returncode, 62)
 
     def test_callable_list_redefinition_rhs_unwind_preserves_old_clean_layout(self):

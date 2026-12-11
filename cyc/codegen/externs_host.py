@@ -6,4 +6,4 @@ __all__: list[str] = ["ExternDeclCodegenHost"]
 
 
 class ExternDeclCodegenHost:
-    """承载 extern declaration 的静态 capability，不遮蔽组合根实现。"""
+    """Carry static capabilities for extern declarations without shadowing the composition root."""

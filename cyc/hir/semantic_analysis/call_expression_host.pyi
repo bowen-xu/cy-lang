@@ -1,4 +1,4 @@
-"""声明调用表达式推导职责依赖的静态宿主能力。"""
+"""Declare static host capabilities required by the call-expression inference responsibility."""
 
 from collections.abc import Mapping
 
@@ -31,7 +31,7 @@ from cyc.hir.semantic_analysis.semantic_inference_host import (
 __all__: list[str] = ["CallExpressionInferenceMixinBase"]
 
 class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
-    """声明调用推导职责消费的宿主状态与协作能力。"""
+    """Declare host state and collaboration capabilities consumed by the call inference responsibility."""
 
     @property
     def _allow_builtin_exception_constructor_call(self) -> bool: ...

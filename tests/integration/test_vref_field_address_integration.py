@@ -1,4 +1,4 @@
-"""验证 class 子对象构造 vref 时保留原地址。"""
+"""Verify constructing a vref from a class subobject preserves the original address."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class VrefFieldAddressIntegrationTests(unittest.TestCase):
-    """验证字段 vref 的动态派发及对原对象的写入。"""
+    """Verify dynamic dispatch on field vref and writes back to the original object."""
 
     @override
     def setUp(self) -> None:

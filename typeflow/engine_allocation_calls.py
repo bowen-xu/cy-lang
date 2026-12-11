@@ -35,7 +35,7 @@ from typeflow.types import (
 
 
 class _AllocationCallsHost(Protocol):
-    """allocation/slice/named-call 分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for allocation/slice/named-call analysis."""
 
     max_variant_members: int
     policy: TypeFlowPolicy
@@ -276,7 +276,7 @@ class _AllocationCallsHost(Protocol):
 
 
 class AllocationCalls:
-    """处理 alloc/dealloc/slice、iterator 和 named builtin calls。"""
+    """Handle alloc/dealloc/slice, iterator, and named builtin calls."""
 
     def _infer_alloc_call(
         self: _AllocationCallsHost,
@@ -286,15 +286,15 @@ class AllocationCalls:
         call_site: str | None = None,
     ) -> AbstractValue:
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         alloc_site_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._alloc_site_key  # pyright: ignore[reportPrivateUsage]
         )
         alloc_object_id = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._alloc_object_id  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != 2:
@@ -342,7 +342,7 @@ class AllocationCalls:
         call_site: str | None,
     ) -> TypeEnv:
         alloc_site_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._alloc_site_key  # pyright: ignore[reportPrivateUsage]
         )
         if name != "alloc" or call_site is None or len(args) != 2 or not env.reachable:
@@ -372,11 +372,11 @@ class AllocationCalls:
         self: _AllocationCallsHost, site_key: object, generation: int
     ) -> str:
         allocation_sites = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._allocation_sites  # pyright: ignore[reportPrivateUsage]
         )
         next_allocation_site = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._next_allocation_site  # pyright: ignore[reportPrivateUsage]
         )
         base_id = allocation_sites.get(site_key)
@@ -418,11 +418,11 @@ class AllocationCalls:
         self: _AllocationCallsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         check_slice_call_argument = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_slice_call_argument  # pyright: ignore[reportPrivateUsage]
         )
         slice_call_const_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_call_const_expr  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) not in {1, 2, 3}:
@@ -481,7 +481,7 @@ class AllocationCalls:
         element_types: tuple[TypeKey, ...],
     ) -> frozenset[str]:
         type_may_carry_local_ref_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage]
         )
         if not receiver.local_ref_targets:
@@ -499,7 +499,7 @@ class AllocationCalls:
         element_types: tuple[TypeKey, ...],
     ) -> frozenset[str]:
         type_may_carry_local_ref_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage]
         )
         contained = receiver.object_ids | receiver.contained_object_ids
@@ -516,11 +516,11 @@ class AllocationCalls:
         self: _AllocationCallsHost, value: AbstractValue
     ) -> AbstractValue | None:
         is_builtin_iterable_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage]
         )
         iterator_protocol_iter_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top:
@@ -539,11 +539,11 @@ class AllocationCalls:
 
     def _is_builtin_iterable_type(self: _AllocationCallsHost, typ: TypeKey) -> bool:
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         is_builtin_iterable_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage]
         )
         if is_ref_like_type(typ):
@@ -580,39 +580,39 @@ class AllocationCalls:
         call_site: str | None = None,
     ) -> AbstractValue:
         resolve_function_lookup = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage]
         )
         check_function_visible = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_function_visible  # pyright: ignore[reportPrivateUsage]
         )
         infer_user_call_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_user_call_named  # pyright: ignore[reportPrivateUsage]
         )
         type_object_call_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_call_target  # pyright: ignore[reportPrivateUsage]
         )
         infer_type_object_call_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage]
         )
         normalize_builtin_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_builtin_call_expr_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         infer_call_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_named  # pyright: ignore[reportPrivateUsage]
         )
         infer_builtin_call_without_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_builtin_call_without_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         lookup_name = resolve_function_lookup(name)
@@ -678,47 +678,47 @@ class AllocationCalls:
         call_site: str | None,
     ) -> AbstractValue:
         type_of_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_of_value  # pyright: ignore[reportPrivateUsage]
         )
         has_attr_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._has_attr_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_isinstance_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_isinstance_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_issubclass_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_issubclass_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_callable_builtin_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_callable_builtin_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_hash_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_hash_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_repr_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_repr_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_map_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_map_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_filter_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_filter_call  # pyright: ignore[reportPrivateUsage]
         )
         if name == "type":
@@ -762,7 +762,7 @@ class AllocationCalls:
         self: _AllocationCallsHost, name: str
     ) -> tuple[tuple[str, ...], int] | None:
         direct_primitive_constructor_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage]
         )
         if direct_primitive_constructor_type(name) is not None:
@@ -828,39 +828,39 @@ class AllocationCalls:
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue] | None:
         normalize_start_stop_step_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_start_stop_step_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_dict_constructor_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_dict_constructor_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_sorted_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_sorted_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_zip_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_zip_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_print_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_print_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_min_max_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_min_max_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         builtin_call_keyword_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_call_keyword_signature  # pyright: ignore[reportPrivateUsage]
         )
         normalize_builtin_call_keyword_aliases = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         )
         normalize_keyword_argument_layout = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_keyword_argument_layout  # pyright: ignore[reportPrivateUsage]
         )
         if not kwargs:
@@ -893,39 +893,39 @@ class AllocationCalls:
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr] | None:
         normalize_start_stop_step_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_start_stop_step_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_dict_constructor_call_expr_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_dict_constructor_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_sorted_call_expr_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_sorted_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_zip_call_expr_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_zip_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_print_call_expr_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_print_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_min_max_call_expr_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_min_max_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         builtin_call_keyword_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_call_keyword_signature  # pyright: ignore[reportPrivateUsage]
         )
         normalize_builtin_call_keyword_aliases = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         )
         normalize_keyword_argument_layout = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_keyword_argument_layout  # pyright: ignore[reportPrivateUsage]
         )
         if not kwargs:

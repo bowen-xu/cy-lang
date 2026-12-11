@@ -1,4 +1,4 @@
-"""函数 lowering 的中性数据契约。"""
+"""Neutral data contracts for function lowering."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ MODULE_FINI_FUNCTION_NAME = "__cy_module_fini"
 
 @dataclass(frozen=True, slots=True)
 class FunctionCaptureParameterModes:
-    """当前函数合成 capture 参数的所有权模式。"""
+    """Ownership mode of synthesized capture parameters for the current function."""
 
     by_ref_ids: frozenset[int] = frozenset()
     by_value_ids: frozenset[int] = frozenset()
@@ -53,7 +53,7 @@ class FunctionCaptureParameterModes:
 
 @dataclass(slots=True)
 class MirFunctionContextState:
-    """拥有 MIR 函数 lowering 的 block、变量、capture 与 HIR 上下文。"""
+    """Own blocks, variables, captures, and HIR context for MIR function lowering."""
 
     current_function: MirFunction | None
     current_block: MirBasicBlock | None
@@ -68,7 +68,7 @@ class MirFunctionContextState:
 
     @classmethod
     def create(cls) -> MirFunctionContextState:
-        """创建空的函数 lowering context。"""
+        """Create an empty function lowering context."""
 
         return cls(
             current_function=None,
@@ -86,7 +86,7 @@ class MirFunctionContextState:
 
 @dataclass(slots=True)
 class MirLoweringAnalysisState:
-    """拥有 MIR lowering 的跨 feature effect-analysis cache。"""
+    """Own the cross-feature effect-analysis cache for MIR lowering."""
 
     exception_effect_summary_cache: dict[int, ExceptionEffectSummary]
     control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary]
@@ -94,7 +94,7 @@ class MirLoweringAnalysisState:
 
     @classmethod
     def create(cls) -> MirLoweringAnalysisState:
-        """创建空的 effect-analysis cache。"""
+        """Create an empty effect-analysis cache."""
 
         return cls(
             exception_effect_summary_cache={},
@@ -105,7 +105,7 @@ class MirLoweringAnalysisState:
 
 @dataclass(slots=True)
 class MirCallableStorageState:
-    """拥有 clean/legacy callable storage lowering 的上下文栈。"""
+    """Own the context stack for clean/legacy callable storage lowering."""
 
     expected_clean_callable_type_stack: list[HirType | None]
     expected_clean_container_type_stack: list[HirType]
@@ -114,7 +114,7 @@ class MirCallableStorageState:
 
     @classmethod
     def create(cls) -> MirCallableStorageState:
-        """创建空的 callable storage 上下文。"""
+        """Create an empty callable storage context."""
 
         return cls(
             expected_clean_callable_type_stack=[],
@@ -126,21 +126,21 @@ class MirCallableStorageState:
 
 @dataclass(slots=True)
 class MirLoopState:
-    """拥有 MIR loop lowering 的 cleanup stack 与嵌套深度。"""
+    """Own the cleanup stack and nesting depth for MIR loop lowering."""
 
     loop_stack: list[CleanupLoopInfo]
     for_depth: int
 
     @classmethod
     def create(cls) -> MirLoopState:
-        """创建空的 loop lowering 状态。"""
+        """Create an empty loop lowering state."""
 
         return cls(loop_stack=[], for_depth=0)
 
 
 @dataclass(slots=True)
 class FunctionExecutionState:
-    """函数 lowering 期间由 composition root 统一维护的执行状态。"""
+    """Execution state uniformly maintained by the composition root during function lowering."""
 
     current_function: MirFunction | None
     current_block: MirBasicBlock | None
@@ -177,7 +177,7 @@ class FunctionExecutionState:
 
 @dataclass(slots=True)
 class FunctionModuleState:
-    """模块函数 lowering 的索引、表与分析缓存。"""
+    """Indices, tables, and analysis caches for module function lowering."""
 
     module_name: str | None
     classes: dict[str, HirClass]
@@ -207,21 +207,21 @@ class FunctionModuleState:
 
 @dataclass(frozen=True, slots=True)
 class LegacyCallableScanContext:
-    """legacy callable target 扫描的 storage 边界契约。"""
+    """Storage boundary contract for legacy callable target scanning."""
 
     expected_type: HirType | None
     storage_abi: CallableStorageAbi | None
     is_callable_boundary: bool
 
     def child_abi(self, kind: str, index: int) -> CallableStorageAbi | None:
-        """返回指定种类和位置的子 ABI。"""
+        """Return the child ABI for the given kind and position."""
 
         if self.storage_abi is None or self.storage_abi.kind != kind:
             return None
         return self.storage_abi.child_at(kind, index)
 
     def child_allows_clean_callable(self, kind: str, index: int) -> bool:
-        """报告子 ABI 是否已证明允许 clean callable storage。"""
+        """Report whether the child ABI is proven to permit clean callable storage."""
 
         child = self.child_abi(kind, index)
         return child is not None and child.has_clean_callable()

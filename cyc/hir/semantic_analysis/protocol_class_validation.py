@@ -1,4 +1,4 @@
-"""class interface 完整性校验。"""
+"""Class interface completeness validation."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ __all__: list[str] = ["ProtocolClassValidationMixin"]
 
 
 class ProtocolClassValidationMixin(ProtocolInferenceMixinBase):
-    """校验 class interface 的方法与 associated type 完整性。"""
+    """Validate method and associated type completeness for a class interface."""
 
     @override
     def _class_missing_interface_methods(

@@ -1,4 +1,4 @@
-"""定义 native IR provider 的固定 C ABI 与 runtime 协作契约。"""
+"""Define the fixed C ABI and runtime interop contract for the native IR provider."""
 
 from __future__ import annotations
 
@@ -300,7 +300,7 @@ NATIVE_IR_SYMBOLS: tuple[NativeIRSymbol, ...] = (
 
 
 class NativeIRProbeReport(TypedDict, total=False):
-    """描述 native IRBuilder probe 的稳定结果字段。"""
+    """Describe the stable result fields of the native IRBuilder probe."""
 
     available: bool
     ok: bool
@@ -309,7 +309,7 @@ class NativeIRProbeReport(TypedDict, total=False):
 
 
 class NativeU64Result(Protocol):
-    """声明 native uint64 result struct 的读取接口。"""
+    """Declare the reader interface for the native uint64 result struct."""
 
     ok: int
     value: int

@@ -1,4 +1,4 @@
-"""提供封闭 interface ABI 的稳定签名键查询。"""
+"""Provide stable signature key lookups for closed interface ABIs."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ type InterfaceMethodSlotKey = tuple[
 
 
 def interface_receiver_key(method: HirFunction) -> str:
-    """返回 interface method 的 receiver ABI 类别。"""
+    """Return the receiver ABI category of an interface method."""
 
     if decorators_mark_staticmethod(method.decorator_calls):
         return "static"
@@ -69,7 +69,7 @@ def interface_receiver_key(method: HirFunction) -> str:
 
 
 def interface_value_params(method: HirFunction) -> list[HirParam]:
-    """返回 interface method 中排除隐式 ``self`` 的值参数。"""
+    """Return the value parameters of an interface method excluding the implicit ``self``."""
 
     if method.params and method.params[0].name == "self":
         return list(method.params[1:])
@@ -81,7 +81,7 @@ def interface_type_signature_key(
     *,
     resolve_type: Callable[[HirType], HirType] | None = None,
 ) -> InterfaceTypeSignatureKey:
-    """返回 HIR 类型的封闭 interface ABI 签名键。"""
+    """Return the closed interface ABI signature key for an HIR type."""
 
     if typ is not None and resolve_type is not None:
         typ = resolve_type(typ)
@@ -207,7 +207,7 @@ def interface_method_call_key(
     *,
     resolve_type: Callable[[HirType], HirType] | None = None,
 ) -> InterfaceMethodCallKey:
-    """返回 interface method 调用参数的 ABI 键。"""
+    """Return the ABI keys for interface method call parameters."""
 
     return (
         interface_receiver_key(method),
@@ -225,7 +225,7 @@ def interface_method_slot_key(
     *,
     resolve_type: Callable[[HirType], HirType] | None = None,
 ) -> InterfaceMethodSlotKey:
-    """返回包含返回类型的完整 interface method slot 键。"""
+    """Return the full interface method slot key including the return type."""
 
     return (
         *interface_method_call_key(method, resolve_type=resolve_type),

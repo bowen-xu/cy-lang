@@ -1,4 +1,4 @@
-"""生成 variant 成员地址、复制与 value-boundary retain 的 LLVM IR。"""
+"""Generate LLVM IR for variant member addressing, copying, and value-boundary retain."""
 
 from __future__ import annotations
 
@@ -37,14 +37,14 @@ from cyc.mir.ir import MirInstr, MirVar
 __all__: list[str] = ["VariantCodegenAddressAndCopyMixin"]
 
 
-class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstractClass]  # host
     VariantCodegenHost,
 ):
-    """实现 variant 成员地址、深复制与 value-boundary retain。"""
+    """Implement variant member addressing, deep copying, and value-boundary retain."""
 
     @override
     def _emit_variant_member_addr(self, instr: MirInstr) -> None:
-        """生成指向 variant payload 中指定成员 layout 的地址。"""
+        """Generate the address pointing to the specified member layout in the variant payload."""
 
         destination = required_destination(instr)
         variant_ptr = self._get_operand(required_lhs(instr))
@@ -89,7 +89,7 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
 
     @override
     def _emit_variant_destroy(self, instr: MirInstr) -> None:
-        """销毁可能以值或地址形式传入的 variant。"""
+        """Destroy a variant that may be passed by value or by address."""
 
         variant_ptr = self._get_operand(required_lhs(instr))
         metadata = variant_instruction_metadata(instr)
@@ -120,7 +120,7 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
 
     @override
     def _emit_variant_copy(self, instr: MirInstr) -> None:
-        """复制 variant 并传播 recursive callable storage ABI。"""
+        """Copy a variant and propagate recursive callable storage ABI."""
 
         lhs = required_lhs(instr)
         destination = required_destination(instr)
@@ -163,7 +163,7 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
         callable_storage_abi: CallableStorageAbi | None = None,
         **metadata: object,
     ) -> ContainerIRValueLike:
-        """在容器或返回值边界转移或复制 variant ownership。"""
+        """Transfer or copy variant ownership at container or return-value boundaries."""
 
         del metadata
         normalized_type = normalize_variant_type(variant_type)
@@ -196,7 +196,7 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> tuple[CallableStorageAbi | None, ...] | None:
-        """解析 variant 每个规范化成员的 recursive callable ABI。"""
+        """Resolve the recursive callable ABI for each canonicalized member of a variant."""
 
         if not is_variant_family_type(variant_type):
             return None
@@ -216,7 +216,7 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
         selected_index: int,
         member_storage_abi: CallableStorageAbi | None,
     ) -> tuple[CallableStorageAbi | None, ...] | None:
-        """构造仅选中成员携带 ABI 的 variant 成员 ABI 序列。"""
+        """Construct a variant member ABI sequence where only the selected member carries an ABI."""
 
         if member_storage_abi is None:
             return None
@@ -233,7 +233,7 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
     def _variant_contains_runtime_callable_storage(
         self, variant_type: HirType
     ) -> bool:
-        """判断类型是否递归包含 callable runtime storage。"""
+        """Determine whether a type recursively contains callable runtime storage."""
 
         if isinstance(variant_type, HirFuncType):
             return True
@@ -265,7 +265,7 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
         | None = None,
     ) -> ContainerIRValueLike:
-        """按 runtime tag 深复制需要 ownership cleanup 的 variant 成员。"""
+        """Deep-copy variant members requiring ownership cleanup by runtime tag."""
 
         original_members = variant_members(variant_type)
         normalized_type = normalize_variant_type(variant_type)

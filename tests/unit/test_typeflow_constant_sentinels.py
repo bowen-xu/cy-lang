@@ -1,4 +1,4 @@
-"""验证抽象值哨兵跨复制、序列化和摘要重用的身份。"""
+"""Verify abstract value sentinel identity across copying, serialization, and summary reuse."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ from typeflow.value_metadata import DELETED_CONST, UNKNOWN_CONST
 
 @pytest.mark.parametrize("sentinel", [UNKNOWN_CONST, DELETED_CONST])
 def test_sentinel_identity_survives_copy_and_serialization(sentinel: object) -> None:
-    """未知值和已删除槽在嵌套图及所有 pickle 协议中仍指向原哨兵。"""
+    """Unknown values and deleted slots still point to the original sentinels across nested graphs and all pickle protocols."""
     assert copy.copy(sentinel) is sentinel
     assert copy.deepcopy(sentinel) is sentinel
     nested: tuple[object, tuple[object, ...]] = (sentinel, (sentinel,))
@@ -58,7 +58,7 @@ def test_sentinel_identity_survives_copy_and_serialization(sentinel: object) -> 
 
 
 def test_sentinels_do_not_become_user_scalar_or_json_values() -> None:
-    """内部状态保持独立且不冒充支持的源码字面量。"""
+    """Internal state remains distinct and does not masquerade as a supported source literal."""
     assert UNKNOWN_CONST is not DELETED_CONST
     assert UNKNOWN_CONST != DELETED_CONST
     for sentinel in (UNKNOWN_CONST, DELETED_CONST):
@@ -68,7 +68,7 @@ def test_sentinels_do_not_become_user_scalar_or_json_values() -> None:
 
 
 def test_seeded_summary_preserves_unknown_nested_values() -> None:
-    """重用函数摘要时，未知列表元素不能被当成确定不匹配的常量。"""
+    """When reusing function summaries, unknown list elements must not be treated as constants that definitely mismatch."""
     library = ModuleDef(
         name="lib",
         functions=(
@@ -82,7 +82,7 @@ def test_seeded_summary_preserves_unknown_nested_values() -> None:
     app = ModuleDef(name="app", imports=("lib",))
     initial = TypeEnv().assign("input", AbstractValue.of_type("int64"))
     function_call = Call("lib.make", (Name("input"),))
-    # 对外 API 协议隔离 engine 内部 mixin 的静态宿主边界。
+    # Public API protocol isolating the static host boundary of engine internal mixins.
     factory = cast(TypeFlowEngineFactory, cast(object, TypeFlowEngine))
     first = factory(modules=(library, app))
     _ = first.analyze_module("app", [Return(function_call)], initial_env=initial)
@@ -105,10 +105,10 @@ def test_seeded_summary_preserves_unknown_nested_values() -> None:
 
 
 def test_deepcopied_environment_still_rejects_deleted_field() -> None:
-    """复制 TypeEnv 不得重新启用已经删除的字段槽。"""
+    """Copying TypeEnv must not re-enable previously deleted field slots."""
     box = ClassDef(name="Box")
     holder = ClassDef(name="Holder", fields=(FieldDef("slot", "ref[Box]"),))
-    # 对外 API 协议隔离 engine 内部 mixin 的静态宿主边界。
+    # Public API protocol isolating the static host boundary of engine internal mixins.
     factory = cast(TypeFlowEngineFactory, cast(object, TypeFlowEngine))
     engine = factory(classes=(box, holder))
     result = engine.analyze_cfg(
@@ -127,7 +127,7 @@ def test_deepcopied_environment_still_rejects_deleted_field() -> None:
 
 
 def test_incremental_cached_summary_preserves_unknown_nested_values() -> None:
-    """增量缓存命中后，未知列表元素仍能匹配条件分支。"""
+    """After an incremental cache hit, unknown list elements still match conditional branches."""
     library = ModuleDef(
         name="lib",
         functions=(

@@ -1,4 +1,4 @@
-"""声明 container runtime fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by container runtime fragments."""
 
 from collections.abc import Iterable
 from typing import Protocol
@@ -22,7 +22,7 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["ContainerRuntimeHost"]
 
 class ContainerRuntimeHost(Protocol):
-    """声明 fragments 从 composite codegen 消费的 provider 与 feature capability。"""
+    """Declare provider and feature capabilities consumed by fragments from composite codegen."""
 
     _builder: object
     @property

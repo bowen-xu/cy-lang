@@ -1,4 +1,4 @@
-"""生成 store，并在 value boundary 执行必要的 retain 或 move。"""
+"""Emit a store and perform any required retain or move at the value boundary."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ _list_element_storage_abi = cast(
 
 
 def _callable_storage_abi(variable: MirVar | None) -> CallableStorageAbi | None:
-    """读取 MIR value 已解析的递归 callable storage ABI。"""
+    """Read the resolved recursive callable storage ABI of a MIR value."""
 
     if variable is None:
         return None
@@ -63,13 +63,13 @@ def _preferred_storage_abi(
     source: MirVar | None,
     destination: MirVar | None,
 ) -> CallableStorageAbi | None:
-    """按既有 source-first 顺序选择 storage ABI metadata。"""
+    """Select storage ABI metadata following the existing source-first order."""
 
     return _callable_storage_abi(source) or _callable_storage_abi(destination)
 
 
 class MemoryCodegenStoreAndRetainMixin:
-    """负责 store coercion、ownership transfer 与 aggregate retain。"""
+    """Handle store coercion, ownership transfer, and aggregate retain."""
 
     def _emit_store(
         self: MemoryCodegenMixinBase,
@@ -104,8 +104,8 @@ class MemoryCodegenStoreAndRetainMixin:
                 (HirRefType, HirCrefType, HirUrefType),
             ):
                 reference_layout = self._llvm_type_for_mir_var(destination_variable)
-                # ref slot 的 pointee 是 ref layout；through-ref 写值的 pointee
-                # 是 referent layout，仅在结构一致时采用 metadata layout。
+                # A ref slot's pointee has ref layout; a through-ref write's pointee
+                # has referent layout; adopt metadata layout only when structures match.
                 if self._llvm_types_equivalent(
                     destination_pointee,
                     reference_layout,
@@ -134,7 +134,7 @@ class MemoryCodegenStoreAndRetainMixin:
         destination_variable: MirVar | None,
         destination_hir_type: HirType | None,
     ) -> IRValueLike:
-        """按 source HIR 类型执行 store value boundary 的 retain/move。"""
+        """Perform retain/move at the store value boundary by source HIR type."""
 
         source_hir_type = cast(HirType | None, source_variable.type)
         is_borrowed_container_slot = (
@@ -200,7 +200,7 @@ class MemoryCodegenStoreAndRetainMixin:
             and not source_variable.is_address_value
             and not self._store_is_pointer_value(source, destination)
         ):
-            # 已拥有的临时 array 由本次 STORE 接管；借用值及后续使用仍需复制。
+            # Owned temporary arrays are moved into this STORE; borrowed or reused values still copy.
             if (
                 source_variable.owns_cleanup_resource("array")
                 and not source_variable.cleanup_ownership_was_moved("array")
@@ -277,7 +277,7 @@ class MemoryCodegenStoreAndRetainMixin:
         | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> IRValueLike:
-        """在 tuple value boundary 转移所有权或复制递归资源。"""
+        """Transfer ownership or copy recursive resources at a tuple value boundary."""
 
         if self._is_pointer_type(ir_value_type(tuple_value)):
             tuple_value = self._load(tuple_value, name="tuple_value")

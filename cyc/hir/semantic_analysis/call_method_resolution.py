@@ -1,4 +1,4 @@
-"""类方法、静态方法与 type-object witness 调用解析。"""
+"""Call resolution for class methods, static methods, and type-object witnesses."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ __all__: list[str] = ["CallMethodResolutionMixin"]
 
 
 class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
-    """解析实例、静态与 type-object witness 方法调用。"""
+    """Resolve instance, static, and type-object witness method calls."""
 
     @override
     def _infer_class_method_call(self, expr: HirCall, obj_type: HirType) -> None:
@@ -124,7 +124,7 @@ class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
             and method.is_interface_abi
             and method.is_ellipsis_body
         ):
-            # 调用诊断指向用户实际接收者；声明 owner 则用于符号身份。
+            # Call diagnostics point to the user's actual receiver; the declared owner is used for symbol identity.
             raise self._type_error_cls(
                 f"Interface method {method_owner_type.name}.{expr.callee.name} is signature-only "
                 + "and has no direct implementation"
@@ -182,7 +182,7 @@ class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
         *,
         skip_self: bool,
     ) -> HirFunction:
-        """按 class method 的参数特化顺序完成所有可选单态化步骤。"""
+        """Run all optional monomorphization steps in the parameter specialization order of a class method."""
 
         method = self._monomorphize_generic_method_call(
             method, expr, owner_class, skip_self=skip_self

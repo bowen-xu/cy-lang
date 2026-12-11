@@ -1,4 +1,4 @@
-"""模块级 HIR 类型推断编排。"""
+"""Module-level HIR type inference orchestration."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ __all__: list[str] = [
 
 
 class ModuleInferenceHost(Protocol):
-    """模块编排所需的最小 TypeInferrer 协作接口。"""
+    """Minimal TypeInferrer collaboration interface required for module orchestration."""
 
     def configure_module_bindings(
         self,
@@ -40,51 +40,51 @@ class ModuleInferenceHost(Protocol):
         grounding: GroundingSpace,
         module_assigned: set[str],
     ) -> None:
-        """接收模块级类型索引和初始赋值集合。"""
+        """Receive module-level type indices and initial assignment sets."""
         ...
 
     def mark_module_variable_assigned(self, name: str) -> None:
-        """登记模块变量的确定赋值事实。"""
+        """Register definite-assignment facts for module variables."""
         ...
 
     def resolve_module_type_alias(self, alias: HirTypeAlias) -> None:
-        """解析一个模块级类型别名。"""
+        """Resolve a module-level type alias."""
         ...
 
     def infer_module_declaration(self, node: HirNode) -> None:
-        """推断一个模块级声明。"""
+        """Infer a module-level declaration."""
         ...
 
     def check_explicit_protocol_impls(self, cls: HirClass) -> None:
-        """检查类声明显式实现的协议。"""
+        """Check protocols explicitly implemented by a class declaration."""
         ...
 
     def monomorphized_function_count(self) -> int:
-        """返回当前待追加的单态化函数数量。"""
+        """Return the number of monomorphized functions currently pending append."""
         ...
 
     def monomorphized_function_at(self, index: int) -> HirFunction:
-        """返回指定位置的待追加单态化函数。"""
+        """Return the pending monomorphized function at the specified position."""
         ...
 
     def infer_monomorphized_function(self, func: HirFunction) -> None:
-        """推断一个待追加的单态化函数。"""
+        """Infer a pending monomorphized function."""
         ...
 
     def cache_protocol_runtime_classes(self) -> None:
-        """缓存当前模块的协议运行时类。"""
+        """Cache the protocol runtime classes for the current module."""
         ...
 
 
 @dataclass(slots=True)
 class ModuleInferenceOrchestrator:
-    """拥有模块级 HIR 推断的稳定阶段顺序。"""
+    """Own the stable phase order of module-level HIR inference."""
 
     host: ModuleInferenceHost
     binding_analyzer: ModuleBindingAnalyzer = field(default_factory=ModuleBindingAnalyzer)
 
     def run(self, module: HirModule) -> HirModule:
-        """按绑定、声明、协议缓存和单态化顺序完成模块推断。"""
+        """Complete module inference in the order of bindings, declarations, protocol caching, and monomorphization."""
 
         prepare_module_bindings(self.host, module, self.binding_analyzer)
         infer_module_declarations(self.host, module)
@@ -98,7 +98,7 @@ def prepare_module_bindings(
     module: HirModule,
     binding_analyzer: ModuleBindingAnalyzer | None = None,
 ) -> None:
-    """收集模块级类型、协议、别名和已初始化名称。"""
+    """Collect module-level types, protocols, aliases, and initialized names."""
 
     snapshot = (binding_analyzer or ModuleBindingAnalyzer()).analyze(module)
     host.configure_module_bindings(
@@ -111,7 +111,7 @@ def prepare_module_bindings(
 
 
 def infer_module_declarations(host: ModuleInferenceHost, module: HirModule) -> None:
-    """按声明顺序完成模块级别的类型别名、声明和协议检查。"""
+    """Complete module-level type aliases, declarations, and protocol checks in declaration order."""
 
     for decl in module.declarations:
         if isinstance(decl, HirVarDecl):
@@ -128,7 +128,7 @@ def infer_module_declarations(host: ModuleInferenceHost, module: HirModule) -> N
 def append_monomorphized_functions(
     host: ModuleInferenceHost, module: HirModule
 ) -> None:
-    """推断新增单态化函数并按稳定顺序追加到模块声明。"""
+    """Infer newly added monomorphized functions and append them to module declarations in stable order."""
 
     # Register and infer monomorphized instances. Some instances are created
     # for callable runtime dispatch rather than direct call sites, so no

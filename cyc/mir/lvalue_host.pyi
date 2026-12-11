@@ -1,4 +1,4 @@
-"""声明 lvalue lowering 从完整 MIR lowerer 消费的能力。"""
+"""Declare capabilities consumed by lvalue lowering from the full MIR lowerer."""
 
 from typing import Protocol
 
@@ -16,7 +16,7 @@ from cyc.mir.ir import MirVar
 __all__: list[str] = ["LvalueLoweringHost"]
 
 class LvalueLoweringHost(ExpressionLoweringContext, Protocol):
-    """为静态检查声明 lvalue lowering 的宿主状态与协作能力。"""
+    """Declare host state and collaboration capabilities of lvalue lowering for static checking."""
 
     def _owned_cleanup_may_unwind(self, typ: HirType) -> bool: ...
     def _owned_cleanup_has_user_destructor(self, typ: HirType) -> bool: ...

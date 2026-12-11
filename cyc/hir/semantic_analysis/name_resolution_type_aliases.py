@@ -1,4 +1,4 @@
-"""解析局部类型别名与 type-object 分支写入。"""
+"""Resolves local type aliases and type-object branch writes."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ __all__: list[str] = ["TypeAliasNameResolutionMixin"]
 
 
 class TypeAliasNameResolutionMixin(StatementNameResolutionMixinBase):
-    """封装 type_object_and_alias 相关的名称绑定规则。"""
+    """Encapsulates name-binding rules related to type_object_and_alias."""
 
     @override
     def _type_object_union_writes_in_branch(

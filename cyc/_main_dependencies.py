@@ -23,7 +23,7 @@ __all__: list[str] = [
 
 
 def __getattr__(name: str) -> object:
-    """按需转发旧私有 helper，保持历史测试与插件导入路径。"""
+    """Forward legacy private helpers on demand to preserve historical test and plugin import paths."""
 
     if name == "_discover_dependency_object_abi_sidecars":
         return discover_dependency_object_abi_sidecars

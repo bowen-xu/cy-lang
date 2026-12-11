@@ -17,7 +17,7 @@ from typeflow.types import parse_type
 
 
 class _ClassInterfaceRelationsHost(Protocol):
-    """声明 class/interface 关系分析所需的最小宿主协作面。"""
+    """Declare the minimal host contract required for class/interface relation analysis."""
 
     _qualified_class_name: Callable[..., str]
     _lookup_class_by_name: Callable[..., ClassDef | None]
@@ -62,7 +62,7 @@ class _ClassInterfaceRelationsHost(Protocol):
 
 
 class ClassInterfaceRelations:
-    """计算 class/interface MRO、继承和实现关系。"""
+    """Compute class/interface MRO, inheritance, and implementation relations."""
 
     def _class_mro(
         self: _ClassInterfaceRelationsHost,
@@ -70,15 +70,15 @@ class ClassInterfaceRelations:
         stack: tuple[str, ...] = (),
     ) -> tuple[ClassDef, ...]:
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_mro = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         class_key = qualified_class_name(class_def)
@@ -109,31 +109,31 @@ class ClassInterfaceRelations:
         stack: tuple[str, ...] = (),
     ) -> bool:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_surface_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_surface_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_names_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_names_match  # pyright: ignore[reportPrivateUsage]
         )
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         class_is_subclass = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_is_subclass  # pyright: ignore[reportPrivateUsage]
         )
         class_def = lookup_class_by_name(actual_name)
@@ -160,19 +160,19 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, actual_name: str, expected_name: str
     ) -> bool:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_name_has_explicit_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_name_has_explicit_args  # pyright: ignore[reportPrivateUsage]
         )
         class_type_surface_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_surface_name  # pyright: ignore[reportPrivateUsage]
         )
         type_identity_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_identity_key  # pyright: ignore[reportPrivateUsage]
         )
         actual_class = lookup_class_by_name(actual_name)
@@ -198,15 +198,15 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, class_name: str, class_def: ClassDef
     ) -> str:
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         closed_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._closed_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         canonical = canonical_class_value_name(class_name, class_def)
@@ -217,11 +217,11 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, class_name: str, class_def: ClassDef
     ) -> bool:
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_base_matches = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_base_matches  # pyright: ignore[reportPrivateUsage]
         )
         canonical = canonical_class_value_name(class_name, class_def)
@@ -234,11 +234,11 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, class_def: ClassDef, name: str
     ) -> bool:
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         if class_def.name == name or qualified_class_name(class_def) == name:
@@ -248,15 +248,15 @@ class ClassInterfaceRelations:
 
     def _validate_interface_inheritance(self: _ClassInterfaceRelationsHost) -> None:
         interface_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_defs  # pyright: ignore[reportPrivateUsage]
         )
         interface_mro = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_mro  # pyright: ignore[reportPrivateUsage]
         )
         qualified_interface_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
         )
         for interface in interface_defs():
@@ -268,19 +268,19 @@ class ClassInterfaceRelations:
         stack: tuple[str, ...] = (),
     ) -> tuple[InterfaceDef, ...]:
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         qualified_interface_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
         )
         interface_mro = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interface_mro  # pyright: ignore[reportPrivateUsage]
         )
         base_name, _ = interface_constraint(interface_name)
@@ -325,19 +325,19 @@ class ClassInterfaceRelations:
         expected_module: str | None = None,
     ) -> bool:
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         interface_mro = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interface_mro  # pyright: ignore[reportPrivateUsage]
         )
         qualified_interface_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
         )
         actual_base, _ = interface_constraint(actual_name)
@@ -359,7 +359,7 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, interface_name: str
     ) -> dict[str, str | None]:
         interface_mro = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interface_mro  # pyright: ignore[reportPrivateUsage]
         )
         merged: dict[str, str | None] = {}
@@ -372,7 +372,7 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, interface_name: str
     ) -> tuple[FunctionDef, ...]:
         interface_mro = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interface_mro  # pyright: ignore[reportPrivateUsage]
         )
         by_name: dict[str, FunctionDef] = {}
@@ -388,11 +388,11 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, name: str, module: str | None = None
     ) -> ClassDef | None:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         is_soft_interface_class = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage]
         )
         class_def = lookup_class_by_name(name, module=module)
@@ -404,11 +404,11 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, class_def: ClassDef
     ) -> bool:
         is_soft_interface_class = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage]
         )
         class_mro = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         if any(
@@ -426,7 +426,7 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, interface_class: ClassDef
     ) -> tuple[FunctionDef, ...]:
         class_mro = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         by_name: dict[str, FunctionDef] = {}
@@ -444,7 +444,7 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, interface_class: ClassDef
     ) -> tuple[FunctionDef, ...]:
         class_mro = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         methods: list[FunctionDef] = []
@@ -468,7 +468,7 @@ class ClassInterfaceRelations:
         self: _ClassInterfaceRelationsHost, interface_class: ClassDef
     ) -> dict[str, str | None]:
         class_mro = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         merged: dict[str, str | None] = {}
@@ -485,19 +485,19 @@ class ClassInterfaceRelations:
         class_name: str | None = None,
     ) -> bool:
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         interface_satisfies = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interface_satisfies  # pyright: ignore[reportPrivateUsage]
         )
         class_mro = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         class_associated_bindings_for_interface = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_associated_bindings_for_interface  # pyright: ignore[reportPrivateUsage]
         )
         target_name, required_bindings = interface_constraint(interface_name)
@@ -531,55 +531,55 @@ class ClassInterfaceRelations:
         class_name: str | None = None,
     ) -> bool:
         class_implements = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_implements  # pyright: ignore[reportPrivateUsage]
         )
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_soft_interface_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_satisfies_soft_interface = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_satisfies_soft_interface  # pyright: ignore[reportPrivateUsage]
         )
         is_soft_interface_class = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage]
         )
         class_name_matches = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_name_matches  # pyright: ignore[reportPrivateUsage]
         )
         class_associated_bindings_for_interface = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_associated_bindings_for_interface  # pyright: ignore[reportPrivateUsage]
         )
         qualified_interface_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
         )
         interface_methods = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interface_methods  # pyright: ignore[reportPrivateUsage]
         )
         lookup_method = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_method  # pyright: ignore[reportPrivateUsage]
         )
         signature_accepts_all_required_arities = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._signature_accepts_all_required_arities  # pyright: ignore[reportPrivateUsage]
         )
         validate_interface_method_signature = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._validate_interface_method_signature  # pyright: ignore[reportPrivateUsage]
         )
         if class_implements(class_def, interface_name, class_name=class_name):
@@ -639,31 +639,31 @@ class ClassInterfaceRelations:
         required_bindings: dict[str, str],
     ) -> bool:
         class_name_matches = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_name_matches  # pyright: ignore[reportPrivateUsage]
         )
         soft_interface_associated_types = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._soft_interface_associated_types  # pyright: ignore[reportPrivateUsage]
         )
         class_associated_bindings_for_soft_interface = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_associated_bindings_for_soft_interface  # pyright: ignore[reportPrivateUsage]
         )
         soft_interface_methods = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._soft_interface_methods  # pyright: ignore[reportPrivateUsage]
         )
         lookup_method = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_method  # pyright: ignore[reportPrivateUsage]
         )
         signature_accepts_all_required_arities = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._signature_accepts_all_required_arities  # pyright: ignore[reportPrivateUsage]
         )
         soft_interface_method_signature_compatible = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._soft_interface_method_signature_compatible  # pyright: ignore[reportPrivateUsage]
         )
         if class_name_matches(class_def, interface_class.name):
@@ -698,11 +698,11 @@ class ClassInterfaceRelations:
         associated_types: dict[str, str | None],
     ) -> dict[str, str]:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         class_mro = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         bindings: dict[str, str] = {
@@ -729,27 +729,27 @@ class ClassInterfaceRelations:
         interface_name: str | None = None,
     ) -> str | None:
         class_associated_bindings_for_soft_interface = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_associated_bindings_for_soft_interface  # pyright: ignore[reportPrivateUsage]
         )
         soft_interface_associated_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._soft_interface_associated_types  # pyright: ignore[reportPrivateUsage]
         )
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if annotation is None:

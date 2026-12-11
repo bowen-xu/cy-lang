@@ -1,4 +1,4 @@
-"""生成 variant-family 容器 key 的 hash callback。"""
+"""Generate hash callbacks for variant-family container keys."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ __all__: list[str] = ["ContainerRuntimeVariantHashMixin"]
 
 
 class ContainerRuntimeVariantHashMixin:
-    """生成 variant-family 容器 key 的 hash callback。"""
+    """Generate hash callbacks for variant-family container keys."""
 
     def _hash_wrapper_for_variant(
         self: ContainerRuntimeHost,
@@ -30,7 +30,7 @@ class ContainerRuntimeVariantHashMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike:
-        """返回按 variant tag 分派成员 hash 的 runtime callback。"""
+        """Return a runtime callback that dispatches member hashing by variant tag."""
 
         original_members = tuple(variant_type.members)
         variant_type = normalize_variant_family_type(variant_type, lambda typ: typ)

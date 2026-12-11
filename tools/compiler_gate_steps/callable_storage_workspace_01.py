@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for the compiler gate."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ __all__: list[str] = []
 
 
 class _CallableStorageWorkspaceState(Protocol):
-    """声明本阶段消费的临时目录、探针回调和 IR evidence 映射。"""
+    """Declare the temporary directory, probe callbacks, and IR evidence map consumed by this stage."""
 
     tmp: str
     tmp_path: Path
@@ -28,13 +28,14 @@ class _CallableStorageWorkspaceState(Protocol):
 
 
 def run(state: _CallableStorageWorkspaceState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     state.tmp_path = Path(state.tmp)
     try:
         state.check_top_level_callable_return_immediate_call(

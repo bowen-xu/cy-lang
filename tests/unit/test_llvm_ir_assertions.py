@@ -1,4 +1,4 @@
-"""LLVM IR 文本匹配工具测试。"""
+"""Tests for LLVM IR text matching utilities."""
 
 import unittest
 
@@ -12,7 +12,7 @@ from tests.llvm_ir_assertions import (
 
 
 class LLVMIRAssertionHelperTests(unittest.TestCase):
-    """验证 helper 只消除非语义格式差异。"""
+    """Verify that helpers only normalize non-semantic formatting differences."""
 
     def test_normalizes_quoted_global_and_local_identifiers(self) -> None:
         ir = 'define i64 @"main"(i64 %"value") { ret i64 %"value" }'

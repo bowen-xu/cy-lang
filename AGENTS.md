@@ -5,18 +5,17 @@
 ## 1. 开始工作前
 
 - 先阅读与任务相关的设计文档、测试和调用方，再修改实现。
-- 编译器 review、修改和例子程序工作开始前，必须先阅读
-  [`.codex/review/compiler-review.md`](.codex/review/compiler-review.md)，并在其中持续维护 review 路线、
+- 编译器 review、修改和例子程序工作开始前，如本地存在
+  [`.agents/review/compiler-review.md`](.agents/review/compiler-review.md)，应先阅读并在其中持续维护 review 路线、
   阶段计划、阅读笔记、问题发现、设计决策、验证结果和例子索引。
-- 开发设计文档统一维护在 [`.codex/design/`](.codex/design/)；新增或修订语言、编译器、ABI、运行时和
-  Web 设计时，不在 `docs/` 或仓库根目录另建开发文档。
-- 实现计划统一维护在 [`.codex/plans/`](.codex/plans/)；开始实现前先核对
-  [未实现需求清单](.codex/plans/unimplemented-requirements.md)，完成后将稳定结论合并回设计文档并清理过程计划。
-- 修改 Python 代码前必须完整阅读并遵守 [`.codex/python-coding-standard.md`](.codex/python-coding-standard.md)。
-- 重构前必须阅读 [`.codex/design/refactor-spec.md`](.codex/design/refactor-spec.md)，保留其中的 LLJIT 与
+- 面向用户与开发者的正式设计文档统一维护在 [`docs/`](docs/)；Coding Agent 专用的过程计划与审阅记录维护在
+  `.agents/`（默认被 Git 忽略）。
+- 阶段实现计划统一维护在 `.agents/plans/`；完成后将稳定结论合并回 `docs/` 并清理过程计划。
+- 修改 Python 代码前如本地存在 [`.agents/python-coding-standard.md`](.agents/python-coding-standard.md)，须完整阅读并遵守。
+- 重构前如本地存在 `.agents/design/refactor-spec.md`，须先阅读并保留其中的 LLJIT 与
   native IR 边界约束。
-- 涉及编译流水线时，优先阅读 `.codex/design/architecture.md`、`.codex/design/compiler-pipeline.md` 和
-  `.codex/design/code-reading-order.md`；涉及专项 ABI 或迁移时，同时阅读对应设计和实现计划。
+- 涉及编译流水线时，优先阅读 `docs/compiler/architecture.md`、`docs/compiler/pipeline.md` 和
+  `docs/compiler/code-reading-order.md`；涉及专项 ABI 或迁移时，同时阅读对应设计文档。
 - 先检查 `git status`。现有修改、未跟踪文件和子模块状态均视为用户工作，不得擅自覆盖、删除或回滚。
 
 ## 2. 核心原则
@@ -29,7 +28,7 @@
 - 无状态转换、判断和计算使用模块级私有纯函数；副作用集中在清晰的边界对象中。
 - 只在确实能减少重复、稳定边界或隔离变化时使用 Strategy、Factory、Adapter、Facade 等模式。
 - 不为使用模式而增加空接口、无意义基类、服务定位器、全局可变状态或宽泛依赖注入容器。
-- 注释解释原因、约束、不变量、所有权和 ABI 决策。复杂多阶段流程使用必要的中文 step-level 注释；简单代码不添加机械注释。
+- 注释解释原因、约束、不变量、所有权和 ABI 决策。正式源码中的注释与 Docstring 统一使用英文；简单代码不添加机械注释。
 
 ## 3. 架构边界
 
@@ -47,12 +46,12 @@
 
 ## 4. Python 代码
 
-- `.codex/python-coding-standard.md` 是所有手写 Python 生产代码、测试和脚本的权威规范。
+- `.agents/python-coding-standard.md` 是所有手写 Python 生产代码、测试和脚本的权威规范。
 - 项目目标运行时为 Python 3.14，开发、检查和测试使用 Conda 的 `cylang` 环境。
-- 所有函数和方法必须具有准确的参数与返回类型；公共 API 使用中文 Google Style Docstring。
+- 所有函数和方法必须具有准确的参数与返回类型；公共 API 使用英文 Google Style Docstring。
 - 可导入的生产模块必须使用 `__all__` 明确公共 API。禁止星号导入和无理由的 `Any`、类型忽略或宽泛异常捕获。
 - 新增抽象前先尝试提取方法、提取纯函数、数据建模或组合协作对象。
-- Ruff 负责格式与 lint，Pyright 负责静态类型检查；忽略规则必须保持最小作用域并用中文解释原因。
+- Ruff 负责格式与 lint，Pyright 负责静态类型检查；忽略规则必须保持最小作用域并用英文解释原因。
 
 ## 5. 生成文件与外部产物
 

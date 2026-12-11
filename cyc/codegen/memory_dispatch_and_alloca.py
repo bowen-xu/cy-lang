@@ -1,4 +1,4 @@
-"""分派 memory MIR opcode，并生成 slice 与 stack allocation。"""
+"""Dispatch memory MIR opcodes and emit slice and stack allocations."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ _MEMORY_OPS: Final[frozenset[Opcode]] = frozenset(
 
 
 class MemoryCodegenDispatchAndAllocaMixin:
-    """负责 memory opcode 分派、slice value 和 stack slot 构造。"""
+    """Handle memory opcode dispatch, slice value, and stack slot construction."""
 
     def _emit_memory_instr(
         self: MemoryCodegenMixinBase,

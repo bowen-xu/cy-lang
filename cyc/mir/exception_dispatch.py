@@ -1,4 +1,4 @@
-"""异常语法单元的显式 MIR lowering dispatch。"""
+"""Explicit MIR lowering dispatch for exception syntax constructs."""
 
 from __future__ import annotations
 
@@ -16,20 +16,20 @@ __all__: list[str] = ["ExceptionLoweringOrchestrator"]
 
 @dataclass(slots=True)
 class ExceptionLoweringOrchestrator:
-    """拥有 try/raise 入口，并隔离异常 lowering host contract。"""
+    """Own try/raise entry points and isolate exception lowering host contracts."""
 
     host: ExceptionLoweringHost
 
     def lower_try(self, stmt: HirTry) -> None:
-        """降低 try/except/finally 并保留 zero-cost EH 快路径选择。"""
+        """Lower try/except/finally while preserving zero-cost EH fast-path selection."""
 
-        ExceptionTryOrchestrationMixin._lower_try(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容异常 mixin 的窄 host contract
+        ExceptionTryOrchestrationMixin._lower_try(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # Narrow host contract compatible with exception mixins
             cast(ExceptionFinallyHost, cast(object, self.host)), stmt
         )
 
     def lower_raise(self, stmt: HirRaise) -> None:
-        """降低 raise 并保留 payload、unwind 与 cleanup 语义。"""
+        """Lower raise while preserving payload, unwind, and cleanup semantics."""
 
-        ExceptionRaiseDispatchMixin._lower_raise(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容异常 mixin 的窄 host contract
+        ExceptionRaiseDispatchMixin._lower_raise(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # Narrow host contract compatible with exception mixins
             self.host, stmt
         )

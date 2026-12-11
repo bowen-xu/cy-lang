@@ -30,7 +30,7 @@ __all__: list[str] = ["ObjectLifecycleCodegenMixin"]
 
 
 def _instruction_metadata(instr: MirInstr) -> dict[str, object]:
-    """读取 object lifecycle 指令的结构化 metadata。"""
+    """Read structured metadata for an object lifecycle instruction."""
 
     if instr.rhs is None or not isinstance(instr.rhs.value, dict):
         return {}
@@ -40,7 +40,7 @@ def _instruction_metadata(instr: MirInstr) -> dict[str, object]:
 
 
 def _required_destination(instr: MirInstr) -> MirVar:
-    """返回必须存在的 object lifecycle 指令目标。"""
+    """Return the required target of an object lifecycle instruction."""
 
     if instr.dest is None:
         raise TypeError("object lifecycle instruction requires a destination")
@@ -48,7 +48,7 @@ def _required_destination(instr: MirInstr) -> MirVar:
 
 
 def _required_array_type(meta: dict[str, object]) -> HirArrayType:
-    """读取 fixed-array lifecycle metadata 中的数组类型。"""
+    """Read the array type from fixed-array lifecycle metadata."""
 
     value = meta.get("array_type")
     if not isinstance(value, HirArrayType):
@@ -57,7 +57,7 @@ def _required_array_type(meta: dict[str, object]) -> HirArrayType:
 
 
 def _metadata_mir_vars(meta: dict[str, object], key: str) -> tuple[MirVar, ...]:
-    """读取 lifecycle metadata 中的 MIR 变量序列。"""
+    """Read the MIR variable sequence from lifecycle metadata."""
 
     raw_values = meta.get(key, ())
     if not isinstance(raw_values, (list, tuple)):
@@ -71,7 +71,7 @@ def _metadata_mir_vars(meta: dict[str, object], key: str) -> tuple[MirVar, ...]:
 
 
 def _required_hir_type(variable: MirVar) -> HirType:
-    """读取生命周期边界所需的 MIR 变量 HIR 类型。"""
+    """Read the HIR type of a MIR variable required at lifecycle boundaries."""
 
     if not isinstance(variable.type, HirType):
         raise TypeError("object lifecycle MIR variable requires a HIR type")
@@ -81,7 +81,7 @@ def _required_hir_type(variable: MirVar) -> HirType:
 def _owned_array_metadata(
     meta: dict[str, object],
 ) -> OwnedArrayDestructorMetadata:
-    """将已验证入口生成的数组 metadata 收窄为 cleanup contract。"""
+    """Narrow array metadata produced by a validated entry point into a cleanup contract."""
 
     return cast(OwnedArrayDestructorMetadata, cast(object, meta))
 
@@ -266,7 +266,7 @@ class ObjectLifecycleCodegenMixin:
     def _heap_delete_wrapper(
         self: ObjectLifecycleCodegenHost, instr: MirInstr
     ) -> ContainerIRValueLike:
-        """先析构再释放堆存储，析构异常时仍释放存储并继续传播。"""
+        """Destroy the object before freeing heap storage, freeing storage and rethrowing if destruction raises."""
         metadata = _instruction_metadata(instr)
         cleanup = cast(ContainerCleanupHost, cast(object, self))
         if instr.opcode == Opcode.DELETE_OBJECT:
@@ -305,9 +305,9 @@ class ObjectLifecycleCodegenMixin:
             )
             pointer = self._function_args(wrapper)[0]
             self._trap_if_null(pointer, "null_del")
-            # 每个 action 为 (普通析构, 活动析构, 参数)；dealloc 与 slot 清理没有
-            # 续清理语义，两种模式共用同一函数。对象析构总是首个 action，
-            # 不会出现在续清理路径中。
+            # Each action is (normal dtor, active dtor, arg); dealloc and slot cleanup
+            # lack resume-cleanup semantics and share one function. Object dtor is always first
+            # and never appears in the resume-cleanup path.
             actions: list[
                 tuple[
                     ContainerIRFunctionLike,
@@ -343,7 +343,7 @@ class ObjectLifecycleCodegenMixin:
                 finally:
                     self._set_codegen_builder(wrapper_builder)
                 actions.append((clear, clear, self._function_args(wrapper)[1]))
-            # heap delete wrapper 名称不携带清理模式，body 固定为普通语义。
+            # Heap delete wrapper names omit cleanup mode; the body uses normal semantics.
             with cleanup._cleanup_unwind_mode(False):
                 cleanup._emit_ordered_aggregate_dtors(wrapper, actions)
             _ = self._ret_void()
@@ -354,7 +354,7 @@ class ObjectLifecycleCodegenMixin:
     def _heap_delete_arguments(
         self: ObjectLifecycleCodegenHost, instr: MirInstr, pointer: object
     ) -> list[ContainerIRValueLike]:
-        """将待删除地址及可选的原引用槽传入 cleanup wrapper。"""
+        """Pass the address to delete and optional source reference slot to the cleanup wrapper."""
         pointer_type = self._ptr_to(self._int8)
         arguments = [self._coerce_value_to_type(pointer, pointer_type)]
         slot = _instruction_metadata(instr).get("clear_slot")
@@ -368,7 +368,7 @@ class ObjectLifecycleCodegenMixin:
     def _emit_heap_delete_invoke(
         self: ObjectLifecycleCodegenHost, terminator: MirHeapDeleteInvokeTerminator
     ) -> None:
-        """将堆删除 wrapper 连接到 MIR 的正常和异常后继。"""
+        """Connect the heap delete wrapper to normal and exception MIR successors."""
         wrapper = self._heap_delete_wrapper(terminator.instruction)
         pointer = self._get_operand(terminator.instruction.lhs)
         args = self._heap_delete_arguments(terminator.instruction, pointer)

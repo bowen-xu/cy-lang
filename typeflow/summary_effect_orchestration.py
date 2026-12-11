@@ -16,7 +16,7 @@ __all__: list[str] = [
 
 
 class SummaryEffectOrchestrationHost(Protocol):
-    """summary effect 各职责阶段编排所需的最小宿主能力。"""
+    """Minimal host capabilities required to orchestrate summary effect stages."""
 
     _apply_summary_binding_effects: Callable[..., TypeEnv]
     _apply_summary_direct_field_writes: Callable[..., TypeEnv]
@@ -35,7 +35,7 @@ def _summary_delete_write_slots(
     set[tuple[int, object]],
     set[tuple[int, tuple[str, ...], object]],
 ]:
-    """计算 summary 删除 effect 对应的写入屏蔽槽位。"""
+    """Compute the write-masking slots corresponding to summary delete effects."""
 
     deleted_param_field_write_slots = (
         {
@@ -80,39 +80,39 @@ def apply_summary_effects(
     *,
     materialization_site: str | None = None,
 ) -> TypeEnv:
-    """按原顺序编排 summary binding、mutation、field 和 delete effects。"""
+    """Orchestrate summary binding, mutation, field, and delete effects in original order."""
 
-    # 这些 callback 由各自职责阶段提供；此处只负责固定执行顺序。
+    # These callbacks are provided by their respective stages; this only fixes execution order.
     apply_binding_effects = (
-        # 跨界
+        # Cross-boundary
         host._apply_summary_binding_effects  # pyright: ignore[reportPrivateUsage]
     )
     apply_direct_field_writes = (
-        # 跨界
+        # Cross-boundary
         host._apply_summary_direct_field_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_field_index_writes = (
-        # 跨界
+        # Cross-boundary
         host._apply_summary_field_index_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_index_field_writes = (
-        # 跨界
+        # Cross-boundary
         host._apply_summary_index_field_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_field_index_field_writes = (
-        # 跨界
+        # Cross-boundary
         host._apply_summary_field_index_field_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_index_writes = (
-        # 跨界
+        # Cross-boundary
         host._apply_summary_index_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_contained_return_writes = (
-        # 跨界
+        # Cross-boundary
         host._apply_summary_contained_and_return_field_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_delete_effects = (
-        # 跨界
+        # Cross-boundary
         host._apply_summary_delete_effects  # pyright: ignore[reportPrivateUsage]
     )
 

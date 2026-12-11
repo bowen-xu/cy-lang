@@ -1,4 +1,4 @@
-"""定义 interface ABI 收集与物化阶段共享的权威数据模型。"""
+"""Defines canonical data models shared across interface ABI collection and materialization."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class InterfaceAbiModuleManifest:
-    """描述单个模块公开的 interface ABI 索引。"""
+    """Describes the interface ABI index exposed by a single module."""
 
     symbol: str
     module_component: str
@@ -45,7 +45,7 @@ class InterfaceAbiModuleManifest:
 
 @dataclass(frozen=True, slots=True)
 class VrefWitnessDescriptor:
-    """描述一个 vref witness table 的 ABI header 与指针来源。"""
+    """Describes the ABI header and pointer source of a vref witness table."""
 
     symbol: str
     abi_version: int
@@ -65,7 +65,7 @@ class VrefWitnessDescriptor:
 
 @dataclass(frozen=True, slots=True)
 class TypeObjectDispatchTableDescriptor:
-    """描述 type-object dispatch table 的稳定 ABI header。"""
+    """Describes the stable ABI header of a type-object dispatch table."""
 
     symbol: str
     abi_version: int
@@ -77,7 +77,7 @@ class TypeObjectDispatchTableDescriptor:
 
 @dataclass(frozen=True, slots=True)
 class TypeObjectStaticWitnessEntry:
-    """描述静态 witness dispatch entry。"""
+    """Describes a static witness dispatch entry."""
 
     table_symbol: str
     actual_type_id: int
@@ -87,7 +87,7 @@ class TypeObjectStaticWitnessEntry:
 
 @dataclass(frozen=True, slots=True)
 class TypeObjectConstructorEntry:
-    """描述 type-object constructor dispatch entry。"""
+    """Describes a type-object constructor dispatch entry."""
 
     table_symbol: str
     actual_type_id: int
@@ -98,7 +98,7 @@ class TypeObjectConstructorEntry:
 
 @dataclass(frozen=True, slots=True)
 class TypeObjectResultLayoutDescriptor:
-    """描述 type-object constructor 结果的存储 ABI。"""
+    """Describes the storage ABI of a type-object constructor result."""
 
     symbol: str
     abi_version: int
@@ -110,7 +110,7 @@ class TypeObjectResultLayoutDescriptor:
 
 @dataclass(frozen=True, slots=True)
 class MergedTypeObjectResultLayout:
-    """表示按 actual type 合并后的 result layout。"""
+    """Represents a result layout merged by actual type."""
 
     actual_type_id: int
     size: int
@@ -121,7 +121,7 @@ class MergedTypeObjectResultLayout:
 
 @dataclass(frozen=True, slots=True)
 class MergedVrefWitnessDescriptor:
-    """表示按 target/actual type 合并后的 vref witness。"""
+    """Represents a vref witness merged by target/actual type."""
 
     target_key_hash: int
     actual_type_id: int
@@ -140,7 +140,7 @@ class MergedVrefWitnessDescriptor:
 
 @dataclass(frozen=True, slots=True)
 class MergedTypeObjectConstructorEntry:
-    """表示合并后的 constructor entry 与全部兼容 result index。"""
+    """Represents a merged constructor entry and all compatible result indices."""
 
     actual_type_id: int
     boxed_constructor_helper_symbol: str | None
@@ -149,7 +149,7 @@ class MergedTypeObjectConstructorEntry:
 
 @dataclass(frozen=True, slots=True)
 class MergedTypeObjectStaticWitnessTable:
-    """表示一个合并后的 static witness table。"""
+    """Represents a merged static witness table."""
 
     target_key_hash: int
     member_key_hash: int
@@ -159,7 +159,7 @@ class MergedTypeObjectStaticWitnessTable:
 
 @dataclass(frozen=True, slots=True)
 class MergedTypeObjectConstructorTable:
-    """表示一个合并后的 constructor dispatch table。"""
+    """Represents a merged constructor dispatch table."""
 
     target_key_hash: int
     table_symbols: tuple[str, ...]
@@ -168,7 +168,7 @@ class MergedTypeObjectConstructorTable:
 
 @dataclass(frozen=True, slots=True)
 class SkippedTypeObjectConstructorEntry:
-    """记录因 UR-004 固定结果 variant 而无法物化的 constructor entry。"""
+    """Record a constructor entry that cannot be materialized due to the UR-004 fixed result variant."""
 
     target_key_hash: int
     actual_type_id: int
@@ -184,7 +184,7 @@ class SkippedTypeObjectConstructorEntry:
 
 @dataclass(frozen=True, slots=True)
 class InterfaceAbiManifestCollection:
-    """保存跨模块收集、解析和合并后的完整 interface ABI 视图。"""
+    """Store the complete interface ABI view collected, resolved, and merged across modules."""
 
     manifests: tuple[InterfaceAbiModuleManifest, ...]
     vref_descriptors: tuple[str, ...] = ()
@@ -204,7 +204,7 @@ class InterfaceAbiManifestCollection:
 
     @property
     def vref_count(self) -> int:
-        """返回收集视图中的 vref descriptor 数量。"""
+        """Return the number of vref descriptors in the collected view."""
 
         return (
             len(self.vref_descriptors)
@@ -214,7 +214,7 @@ class InterfaceAbiManifestCollection:
 
     @property
     def static_count(self) -> int:
-        """返回收集视图中的 static table 数量。"""
+        """Return the number of static tables in the collected view."""
 
         return (
             len(self.static_tables)
@@ -224,7 +224,7 @@ class InterfaceAbiManifestCollection:
 
     @property
     def constructor_count(self) -> int:
-        """返回收集视图中的 constructor table 数量。"""
+        """Return the number of constructor tables in the collected view."""
 
         return (
             len(self.constructor_tables)
@@ -235,7 +235,7 @@ class InterfaceAbiManifestCollection:
 
 @dataclass(slots=True)
 class StaticDispatchMergeGroup:
-    """维护一个 static dispatch ABI key 的合并状态。"""
+    """Maintain the merge state for a static dispatch ABI key."""
 
     table_symbols: list[str] = field(default_factory=list)
     entries_by_actual_type: dict[int, TypeObjectStaticWitnessEntry] = field(
@@ -245,7 +245,7 @@ class StaticDispatchMergeGroup:
 
 @dataclass(slots=True)
 class ConstructorDispatchMergeEntry:
-    """维护单个 actual type constructor entry 的可变合并状态。"""
+    """Maintain the mutable merge state for a single actual type constructor entry."""
 
     actual_type_id: int
     helper_symbol: str | None
@@ -254,7 +254,7 @@ class ConstructorDispatchMergeEntry:
 
 @dataclass(slots=True)
 class ConstructorDispatchMergeGroup:
-    """维护一个 constructor target ABI key 的合并状态。"""
+    """Maintain the merge state for a constructor target ABI key."""
 
     table_symbols: list[str] = field(default_factory=list)
     entries_by_actual_type: dict[int, ConstructorDispatchMergeEntry] = field(
@@ -264,7 +264,7 @@ class ConstructorDispatchMergeGroup:
 
 @dataclass(slots=True)
 class ResultLayoutMergeGroup:
-    """维护单个 actual type result layout 的合并状态。"""
+    """Maintain the merge state for a single actual type result layout."""
 
     actual_type_id: int
     size: int
@@ -275,7 +275,7 @@ class ResultLayoutMergeGroup:
 
 @dataclass(slots=True)
 class VrefWitnessMergeGroup:
-    """维护一个 vref target/actual ABI key 的合并状态。"""
+    """Maintain the merge state for a vref target/actual ABI key."""
 
     target_key_hash: int
     actual_type_id: int
@@ -294,7 +294,7 @@ class VrefWitnessMergeGroup:
 
 @dataclass(slots=True)
 class InterfaceAbiMergeState:
-    """集中拥有一次 manifest collection 的 descriptor merge 状态。"""
+    """Centrally own the descriptor merge state for a manifest collection."""
 
     vref_groups: dict[tuple[int, int], VrefWitnessMergeGroup] = field(
         default_factory=dict
@@ -310,9 +310,9 @@ class InterfaceAbiMergeState:
     )
 
 
-# 这些 facade 数据模型原先直接定义在 cyc.interface_abi。
-# 保留限定名可继续读取旧 pickle。
-# contract 仍是实现模块间唯一的权威类型来源。
+# These facade data models were previously defined directly in cyc.interface_abi.
+# Preserving qualified names keeps legacy pickles readable.
+# contract remains the single authoritative type source across implementation modules.
 InterfaceAbiModuleManifest.__module__ = "cyc.interface_abi"
 VrefWitnessDescriptor.__module__ = "cyc.interface_abi"
 TypeObjectDispatchTableDescriptor.__module__ = "cyc.interface_abi"

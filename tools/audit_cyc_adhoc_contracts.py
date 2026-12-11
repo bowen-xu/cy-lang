@@ -1,4 +1,4 @@
-"""根据受版本控制的 baseline 审计 Cy 编译器 ad hoc 契约。"""
+"""Audit Cy compiler ad hoc contracts against the version-controlled baseline."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import cast
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
-    # CLI 直接执行时，Python 默认只把 tools/ 放入搜索路径。
+    # Python only adds tools/ to sys.path by default when invoked directly via CLI.
     sys.path.insert(0, str(ROOT))
 
 from tools.cyc_adhoc_audit import audit_cyc_adhoc_contracts, baseline_from_json
@@ -34,7 +34,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """运行库存扫描，并在出现 baseline 增长时返回非零状态。"""
+    """Run the inventory scan and return a non-zero status on baseline growth."""
 
     args = _parser().parse_args(argv)
     root = cast(Path, args.root)

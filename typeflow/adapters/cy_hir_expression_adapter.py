@@ -1,4 +1,4 @@
-"""将 Cy HIR 表达式、类型和赋值形状适配为 TypeFlow 模型。"""
+"""Adapt Cy HIR expressions, types, and assignment shapes into TypeFlow models."""
 
 from __future__ import annotations
 
@@ -62,15 +62,15 @@ from typeflow.model import (
 )
 
 
-# 仅静态继承 host contract
+# Statically inherit host contract only
 class CyHIRExpressionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
-    """保留原协作类方法契约的内部实现分片。"""
+    """Internal implementation slice preserving the original collaborator method contract."""
 
     @override
     def adapt_expr(self: _CyHIRAdapterHost, node: object) -> Expr:
-        """提供 TypeFlow 的 adapt_expr 操作。"""
+        """Provide the adapt_expr operation for TypeFlow."""
         for handler in (
             self._adapt_expr_fallback,
             self._adapt_expr_basic,
@@ -104,7 +104,7 @@ class CyHIRExpressionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
             ):
                 type_arg = node.type_args[0]
                 if isinstance(type_arg, cy.HirExpression) and type_arg.scope is None:
-                    # 还原器会填充 scope，适配阶段不能修改原始 HIR。
+                    # The reducer populates scope; the adaptation pass must not mutate the original HIR.
                     type_arg = copy(type_arg)
                 index = generic_subscript_fallback_index(type_arg, node.scope)
                 if index is not None:
@@ -315,7 +315,7 @@ class CyHIRExpressionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
 
     @override
     def adapt_type(self: _CyHIRAdapterHost, node: object | None) -> str | None:
-        """提供 TypeFlow 的 adapt_type 操作。"""
+        """Provide the adapt_type operation for TypeFlow."""
         if node is None:
             return None
         if isinstance(node, str):

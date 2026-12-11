@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -15,19 +15,20 @@ __all__: list[str] = []
 
 
 def run(state: CompilerGateState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
     root = cast(Path, state.root)
 
-    # 本 gate 的声明、call、resume 等检查锁定 legacy typed-pointer IR 形状。
-    # 显式注入测试 Adapter，避免生产 native opaque-pointer backend 改变审计语义。
+    # Checks in this gate for declarations, call, and resume lock the legacy typed-pointer IR shape.
+    # Inject the test Adapter explicitly so the production native opaque-pointer backend does not alter audit semantics.
     state.compile_file = partial(
         compile_gate_file_with_provider,
         ir_backend_provider=create_test_ir_backend_provider(),
@@ -35,7 +36,7 @@ def run(state: CompilerGateState) -> object:
     state.mir_functions_source = read_gate_source(root, "cyc/mir/functions.py")
 
     def method_source(source: str, name: str) -> str:
-        """提供工具层的 method_source 操作。"""
+        """Provide tool-layer method_source operations."""
         start = source.find(f"    def {name}(")
         if start < 0:
             return ""

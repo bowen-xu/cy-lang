@@ -1,4 +1,4 @@
-"""声明 expression helper fragments 消费的完整 lowerer 能力。"""
+"""Declare full lowerer capabilities consumed by expression helper fragments."""
 
 from collections.abc import Mapping
 from typing import Protocol, overload
@@ -22,7 +22,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 __all__: list[str] = ["ExpressionHelperHost"]
 
 class ExpressionHelperHost(Protocol):
-    """为静态检查提供 expression helper 的宿主能力。"""
+    """Provide host capabilities for expression helpers for static checking."""
 
     @property
     def _current_func(self) -> MirFunction: ...

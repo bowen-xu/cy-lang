@@ -1,4 +1,4 @@
-"""函数 zero-cost 数据流分析。"""
+"""Function zero-cost dataflow analysis."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionZeroCostFlowMixin:
-    """封装 zero_cost_support 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to zero_cost_support."""
 
     def _update_zero_cost_support_context_from_var_decl(
         self: FunctionLoweringHost,

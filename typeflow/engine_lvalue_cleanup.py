@@ -39,7 +39,7 @@ from typeflow.types import (
 
 
 class _LvalueCleanupHost(Protocol):
-    """lvalue cleanup、delete、escape 和 for binding 所需的宿主协作契约。"""
+    """Host collaboration contract required for lvalue cleanup, delete, escape, and for binding."""
 
     max_variant_members: int
     _field_assignment_storage_type: Callable[..., str]
@@ -90,7 +90,7 @@ class _LvalueCleanupHost(Protocol):
 
 
 class LvalueCleanup:
-    """处理删除、escape、for binding 和 lvalue 生命周期事实。"""
+    """Handle deletion, escape, for binding, and lvalue lifetime facts."""
 
     def _assign_value_field(
         self: _LvalueCleanupHost,
@@ -100,11 +100,11 @@ class LvalueCleanup:
         env: TypeEnv,
     ) -> TypeEnv:
         field_assignment_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_assignment_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         storage_type = field_assignment_storage_type(receiver_value, field_name, value)
@@ -134,19 +134,19 @@ class LvalueCleanup:
         env: TypeEnv,
     ) -> TypeEnv:
         lvalue_owner_value_from_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage]
         )
         check_index_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_index_assignable  # pyright: ignore[reportPrivateUsage]
         )
         indexed_receiver_value_after_assignment = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._indexed_receiver_value_after_assignment  # pyright: ignore[reportPrivateUsage]
         )
         assign_lvalue_owner_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_lvalue_owner_value  # pyright: ignore[reportPrivateUsage]
         )
         receiver = lvalue_owner_value_from_target(owner, env)
@@ -164,19 +164,19 @@ class LvalueCleanup:
         self: _LvalueCleanupHost, owner: object, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         lvalue_owner_value_from_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage]
         )
         updated_container_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._updated_container_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         updated_container_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._updated_container_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         assign_lvalue_owner_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_lvalue_owner_value  # pyright: ignore[reportPrivateUsage]
         )
         receiver = lvalue_owner_value_from_target(owner, env)
@@ -203,7 +203,7 @@ class LvalueCleanup:
     ) -> AbstractValue:
         temp_name = "__typeflow_summary_lvalue_receiver"
         update_static_index_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
         )
         temp_env = env.assign(
@@ -222,15 +222,15 @@ class LvalueCleanup:
         self: _LvalueCleanupHost, owner: object, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         lvalue_owner_value_from_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage]
         )
         assign_value_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_value_field  # pyright: ignore[reportPrivateUsage]
         )
         assign_value_index_lvalue_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_value_index_lvalue_target  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(owner, tuple) and owner:
@@ -280,11 +280,11 @@ class LvalueCleanup:
         env: TypeEnv,
     ) -> TypeEnv:
         assign_value_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_value_field  # pyright: ignore[reportPrivateUsage]
         )
         lookup_value_field_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
         )
         if not field_path:
@@ -298,27 +298,27 @@ class LvalueCleanup:
 
     def _delete(self: _LvalueCleanupHost, stmt: Del, env: TypeEnv) -> TypeEnv:
         check_deletable_ref = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._check_deletable_ref  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         mark_param_child_delete_fact = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._mark_param_child_delete_fact  # pyright: ignore[reportPrivateUsage]
         )
         record_param_child_delete = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._record_param_child_delete  # pyright: ignore[reportPrivateUsage]
         )
         mark_lvalue_slot_deleted = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._mark_lvalue_slot_deleted  # pyright: ignore[reportPrivateUsage]
         )
         mark_region_deleted = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(stmt.target, Name):
@@ -348,15 +348,15 @@ class LvalueCleanup:
         self: _LvalueCleanupHost, target: Expr, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
         deleted_slot_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
         )
         assign_value_field = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._assign_value_field  # pyright: ignore[reportPrivateUsage]
         )
         update_static_index_fact = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
         )
         deleted = deleted_slot_value(value)
@@ -413,7 +413,7 @@ class LvalueCleanup:
 
     def _escape(self: _LvalueCleanupHost, stmt: Escape, env: TypeEnv) -> TypeEnv:
         escape_with_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._escape_with_value  # pyright: ignore[reportPrivateUsage]
         )
         _, current = escape_with_value(stmt, env)
@@ -423,15 +423,15 @@ class LvalueCleanup:
         self: _LvalueCleanupHost, stmt: Escape, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         record_param_escape = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._record_param_escape  # pyright: ignore[reportPrivateUsage]
         )
         escape_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._escape_value  # pyright: ignore[reportPrivateUsage]
         )
         value, current = infer_expr_for_statement(stmt.value, env)
@@ -446,7 +446,7 @@ class LvalueCleanup:
 
     def _expr_stmt(self: _LvalueCleanupHost, stmt: ExprStmt, env: TypeEnv) -> TypeEnv:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         _, next_env = infer_expr_for_statement(stmt.expr, env)
@@ -456,31 +456,31 @@ class LvalueCleanup:
         self: _LvalueCleanupHost, stmt: ForIterBinding, env: TypeEnv
     ) -> TypeEnv:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         assign_value_to_target = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._assign_value_to_target  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._iter_element_value  # pyright: ignore[reportPrivateUsage]
         )
         advance_static_iterator_expr_by_one = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._advance_static_iterator_expr_by_one  # pyright: ignore[reportPrivateUsage]
         )
         iter_tuple_target_values = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._iter_tuple_target_values  # pyright: ignore[reportPrivateUsage]
         )
         tuple_target_element_values = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._tuple_target_element_values  # pyright: ignore[reportPrivateUsage]
         )
         iterable, env = infer_expr_for_statement(stmt.iterable, env)
@@ -518,23 +518,23 @@ class LvalueCleanup:
         self: _LvalueCleanupHost, iterable: AbstractValue, *, origin: str
     ) -> AbstractValue:
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_storage_type = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_iterable_entries(iterable)
@@ -593,11 +593,11 @@ class LvalueCleanup:
         self: _LvalueCleanupHost, iterable: AbstractValue, arity: int
     ) -> tuple[AbstractValue, ...] | None:
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         tuple_assignment_values = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._tuple_assignment_values  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_iterable_entries(iterable)
@@ -653,15 +653,15 @@ class LvalueCleanup:
         context: str = "for",
     ) -> tuple[AbstractValue, ...]:
         tuple_target_element_sets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._tuple_target_element_sets  # pyright: ignore[reportPrivateUsage]
         )
         distribute_tuple_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._distribute_tuple_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         distribute_tuple_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._distribute_tuple_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         element_sets = tuple_target_element_sets(
@@ -680,7 +680,7 @@ class LvalueCleanup:
         values: list[AbstractValue],
     ) -> tuple[AbstractValue, ...]:
         type_may_carry_local_ref_target = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage]
         )
         if not element_value.local_ref_targets:
@@ -704,7 +704,7 @@ class LvalueCleanup:
         values: list[AbstractValue],
     ) -> tuple[AbstractValue, ...]:
         type_may_carry_local_ref_target = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage]
         )
         if not element_value.contained_object_ids and not element_value.object_ids:

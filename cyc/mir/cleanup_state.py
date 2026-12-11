@@ -1,4 +1,4 @@
-"""MIR cleanup 生命周期的显式状态容器。"""
+"""Explicit state container for the MIR cleanup lifecycle."""
 
 from __future__ import annotations
 
@@ -12,12 +12,13 @@ __all__: list[str] = ["MirCleanupLoweringState"]
 
 @dataclass(slots=True)
 class MirCleanupLoweringState:
-    """集中拥有当前函数的 cleanup ownership 与 scope 生命周期状态。
+    """Centralizes cleanup ownership and scope lifecycle state for the current function.
 
-    cleanup entries 与 scope stack 会被异常、赋值、容器和控制流 lowering
-    共同消费，但它们不属于函数上下文本身。将其单独建模可以保证所有
-    feature fragment 通过同一个 cleanup owner 读写，函数上下文只保留
-    当前 HIR/MIR 执行位置。
+    Cleanup entries and the scope stack are shared by exception, assignment,
+    container, and control-flow lowering, but do not belong to the function
+    context itself. Modeling them separately ensures all feature fragments read
+    and write through the same cleanup owner, while the function context retains
+    only the current HIR/MIR execution position.
     """
 
     entries: list[CleanupEntry] = field(default_factory=list)
@@ -49,6 +50,6 @@ class MirCleanupLoweringState:
 
     @classmethod
     def create(cls) -> MirCleanupLoweringState:
-        """创建一个空的 cleanup lowering 状态。"""
+        """Create an empty cleanup lowering state."""
 
         return cls()

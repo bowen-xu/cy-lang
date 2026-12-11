@@ -1,4 +1,4 @@
-"""声明异常纯分析职责消费的 lowerer 能力。"""
+"""Declare lowerer capabilities consumed by the exception purity analysis role."""
 
 from collections.abc import Iterator
 from typing import Protocol, overload
@@ -24,7 +24,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 __all__: list[str] = ["ExceptionAnalysisHost"]
 
 class ExceptionAnalysisHost(Protocol):
-    """为静态检查提供异常纯分析所需的宿主能力。"""
+    """Provide host capabilities required by exception purity analysis for static checking."""
 
     _class_fields: dict[str, dict[str, int]]
     @property

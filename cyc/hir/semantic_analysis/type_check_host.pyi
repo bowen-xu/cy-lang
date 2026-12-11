@@ -1,4 +1,4 @@
-"""声明类型检查职责依赖的静态宿主能力。"""
+"""Declare static host capabilities required by the type-checking role."""
 
 from cyc.hir.nodes import (
     HirClass,
@@ -20,7 +20,7 @@ __all__: list[str] = ["TypeCheckMixinBase"]
 type ArraySize = int | str | HirNode | None
 
 class TypeCheckMixinBase(SemanticInferenceHostBase):
-    """声明类型检查职责消费的宿主能力，不提供运行时实现。"""
+    """Declare host capabilities consumed by the type-checking role without runtime implementation."""
 
     @property
     def _mono_instances(self) -> list[HirFunction]: ...

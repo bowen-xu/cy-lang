@@ -1,4 +1,4 @@
-"""Exception lowering 的 raise_construction 职责分片 5。"""
+"""Responsibility slice 5 of raise_construction for exception lowering."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ from cyc.mir.ir import (
 
 
 class ExceptionRaiseConstructorCleanupMixin:
-    """封装 raise_construction 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior related to raise_construction."""
 
     def _build_zero_cost_payload_ctor_cleanup_landing(
         self: ExceptionLoweringHost,
@@ -131,7 +131,7 @@ class ExceptionRaiseConstructorCleanupMixin:
         self._emit_payload_ctor_fields_cleanup(
             obj_ref, class_name, initialized_fields
         )
-        # 字段析构可能拆分 basic block，后续指令必须追加到当前活动块。
+        # Field destruction may split basic blocks; append subsequent instructions to the current active block.
         active_block = self._current_block
         active_block.instructions.append(
             MirInstr(
@@ -171,7 +171,7 @@ class ExceptionRaiseConstructorCleanupMixin:
         class_name: str,
         initialized_fields: list[str],
     ) -> None:
-        """在构造失败 landing 中以活动异常模式清理已初始化字段。"""
+        """Clean up initialized fields in active-exception mode on a construction-failure landing."""
 
         previous = self.set_zero_cost_cleanup_landing(True)
         try:
@@ -190,7 +190,7 @@ class ExceptionRaiseConstructorCleanupMixin:
         *,
         field_flags_alloc: MirVar | None = None,
     ) -> str:
-        """异常传播前按逆序清理该对象尚存的字段。"""
+        """Clean up remaining initialized fields of the object in reverse order before exception propagation."""
 
         cleanup_block = self._current_func.new_block("class_fields_cleanup_landing")
         landing_pad = MirLandingPad(

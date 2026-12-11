@@ -1,4 +1,4 @@
-"""验证显式返回约束中的可空引用和裸 return 规则。"""
+"""Verify nullable reference and bare return rules in explicit return constraints."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class NullableReturnIntegrationTests(unittest.TestCase):
-    """验证可空引用返回的分支顺序及约束检查。"""
+    """Verify branch ordering and constraint checks for nullable reference returns."""
 
     @override
     def setUp(self) -> None:

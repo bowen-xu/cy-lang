@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ __all__: list[str] = []
 
 
 class _ExternalLifecyclePrepareState(Protocol):
-    """声明本阶段的源码、编译回调和 lifecycle IR evidence。"""
+    """Declare the source code, compile callback, and lifecycle IR evidence for this stage."""
 
     root: Path
     compile_file: Callable[..., str]
@@ -55,16 +55,17 @@ class _ExternalLifecyclePrepareState(Protocol):
 
 
 def run(state: _ExternalLifecyclePrepareState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared gate stage state.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
 
     def fill_tuple_dict_list_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
-        """提供工具层的 fill_tuple_dict_list_ir_checks 操作。"""
+        """Provide the tooling-layer fill_tuple_dict_list_ir_checks operation."""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_tuple_dict_list_make_declaration"] = (
             'declare {i8*} @"dep__make_tuple_dict_list"' in ir
@@ -87,7 +88,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def fill_tuple_dict_list_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 fill_tuple_dict_list_parameter_ir_checks 操作。"""
+        """Provide the tooling-layer fill_tuple_dict_list_parameter_ir_checks operation."""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_tuple_dict_list_make_declaration"] = (
             'declare {i8*} @"dep__make_tuple_dict_list"' in ir
@@ -109,7 +110,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     state.fill_tuple_dict_list_parameter_ir_checks = fill_tuple_dict_list_parameter_ir_checks
 
     def fill_array_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
-        """提供工具层的 fill_array_ir_checks 操作。"""
+        """Provide the tooling-layer fill_array_ir_checks operation."""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_array_make_declaration"] = 'declare [1 x i8*] @"dep__make_array"' in ir
         target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
@@ -129,7 +130,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def fill_array_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 fill_array_parameter_ir_checks 操作。"""
+        """Provide the tooling-layer fill_array_parameter_ir_checks operation."""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_array_make_declaration"] = 'declare [1 x i8*] @"dep__make_array"' in ir
         target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
@@ -150,7 +151,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def fill_variant_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 fill_variant_parameter_ir_checks 操作。"""
+        """Provide the tooling-layer fill_variant_parameter_ir_checks operation."""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_variant_make_declaration"] = (
             'declare {i64, [8 x i8]} @"dep__make_variant"' in ir
@@ -172,7 +173,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def fill_variant_list_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 fill_variant_list_parameter_ir_checks 操作。"""
+        """Provide the tooling-layer fill_variant_list_parameter_ir_checks operation."""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_variant_list_make_declaration"] = (
             'declare {i64, [8 x i8]} @"dep__make_variant_list"' in ir
@@ -189,7 +190,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     state.fill_variant_list_parameter_ir_checks = fill_variant_list_parameter_ir_checks
 
     def fill_variant_list_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
-        """提供工具层的 fill_variant_list_ir_checks 操作。"""
+        """Provide the tooling-layer fill_variant_list_ir_checks operation."""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_variant_list_make_declaration"] = (
             'declare {i64, [8 x i8]} @"dep__make_variant_list"' in ir
@@ -207,7 +208,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def fill_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 fill_parameter_ir_checks 操作。"""
+        """Provide the tooling-layer fill_parameter_ir_checks operation."""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_make_declaration"] = 'declare i8* @"dep__make_nested"' in ir
         target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
@@ -228,7 +229,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_lifecycle(
         case_dir: Path,
     ) -> tuple[str, str, str]:
-        """提供工具层的 compile_dependency_module_global_lifecycle 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_lifecycle operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(state.dependency_module_global_source, encoding="utf-8")
@@ -247,7 +248,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     state.compile_dependency_module_global_lifecycle = compile_dependency_module_global_lifecycle
 
     def compile_dependency_module_global_rollback(case_dir: Path) -> tuple[str, str]:
-        """提供工具层的 compile_dependency_module_global_rollback 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_rollback operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(state.dependency_module_global_rollback_source, encoding="utf-8")
@@ -264,7 +265,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_container_lifecycle(
         case_dir: Path,
     ) -> tuple[str, str, str]:
-        """提供工具层的 compile_dependency_module_global_container_lifecycle 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_container_lifecycle operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(state.dependency_module_global_container_fini_source, encoding="utf-8")
@@ -287,7 +288,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_container_rollback(
         case_dir: Path,
     ) -> tuple[str, str]:
-        """提供工具层的 compile_dependency_module_global_container_rollback 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_container_rollback operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(
@@ -308,7 +309,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_dict_list_lifecycle(
         case_dir: Path,
     ) -> tuple[str, str, str]:
-        """提供工具层的 compile_dependency_module_global_dict_list_lifecycle 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_dict_list_lifecycle operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(state.dependency_module_global_dict_list_fini_source, encoding="utf-8")
@@ -331,7 +332,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_dict_list_rollback(
         case_dir: Path,
     ) -> tuple[str, str]:
-        """提供工具层的 compile_dependency_module_global_dict_list_rollback 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_dict_list_rollback operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(
@@ -352,7 +353,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_variant_list_lifecycle(
         case_dir: Path,
     ) -> tuple[str, str, str]:
-        """提供工具层的 compile_dependency_module_global_variant_list_lifecycle 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_variant_list_lifecycle operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(
@@ -377,7 +378,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_variant_list_rollback(
         case_dir: Path,
     ) -> tuple[str, str]:
-        """提供工具层的 compile_dependency_module_global_variant_list_rollback 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_variant_list_rollback operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(
@@ -399,7 +400,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_array_list_lifecycle(
         case_dir: Path,
     ) -> tuple[str, str, str]:
-        """提供工具层的 compile_dependency_module_global_array_list_lifecycle 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_array_list_lifecycle operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(state.dependency_module_global_array_list_fini_source, encoding="utf-8")
@@ -422,7 +423,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_array_list_rollback(
         case_dir: Path,
     ) -> tuple[str, str]:
-        """提供工具层的 compile_dependency_module_global_array_list_rollback 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_array_list_rollback operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(
@@ -443,7 +444,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_tuple_set_lifecycle(
         case_dir: Path,
     ) -> tuple[str, str, str]:
-        """提供工具层的 compile_dependency_module_global_tuple_set_lifecycle 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_tuple_set_lifecycle operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(state.dependency_module_global_tuple_set_fini_source, encoding="utf-8")
@@ -466,7 +467,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_dependency_module_global_tuple_set_rollback(
         case_dir: Path,
     ) -> tuple[str, str]:
-        """提供工具层的 compile_dependency_module_global_tuple_set_rollback 操作。"""
+        """Provide the tooling-layer compile_dependency_module_global_tuple_set_rollback operation."""
         case_dir.mkdir(parents=True, exist_ok=True)
         path = case_dir / "dep.cy"
         _ = path.write_text(

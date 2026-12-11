@@ -1,4 +1,4 @@
-"""提供 exception record 分析共享的纯 HIR 查询。"""
+"""Provide pure HIR queries shared by exception record analysis."""
 
 from __future__ import annotations
 
@@ -16,15 +16,15 @@ def expression_references_names(
     expression: HirExpression | None,
     names: set[str],
 ) -> bool:
-    """判断表达式树是否引用指定名称集合。
+    """Determine whether an expression tree references any name in a given set.
 
     Args:
-        host: 提供 HIR 表达式遍历能力的异常分析宿主。
-        expression: 待检查的表达式；空表达式不引用任何名称。
-        names: 需要识别的名称集合。
+        host: Exception analysis host providing HIR expression traversal.
+        expression: Expression to inspect; an empty expression references no names.
+        names: Set of names to recognize.
 
     Returns:
-        表达式树引用集合中任一名称时返回 ``True``。
+        ``True`` if the expression tree references any name in the set.
     """
 
     if not names or expression is None:
@@ -39,13 +39,13 @@ def expression_references_names(
 
 
 class ExceptionRecordQueryMixin:
-    """向 exception lowering facade 提供 record 名称引用查询。"""
+    """Provide record name reference queries to the exception lowering facade."""
 
     def _expr_references_names(
         self: ExceptionAnalysisHost,
         expression: HirExpression | None,
         names: set[str],
     ) -> bool:
-        """判断表达式树是否引用指定名称集合。"""
+        """Determine whether an expression tree references any name in a given set."""
 
         return expression_references_names(self, expression, names)

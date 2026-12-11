@@ -98,7 +98,7 @@ def _type_object_constructor_case(
     class_definition: HirClass | None = None,
     type_object_index: int | None = None,
 ) -> HirTypeObjectConstructorCase:
-    """建立供 MIR exception/call-target 测试使用的强类型 constructor case。"""
+    """Build strongly typed constructor cases for MIR exception/call-target tests."""
 
     if class_definition is None:
         class_definition = HirClass(name=class_name)
@@ -366,7 +366,7 @@ class MirEHModelTests(unittest.TestCase):
 
         lowerer._emit_class_destructor_for_addr(alloc, "Box")
 
-        # Python 风格 __del__ 对外严格不抛异常，调用点直接发射普通 CALL。
+        # Python-style __del__ is strictly non-throwing externally, so call sites emit plain CALL directly.
         self.assertIsNone(entry.terminator)
         calls = [
             instr.lhs.value

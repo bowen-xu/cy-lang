@@ -1,4 +1,4 @@
-"""验证容器元素析构抛异常时按 Python unraisable 语义报告且外围局部对象仍被清理。"""
+"""Verify that when a container element destructor raises, it is reported with Python unraisable semantics and enclosing local objects are still cleaned up."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ContainerDestructorUnwindIntegrationTests(unittest.TestCase):
-    """容器 cleanup 中元素析构抛异常时向 stderr 报告 unraisable 并继续清理外层局部值。"""
+    """When an element destructor raises during container cleanup, report it as unraisable to stderr and continue cleaning up outer local values."""
 
     def test_throwing_element_destructor_cleans_remaining_locals(self) -> None:
         source = """

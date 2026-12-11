@@ -1,4 +1,4 @@
-"""按值 ``class`` 调用实参的求值点快照、异常清理守卫与所有权移交。"""
+"""Evaluation-point snapshotting, exception cleanup guards, and ownership transfer for by-value ``class`` call arguments."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ __all__: list[str] = [
 
 
 class CallClassSnapshotHost(Protocol):
-    """描述按值 ``class`` 实参快照与所有权移交所需的窄 MIR host 契约。"""
+    """Describe the narrow MIR host contract required for by-value ``class`` argument snapshotting and ownership transfer."""
 
     _current_func: MirFunction
     _current_block: MirBasicBlock
@@ -91,7 +91,7 @@ class CallClassSnapshotHost(Protocol):
 
 
 def _insert_entry_alloca(host: CallClassSnapshotHost, var: MirVar) -> None:
-    """将临时快照槽插入函数入口 ``ALLOCA`` 区，避免循环内调用导致栈增长。"""
+    """Insert temporary snapshot slots into the function entry ``ALLOCA`` region to avoid stack growth from calls inside loops."""
 
     entry = host._current_func.entry_block or host._current_block
     idx = 0
@@ -107,7 +107,7 @@ def _resolve_indirect_class_assign(
     host: CallClassSnapshotHost,
     cls_name: str,
 ) -> HirFunction | None:
-    """为无 ``HirParam`` 的间接调用按 MRO 查找单源参数 ``__assign__`` hook。"""
+    """Look up the single-source ``__assign__`` hook by MRO for indirect calls without a ``HirParam``."""
 
     cls = host._classes.get(cls_name)
     if cls is None:
@@ -129,7 +129,7 @@ def _prepare_assign_source_ptr(
     cls_type: HirUnresolvedType,
     cls_name: str,
 ) -> MirVar:
-    """确保传给 ``__assign__`` 的源实参拥有稳定存储地址，并妥善清理临时右值。"""
+    """Ensure the source argument passed to ``__assign__`` has a stable storage address and properly clean up temporary rvalues."""
 
     if arg_var.type_hint is not None:
         return arg_var
@@ -161,15 +161,15 @@ def initialize_class_snapshot_slot(
     *,
     param: HirParam | None,
 ) -> None:
-    """在实参求值点向目标快照槽写入独立 ``class`` 副本。
+    """Write an independent ``class`` copy into the target snapshot slot at the argument evaluation point.
 
     Args:
-        host: MIR lowering 宿主。
-        snap_slot: 调用方入口分配的快照 ``alloca`` 槽。
-        arg_var: 已求值的原始实参变量。
-        cls_type: 目标形参规范化后的 ``class`` 类型。
-        cls_name: 目标 ``class`` 名称。
-        param: 目标形参声明；间接调用无形参节点时为 ``None``。
+        host: MIR lowering host.
+        snap_slot: Snapshot ``alloca`` slot allocated at the caller entry.
+        arg_var: Evaluated original argument variable.
+        cls_type: Normalized ``class`` type of the target parameter.
+        cls_name: Target ``class`` name.
+        param: Target parameter declaration, or ``None`` for indirect calls without a parameter node.
     """
 
     if param is not None and resolved_class_assign_function(param) is not None:
@@ -208,13 +208,13 @@ def activate_class_snapshot_guard(
     cls_type: HirUnresolvedType,
     cls_name: str,
 ) -> None:
-    """在快照构造成功后挂接动态或静态 cleanup 守卫，保障后续实参抛异常时回滚。
+    """Attach a dynamic or static cleanup guard after snapshot construction succeeds to roll back if a subsequent argument raises.
 
     Args:
-        host: MIR lowering 宿主。
-        snap_slot: 已完成初始化的快照 ``alloca`` 槽。
-        cls_type: 快照的 ``class`` 类型。
-        cls_name: 快照的 ``class`` 名称。
+        host: MIR lowering host.
+        snap_slot: Initialized snapshot ``alloca`` slot.
+        cls_type: Snapshot ``class`` type.
+        cls_name: Snapshot ``class`` name.
     """
 
     if host._current_block.terminator is not None:
@@ -259,18 +259,18 @@ def snapshot_by_value_class_arg(
     is_captured_param: bool = False,
     is_lvalue_arg: bool = False,
 ) -> MirVar:
-    """若目标形参为非捕获按值 ``class``，在求值点立即快照并挂接 cleanup 守卫。
+    """Snapshot immediately at the evaluation point and attach a cleanup guard if the target parameter is a non-captured by-value ``class``.
 
     Args:
-        host: MIR lowering 宿主。
-        arg_var: 刚求值完成的实参 MIR 变量。
-        expected_type: 目标形参声明或解析类型。
-        param: 目标形参 HIR 节点（间接调用时可为 ``None``）。
-        is_captured_param: 是否属于嵌套函数尾部按值捕获参数。
-        is_lvalue_arg: 是否按地址传递（如 ``by_ref`` 捕获）。
+        host: MIR lowering host.
+        arg_var: Newly evaluated argument MIR variable.
+        expected_type: Declared or resolved type of the target parameter.
+        param: Target parameter HIR node (may be ``None`` for indirect calls).
+        is_captured_param: Whether this is a trailing by-value captured parameter of a nested function.
+        is_lvalue_arg: Whether passed by address (such as ``by_ref`` capture).
 
     Returns:
-        按值 ``class`` 参数返回新快照槽，其余参数原样返回 ``arg_var``。
+        The new snapshot slot for by-value ``class`` parameters, or ``arg_var`` unchanged otherwise.
     """
 
     if is_captured_param or is_lvalue_arg:
@@ -304,11 +304,11 @@ def release_call_class_arg_snapshots(
     host: CallClassSnapshotHost,
     args: Sequence[MirVar],
 ) -> None:
-    """在发射目标调用前幂等撤销实参快照的调用方 cleanup，将所有权移交被调方。
+    """Idempotently disarm caller cleanup on argument snapshots before emitting the target call, transferring ownership to the callee.
 
     Args:
-        host: MIR lowering 宿主。
-        args: 即将传入目标调用的实参变量序列。
+        host: MIR lowering host.
+        args: Sequence of argument variables about to be passed to the target call.
     """
 
     if host._current_block.terminator is not None:

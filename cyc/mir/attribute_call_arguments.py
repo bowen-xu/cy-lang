@@ -1,4 +1,4 @@
-"""Attribute call 的实参 ABI 与 receiver 调整 lowering。"""
+"""Argument ABI and receiver adjustment lowering for attribute calls."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ __all__: list[str] = ["AttributeCallArgumentsAndReceiverLoweringMixin"]
 
 
 class AttributeCallArgumentsAndReceiverLoweringMixin:
-    """降低 attribute call 实参并调整继承方法的 receiver。"""
+    """Lower attribute call arguments and adjust receivers for inherited methods."""
 
     def _lower_attr_call_args_with_callable_abi(
         self: AttributeCallLoweringContext,

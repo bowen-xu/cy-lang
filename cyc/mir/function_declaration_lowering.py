@@ -1,4 +1,4 @@
-"""函数声明 lowering。"""
+"""Function declaration lowering."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ def _active_block(host: FunctionLoweringHost) -> MirBasicBlock:
 
 
 def _mir_function_has_escaping_unwind(function: MirFunction) -> bool:
-    """检查降低后的 MIR 函数是否存在可能逃逸出函数边界的异常终结符。"""
+    """Check whether the lowered MIR function contains exception terminators that may escape the function boundary."""
 
     for block in function.blocks.values():
         terminator = block.terminator
@@ -95,7 +95,7 @@ def _mir_function_has_escaping_unwind(function: MirFunction) -> bool:
 def _module_exception_type_names(
     host: FunctionLoweringHost,
 ) -> tuple[tuple[int, str], ...]:
-    """收集当前模块已知内建与用户异常的 ``(type_id, 名称)`` 映射表。"""
+    """Collect the ``(type_id, name)`` mapping for known built-in and user exceptions in the current module."""
 
     names: set[str] = set(BUILTIN_EXCEPTIONS)
     for class_name in sorted(set(host._classes) | set(host._class_fields)):
@@ -109,7 +109,7 @@ def _module_exception_type_names(
 
 
 class FunctionDeclarationLoweringMixin:
-    """封装 declaration_lowering 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for declaration_lowering."""
 
     def _direct_called_functions(
         self: FunctionLoweringHost, func: HirFunction
@@ -139,7 +139,7 @@ class FunctionDeclarationLoweringMixin:
         return called
 
     def _is_varargs_template(self: FunctionLoweringHost, func: HirFunction) -> bool:
-        """判断函数是否应仅通过定长参数实例完成 lowering。"""
+        """Determine whether the function should be lowered solely through fixed-arity parameter instances."""
         if func.specialization.is_instance(FunctionSpecializationKind.VARARGS):
             return False
         if func.specialization.is_template(FunctionSpecializationKind.VARARGS):
@@ -147,7 +147,7 @@ class FunctionDeclarationLoweringMixin:
         return any(param.is_args for param in func.params)
 
     def _is_kwargs_template(self: FunctionLoweringHost, func: HirFunction) -> bool:
-        """判断函数是否应仅通过固定关键字实例完成 lowering。"""
+        """Determine whether the function should be lowered solely through fixed-keyword instances."""
         if func.specialization.is_instance(FunctionSpecializationKind.KWARGS):
             return False
         if func.specialization.is_template(FunctionSpecializationKind.KWARGS):
@@ -157,13 +157,13 @@ class FunctionDeclarationLoweringMixin:
     def _is_generic_function_template(
         self: FunctionLoweringHost, func: HirFunction
     ) -> bool:
-        """判断泛型函数是否仍是只由单态实例 lowering 的模板。"""
+        """Determine whether the generic function remains a template lowered solely via monomorphized instances."""
         return bool(func.generic_params) and not func.specialization.is_instance(
             FunctionSpecializationKind.GENERIC
         )
 
     def _is_union_param_template(self: FunctionLoweringHost, func: HirFunction) -> bool:
-        """判断 union 参数函数是否仍需通过具体实例 lowering。"""
+        """Determine whether a function with union parameters still requires lowering via concrete instances."""
         return func.specialization.is_template(
             FunctionSpecializationKind.UNION_PARAMETER
         ) and not func.specialization.is_instance(
@@ -171,7 +171,7 @@ class FunctionDeclarationLoweringMixin:
         )
 
     def _is_duck_param_template(self: FunctionLoweringHost, func: HirFunction) -> bool:
-        """判断鸭子类型参数函数是否仍需通过具体实例 lowering。"""
+        """Determine whether a function with duck-typed parameters still requires lowering via concrete instances."""
         return func.specialization.is_template(
             FunctionSpecializationKind.DUCK_PARAMETER
         ) and not func.specialization.is_instance(
@@ -181,7 +181,7 @@ class FunctionDeclarationLoweringMixin:
     def _is_class_constraint_param_template(
         self: FunctionLoweringHost, func: HirFunction
     ) -> bool:
-        """判断 class 约束参数函数是否仍需通过具体实例 lowering。"""
+        """Determine whether a function with class-constrained parameters still requires lowering via concrete instances."""
         return func.specialization.is_template(
             FunctionSpecializationKind.CLASS_CONSTRAINT_PARAMETER
         ) and not func.specialization.is_instance(
@@ -302,7 +302,7 @@ class FunctionDeclarationLoweringMixin:
         symbol_name: str,
         source_name: str | None,
     ) -> MirFunction:
-        """降低类方法主体并返回对应 MIR 函数。"""
+        """Lower a class method body and return the corresponding MIR function."""
         saved_state = self.capture_function_execution_state()
         return_type = self._function_effective_return_type(func)
         mf = MirFunction(
@@ -408,7 +408,7 @@ class FunctionDeclarationLoweringMixin:
         wrapper_name: str,
         body_name: str,
     ) -> MirFunction:
-        """为可能抛异常的 ``__del__`` 生成捕获并向 stderr 报告的薄包装函数。"""
+        """Generate a thin wrapper for a potentially throwing ``__del__`` that catches and reports exceptions to stderr."""
         saved_state = self.capture_function_execution_state()
         wrapper = MirFunction(
             name=wrapper_name,
@@ -465,7 +465,7 @@ class FunctionDeclarationLoweringMixin:
             )
             normal_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
 
-            # 析构体内部未捕获的异常在出口统一捕获、打印至 stderr、释放用户异常 payload 并正常返回。
+            # Catch uncaught exceptions inside destructors at exit, print to stderr, free user exception payload, and return normally.
             catch_all = MirCatchClause(
                 type_name=None,
                 type_id=None,
@@ -546,9 +546,9 @@ class FunctionDeclarationLoweringMixin:
         return_type = self._function_effective_return_type(func)
         is_entry = func.symbol_identity.has(FunctionCapability.ENTRYPOINT)
         mf = MirFunction(
-            # 定义与调用必须消费同一个显式 ABI 身份。imported overload
-            # 可能保留本地 HIR 名称，同时通过 symbol identity 指定最终符号；
-            # 若这里退回 func.name，调用点和定义点会生成不同的 LLVM 符号。
+            # Definitions and calls must consume the same explicit ABI identity. An imported overload
+            # may retain a local HIR name while specifying the final symbol via symbol identity;
+            # falling back to func.name here would emit mismatched LLVM symbols at call and definition sites.
             name=self._lowered_function_name(func),
             source_name=func.symbol_identity.source_name,
             is_entrypoint=is_entry,
@@ -738,7 +738,7 @@ def _collect_match_pattern_bindings(case: HirMatchCase, out: set[str]) -> None:
 def _collect_user_debug_variable_names(
     func: HirFunction,
 ) -> tuple[tuple[str, ...], frozenset[str]]:
-    """基于 HIR 显式声明节点与非合成 provenance 提取调试可见的参数与局部变量名。"""
+    """Extract debug-visible parameter and local variable names from explicit HIR declaration nodes and non-synthetic provenance."""
 
     user_params = tuple(
         p.name

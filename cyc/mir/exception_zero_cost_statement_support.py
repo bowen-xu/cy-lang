@@ -1,4 +1,4 @@
-"""分析语句与 try/finally 的 zero-cost EH 快路径支持。"""
+"""Analyze zero-cost EH fast-path support for statements and try/finally."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ __all__: list[str] = ["ExceptionZeroCostStatementSupportMixin"]
 
 
 class ExceptionZeroCostStatementSupportMixin:
-    """提供 raise、声明及 normal-only finally 的快路径判定。"""
+    """Provide fast-path checks for raise, declarations, and normal-only finally."""
 
     def _zero_cost_raise_supported_in_user_exception_ctor(
         self: ExceptionFinallyHost,
@@ -275,7 +275,7 @@ class ExceptionZeroCostStatementSupportMixin:
         clean_context = self._clean_callable_context_before_try(stmt, current_func)
         if stmt.except_clauses or not stmt.finally_body:
             return False
-        # normal-only try 不会从 body 提前退出；finally return 可直接成为当前路径终止符。
+        # A normal-only try cannot exit early from its body; finally return can terminate the path directly.
         if not self._finally_body_supports_zero_cost_cleanup(
             stmt.finally_body,
             allow_return=True,

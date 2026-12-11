@@ -26,7 +26,7 @@ from typeflow.model import (
 
 
 class _FieldValuesHost(Protocol):
-    """field/method value 分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for field/method value analysis."""
 
     max_variant_members: int
     current_module: str | None
@@ -110,11 +110,11 @@ from typeflow.types import (
 
 
 class FieldValues:
-    """读取 module/class field、contained field 和 method values。"""
+    """Read module/class fields, contained fields, and method values."""
 
     def _pattern_is_type_total(self: _FieldValuesHost, pattern: MatchPattern) -> bool:
         pattern_is_type_total = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._pattern_is_type_total  # pyright: ignore[reportPrivateUsage]
         )
         if pattern.kind in {"wildcard", "type"}:
@@ -132,19 +132,19 @@ class FieldValues:
         self: _FieldValuesHost, expr: FieldAccess, env: TypeEnv
     ) -> AbstractValue:
         module_namespace_attr_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_namespace_attr_value  # pyright: ignore[reportPrivateUsage]
         )
         reject_deleted_slot_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deleted_slot_value  # pyright: ignore[reportPrivateUsage]
         )
         reject_deallocated_region_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr.receiver, Name):
@@ -180,27 +180,27 @@ class FieldValues:
         env: TypeEnv,
     ) -> AbstractValue:
         reject_deleted_slot_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deleted_slot_value  # pyright: ignore[reportPrivateUsage]
         )
         reject_deallocated_region_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         field_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         slice_field_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_field_value  # pyright: ignore[reportPrivateUsage]
         )
         lookup_value_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_value_field  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr.receiver, Name):
@@ -233,19 +233,19 @@ class FieldValues:
         self: _FieldValuesHost, receiver_name: str, field_name: str
     ) -> AbstractValue | None:
         module_namespace_import_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_namespace_import_name  # pyright: ignore[reportPrivateUsage]
         )
         static_function_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_function_value  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         module_name = module_namespace_import_name(receiver_name)
@@ -277,7 +277,7 @@ class FieldValues:
         if alias is not None:
             return alias
         module_dependencies = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_dependencies  # pyright: ignore[reportPrivateUsage]
         )
         if receiver_name in module_dependencies(current):
@@ -292,7 +292,7 @@ class FieldValues:
         storage_type: str,
     ) -> AbstractValue | None:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         if not receiver_value.object_ids:
@@ -329,15 +329,15 @@ class FieldValues:
         env: TypeEnv,
     ) -> AbstractValue | None:
         field_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_value_field = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_value_field  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         if not field_path:
@@ -363,11 +363,11 @@ class FieldValues:
         fallback_storage: str | None = None,
     ) -> str:
         contained_object_owner_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._contained_object_owner_value  # pyright: ignore[reportPrivateUsage]
         )
         field_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         owner = contained_object_owner_value(receiver_value)
@@ -382,11 +382,11 @@ class FieldValues:
         self: _FieldValuesHost, receiver_value: AbstractValue
     ) -> AbstractValue | None:
         single_container_element_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
         )
         dict_receiver_key_value_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
         )
         if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
@@ -424,7 +424,7 @@ class FieldValues:
         storage_type: str,
     ) -> AbstractValue | None:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         if not receiver_value.contained_object_ids:
@@ -474,31 +474,31 @@ class FieldValues:
         self: _FieldValuesHost, expr: MethodCall, env: TypeEnv
     ) -> AbstractValue:
         infer_call_args_and_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage]
         )
         infer_kwarg_unpacks = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage]
         )
         kwarg_unpack_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage]
         )
         method_call_surface_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_call_surface_receiver  # pyright: ignore[reportPrivateUsage]
         )
         infer_method_call_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_method_call_named  # pyright: ignore[reportPrivateUsage]
         )
         infer_method_call_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_method_call_with_values  # pyright: ignore[reportPrivateUsage]
         )
         has_cref_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._has_cref_receiver  # pyright: ignore[reportPrivateUsage]
         )
         receiver_value = self.infer_expr(expr.receiver, env)

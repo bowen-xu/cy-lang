@@ -1,4 +1,4 @@
-"""owned 容器 zero-cost 分析。"""
+"""Zero-cost analysis for owned containers."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionOwnedContainerAnalysisMixin:
-    """封装 zero_cost_support 相关的 MIR lowering 行为。"""
+    """Encapsulates MIR lowering behavior related to zero_cost_support."""
 
     def _function_allows_owned_runtime_container_fast_path(
         self: FunctionLoweringHost, func: HirFunction

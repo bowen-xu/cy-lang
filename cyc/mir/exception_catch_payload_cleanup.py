@@ -1,4 +1,4 @@
-"""构建 catch 匹配并清理已消费的异常 payload。"""
+"""Build catch matching and clean up consumed exception payloads."""
 
 from __future__ import annotations
 
@@ -37,13 +37,13 @@ __all__: list[str] = ["ExceptionCatchPayloadCleanupMixin"]
 
 
 def _block_is_open(block: MirBasicBlock) -> bool:
-    """返回 basic block 是否仍允许追加 terminator。"""
+    """Return whether the basic block still allows appending a terminator."""
 
     return block.terminator is None
 
 
 class ExceptionCatchPayloadCleanupMixin:
-    """负责 catch 类型分派与 payload 生命周期闭合。"""
+    """Handle catch type dispatch and payload lifetime closure."""
 
     def _emit_except_type_checks(
         self: ExceptionLoweringHost,
@@ -84,10 +84,11 @@ class ExceptionCatchPayloadCleanupMixin:
         except_clauses: list[ExceptionClause],
         catch_labels: list[str],
     ) -> tuple[MirCatchClause, ...]:
-        """按源码顺序展开精确 EH dispatch case。
+        """Expand exact EH dispatch cases in source order.
 
-        基类 catch 会展开为多个稳定 type id；遇到 ``BaseException`` 后形成
-        真正的 catch-all，源码中后续分支按语言语义不可达。
+        Base-class catches expand into multiple stable type IDs; encountering
+        ``BaseException`` forms a true catch-all, making subsequent source
+        branches unreachable by language semantics.
         """
 
         catches: list[MirCatchClause] = []

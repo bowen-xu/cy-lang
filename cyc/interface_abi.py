@@ -1,4 +1,4 @@
-"""提供 interface ABI 收集与链接期物化的稳定 facade。"""
+"""Provides a stable facade for interface ABI collection and link-time materialization."""
 
 from __future__ import annotations
 
@@ -66,13 +66,13 @@ __all__: list[str] = [
 def collect_interface_abi_manifests(
     ir_modules: list[str] | tuple[str, ...],
 ) -> InterfaceAbiManifestCollection:
-    """收集并合并一个或多个 LLVM IR 模块中的 interface ABI。
+    """Collects and merges interface ABIs from one or more LLVM IR modules.
 
     Args:
-        ir_modules: 按链接输入顺序提供的 LLVM IR 文本。
+        ir_modules: LLVM IR text provided in link-input order.
 
     Returns:
-        已解析、验证并合并的 interface ABI 视图。
+        Parsed, validated, and merged interface ABI view.
     """
 
     return _collect_interface_abi_manifests(ir_modules)
@@ -84,15 +84,15 @@ def materialize_linked_type_object_static_tables(
     main_collection: InterfaceAbiManifestCollection,
     linkable_collection: InterfaceAbiManifestCollection,
 ) -> str:
-    """在主模块中物化链接后的 static witness table。
+    """Materializes linked static witness tables in the main module.
 
     Args:
-        main_ir: 待改写的主模块 LLVM IR。
-        main_collection: 主模块自身的 interface ABI 视图。
-        linkable_collection: 可链接模块的合并 interface ABI 视图。
+        main_ir: Main module LLVM IR to rewrite.
+        main_collection: Interface ABI view of the main module itself.
+        linkable_collection: Merged interface ABI view of linkable modules.
 
     Returns:
-        已改写 static witness table 的 LLVM IR。
+        LLVM IR with rewritten static witness tables.
     """
 
     return _materialize_linked_type_object_static_tables(
@@ -108,15 +108,15 @@ def materialize_linked_vref_witness_lookup_index(
     main_collection: InterfaceAbiManifestCollection,
     linkable_collection: InterfaceAbiManifestCollection,
 ) -> str:
-    """在主模块中物化链接后的 vref witness lookup index。
+    """Materializes the linked vref witness lookup index in the main module.
 
     Args:
-        main_ir: 待改写的主模块 LLVM IR。
-        main_collection: 主模块自身的 interface ABI 视图。
-        linkable_collection: 可链接模块的合并 interface ABI 视图。
+        main_ir: Main module LLVM IR to rewrite.
+        main_collection: Interface ABI view of the main module itself.
+        linkable_collection: Merged interface ABI view of linkable modules.
 
     Returns:
-        已改写 vref witness lookup index 的 LLVM IR。
+        LLVM IR with rewritten vref witness lookup index.
     """
 
     return _materialize_linked_vref_witness_lookup_index(
@@ -132,15 +132,15 @@ def materialize_linked_type_object_constructor_tables(
     main_collection: InterfaceAbiManifestCollection,
     linkable_collection: InterfaceAbiManifestCollection,
 ) -> str:
-    """在主模块中物化链接后的 constructor witness table。
+    """Materializes linked constructor witness tables in the main module.
 
     Args:
-        main_ir: 待改写的主模块 LLVM IR。
-        main_collection: 主模块自身的 interface ABI 视图。
-        linkable_collection: 可链接模块的合并 interface ABI 视图。
+        main_ir: Main module LLVM IR to rewrite.
+        main_collection: Interface ABI view of the main module itself.
+        linkable_collection: Merged interface ABI view of linkable modules.
 
     Returns:
-        已改写 constructor witness table 的 LLVM IR。
+        LLVM IR with rewritten constructor witness tables.
     """
 
     return _materialize_constructor_tables(
@@ -157,16 +157,16 @@ def materialize_linked_type_object_result_layout_index(
     linkable_collection: InterfaceAbiManifestCollection,
     dependency_drop_exports: dict[tuple[int, str], tuple[str, ...]] | None = None,
 ) -> str:
-    """在主模块中物化链接后的 result layout index。
+    """Materializes the linked result layout index in the main module.
 
     Args:
-        main_ir: 待改写的主模块 LLVM IR。
-        main_collection: 主模块自身的 interface ABI 视图。
-        linkable_collection: 可链接模块的合并 interface ABI 视图。
-        dependency_drop_exports: 按 actual type 和原始符号索引的 provider 符号。
+        main_ir: Main module LLVM IR to rewrite.
+        main_collection: Interface ABI view of the main module itself.
+        linkable_collection: Merged interface ABI view of linkable modules.
+        dependency_drop_exports: Provider symbols indexed by actual type and original symbol.
 
     Returns:
-        已改写 result layout index 的 LLVM IR。
+        LLVM IR with rewritten result layout index.
     """
 
     return _materialize_result_layout_index(
@@ -182,14 +182,14 @@ def skipped_linked_type_object_constructor_entries(
     main_collection: InterfaceAbiManifestCollection,
     linkable_collection: InterfaceAbiManifestCollection,
 ) -> tuple[SkippedTypeObjectConstructorEntry, ...]:
-    """查询因 UR-004 固定结果 variant 而不能物化的 constructor entry。
+    """Queries constructor entries that cannot be materialized due to UR-004 fixed result variants.
 
     Args:
-        main_collection: 主模块自身的 interface ABI 视图。
-        linkable_collection: 可链接模块的合并 interface ABI 视图。
+        main_collection: Interface ABI view of the main module itself.
+        linkable_collection: Merged interface ABI view of linkable modules.
 
     Returns:
-        稳定排序的受控跳过记录。
+        Stably sorted controlled-skip records.
     """
 
     return _skipped_constructor_entries(
@@ -201,13 +201,13 @@ def skipped_linked_type_object_constructor_entries(
 def parse_interface_abi_manifests(
     ir: str,
 ) -> tuple[InterfaceAbiModuleManifest, ...]:
-    """解析 LLVM IR 中的模块 interface ABI manifest。
+    """Parses module interface ABI manifests from LLVM IR.
 
     Args:
-        ir: LLVM IR 文本。
+        ir: LLVM IR text.
 
     Returns:
-        按出现顺序解析得到的 manifest。
+        Parsed manifests in order of appearance.
     """
 
     return _parse_interface_abi_manifests(ir)

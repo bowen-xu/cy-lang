@@ -1,4 +1,4 @@
-"""验证局部变量遮蔽函数及类型声明时的绑定身份。"""
+"""Verify binding identity when local variables shadow functions and type declarations."""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def main() -> int64:
 def test_nonvalue_binding_shadow_jit(
     tmp_path: Path, case: str, gate: str, optimization: int
 ) -> None:
-    """局部变量绑定到自身存储，初始化时仍可读取原声明。"""
+    """Local variables bind to their own storage while still reading the original declaration during initialization."""
     source = tmp_path / "main.cy"
     _ = source.write_text(_CASES[case], encoding="utf-8")
     ir = compile_file(
@@ -95,7 +95,7 @@ def test_nonvalue_binding_shadow_jit(
 def test_nonvalue_binding_shadow_native(
     tmp_path: Path, case: str, gate: str, optimization: int
 ) -> None:
-    """原生产物按同一词法绑定规则调用局部 callable。"""
+    """Native artifacts invoke local callables following the same lexical binding rules."""
     if not check_in_process_linker_capabilities().available:
         pytest.skip("当前平台不支持进程内原生链接")
     source = tmp_path / "main.cy"

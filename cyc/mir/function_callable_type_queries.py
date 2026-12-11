@@ -1,4 +1,4 @@
-"""函数 callable storage 类型查询。"""
+"""Type queries for function callable storage."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionCallableTypeQueryMixin:
-    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _type_is_top_level_callable_list(
         self: FunctionLoweringHost, typ: HirType | None

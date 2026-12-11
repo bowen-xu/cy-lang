@@ -30,7 +30,7 @@ class VariantLoweringMixin(
     VariantMemberCallLoweringMixin,
     ExceptionAbiContextMixin,
 ):
-    """组合 type-object、variant constructor、method 与 member dispatch。"""
+    """Compose type-object, variant constructor, method, and member dispatch."""
 
     _variant_externalize_imported_dependencies: bool = False
     _variant_module_name: str | None = None
@@ -47,7 +47,7 @@ class VariantLoweringMixin(
 
     @property
     def _module_name(self) -> str | None:
-        """返回独立 variant probe 的兼容模块名。"""
+        """Return the compatibility module name for the standalone variant probe."""
 
         return self._variant_module_name
 

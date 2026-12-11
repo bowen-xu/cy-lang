@@ -6,4 +6,4 @@ __all__ = ["SequenceMembershipLoweringHost"]
 
 
 class SequenceMembershipLoweringHost:
-    """作为 sequence membership lowering 的静态能力锚点，不提供运行时实现。"""
+    """Static capability anchor for sequence membership lowering; no runtime implementation."""

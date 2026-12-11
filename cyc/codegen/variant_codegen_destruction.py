@@ -1,4 +1,4 @@
-"""生成 variant 按运行时 tag 分派的析构 LLVM IR。"""
+"""Emit runtime tag-dispatched destructor LLVM IR for a variant."""
 
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["VariantCodegenDestructionMixin"]
 
 
-class VariantCodegenDestructionMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class VariantCodegenDestructionMixin(  # pyright: ignore[reportImplicitAbstractClass]  # host
     VariantCodegenHost,
 ):
-    """实现 variant 按 tag 选择 class 或递归资源析构分支。"""
+    """Implement tag-based dispatch between class and recursive resource destruction for variants."""
 
     @override
     def _emit_variant_destroy_for_ptr(
@@ -34,7 +34,7 @@ class VariantCodegenDestructionMixin(  # pyright: ignore[reportImplicitAbstractC
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
         | None = None,
     ) -> None:
-        """销毁地址中的 active variant 成员。"""
+        """Destroy the active variant member at the given address."""
 
         original_members = variant_members(variant_type)
         normalized_type = normalize_variant_type(variant_type)
@@ -150,7 +150,7 @@ class VariantCodegenDestructionMixin(  # pyright: ignore[reportImplicitAbstractC
         variant_ptr: ContainerIRValueLike,
         class_name: str,
     ) -> None:
-        """调用 active class member 的析构函数。"""
+        """Invoke the destructor of the active class member."""
 
         cleanup_host = cast(ContainerCleanupHost, cast(object, self))
         destructor = cleanup_host._class_dtor_for_type(
@@ -181,7 +181,7 @@ class VariantCodegenDestructionMixin(  # pyright: ignore[reportImplicitAbstractC
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
-        """清理 active 非 class member 所拥有的递归资源。"""
+        """Clean up recursive resources owned by an active non-class member."""
 
         data_ptr = self._gep(
             variant_ptr,

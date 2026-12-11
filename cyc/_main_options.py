@@ -6,7 +6,7 @@ __all__: list[str] = ["parse_common_args", "usage_error"]
 
 
 def __getattr__(name: str) -> object:
-    """按需转发旧私有 CLI option helper。"""
+    """Forward legacy private CLI option helpers on demand."""
 
     if name == "_parse_common_args":
         return parse_common_args

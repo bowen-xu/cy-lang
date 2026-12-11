@@ -1,4 +1,4 @@
-"""翻译普通、noreturn 与 EH MIR terminators。"""
+"""Translate regular, noreturn, and EH MIR terminators."""
 
 from __future__ import annotations
 
@@ -17,13 +17,13 @@ __all__: list[str] = ["FunctionCodegenTerminatorsMixin"]
 
 
 class FunctionCodegenTerminatorsMixin:
-    """把 MIR terminator 映射为 backend return/branch/trap/EH 控制流。"""
+    """Map MIR terminators to backend return/branch/trap/EH control flow."""
 
     def _translate_terminator(
         self: FunctionCodegenHost,
         terminator: MirInstr | MirTerminator,
     ) -> None:
-        """翻译一个 MIR basic block terminator。"""
+        """Translate a MIR basic block terminator."""
 
         if self._translate_eh_terminator(terminator):
             return
@@ -60,7 +60,7 @@ class FunctionCodegenTerminatorsMixin:
             self._translate_conditional_branch(terminator)
 
     def _translate_return(self: FunctionCodegenHost, terminator: MirInstr) -> None:
-        """按当前 MIR function return ABI 发射 RET。"""
+        """Emit RET according to the current MIR function return ABI."""
 
         value = (
             self._get_operand(terminator.lhs) if terminator.lhs is not None else None
@@ -89,7 +89,7 @@ class FunctionCodegenTerminatorsMixin:
     def _translate_noreturn_call(
         self: FunctionCodegenHost, terminator: MirInstr
     ) -> None:
-        """调用零参数 noreturn helper 并发射 unreachable。"""
+        """Call a zero-argument noreturn helper and emit unreachable."""
 
         callee_name = noreturn_callee_name(terminator)
         callee = self._func_cache.get(callee_name) if callee_name else None
@@ -109,7 +109,7 @@ class FunctionCodegenTerminatorsMixin:
     def _translate_conditional_branch(
         self: FunctionCodegenHost, terminator: MirInstr
     ) -> None:
-        """按 BR_COND payload 发射 true/false branch。"""
+        """Emit the true/false branch according to the BR_COND payload."""
 
         condition = self._get_operand(required_lhs(terminator))
         true_label, false_label = conditional_branch_labels(terminator)

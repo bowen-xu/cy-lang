@@ -45,7 +45,7 @@ def _int_value(value: object) -> int:
 
 
 def print_jsonable_text_report(report: dict[str, object]) -> None:
-    """打印 JSON-compatible report 的文本摘要。"""
+    """Print a text summary of a JSON-compatible report."""
     suffix = " allowed-load-failure" if report.get("failure_allowed") else ""
     print(f"{report['path']}: ok={report['ok_count']} failures={report['failure_count']}{suffix}")
     counts = object_map(report.get("counts"))
@@ -82,7 +82,7 @@ def _empty_enforcement_counts() -> dict[str, int]:
 
 
 def annotation_suggestion_counts(suggestions: Iterable[object]) -> dict[str, int]:
-    """统计 annotation suggestion 的 action 数量。"""
+    """Count actions across annotation suggestions."""
     counts = _empty_annotation_suggestion_counts()
     for suggestion in suggestions:
         if not isinstance(suggestion, dict):
@@ -96,7 +96,7 @@ def annotation_suggestion_counts(suggestions: Iterable[object]) -> dict[str, int
 
 
 def enforcement_counts(decisions: Iterable[object]) -> dict[str, int]:
-    """统计 enforcement decision 的状态数量。"""
+    """Count statuses across enforcement decisions."""
     counts = _empty_enforcement_counts()
     for decision in decisions:
         if not isinstance(decision, dict):
@@ -110,7 +110,7 @@ def enforcement_counts(decisions: Iterable[object]) -> dict[str, int]:
 
 
 def has_non_unchanged_annotation_suggestion(report: dict[str, object]) -> bool:
-    """判断 report 是否包含需要改变当前标注的 suggestion。"""
+    """Determine whether the report contains suggestions that require changing current annotations."""
     for suggestion in object_items(report.get("annotation_suggestions")):
         if object_map(suggestion).get("action") != "unchanged":
             return True
@@ -118,7 +118,7 @@ def has_non_unchanged_annotation_suggestion(report: dict[str, object]) -> bool:
 
 
 def has_enforcement_violation(report: dict[str, object]) -> bool:
-    """判断 report 是否包含 enforcement violation。"""
+    """Determine whether the report contains any enforcement violation."""
     enforcement = report.get("enforcement")
     if not isinstance(enforcement, dict):
         return False
@@ -127,7 +127,7 @@ def has_enforcement_violation(report: dict[str, object]) -> bool:
 
 
 def has_annotation_apply_validation_failure(report: dict[str, object]) -> bool:
-    """判断 report 是否包含 annotation apply 校验失败。"""
+    """Determine whether the report contains any annotation apply verification failure."""
     validation = report.get("annotation_apply_validation")
     if not isinstance(validation, dict):
         return False
@@ -136,7 +136,7 @@ def has_annotation_apply_validation_failure(report: dict[str, object]) -> bool:
 
 
 def new_summary_report() -> dict[str, object]:
-    """创建空的 TypeFlow report 汇总结构。"""
+    """Create an empty TypeFlow report summary structure."""
     return {
         "path_count": 0,
         "ok_count": 0,
@@ -177,7 +177,7 @@ def new_summary_report() -> dict[str, object]:
 
 
 def add_to_summary_report(summary: dict[str, object], report: dict[str, object]) -> None:
-    """将单路径 report 合并到汇总结构。"""
+    """Merge a single-path report into the summary structure."""
     summary["path_count"] = int_value(summary["path_count"]) + 1
     summary["ok_count"] = int_value(summary["ok_count"]) + int_value(report.get("ok_count"))
     summary["failure_count"] = int_value(summary["failure_count"]) + int_value(
@@ -367,7 +367,7 @@ def add_to_summary_report(summary: dict[str, object], report: dict[str, object])
 
 
 def print_summary_report(summary: dict[str, object]) -> None:
-    """打印批量 TypeFlow report 的汇总摘要。"""
+    """Print a summary of batch TypeFlow reports."""
     print(
         "summary: "
         + f"files={summary['path_count']} ok={summary['ok_count']} "

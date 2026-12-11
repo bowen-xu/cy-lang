@@ -1,4 +1,4 @@
-"""验证递归 class 引用的 native IR pointee 布局传播。"""
+"""Verify native IR pointee layout propagation for recursive class references."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class RecursiveReferenceLayoutIntegrationTests(unittest.TestCase):
-    """覆盖从递归引用字段继续投影、读写和释放。"""
+    """Cover further projection, reads, writes, and deallocation from recursive reference fields."""
 
     @override
     def setUp(self) -> None:

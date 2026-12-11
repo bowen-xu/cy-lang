@@ -1,4 +1,4 @@
-"""TypeFlow 抽象域公共兼容入口。"""
+"""Public compatibility entry point for TypeFlow abstract domains."""
 
 from typeflow.abstract_value import AbstractValue
 from typeflow.binding_fact import BindingFact

@@ -1,4 +1,4 @@
-"""声明函数推断上下文消费的最小静态宿主能力。"""
+"""Declare minimal static host capabilities consumed by the function inference context."""
 
 from typing import override
 
@@ -20,7 +20,7 @@ __all__: list[str] = ["FunctionInferenceHost"]
 
 
 class FunctionInferenceHost(SemanticInferenceHostBase):
-    """汇总函数推断上下文对完整 TypeInferrer 的窄能力需求。"""
+    """Aggregate narrow capability requirements of the function inference context on the full TypeInferrer."""
 
     @property
     def _state(self) -> TypeInferenceState: ...

@@ -1,4 +1,4 @@
-"""TypeFlow 模式 subject 的期望类型推导职责。"""
+"""Expected-type inference responsibility for TypeFlow pattern subjects."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from typeflow.types import (
 
 
 class _ExpectedPatternHost(Protocol):
-    """pattern expectation analysis 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for pattern expectation analysis."""
 
     def _resolve_annotation(self, annotation: str | None) -> str | None: ...
 
@@ -66,18 +66,18 @@ class _ExpectedPatternHost(Protocol):
 
 
 class ExpectedPatternAnalysis:
-    """推导 pattern、容器与解引用 subject 的期望类型。"""
+    """Infer expected types for pattern, container, and dereference subjects."""
 
     def _match_pattern_subject_expected_annotation(
         self: _ExpectedPatternHost, pattern: MatchPattern, env: TypeEnv
     ) -> str | None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         literal_expected = self._literal_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         tuple_expected = self._tuple_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         class_expected = self._class_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
         if pattern.kind == "wildcard":
             return "unknown"
@@ -100,7 +100,7 @@ class ExpectedPatternAnalysis:
     def _class_pattern_subject_expected_annotation(
         self: _ExpectedPatternHost, pattern: MatchPattern
     ) -> str | None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         if pattern.kind != "class" or pattern.type_name is None:
             return None
@@ -109,9 +109,9 @@ class ExpectedPatternAnalysis:
     def _isinstance_subject_expected_annotation(
         self: _ExpectedPatternHost, expr: IsInstance
     ) -> str | None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         expand_target_type_set = self._expand_target_type_set  # pyright: ignore[reportPrivateUsage]
         try:
             target = TypeSet.from_iterable(annotation_members(expr.type_name))
@@ -123,11 +123,11 @@ class ExpectedPatternAnalysis:
     def _isinstance_subject_expected_annotation_from_expr(
         self: _ExpectedPatternHost, type_expr: Expr, env: TypeEnv
     ) -> str | None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         static_expected_value = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         type_object_target_type_set = self._type_object_target_type_set  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         expand_target_type_set = self._expand_target_type_set  # pyright: ignore[reportPrivateUsage]
         type_value = static_expected_value(type_expr, env)
         if type_value is None:
@@ -146,9 +146,9 @@ class ExpectedPatternAnalysis:
     def _issubclass_subject_expected_annotation_from_expr(
         self: _ExpectedPatternHost, type_expr: Expr, env: TypeEnv
     ) -> str | None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         static_expected_value = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         type_object_target_type_set = self._type_object_target_type_set  # pyright: ignore[reportPrivateUsage]
         type_value = static_expected_value(type_expr, env)
         if type_value is None:
@@ -173,7 +173,7 @@ class ExpectedPatternAnalysis:
     def _type_is_subject_expected_annotation(
         self: _ExpectedPatternHost, expr: TypeIs
     ) -> str | None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage]
         try:
             target = TypeSet.from_iterable(annotation_members(expr.type_name))
@@ -261,7 +261,7 @@ class ExpectedPatternAnalysis:
     def _deref_ref_expected_annotation(
         self: _ExpectedPatternHost, expected: str
     ) -> str:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         validate_vref_annotation = self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage]
         members = [f"ref[{expected}]", f"cref[{expected}]", f"uref[{expected}]"]
         vref = f"vref[{expected}]"

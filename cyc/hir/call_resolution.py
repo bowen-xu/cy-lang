@@ -41,7 +41,7 @@ def resolve_call_overload(
     skip_self: bool = False,
     error_type: type[Exception] = ValueError,
 ) -> HirFunction:
-    """解析调用参数并选择唯一匹配的重载函数。"""
+    """Resolve call arguments and select the uniquely matching overload function."""
 
     arg_types, kwarg_types = call_arg_types(expr)
     selected = overloads.resolve(
@@ -59,7 +59,7 @@ def resolve_call_overload(
 
 
 def call_arg_types(expr: HirCall) -> tuple[list[HirType], dict[str, HirType]]:
-    """返回调用的位置参数与关键字参数类型。"""
+    """Return positional and keyword argument types for the call."""
 
     return (
         [_resolved_arg_type(arg) for arg in expr.args],
@@ -80,7 +80,7 @@ def lookup_method_overloads(
     classes: dict[str, HirClass],
     predicate: Callable[[HirFunction], bool] | None = None,
 ) -> Overloads | None:
-    """按类线性化顺序收集满足条件的方法重载。"""
+    """Collect matching method overloads in class linearization order."""
 
     funcs: list[HirFunction] = []
     for current in reversed(class_hierarchy(cls, classes)):
@@ -103,7 +103,7 @@ def lookup_method_overloads(
 def class_hierarchy(
     cls: HirClass | None, classes: dict[str, HirClass]
 ) -> list[HirClass]:
-    """返回从基类到当前类的稳定线性化序列。"""
+    """Return a stable linearization sequence from base classes to the current class."""
 
     if cls is None:
         return []
@@ -111,7 +111,7 @@ def class_hierarchy(
 
 
 def lookup_module_decl(module: HirModule, name: str) -> HirNode | None:
-    """按公开源码名称查找模块顶层声明。"""
+    """Look up a module top-level declaration by its public source name."""
 
     for decl in module.declarations:
         if decl_public_name(decl) == name:

@@ -1,4 +1,4 @@
-"""外部函数摘要的声明式物化阶段。"""
+"""Declarative materialization pass for external function summaries."""
 
 from __future__ import annotations
 
@@ -16,13 +16,13 @@ __all__: list[str] = [
 
 
 class ExternalFunctionSummaryPhase:
-    """把外部声明中的 ABI effect 复制到可消费摘要。"""
+    """Copy ABI effects from external declarations into consumable summaries."""
 
     def _solve_external_function_summary(
         self: ExternalFunctionSummaryHost,
         function: FunctionDef,
         summary: FunctionSummary,
     ) -> AbstractValue:
-        """将外部函数声明交给独立的 summary materialization 职责。"""
+        """Delegate external function declarations to a dedicated summary materialization responsibility."""
 
         return materialize_external_function_summary(self, function, summary)

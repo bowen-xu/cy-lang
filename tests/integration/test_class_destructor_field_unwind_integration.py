@@ -1,4 +1,4 @@
-"""验证 class 析构抛异常时按 Python unraisable 语义吞并并继续清理字段与其他局部值。"""
+"""Verify that exceptions raised in a class destructor are swallowed with Python unraisable semantics while continuing to clean up fields and other locals."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ClassDestructorFieldUnwindIntegrationTests(unittest.TestCase):
-    """析构方法失败向 stderr 报告 unraisable，不能跳过已构造字段或其他局部对象的析构。"""
+    """A destructor failure reports unraisable to stderr and must not skip destruction of constructed fields or other local objects."""
 
     def test_throwing_destructor_cleans_fields_and_remaining_locals(self) -> None:
         _, ir = compile_source(

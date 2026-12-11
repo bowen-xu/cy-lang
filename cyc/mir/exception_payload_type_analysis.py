@@ -1,4 +1,4 @@
-"""分析异常 payload 引用在表达式与类型中的传播形态。"""
+"""Analyze propagation patterns of exception payload references across expressions and types."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ __all__: list[str] = ["ExceptionPayloadTypeAnalysisMixin"]
 
 
 class ExceptionPayloadTypeAnalysisMixin:
-    """识别 payload 引用容器 literal 与递归类型边界。"""
+    """Identify payload-referencing container literals and recursive type boundaries."""
 
     def _expr_is_payload_ref_container_literal(
         self: ExceptionAnalysisHost,
@@ -103,7 +103,7 @@ class ExceptionPayloadTypeAnalysisMixin:
 
 
 def _payload_child_types(typ: HirType) -> tuple[HirType, ...]:
-    """返回类型中可能继续承载 payload 引用的子类型。"""
+    """Return subtypes within a type that may still carry payload references."""
 
     if isinstance(typ, (HirListType, HirIListType, HirSetType, HirArrayType)):
         return (typ.inner,)

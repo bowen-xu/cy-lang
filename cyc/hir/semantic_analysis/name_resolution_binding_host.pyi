@@ -1,4 +1,4 @@
-"""声明顶层名称绑定职责消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the top-level name binding responsibility."""
 
 from cyc.hir.nodes import HirFunction, HirScope
 
@@ -6,7 +6,7 @@ __all__: list[str] = ["TopLevelNameBindingHost"]
 
 
 class TopLevelNameBindingHost:
-    """汇总顶层名称绑定对 NameResolver 的窄能力需求。"""
+    """Aggregate narrow capability requirements of top-level name binding on NameResolver."""
 
     @property
     def _current_scope(self) -> HirScope: ...

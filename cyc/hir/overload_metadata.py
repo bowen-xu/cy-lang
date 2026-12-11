@@ -10,19 +10,19 @@ __all__: list[str] = ["prepare_overload_metadata"]
 
 
 def _is_generated_function_instance(func: HirFunction) -> bool:
-    """判断函数是否为生成的泛型实例。"""
+    """Return whether the function is a generated generic instance."""
 
     return func.specialization.is_generated_instance()
 
 
 def _mangle_duplicate_functions(nodes: list[HirNode]) -> None:
-    """为同名函数建立稳定的 overload ABI 名称。"""
+    """Assign stable overload ABI names for same-named functions."""
 
     groups: dict[str, list[HirFunction]] = {}
     for node in nodes:
         if not isinstance(node, HirFunction):
             continue
-        # 导入依赖已由来源模块确定 ABI 名称，不能参与当前模块的重载编号。
+        # Imported dependencies already have ABI names from their source module and must not join current-module overload numbering.
         if _is_generated_function_instance(node) or node.provenance.imported_dependency:
             continue
         set_function_source_name(node, node.source_name or node.name)
@@ -35,10 +35,10 @@ def _mangle_duplicate_functions(nodes: list[HirNode]) -> None:
 
 
 def prepare_overload_metadata(module: HirModule) -> None:
-    """准备模块及类成员的稳定 overload 元数据。"""
+    """Prepare stable overload metadata for module and class members."""
 
     _mangle_duplicate_functions(module.declarations)
     for decl in module.declarations:
-        # 导入类的方法不一定带独立导入标记，按类的归属保护整组成员。
+        # Methods of imported classes may lack individual import flags; protect the entire group by class ownership.
         if isinstance(decl, HirClass) and not decl.provenance.imported_dependency:
             _mangle_duplicate_functions(decl.members)

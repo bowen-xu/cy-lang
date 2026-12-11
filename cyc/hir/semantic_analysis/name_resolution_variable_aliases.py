@@ -1,4 +1,4 @@
-"""解析变量声明、函数别名和 lambda 别名。"""
+"""Resolves variable declarations, function aliases, and lambda aliases."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ __all__: list[str] = ["VariableAliasNameResolutionMixin"]
 
 
 class VariableAliasNameResolutionMixin(BodyNameResolutionMixinBase):
-    """解析变量作用域并记录静态函数与 lambda 别名。"""
+    """Resolves variable scopes and records static function and lambda aliases."""
 
     @override
     def _resolve_var_decl(self, declaration: HirVarDecl) -> None:
@@ -38,7 +38,7 @@ class VariableAliasNameResolutionMixin(BodyNameResolutionMixinBase):
             if existing_in_function is None:
                 self._check_implicit_local_write_after_outer_read(declaration.name)
             if declaration.initializer is not None:
-                # 新变量遮蔽旧声明之前，初始化表达式仍能读取原绑定。
+                # The initializer expression can still read the original binding before the new variable shadows the old declaration.
                 self._resolve_expr(declaration.initializer)
                 resolved_initializer = True
             binding_scope.define(declaration.name, declaration)

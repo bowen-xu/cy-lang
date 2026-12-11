@@ -1,4 +1,4 @@
-"""调用表达式的入口分派与静态参数展开。"""
+"""Entry-point dispatch and static argument unpacking for call expressions."""
 
 from __future__ import annotations
 
@@ -41,10 +41,10 @@ __all__: list[str] = ["CallDispatchMixin"]
 
 
 class CallDispatchMixin(CallExpressionInferenceMixinBase):
-    """分派调用入口并展开静态位置与关键字参数。"""
+    """Dispatch the call entry point and expand static positional and keyword arguments."""
 
     def _infer_call_expr(self, expr: HirCall) -> None:
-        # 再推断可能改变 callee 类型，旧的零值调用决策不能带入新分派。
+        # Re-inference may change the callee type; stale zero-value call decisions must not carry over to the new dispatch.
         expr.is_type_object_zero_call = False
         alias_constructor_class = self._type_alias_call_constructor_class(expr)
         if alias_constructor_class is not None:
@@ -315,7 +315,7 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
     def _make_call_unpack_temp(
         self, value: HirExpression, value_type: HirType
     ) -> HirVarDecl:
-        # 组合根维护调用展开临时变量计数器。
+        # The composition root maintains the temporary variable counter for call expansion.
         counter = self._next_unpack_temp_counter()
         name = f"__cy_unpack_tmp_{counter}"
         temp = HirVarDecl(

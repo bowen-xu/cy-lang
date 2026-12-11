@@ -1,4 +1,4 @@
-"""异常 ABI fallback 的结构化原因码与诊断 payload。"""
+"""Structured reason codes and diagnostic payloads for exception ABI fallback."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ __all__: list[str] = [
 
 
 class ExceptionAbiFallbackCode(Enum):
-    """异常 ABI eligibility 的稳定原因码。"""
+    """Stable reason codes for exception ABI eligibility."""
 
     LEGACY_CALLABLE_STORAGE_TARGET = "legacy_callable_storage_target"
     RUNTIME_VREF_METHOD_BOUNDARY = "runtime_vref_method_boundary"
@@ -40,7 +40,7 @@ class ExceptionAbiFallbackCode(Enum):
 
 @dataclass(frozen=True, slots=True)
 class ExceptionAbiFallbackReason:
-    """原因码及其可选参数；字符串只在诊断边界生成。"""
+    """Reason code and optional arguments; strings are formatted only at diagnostic boundaries."""
 
     code: ExceptionAbiFallbackCode
     parameter_name: str | None = None

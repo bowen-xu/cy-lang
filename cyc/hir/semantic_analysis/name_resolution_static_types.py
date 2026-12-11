@@ -1,4 +1,4 @@
-"""名称解析控制流的静态表达式与注解类型归一化。"""
+"""Static expression and type-annotation normalization for control-flow name resolution."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ __all__: list[str] = ["StaticTypeNameResolutionMixin"]
 
 
 class StaticTypeNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
-    """提供名称解析阶段不依赖类型推断器的静态类型判断。"""
+    """Provides static type checks during name resolution without relying on the type inferencer."""
 
     @override
     def _static_expr_type(

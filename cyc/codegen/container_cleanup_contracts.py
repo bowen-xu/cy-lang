@@ -1,4 +1,4 @@
-"""定义 container cleanup fragments 的强类型 metadata 契约。"""
+"""Define strongly typed metadata contracts for container cleanup fragments."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ HEAP_ITERATOR_STORAGE_NAMES: frozenset[str] = frozenset(
 
 
 def is_heap_iterator_type(hir_type: HirType | None) -> bool:
-    """判断类型是否为堆分配、带引用计数的保存迭代器。"""
+    """Return whether the type is a heap-allocated, reference-counted saved iterator."""
 
     return isinstance(hir_type, HirUnresolvedType) and (
         hir_type.name in HEAP_ITERATOR_TYPE_NAMES
@@ -58,7 +58,7 @@ _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
 class ContainerCleanupMetadata(TypedDict, total=False):
-    """描述 codegen 从 MIR cleanup payload 消费的固定字段。"""
+    """Describe the fixed fields consumed by codegen from a MIR cleanup payload."""
 
     kind: CleanupContainerKind
     type: HirType
@@ -86,7 +86,7 @@ class ContainerCleanupMetadata(TypedDict, total=False):
 
 
 class ContainerFreeKeywordArguments(TypedDict):
-    """描述 ``_emit_container_free_value`` 的完整 keyword 参数。"""
+    """Describe the full keyword arguments for ``_emit_container_free_value``."""
 
     may_unwind: bool
     callable_storage_abi: CallableStorageAbi | None
@@ -111,14 +111,14 @@ class ContainerFreeKeywordArguments(TypedDict):
 
 
 class OwnedArrayDestructorMetadata(TypedDict):
-    """描述 owned array destructor 传给 array layout emitter 的字段。"""
+    """Describe the fields passed by an owned array destructor to the array layout emitter."""
 
     array_type: HirType
     callable_storage_abi: CallableStorageAbi | None
 
 
 class _ProjectedContainerCallableFields(TypedDict, total=False):
-    """描述 recursive callable ABI 的现有固定深度投影。"""
+    """Describe the existing fixed-depth projection of the recursive callable ABI."""
 
     elem_callable_abi: str
     elem_list_elem_callable_abi: str
@@ -142,7 +142,7 @@ class _ProjectedContainerCallableFields(TypedDict, total=False):
 
 @dataclass(frozen=True, slots=True)
 class ContainerCleanupCallableProjection:
-    """保存 container cleanup 使用的固定 callable ABI 投影。"""
+    """Hold the fixed callable ABI projection used by container cleanup."""
 
     elem_callable_abi: str | None = None
     elem_list_elem_callable_abi: str | None = None
@@ -172,7 +172,7 @@ class ContainerCleanupCallableProjection:
 
 @dataclass
 class ContainerCleanupIteratorType(HirUnresolvedType):
-    """声明 iterator/view storage lowering 所需的完整 HIR layout metadata。"""
+    """Declare the complete HIR layout metadata required for iterator/view storage lowering."""
 
     inner: HirType | None = None
     key: HirType | None = None
@@ -180,7 +180,7 @@ class ContainerCleanupIteratorType(HirUnresolvedType):
 
 
 def optional_container_cleanup_metadata(raw: object) -> ContainerCleanupMetadata:
-    """把 MIR 兼容字典收窄为 container cleanup metadata。"""
+    """Narrow a MIR-compatible dictionary into container cleanup metadata."""
 
     if not isinstance(raw, dict):
         return ContainerCleanupMetadata()
@@ -188,7 +188,7 @@ def optional_container_cleanup_metadata(raw: object) -> ContainerCleanupMetadata
 
 
 def required_cleanup_operand(operand: MirOperand | None) -> MirOperand:
-    """返回 cleanup instruction 必需的 MIR operand。"""
+    """Return the required MIR operand for a cleanup instruction."""
 
     if operand is None:
         raise TypeError("container cleanup requires an operand")
@@ -196,7 +196,7 @@ def required_cleanup_operand(operand: MirOperand | None) -> MirOperand:
 
 
 def mir_var_from_operand(operand: MirOperand | None) -> MirVar | None:
-    """返回 ``var`` operand 携带的 MIR variable。"""
+    """Return the MIR variable carried by the ``var`` operand."""
 
     if operand is None or operand.kind != "var":
         return None
@@ -207,7 +207,7 @@ def mir_var_from_operand(operand: MirOperand | None) -> MirVar | None:
 
 
 def container_kind(metadata: ContainerCleanupMetadata) -> CleanupContainerKind:
-    """返回 container free payload 必需的 runtime kind。"""
+    """Return the required runtime kind from a container free payload."""
 
     kind = metadata.get("kind")
     if kind is None:
@@ -216,7 +216,7 @@ def container_kind(metadata: ContainerCleanupMetadata) -> CleanupContainerKind:
 
 
 def container_type(metadata: ContainerCleanupMetadata) -> HirType:
-    """返回 container free payload 必需的 HIR storage 类型。"""
+    """Return the required HIR storage type from a container free payload."""
 
     hir_type = metadata.get("type")
     if hir_type is None:
@@ -227,7 +227,7 @@ def container_type(metadata: ContainerCleanupMetadata) -> HirType:
 def container_free_keyword_arguments(
     metadata: ContainerCleanupMetadata,
 ) -> ContainerFreeKeywordArguments:
-    """返回 container free emitter 的完整强类型 keyword 参数。"""
+    """Return the full strongly typed keyword arguments for the container free emitter."""
 
     return ContainerFreeKeywordArguments(
         may_unwind=metadata.get("may_unwind", True),
@@ -279,7 +279,7 @@ def container_child_callable_storage_abi(
     abi: CallableStorageAbi | None,
     kind: CleanupContainerKind,
 ) -> CallableStorageAbi | None:
-    """返回指定 container runtime storage 的递归 child ABI。"""
+    """Return the recursive child ABI for the specified container runtime storage."""
 
     if abi is None:
         return None
@@ -290,7 +290,7 @@ def container_child_callable_storage_abi(
 def container_cleanup_callable_projection(
     abi: CallableStorageAbi | None,
 ) -> ContainerCleanupCallableProjection:
-    """将 recursive container ABI 投影为现有固定 cleanup 参数。"""
+    """Project a recursive container ABI into the existing fixed cleanup arguments."""
 
     projected = cast(
         _ProjectedContainerCallableFields,
@@ -341,7 +341,7 @@ def container_cleanup_callable_projection(
 
 
 def iterator_type_layout(hir_type: HirType) -> ContainerCleanupIteratorType:
-    """收窄 iterator/view HIR 类型，并复制 producer 已声明的 layout metadata。"""
+    """Narrow the iterator/view HIR type and copy producer-declared layout metadata."""
 
     if not isinstance(hir_type, HirUnresolvedType):
         raise TypeError(f"Unsupported iterator cleanup type: {hir_type}")

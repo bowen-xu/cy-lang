@@ -1,4 +1,4 @@
-"""Attribute call 的 dispatch 编排与 static/module call lowering。"""
+"""Dispatch orchestration and static/module call lowering for attribute calls."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ __all__: list[str] = ["AttributeCallDispatchAndStaticLoweringMixin"]
 if TYPE_CHECKING:
 
     class _AttributeCallDispatchHost(AttributeCallLoweringContext, Protocol):
-        """声明 dispatch fragment 的内部 module-call 协作能力。"""
+        """Declare internal module-call collaboration capabilities for the dispatch fragment."""
 
         def _lower_module_attr_call(self, expr: HirCall) -> AttributeCallResult: ...
 
@@ -54,7 +54,7 @@ def _static_call_owner_from_callee(expr: HirCall) -> str | None:
 
 
 class AttributeCallDispatchAndStaticLoweringMixin:
-    """按 HIR 已解析 metadata 编排 attribute call 的具体 lowering。"""
+    """Orchestrate concrete lowering of attribute calls based on HIR resolved metadata."""
 
     def _lower_attr_call_expr(
         self: _AttributeCallDispatchHost, expr: HirCall
@@ -78,7 +78,7 @@ class AttributeCallDispatchAndStaticLoweringMixin:
             and isinstance(expr.callee.obj, HirNameRef)
             and isinstance(expr.callee.obj.resolved_def, HirModule)
         ):
-            # 组合根保留 module attribute call 的窄内部 dispatch seam。
+            # Composition root preserves a narrow internal dispatch seam for module attribute calls.
             return self._lower_module_attr_call(  # pyright: ignore[reportPrivateUsage]
                 expr
             )

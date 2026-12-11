@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Phase implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -39,51 +39,51 @@ class _Builder(Protocol):
     block: _Block
 
     def ret_void(self) -> object:
-        """发出 void 返回。"""
+        """Emit a void return."""
 
         ...
 
 
 class _Function(Protocol):
     def append_basic_block(self, name: str) -> _Block:
-        """创建基本块。"""
+        """Create a basic block."""
 
         ...
 
     def bitcast(self, value_type: object) -> object:
-        """构造指针 bitcast。"""
+        """Build a pointer bitcast."""
 
         ...
 
 
 class _Ll(Protocol):
     def create_void_type(self) -> object:
-        """创建 void 类型。"""
+        """Create a void type."""
 
         ...
 
     def create_pointer_type(self, value_type: object) -> object:
-        """创建指针类型。"""
+        """Create a pointer type."""
 
         ...
 
     def create_function_type(self, return_type: object, arg_types: list[object]) -> object:
-        """构造函数类型。"""
+        """Create a function type."""
 
         ...
 
     def create_function(self, module: object, function_type: object, name: str) -> _Function:
-        """创建后端函数。"""
+        """Create a backend function."""
 
         ...
 
     def create_ir_builder_at(self, block: _Block) -> _Builder:
-        """创建 builder。"""
+        """Create a builder."""
 
         ...
 
     def create_constant(self, value_type: object, value: object) -> object:
-        """创建后端常量。"""
+        """Create a backend constant."""
 
         ...
 
@@ -97,7 +97,7 @@ class _CodeGen(Protocol):
     _builder: _Builder
 
     def set_codegen_builder(self, builder: _Builder) -> None:
-        """替换 gate probe 使用的 LLVM builder。"""
+        """Replace the LLVM builder used by the gate probe."""
 
         ...
 
@@ -144,7 +144,7 @@ class _LoweredModule(Protocol):
 
 class _Lowerer(Protocol):
     def lower_module(self, module: HirModule) -> _LoweredModule:
-        """把 HIR module 降低为 gate probe 所需的 MIR 视图。"""
+        """Lower an HIR module to the MIR view required by the gate probe."""
 
         ...
 
@@ -275,7 +275,7 @@ class _CallableStorageVerifyState(Protocol):
 
 
 def _cleanup_metadata(instruction: object) -> dict[str, object] | None:
-    """读取数组 cleanup 指令或异常终结符的 metadata。"""
+    """Read metadata for an array cleanup instruction or exception terminator."""
 
     if isinstance(instruction, MirAggregateFreeInvokeTerminator):
         if "array_type" not in instruction.payload:
@@ -292,13 +292,14 @@ def _cleanup_metadata(instruction: object) -> dict[str, object] | None:
 
 
 def run(state: _CallableStorageVerifyState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate phase.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state for the gate phase.
 
     Returns:
-        更新后的 gate 状态。"""
+        The updated gate state.
+    """
     try:
         state.array_cleanup_elem_type = state.HirTupleType(elements=[state.callable_int])
         state.array_cleanup_type = state.HirArrayType(inner=state.array_cleanup_elem_type, size=1)
@@ -399,7 +400,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             body=[state.HirReturn(value=state.dispatch_zero)],
         )
         state.dynamic_lowerer = state.MirLowerer()
-        # gate 跨对象契约
+        # Cross-object gate contract
         state.dynamic_lowerer._update_vref_callable_param_abi_metadata(  # pyright: ignore[reportPrivateUsage]
             state.interface_method, [state.actual_method]
         )
@@ -416,7 +417,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             body=[state.HirReturn(value=state.dispatch_zero)],
         )
         state.type_object_indices = (
-            # gate 跨对象契约
+            # Cross-object gate contract
             state.dynamic_lowerer._type_object_static_clean_callable_param_indices(  # pyright: ignore[reportPrivateUsage]
                 state.type_object_requirement,
                 [
@@ -428,7 +429,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             )
         )
         state.dynamic_dispatch_array_param_ok = (
-            # gate 跨对象契约
+            # Cross-object gate contract
             state.dynamic_lowerer._vref_method_param_uses_clean_callable_abi(  # pyright: ignore[reportPrivateUsage]
                 state.interface_method,
                 1,
@@ -441,7 +442,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             + f"{type(exc).__name__}: {exc}"
         )
     state.constructor_result_seen_offset = len(state.seen_layout_variant_abis)
-    # gate 跨对象契约
+    # Cross-object gate contract
     state.layout_codegen._llvm_type_object_constructor_result_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
         state.variant_type
     )
@@ -455,49 +456,49 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.ctor_helper_type = state.ll.create_function_type(
             state.ll.create_void_type(),
             [
-                # gate 跨对象契约
+                # Cross-object gate contract
                 state.ll.create_pointer_type(state.layout_codegen._int64),  # pyright: ignore[reportPrivateUsage]
-                # gate 跨对象契约
+                # Cross-object gate contract
                 state.ll.create_pointer_type(state.layout_codegen._int8),  # pyright: ignore[reportPrivateUsage]
-                # gate 跨对象契约
+                # Cross-object gate contract
                 state.layout_codegen._int64,  # pyright: ignore[reportPrivateUsage]
             ],
         )
         state.ctor_helper = state.ll.create_function(
-            # gate 跨对象契约
+            # Gate cross-object contract
             state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
             state.ctor_helper_type,
             "callable_storage_abi_gate_type_object_ctor_helper",
         )
         state.ctor_helper_block = state.ctor_helper.append_basic_block("entry")
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.saved_builder = state.layout_codegen._builder  # pyright: ignore[reportPrivateUsage]
         state.layout_codegen.set_codegen_builder(
             state.ll.create_ir_builder_at(state.ctor_helper_block)
         )
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
         state.layout_codegen.set_codegen_builder(state.saved_builder)
         state.ctor_table_symbol = "callable_storage_abi_gate_type_object_ctor_table"
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._emit_type_object_dispatch_table_globals(  # pyright: ignore[reportPrivateUsage]
             symbol=state.ctor_table_symbol,
             abi_version=state.TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION,
             target_key="CallableStorageAbiGateConstructed",
             member_key=None,
-            # gate 跨对象契约
+            # Gate cross-object contract
             entry_type=state.layout_codegen._type_object_constructor_entry_type,  # pyright: ignore[reportPrivateUsage]
             entries=[
                 state.ll.create_constant(
-                    # gate 跨对象契约
+                    # Gate cross-object contract
                     state.layout_codegen._type_object_constructor_entry_type,  # pyright: ignore[reportPrivateUsage]
                     [
-                        # gate 跨对象契约
+                        # Gate cross-object contract
                         state.ll.create_constant(state.layout_codegen._int64, 1),  # pyright: ignore[reportPrivateUsage]
-                        # gate 跨对象契约
+                        # Gate cross-object contract
                         state.ll.create_constant(state.layout_codegen._int64, 0),  # pyright: ignore[reportPrivateUsage]
                         state.ctor_helper.bitcast(
-                            # gate 跨对象契约
+                            # Gate cross-object contract
                             state.ll.create_pointer_type(state.layout_codegen._int8)  # pyright: ignore[reportPrivateUsage]
                         ),
                     ],
@@ -505,9 +506,9 @@ def run(state: _CallableStorageVerifyState) -> object:
             ],
         )
         state.ctor_call_fn = state.ll.create_function(
-            # gate 跨对象契约
+            # Gate cross-object contract
             state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
-            # gate 跨对象契约
+            # Gate cross-object contract
             state.ll.create_function_type(state.layout_codegen._void, []),  # pyright: ignore[reportPrivateUsage]
             "callable_storage_abi_gate_type_object_ctor_call",
         )
@@ -517,7 +518,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             name="%type_object_ctor_recursive_result", type=state.variant_type
         )
         state.ctor_result.callable_storage_abi = state.abis["variant"]
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._emit_type_object_constructor_call(  # pyright: ignore[reportPrivateUsage]
             state.MirInstr(
                 opcode=state.Opcode.TYPE_OBJECT_CONSTRUCTOR_CALL,
@@ -540,9 +541,9 @@ def run(state: _CallableStorageVerifyState) -> object:
                 ),
             )
         )
-        # gate 跨对象契约
+        # Gate cross-object contract
         if not state.layout_codegen._builder.block.is_terminated:  # pyright: ignore[reportPrivateUsage]
-            # gate 跨对象契约
+            # Gate cross-object contract
             state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
     state.type_object_constructor_result_bindings = (
         state.seen_type_object_constructor_result_bindings[
@@ -551,7 +552,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     )
     state.type_object_static_return_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._llvm_type_object_static_return_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.variant_type, state.abis["variant"]
         )
@@ -560,7 +561,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     ]
     state.variant_ref_member_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["ref_nested_variant"] is not None:
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._llvm_variant_member_value_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.ref_nested_variant_type,
             callable_storage_abi=state.abis["ref_nested_variant"],
@@ -575,7 +576,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         return_type=state.variant_type,
         body=[],
     )
-    # gate 跨对象契约
+    # Gate cross-object contract
     state.layout_codegen._vref_clean_wrapper_function_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
         state.method
     )
@@ -586,9 +587,9 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.callable_thunk_return_member_seen_offset = len(state.seen_variant_member_value_abis)
     if state.abis["variant"] is not None:
         state.thunk_return_fn = state.ll.create_function(
-            # gate 跨对象契约
+            # Gate cross-object contract
             state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
-            # gate 跨对象契约
+            # Gate cross-object contract
             state.ll.create_function_type(state.layout_codegen._void, []),  # pyright: ignore[reportPrivateUsage]
             "callable_storage_abi_gate_callable_thunk_variant_return",
         )
@@ -597,7 +598,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.source_return = state.variant_type.members[0]
         state.source_abi = state.clean_callable_storage_abi_for_type(state.source_return)
         state.value = state.ll.create_constant(
-            # gate 跨对象契约
+            # Gate cross-object contract
             state.layout_codegen._llvm_tuple_type_for_abi(  # pyright: ignore[reportPrivateUsage]
                 state.source_return, callable_storage_abi=state.source_abi
             ),
@@ -610,11 +611,11 @@ def run(state: _CallableStorageVerifyState) -> object:
             body=[],
         )
         state.target_callable_type = state.HirFuncType(params=[], return_type=state.variant_type)
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._adapt_callable_thunk_return(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.value, state.source_func, state.target_callable_type
         )
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
     state.callable_thunk_return_layout_member_abis = state.seen_layout_variant_member_abis[
         state.callable_thunk_return_layout_seen_offset :
@@ -632,7 +633,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             return_type=state.variant_type,
         )
         state.variant_func.return_callable_storage_abi = state.abis["variant"]
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._declare_function(state.variant_func)  # pyright: ignore[reportPrivateUsage]
     state.function_variant_signature_abis = state.seen_layout_variant_abis[
         state.function_signature_seen_offset :
@@ -651,16 +652,16 @@ def run(state: _CallableStorageVerifyState) -> object:
             return_type=state.union_signature_type,
         )
         state.union_func.return_callable_storage_abi = state.union_signature_abi
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._declare_function(state.union_func)  # pyright: ignore[reportPrivateUsage]
     state.function_union_signature_abis = state.seen_layout_variant_abis[
         state.function_union_signature_seen_offset :
     ]
     state.support_probe = state.MirLowerer()
-    # gate 跨对象契约
+    # Gate cross-object contract
     state.union_support_fast_path_ok = state.support_probe._type_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]
         state.union_signature_type
-    # gate 跨对象契约
+    # Gate cross-object contract
     ) and state.support_probe._runtime_container_element_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]
         state.union_signature_type
     )

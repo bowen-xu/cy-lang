@@ -1,4 +1,4 @@
-"""验证收窄绑定下 cleanup 仍使用实际 owner 存储。"""
+"""Verify that cleanup under narrowed bindings still uses the actual owner storage."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class CleanupNarrowedBindingIntegrationTests(unittest.TestCase):
-    """参数重赋值及 match 收窄不能清理已经失效的入口 SSA 值。"""
+    """Parameter reassignment and match narrowing must not clean up already-invalidated entry SSA values."""
 
     def test_match_cleanup_uses_reassigned_variant_parameter_storage(self) -> None:
         _, ir = compile_source("""

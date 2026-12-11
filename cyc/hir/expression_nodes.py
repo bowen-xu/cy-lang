@@ -1,4 +1,4 @@
-"""HIR 表达式节点定义。"""
+"""HIR expression node definitions."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ type HirExceptionReflectionKind = Literal["except_exception", "exception_record"
 
 @dataclass
 class HirExpression(HirNode):
-    """表达式节点基类及其显式语义状态。"""
+    """Base class for expression nodes and their explicit semantic state."""
 
     resolved_type: HirType | None = field(
         default=None,
@@ -125,7 +125,7 @@ class HirArrayConsExpr(HirExpression):
 
 @dataclass
 class HirCallSourceEntry:
-    """记录调用点源码序中的单个显式实参或解包来源。"""
+    """Record a single explicit argument or unpack source in call-site source order."""
 
     kind: Literal["pos", "star", "kw", "kwstar", "effect_only"]
     expr: HirExpression

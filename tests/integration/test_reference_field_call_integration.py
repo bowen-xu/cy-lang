@@ -1,4 +1,4 @@
-"""验证对象字段上的显式引用解引用。"""
+"""Verify explicit reference dereferencing on object fields."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ReferenceFieldCallIntegrationTests(unittest.TestCase):
-    """验证 ref 字段读写和 cref 字段只读契约。"""
+    """Verify ref field read/write and cref field read-only contracts."""
 
     @override
     def setUp(self) -> None:

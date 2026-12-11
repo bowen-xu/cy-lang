@@ -1,4 +1,4 @@
-"""声明 variant codegen fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by variant codegen fragments."""
 
 from collections.abc import Iterable
 from typing import Protocol
@@ -19,7 +19,7 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar
 __all__: list[str] = ["VariantCodegenHost"]
 
 class VariantCodegenHost(Protocol):
-    """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle 能力。"""
+    """Declare provider and lifecycle capabilities consumed by fragments from composite codegen."""
 
     @property
     def _class_types(self) -> dict[str, object]: ...

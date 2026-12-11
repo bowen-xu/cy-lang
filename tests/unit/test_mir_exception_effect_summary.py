@@ -1,4 +1,4 @@
-"""MIR exception effect summary 迁移适配测试。"""
+"""Migration adaptation tests for MIR exception effect summary."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from cyc.mir.lower import MirLowerer
 
 
 class MirExceptionEffectSummaryTests(unittest.TestCase):
-    """验证 MIR no-unwind 决策只读取结构化摘要。"""
+    """Verify that MIR no-unwind decisions read only structured summaries."""
 
     def test_empty_function_has_no_unwind_effect(self) -> None:
         lowerer = MirLowerer()

@@ -8,7 +8,7 @@ from typeflow.domain import TypeEnv
 
 
 class CallableCaptures:
-    """计算 callable 捕获值的 contained-object ownership facts。"""
+    """Compute contained-object ownership facts for callable-captured values."""
 
     def _lambda_contained_object_ids(
         self, captures: frozenset[str], env: TypeEnv

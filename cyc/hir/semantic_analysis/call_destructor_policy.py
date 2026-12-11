@@ -1,4 +1,4 @@
-"""析构函数调用的异常传播策略。"""
+"""Exception propagation policy for destructor calls."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ __all__: list[str] = ["CallDestructorPolicyMixin"]
 
 
 class CallDestructorPolicyMixin(CallExpressionInferenceMixinBase):
-    """验证析构函数调用是否跨越受限异常边界。"""
+    """Validate whether a destructor call crosses a restricted exception boundary."""
 
     @override
     def _check_destructor_call_boundary(
@@ -25,8 +25,8 @@ class CallDestructorPolicyMixin(CallExpressionInferenceMixinBase):
         allow_self_field_method: bool = False,
         allow_local_constructor_method: bool = False,
     ) -> None:
-        # __del__ 采用 Python 风格不可抛异常语义：边界处捕获并向 stderr 报告未捕获异常，
-        # 因此不再在 HIR 语义阶段限制 __del__ 内部可调用的函数集合。
+        # __del__ uses Python-style non-throwing semantics: catch and report uncaught exceptions to stderr at the boundary,
+        # so HIR semantic analysis no longer restricts the set of functions callable inside __del__.
         _ = (
             target,
             allow_self_method,

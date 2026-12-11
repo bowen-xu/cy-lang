@@ -23,7 +23,7 @@ from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_stor
 
 
 class _SequenceMethodsHost(Protocol):
-    """sequence builtin 分派所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for sequence builtin dispatch."""
 
     max_variant_members: int
 
@@ -209,7 +209,7 @@ class _SequenceMethodsHost(Protocol):
 
 
 class SequenceMethods(BuiltinSequenceMethodPhase):
-    """推导 sequence builtin method 的返回值和 effects。"""
+    """Infer the return value and effects of a sequence builtin method."""
 
     def _infer_builtin_method(
         self: _SequenceMethodsHost,
@@ -222,55 +222,55 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             return None
 
         infer_builtin_type_object_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_builtin_type_object_method  # pyright: ignore[reportPrivateUsage]
         )
         infer_dunder_str_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_dunder_str_method  # pyright: ignore[reportPrivateUsage]
         )
         infer_primitive_operator_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_primitive_operator_method  # pyright: ignore[reportPrivateUsage]
         )
         infer_builtin_sequence_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_builtin_sequence_method  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_search = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_search  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_pop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_pop  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_dict_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_dict_methods  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_views = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_views  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_contains = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_contains  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_set_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_set_methods  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_mutators = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_mutators  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_sort = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_sort  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_clear = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_clear  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -289,7 +289,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         )
         if primitive_operator_method is not None:
             return primitive_operator_method
-        # Step 1：复制、字符串和可变序列方法先由独立阶段处理。
+        # Step 1: Handle copy, string, and mutable sequence methods in dedicated stages first.
         sequence_result = infer_builtin_sequence_method(name, receiver, args, call_expr)
         if sequence_result is not BUILTIN_METHOD_UNHANDLED:
             if isinstance(sequence_result, AbstractValue) or sequence_result is None:
@@ -328,10 +328,10 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         args: list[AbstractValue],
         call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
-        """处理 sequence builtin 的 search 分支。"""
+        """Handle the search branch of a sequence builtin."""
         if name in {"index", "count"}:
             infer_sequence_search_for_type = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._infer_sequence_search_for_type  # pyright: ignore[reportPrivateUsage]
             )
             result = AbstractValue.bottom()
@@ -352,25 +352,25 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         typ: TypeKey,
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
-        """推导单个 sequence 类型成员上的 ``index``/``count`` 结果。"""
+        """Infer the ``index``/``count`` result on a single sequence type member."""
         infer_str_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_str_method  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         static_range_search_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_range_search_result  # pyright: ignore[reportPrivateUsage]
         )
         static_sequence_missing_search_message = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_sequence_missing_search_message  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_search_collection_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_search_collection_type  # pyright: ignore[reportPrivateUsage]
         )
         if typ == parse_type("str"):
@@ -409,45 +409,45 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         args: list[AbstractValue],
         typ: TypeKey,
     ) -> AbstractValue | None:
-        """推导 tuple/array/list/ilist 成员上的 search 结果。"""
+        """Infer the search result on a tuple/array/list/ilist member."""
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         check_optional_str_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_optional_str_bounds  # pyright: ignore[reportPrivateUsage]
         )
         static_str_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_str_bounds  # pyright: ignore[reportPrivateUsage]
         )
         static_sequence_search_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_sequence_search_result  # pyright: ignore[reportPrivateUsage]
         )
         static_tuple_search_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_sequence_missing_search_message = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_sequence_missing_search_message  # pyright: ignore[reportPrivateUsage]
         )
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         single_container_element_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         static_list_search_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_search_result  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind == TypeKind.TUPLE:
@@ -537,18 +537,18 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         args: list[AbstractValue],
         _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
-        """处理 sequence builtin 的 pop 分支。"""
+        """Handle the pop branch of the sequence builtin."""
         if name == "pop":
             single_container_element_storage = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
             )
             static_list_pop_value = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._static_list_pop_value  # pyright: ignore[reportPrivateUsage]
             )
             static_set_pop_value = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._static_set_pop_value  # pyright: ignore[reportPrivateUsage]
             )
             result = AbstractValue.bottom()
@@ -586,32 +586,32 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         args: list[AbstractValue],
         _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
-        """处理 sequence builtin 的 dict_methods 分支。"""
+        """Handle the dict_methods branch of the sequence builtin."""
         if name in {"get", "update", "pop", "popitem", "setdefault"} and any(
             typ.kind == TypeKind.DICT for typ in receiver.type_set.members
         ):
             dict_receiver_key_value_types = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
             )
             infer_sequence_dict_get = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._infer_sequence_dict_get  # pyright: ignore[reportPrivateUsage]
             )
             infer_sequence_dict_pop = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._infer_sequence_dict_pop  # pyright: ignore[reportPrivateUsage]
             )
             static_dict_popitem_value = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._static_dict_popitem_value  # pyright: ignore[reportPrivateUsage]
             )
             infer_sequence_dict_setdefault = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._infer_sequence_dict_setdefault  # pyright: ignore[reportPrivateUsage]
             )
             validate_sequence_dict_update = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._validate_sequence_dict_update  # pyright: ignore[reportPrivateUsage]
             )
             result = AbstractValue.bottom()
@@ -664,33 +664,33 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         key_type: str,
         value_type: str,
     ) -> AbstractValue:
-        """推导单个静态字典上的 ``get`` 结果。"""
+        """Infer the ``get`` result on a single static dict."""
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         check_hashable_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_key_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_key_value  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_key_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_key_present  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_key_cannot_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
         )
         dict_possible_read_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) not in {1, 2}:
@@ -741,33 +741,33 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         key_type: str,
         value_type: str,
     ) -> AbstractValue:
-        """推导单个静态字典上的 ``pop`` 结果。"""
+        """Infer the ``pop`` result on a single static dict."""
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         check_hashable_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_key_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_key_value  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_key_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_key_present  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_key_cannot_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
         )
         dict_possible_read_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) not in {1, 2}:
@@ -816,33 +816,33 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         key_type: str,
         value_type: str,
     ) -> AbstractValue:
-        """推导单个静态字典上的 ``setdefault`` 结果。"""
+        """Infer the ``setdefault`` result on a single static dict."""
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         check_hashable_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_key_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_key_value  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_key_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_key_present  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_key_cannot_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
         )
         dict_possible_read_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) not in {1, 2}:
@@ -893,21 +893,21 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         key_type_key: TypeKey,
         value_type_key: TypeKey,
     ) -> None:
-        """验证单个静态字典的 ``update`` 参数。"""
+        """Validate ``update`` arguments for a single static dict."""
         dict_update_has_keyword_source = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_update_has_keyword_source  # pyright: ignore[reportPrivateUsage]
         )
         dict_update_source_key_value_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         check_hashable_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_hashable_type  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) > 1 and not dict_update_has_keyword_source(args[1:]):
@@ -940,22 +940,22 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         args: list[AbstractValue],
         _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
-        """处理 sequence builtin 的 views 分支。"""
+        """Handle the views branch of sequence builtin."""
         if name in {"keys", "values", "items"}:
             dict_receiver_key_value_types = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
             )
             static_dict_entries = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
             )
             dict_view_local_ref_targets = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._dict_view_local_ref_targets  # pyright: ignore[reportPrivateUsage]
             )
             dict_view_contained_object_ids = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._dict_view_contained_object_ids  # pyright: ignore[reportPrivateUsage]
             )
             result = TypeSet.bottom()
@@ -1017,12 +1017,12 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         args: list[AbstractValue],
         _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
-        """处理 sequence builtin 的 contains 分支。"""
+        """Handle the contains branch of sequence builtin."""
         if name == "contains":
             if len(args) != 1:
                 raise TypeFlowError("contains expects 1 argument")
             infer_membership_op = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._infer_membership_op  # pyright: ignore[reportPrivateUsage]
             )
             return infer_membership_op("in", args[0], receiver)
@@ -1034,7 +1034,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         args: list[AbstractValue],
         _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
-        """处理 sequence builtin 的 set_methods 分支。"""
+        """Handle the set_methods branch of sequence builtin."""
         if name in {
             "update",
             "intersection_update",
@@ -1049,7 +1049,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             "isdisjoint",
         }:
             infer_sequence_set_method_for_type = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._infer_sequence_set_method_for_type  # pyright: ignore[reportPrivateUsage]
             )
             result = AbstractValue.bottom()
@@ -1070,53 +1070,53 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         typ: TypeKey,
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
-        """推导单个 set 成员类型上的 builtin method 结果。"""
+        """Infer the builtin method result on a single set member type."""
         single_container_element_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iterable_value_assignable_to_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         check_hashable_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_hashable_type_set  # pyright: ignore[reportPrivateUsage]
         )
         static_set_relation_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_relation_result  # pyright: ignore[reportPrivateUsage]
         )
         static_set_multi_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_multi_entries  # pyright: ignore[reportPrivateUsage]
         )
         container_site_id = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._container_site_id  # pyright: ignore[reportPrivateUsage]
         )
         set_binary_result_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._set_binary_result_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         set_binary_result_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._set_binary_result_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind != TypeKind.SET or not typ.args:
@@ -1200,42 +1200,42 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         args: list[AbstractValue],
         _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
-        """处理 sequence builtin 的 mutators 分支。"""
+        """Handle the mutators branch of sequence builtin."""
         if name in {"add", "remove", "discard"}:
             single_container_element_storage = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
             )
             value_assignable_to_storage = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
             )
             dict_receiver_key_value_types = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
             )
             type_set_assignable_to = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
             )
             check_hashable_value = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
             )
             static_dict_key_present = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._static_dict_key_present  # pyright: ignore[reportPrivateUsage]
             )
             static_dict_entries = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
             )
             static_dict_dynamic_key_cannot_match = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
             )
             static_set_value_present = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._static_set_value_present  # pyright: ignore[reportPrivateUsage]
             )
             result = AbstractValue.bottom()
@@ -1328,34 +1328,34 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         args: list[AbstractValue],
         _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
-        """处理 sequence builtin 的 sort 分支。"""
+        """Handle the sort branch of sequence builtin."""
         if name in {"reverse", "sort"}:
             list_sort_key_reverse_args = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
             )
             check_bool_like = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._check_bool_like  # pyright: ignore[reportPrivateUsage]
             )
             single_container_element_storage = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
             )
             iter_element_value_from_storage = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
             )
             check_higher_order_callable_accepts_all = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage]
             )
             infer_invoke_with_values = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
             )
             check_orderable_candidates = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage]
             )
             for typ in receiver.type_set.members:
@@ -1394,7 +1394,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         args: list[AbstractValue],
         _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
-        """处理 sequence builtin 的 clear 分支。"""
+        """Handle the clear branch of sequence builtins."""
         if name == "clear":
             for typ in receiver.type_set.members:
                 if typ.kind not in {TypeKind.LIST, TypeKind.DICT, TypeKind.SET}:

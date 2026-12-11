@@ -1,4 +1,4 @@
-"""类字段 callable storage 元数据分析。"""
+"""Class field callable storage metadata analysis."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 @dataclass(frozen=True, slots=True)
 class _ClassFieldCallableProjection:
-    """类字段 ABI 在既有固定深度索引中的强类型投影。"""
+    """Strongly typed projection of class field ABI into existing fixed-depth indices."""
 
     direct: str | None = None
     tuple_elements: tuple[str | None, ...] | None = None
@@ -82,7 +82,7 @@ def _project_class_field_callable_storage(
 
 
 class FunctionFieldCallableMetadataMixin:
-    """封装 zero_cost_support 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for zero_cost_support."""
 
     def _del_stmt_supports_zero_cost_fast_path(
         self: FunctionLoweringHost, stmt: HirDel

@@ -1,4 +1,4 @@
-"""HIR statement/expression 的统一结构化异常 effect 分析。"""
+"""Unified structured exception effect analysis for HIR statements and expressions."""
 
 from __future__ import annotations
 
@@ -70,39 +70,39 @@ __all__: list[str] = [
 
 
 class ExceptionEffectResolver(Protocol):
-    """为结构遍历无法独立决定的语义叶节点提供 effect。"""
+    """Provide effects for semantic leaf nodes that cannot be determined by structural traversal alone."""
 
     def expression_leaf_effect(
         self,
         expression: HirExpression,
     ) -> ExceptionEffectSummary:
-        """返回表达式自身 effect，不包含子表达式。"""
+        """Return the expression's own effect, excluding child expressions."""
         ...
 
     def statement_leaf_effect(self, statement: object) -> ExceptionEffectSummary:
-        """返回语句自身 effect，不包含子语句和子表达式。"""
+        """Return the statement's own effect, excluding child statements and expressions."""
         ...
 
     def catches_all(self, exception_name: str) -> bool:
-        """判断 except 类型是否消费所有 Cy 异常。"""
+        """Return whether an except type consumes all Cy exceptions."""
         ...
 
 
 class DefaultExceptionEffectResolver:
-    """保守默认 resolver；未解析 call/new/raise 一律视为未知 unwind。"""
+    """Conservative default resolver; unresolved call/new/raise nodes are always treated as unknown unwind."""
 
     def expression_leaf_effect(
         self,
         expression: HirExpression,
     ) -> ExceptionEffectSummary:
-        """返回默认表达式叶 effect。"""
+        """Return the default expression leaf effect."""
 
         if isinstance(expression, (HirCall, HirNewExpr)):
             return ExceptionEffectSummary.dynamic_call()
         return ExceptionEffectSummary.no_effect()
 
     def statement_leaf_effect(self, statement: object) -> ExceptionEffectSummary:
-        """返回默认语句叶 effect。"""
+        """Return the default statement leaf effect."""
 
         if isinstance(statement, HirRaise):
             if statement.expr is None:
@@ -111,13 +111,13 @@ class DefaultExceptionEffectResolver:
         return ExceptionEffectSummary.no_effect()
 
     def catches_all(self, exception_name: str) -> bool:
-        """识别语言内建的 catch-all 类型。"""
+        """Recognize built-in language catch-all types."""
 
         return exception_name in {"BaseException", "Exception"}
 
 
 class HirExceptionEffectAnalyzer:
-    """按显式节点规则组合 HIR exception effects。"""
+    """Compose HIR exception effects according to explicit node rules."""
 
     _resolver: ExceptionEffectResolver
 
@@ -125,14 +125,14 @@ class HirExceptionEffectAnalyzer:
         self._resolver = resolver or DefaultExceptionEffectResolver()
 
     def analyze_body(self, body: Sequence[HirStatement]) -> ExceptionEffectSummary:
-        """按源代码顺序组合一个 statement body。"""
+        """Compose a statement body in source order."""
 
         return ExceptionEffectSummary.sequence(
             *(self.analyze_statement(statement) for statement in body)
         )
 
     def analyze_statement(self, statement: object) -> ExceptionEffectSummary:
-        """分析单个 HIR statement；未知类型显式 fail-closed。"""
+        """Analyze a single HIR statement; fail-closed on unknown types."""
 
         leaf = self._resolver.statement_leaf_effect(statement)
         if isinstance(statement, HirVarDecl):
@@ -259,7 +259,7 @@ class HirExceptionEffectAnalyzer:
         self,
         expression: HirExpression,
     ) -> ExceptionEffectSummary:
-        """分析单个 HIR expression；每个已知子类都有显式结构规则。"""
+        """Analyze a single HIR expression; each known subclass has an explicit structural rule."""
 
         leaf = self._resolver.expression_leaf_effect(expression)
         if isinstance(expression, (HirLiteral, HirNameRef)):

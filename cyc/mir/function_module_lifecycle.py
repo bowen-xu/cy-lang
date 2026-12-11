@@ -1,4 +1,4 @@
-"""模块函数生命周期 lowering。"""
+"""Module function lifecycle lowering."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ from cyc.mir.ir import (
 
 @dataclass(slots=True)
 class FunctionModuleLifecycleOrchestrator:
-    """拥有 nested function 与函数生命周期边界协作。"""
+    """Owns nested function and function lifecycle boundary coordination."""
 
     host: FunctionLoweringHost
 
@@ -55,10 +55,10 @@ class FunctionModuleLifecycleOrchestrator:
         self,
         func: HirFunction,
     ) -> None:
-        """降低带捕获变量的 nested function。
+        """Lower a nested function with captured variables.
 
         Args:
-            func: 待降低的 nested HIR function。
+            func: The nested HIR function to lower.
         """
 
         host = self.host
@@ -93,10 +93,10 @@ class FunctionModuleLifecycleOrchestrator:
             host.apply_function_execution_state(saved_execution_state)
 
     def append_capture_params(self, func: HirFunction) -> None:
-        """将函数捕获变量追加为显式参数并记录传递模式。
+        """Append captured variables as explicit parameters and record their passing modes.
 
         Args:
-            func: 需要追加 capture 参数的 HIR function。
+            func: The HIR function to append capture parameters to.
         """
 
         host = self.host
@@ -129,7 +129,7 @@ class FunctionModuleLifecycleOrchestrator:
         )
 
     def terminate_open_function_block(self) -> None:
-        """为仍未终止的函数 block 发射默认 return。"""
+        """Emit a default return for any unterminated function block."""
 
         host = self.host
         current_block = cast(MirBasicBlock | None, host._current_block)
@@ -151,7 +151,7 @@ class FunctionModuleLifecycleOrchestrator:
 
 
 class FunctionModuleLifecycleMixin:
-    """兼容 façade，委托函数生命周期协作者。"""
+    """Compatibility façade delegating to the function lifecycle collaborator."""
 
     def _lower_nested_function(
         self: FunctionLoweringHost,
@@ -166,9 +166,9 @@ class FunctionModuleLifecycleMixin:
         FunctionModuleLifecycleOrchestrator(self).terminate_open_function_block()
 
     def _emit_function_exit_cleanups(self: FunctionLoweringHost) -> None:
-        # 函数退出清理发生在 active finally 与 active end_catch 之后；
-        # 若退出析构或 module fini 抛异常，不得重入已结束的 catch_cleanup_landing
-        # 或当前函数内部 try/finally 区域，只保留 main_uncaught（若存在）。
+        # Function-exit cleanup runs after active finally and active end_catch;
+        # if exit destructors or module fini throw, never re-enter finished catch_cleanup_landing
+        # or inner try/finally regions of the current function; keep only main_uncaught if present.
         saved_catch_cleanups = self.replace_zero_cost_catch_cleanup_stack([])
         saved_eh_regions = list(self._zero_cost_eh_region_stack)
         self._zero_cost_eh_region_stack[:] = [
@@ -184,7 +184,7 @@ class FunctionModuleLifecycleMixin:
             try:
                 self._emit_pending_destructors()
                 if current_func is not None and current_func.is_entrypoint:
-                    # 局部值已在此路径清理；module fini 的 unwind 不能再次清理它们。
+                    # Local values are already cleaned on this path; module fini unwind must not re-clean them.
                     pending = self._cleanup_vars[:]
                     self._cleanup_vars.clear()
                     try:
@@ -377,7 +377,7 @@ class FunctionModuleLifecycleMixin:
         *,
         fallback_owner_name: str | None = None,
     ) -> str:
-        """从 HIR 身份编码 ABI 符号，fallback 仅用于旧调用路径的已解析 owner。"""
+        """Encode an ABI symbol from HIR identity, falling back only to resolved owners from legacy call paths."""
 
         return function_abi_symbol_name(
             func,

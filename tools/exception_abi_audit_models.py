@@ -11,7 +11,7 @@ __all__: list[str] = []
 
 @dataclass(frozen=True)
 class ResidualCategory:
-    """表示工具层的 ResidualCategory 数据或行为。"""
+    """Represent tool-layer ResidualCategory data or behavior."""
 
     name: str
     paths: frozenset[str]
@@ -20,7 +20,7 @@ class ResidualCategory:
 
 @dataclass(frozen=True)
 class ResidualHit:
-    """表示工具层的 ResidualHit 数据或行为。"""
+    """Represent tool-layer ResidualHit data or behavior."""
 
     path: str
     line: int
@@ -32,7 +32,7 @@ class ResidualHit:
 
 @dataclass(frozen=True)
 class LegacyApiUsageHit:
-    """表示工具层的 LegacyApiUsageHit 数据或行为。"""
+    """Represent tool-layer LegacyApiUsageHit data or behavior."""
 
     path: str
     line: int
@@ -44,7 +44,7 @@ class LegacyApiUsageHit:
 
 @dataclass(frozen=True)
 class LegacyCallableAdapterInventoryHit:
-    """表示工具层的 LegacyCallableAdapterInventoryHit 数据或行为。"""
+    """Represent tool-layer LegacyCallableAdapterInventoryHit data or behavior."""
 
     path: str
     line: int
@@ -55,7 +55,7 @@ class LegacyCallableAdapterInventoryHit:
 
 @dataclass(frozen=True)
 class MirExceptionAbiFunction:
-    """表示工具层的 MirExceptionAbiFunction 数据或行为。"""
+    """Represent tool-layer MirExceptionAbiFunction data or behavior."""
 
     name: str
     mode: str
@@ -66,7 +66,7 @@ class MirExceptionAbiFunction:
 
 @dataclass(frozen=True)
 class IrLegacyMarkerFunction:
-    """表示工具层的 IrLegacyMarkerFunction 数据或行为。"""
+    """Represent tool-layer IrLegacyMarkerFunction data or behavior."""
 
     name: str
     counts: Counter[str]
@@ -74,7 +74,7 @@ class IrLegacyMarkerFunction:
 
 @dataclass(frozen=True)
 class CyFileExceptionAbiAudit:
-    """表示工具层的 CyFileExceptionAbiAudit 数据或行为。"""
+    """Represent tool-layer CyFileExceptionAbiAudit data or behavior."""
 
     path: Path
     total_functions: int

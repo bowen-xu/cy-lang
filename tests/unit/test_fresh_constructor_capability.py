@@ -1,4 +1,4 @@
-"""验证 fresh-storage 构造能力的版本与配对检查。"""
+"""Verify version and pairing checks for the fresh-storage construction capability."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def main() -> int64:
 
 
 class FreshConstructorCapabilityTests(unittest.TestCase):
-    """检测损坏的能力项并保留旧调用方行为。"""
+    """Detect corrupted capability entries while preserving legacy caller behavior."""
 
     ir: ClassVar[str]
 

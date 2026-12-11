@@ -1,4 +1,4 @@
-"""Cy CLI 的 LLJIT migration status 展示。"""
+"""LLJIT migration status display for the Cy CLI."""
 
 from __future__ import annotations
 

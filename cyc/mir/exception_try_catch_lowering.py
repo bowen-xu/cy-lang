@@ -1,4 +1,4 @@
-"""Exception lowering 的 zero_cost_lowering 职责分片 3。"""
+"""Zero-cost lowering responsibility slice 3 for exception lowering."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ from cyc.mir.ir import (
 
 
 def _block_is_open(block: MirBasicBlock) -> bool:
-    """返回 basic block 是否仍允许追加 terminator。"""
+    """Return whether a terminator can still be appended to the basic block."""
 
     return block.terminator is None
 
@@ -49,7 +49,7 @@ def _merge_user_cleanup_entries(
     base: list[CleanupEntry],
     additions: list[CleanupEntry],
 ) -> list[CleanupEntry]:
-    """保留既有外层清理项，合并新增函数作用域用户变量的 cleanup 登记并去重。"""
+    """Preserve existing outer cleanup entries, merge newly added function-scoped user variable cleanup registrations, and deduplicate them."""
 
     merged = list(base)
     seen = {(entry.kind, entry.variable_name) for entry in merged}
@@ -64,7 +64,7 @@ def _merge_user_cleanup_entries(
 
 
 class ExceptionTryCatchLoweringMixin:
-    """封装 zero_cost_lowering 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior for zero_cost_lowering."""
 
     def _lower_zero_cost_try(self: ExceptionLoweringHost, stmt: HirTry) -> None:
         mf = self._current_func
@@ -174,7 +174,7 @@ class ExceptionTryCatchLoweringMixin:
         transferred_cleanup_names: set[str],
         thrown_names: set[str] | None,
     ) -> list[CleanupEntry]:
-        """按 catch 子句安装 binding、body lowering 与消费 cleanup。"""
+        """Install bindings, lower the body, and consume cleanup per catch clause."""
 
         except_decls = stmt.except_decls
         merged_cleanup_vars = list(outer_cleanup_vars)

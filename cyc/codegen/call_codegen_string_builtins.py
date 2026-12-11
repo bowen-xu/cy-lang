@@ -1,4 +1,4 @@
-"""生成 string builtin 的 LLVM IR。"""
+"""Emit LLVM IR for string builtins."""
 
 from __future__ import annotations
 
@@ -18,14 +18,14 @@ __all__: list[str] = ["CallCodegenStringBuiltinsMixin"]
 
 
 class CallCodegenStringBuiltinsMixin:
-    """封装 string builtin 的 LLVM 调用生成。"""
+    """Encapsulate LLVM call emission for string builtins."""
 
     def _emit_str_literal_call(
         self: CallCodegenHost,
         instr: MirInstr,
         args_raw: list[CallArgument],
     ) -> None:
-        """为 UTF-8 literal 建立 internal global 与 string value。"""
+        """Create an internal global and string value for a UTF-8 literal."""
 
         data = args_raw[0] if args_raw and isinstance(args_raw[0], bytes) else b""
         arr_type = self._array_type(self._int8, len(data))
@@ -43,7 +43,7 @@ class CallCodegenStringBuiltinsMixin:
         _ = self._bind_mir_var(required_destination(instr), value)
 
     def _emit_str_len(self: CallCodegenHost, instr: MirInstr) -> None:
-        """生成按 byte 计数的 string length。"""
+        """Emit byte-counted string length."""
 
         destination = required_destination(instr)
         value = self._get_operand(required_lhs(instr))
@@ -51,7 +51,7 @@ class CallCodegenStringBuiltinsMixin:
         _ = self._bind_mir_var(destination, length)
 
     def _emit_str_byte_at(self: CallCodegenHost, instr: MirInstr) -> None:
-        """生成带范围检查的 string byte 读取。"""
+        """Emit bounds-checked string byte access."""
 
         destination = required_destination(instr)
         assert instr.dest is not None
@@ -73,7 +73,7 @@ class CallCodegenStringBuiltinsMixin:
         self._mark_unsigned(byte, mir_var_hir_type(destination))
 
     def _emit_str_byte_slice(self: CallCodegenHost, instr: MirInstr) -> None:
-        """生成共享原 byte storage 的 string slice。"""
+        """Emit a string slice sharing the original byte storage."""
 
         destination = required_destination(instr)
         name = destination.name.strip("%")
@@ -98,7 +98,7 @@ class CallCodegenStringBuiltinsMixin:
         _ = self._bind_mir_var(destination, result)
 
     def _emit_str_codepoint_at(self: CallCodegenHost, instr: MirInstr) -> None:
-        """生成带范围检查的 UTF-8 codepoint 解码。"""
+        """Emit bounds-checked UTF-8 codepoint decoding."""
 
         destination = required_destination(instr)
         name = destination.name.strip("%")
@@ -117,7 +117,7 @@ class CallCodegenStringBuiltinsMixin:
         _ = self._bind_mir_var(destination, codepoint)
 
     def _emit_str_codepoint_len(self: CallCodegenHost, instr: MirInstr) -> None:
-        """生成 UTF-8 codepoint 数量扫描。"""
+        """Emit a UTF-8 codepoint count scan."""
 
         destination = required_destination(instr)
         assert instr.dest is not None
@@ -173,7 +173,7 @@ class CallCodegenStringBuiltinsMixin:
         _ = self._bind_mir_var(destination, result)
 
     def _emit_str_grapheme_len(self: CallCodegenHost, instr: MirInstr) -> None:
-        """生成 Unicode extended grapheme cluster 数量扫描。"""
+        """Emit a Unicode extended grapheme cluster count scan."""
 
         destination = required_destination(instr)
         assert instr.dest is not None

@@ -22,7 +22,7 @@ from typeflow.model import (
 
 
 class _BuiltinKwargsHost(Protocol):
-    """builtin keyword normalization 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for builtin keyword normalization."""
 
     max_variant_members: int
 
@@ -44,7 +44,7 @@ class _BuiltinKwargsHost(Protocol):
 
 
 class BuiltinKwargs:
-    """规范化 list.sort 和 dict.update 的 keyword 参数。"""
+    """Normalize keyword arguments for list.sort and dict.update."""
 
     def _normalize_list_sort_method_expr_kwargs(
         self,
@@ -80,11 +80,11 @@ class BuiltinKwargs:
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue]:
         dict_update_dynamic_kwargs_source = (
-            # 私有 kwargs 协作者通过 Protocol 暴露。
+            # Private kwargs collaborator exposed via Protocol.
             self._dict_update_dynamic_kwargs_source  # pyright: ignore[reportPrivateUsage]
         )
         dict_update_static_kwargs_source = (
-            # 私有 kwargs 协作者通过 Protocol 暴露。
+            # Private kwargs collaborator exposed via Protocol.
             self._dict_update_static_kwargs_source  # pyright: ignore[reportPrivateUsage]
         )
         if len(positional) > 1:
@@ -131,11 +131,11 @@ class BuiltinKwargs:
         self: _BuiltinKwargsHost, items: Sequence[tuple[str, AbstractValue]]
     ) -> AbstractValue:
         values_local_ref_targets = (
-            # 私有 ownership 协作者通过 Protocol 暴露。
+            # Private ownership collaborator exposed via Protocol.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 私有 ownership 协作者通过 Protocol 暴露。
+            # Private ownership collaborators exposed via Protocol.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         value_set = TypeSet.bottom()

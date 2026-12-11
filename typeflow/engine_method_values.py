@@ -23,7 +23,7 @@ from typeflow.types import TypeKey
 
 
 class _MethodValuesHost(Protocol):
-    """method value 分派所需的最小宿主协作契约。"""
+    """Minimal host contract required for method value dispatch."""
 
     max_variant_members: int
     _infer_builtin_method: Callable[..., AbstractValue | None]
@@ -79,62 +79,62 @@ def _infer_positional_method_layers(
     readonly_receiver: bool,
     call_site: str | None,
 ) -> tuple[AbstractValue, bool, bool]:
-    """推导 class-layer positional method summary 与 readonly 状态。"""
+    """Infer class-layer positional method summary and readonly state."""
 
     is_interface_type = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._is_interface_type  # pyright: ignore[reportPrivateUsage]
     )
     lookup_method_layers = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
     )
     substitute_method_for_receiver_type = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
     )
     method_expects_receiver = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
     )
     complete_call_args = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._complete_call_args  # pyright: ignore[reportPrivateUsage]
     )
     complete_call_exprs = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
     )
     function_call_narrowed_candidates = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
     )
     specialize_function = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._specialize_function  # pyright: ignore[reportPrivateUsage]
     )
     record_generic_specialization = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
     )
     method_specialization_owner = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
     )
     solve_static_method_summary = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage]
     )
     prepare_method_call_candidates = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
     )
     solve_method_summary = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._solve_method_summary  # pyright: ignore[reportPrivateUsage]
     )
     readonly_receiver_method_mutates = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage]
     )
     result = AbstractValue.bottom()
@@ -248,62 +248,62 @@ def _infer_named_method_layers(
     readonly_receiver: bool,
     call_site: str | None,
 ) -> tuple[AbstractValue, bool, bool]:
-    """推导 named class-layer method summary 与 readonly 状态。"""
+    """Infer named class-layer method summary and readonly state."""
 
     lookup_method_layers = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
     )
     substitute_method_for_receiver_type = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
     )
     method_expects_receiver = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
     )
     complete_call_args = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._complete_call_args  # pyright: ignore[reportPrivateUsage]
     )
     complete_call_exprs = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
     )
     function_call_narrowed_candidates = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
     )
     specialize_function = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._specialize_function  # pyright: ignore[reportPrivateUsage]
     )
     record_generic_specialization = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
     )
     method_specialization_owner = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
     )
     solve_static_method_summary = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage]
     )
     prepare_method_call_candidates = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
     )
     solve_method_summary = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._solve_method_summary  # pyright: ignore[reportPrivateUsage]
     )
     readonly_receiver_method_mutates = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage]
     )
     is_interface_type = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._is_interface_type  # pyright: ignore[reportPrivateUsage]
     )
     result = AbstractValue.bottom()
@@ -407,7 +407,7 @@ def _infer_named_method_layers(
 
 
 class MethodValues:
-    """推导 method call receiver、arguments 和 named dispatch values。"""
+    """Infer method call receiver, arguments, and named dispatch values."""
 
     def _infer_method_call_with_values(
         self: _MethodValuesHost,
@@ -421,27 +421,27 @@ class MethodValues:
         call_site: str | None = None,
     ) -> AbstractValue:
         infer_builtin_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
         )
         builtin_method_mutates_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
         )
         is_type_object_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_type_object_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_type_object_method_call  # pyright: ignore[reportPrivateUsage]
         )
         method_receiver_dispatch_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage]
         )
         infer_method_call_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_method_call_for_type  # pyright: ignore[reportPrivateUsage]
         )
         builtin = infer_builtin_method(expr.method_name, receiver_value, args, expr)
@@ -510,29 +510,29 @@ class MethodValues:
         readonly_receiver: bool,
         call_site: str | None,
     ) -> tuple[AbstractValue, bool, bool]:
-        """推导单一 receiver type 的 method value、invalid 与 readonly 状态。"""
+        """Infer method value, invalid, and readonly state for a single receiver type."""
         infer_builtin_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
         )
         builtin_method_mutates_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
         )
         is_interface_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_interface_type  # pyright: ignore[reportPrivateUsage]
         )
         interface_type_has_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_type_has_method  # pyright: ignore[reportPrivateUsage]
         )
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         infer_interface_slot_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_interface_slot_method_call  # pyright: ignore[reportPrivateUsage]
         )
         result = AbstractValue.bottom()
@@ -607,27 +607,27 @@ class MethodValues:
         call_site: str | None = None,
     ) -> AbstractValue:
         normalize_builtin_method_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         infer_method_call_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_method_call_with_values  # pyright: ignore[reportPrivateUsage]
         )
         is_type_object_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_type_object_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_type_object_method_call  # pyright: ignore[reportPrivateUsage]
         )
         method_receiver_dispatch_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage]
         )
         infer_named_method_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_named_method_for_type  # pyright: ignore[reportPrivateUsage]
         )
         builtin_args = normalize_builtin_method_kwargs(
@@ -710,37 +710,37 @@ class MethodValues:
         readonly_receiver: bool,
         call_site: str | None,
     ) -> tuple[AbstractValue, list[TypeKey], bool]:
-        """为一个 receiver 类型完成 named method 分派。"""
+        """Dispatch a named method for a single receiver type."""
         normalize_builtin_method_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         infer_builtin_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
         )
         builtin_method_mutates_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
         )
         is_interface_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_interface_type  # pyright: ignore[reportPrivateUsage]
         )
         interface_type_has_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_type_has_method  # pyright: ignore[reportPrivateUsage]
         )
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         infer_interface_slot_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_interface_slot_method_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_named_custom_method_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_named_custom_method_for_type  # pyright: ignore[reportPrivateUsage]
         )
         member_receiver = receiver_value.with_type_set(
@@ -821,7 +821,7 @@ class MethodValues:
         call_site: str | None,
         dispatch_classes: tuple[ClassDef, ...],
     ) -> tuple[AbstractValue, bool, bool]:
-        """推导 named method 的 class-layer summary value。"""
+        """Infer the class-layer summary value for a named method."""
         return _infer_named_method_layers(
             self,
             expr,

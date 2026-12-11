@@ -4653,7 +4653,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertIn(r"\.children\b|getattr\([^)]*,\s*[\"']children[\"']", source)
 
     def test_gate_source_reader_tracks_public_codegen_families(self) -> None:
-        """验证 runtime gate 聚合公开 memory 与 LLVM type 实现模块。"""
+        """Verifies that the runtime gate aggregates public memory and LLVM type implementation modules."""
 
         type_source = read_gate_source(Path.cwd(), "cyc/codegen/types.py")
         memory_source = read_gate_source(Path.cwd(), "cyc/codegen/memory.py")
@@ -4689,7 +4689,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
     def test_gate_source_reader_tracks_new_public_responsibility_families(
         self,
     ) -> None:
-        """验证 gate 对本轮公开 MIR/codegen 职责采用单一权威清单。"""
+        """Verifies that the gate uses a single authoritative manifest for public MIR/codegen responsibilities in this round."""
 
         expected_methods = {
             "cyc/codegen/container_dict.py": "def _emit_dict_container_instr(",
@@ -4714,7 +4714,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertNotIn("_expression_lowering_*.py", runtime_reader)
 
     def test_gate_source_reader_tracks_public_call_responsibilities(self) -> None:
-        """验证 runtime gate 精确聚合公开 call 实现并排除静态契约。"""
+        """Verifies that the runtime gate accurately aggregates public call implementations and excludes static contracts."""
 
         call_source = read_gate_source(
             Path.cwd(),
@@ -4741,7 +4741,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertNotIn('"call_expression_host.pyi"', reader_source)
 
     def test_gate_source_reader_tracks_public_function_responsibilities(self) -> None:
-        """验证 runtime gate 聚合公开 function 实现并排除静态契约。"""
+        """Verifies that the runtime gate aggregates public function implementations and excludes static contracts."""
 
         function_source = read_gate_source(Path.cwd(), "cyc/mir/functions.py")
         public_reader = Path("tools/compiler_gate_sources.py").read_text(
@@ -4764,7 +4764,7 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
     def test_gate_source_reader_tracks_public_exception_unwind_responsibilities(
         self,
     ) -> None:
-        """验证 runtime gate 聚合公开 exception unwind 实现模块。"""
+        """Verifies that the runtime gate aggregates public exception unwind implementation modules."""
 
         exception_source = read_gate_source(Path.cwd(), "cyc/mir/exceptions.py")
         public_reader = Path("tools/compiler_gate_sources.py").read_text(

@@ -1,0 +1,480 @@
+Below are the primary code paths to read and modify, organized along the compilation pipeline. For a structured learning sequence, see [`code-reading-order.md`](code-reading-order.md); this document serves as a pipeline quick reference.
+
+**Main Entry Points**
+- `cyc/support.py`
+- CLI entry point: `main()`
+- JIT execution: `run_file(filepath)`
+- Compile to LLVM IR: `compile_file(filepath)`
+- Support LLVM IR linking: `link_support_into_module(main_ir)`
+- JIT runner: `_jit_execute(ir_str, module_name)`
+
+Core flow:
+
+```text
+python -m cyc.main run examples/arith.cy
+  -> run_file()
+  -> compile_file()
+  -> parse()
+  -> HirBuilder
+  -> NameResolver
+  -> TypeInferrer
+  -> ConstEvaluator
+  -> Monomorphizer
+  -> NameResolver
+  -> TypeInferrer
+  -> MirLowerer
+  -> LLVMCodeGen
+  -> link_support_into_module()
+  -> _jit_execute()
+```
+
+**Frontend**
+- `cyc/grammar/definition/Cy.g4`
+- `cyc/grammar/definition/CyLexerBase.py`
+- `cyc/grammar/antlr/*`
+- `cyc/grammar/lexer.py`
+- `cyc/hir/builder.py`
+- `cyc/hir/nodes.py`
+
+Key places to read:
+
+- `Cy.g4`: grammar rules including `expr`, `arith`, `term`, `unary`, and `literal`.
+- `cyc/grammar/lexer.py`: parses source text into an ANTLR CST.
+- `HirBuilder`: translates ANTLR CST into HIR.
+- `HirBinOp` / `HirUnaryOp` / `HirCall` / `HirLiteral`: core HIR expression nodes.
+
+Negative literal folding lives in:
+
+```python
+cyc/hir/builder.py
+def visitUnary(...)
+```
+
+`-16` is folded into `HirLiteral(value=-16, kind='int')` rather than `HirUnaryOp('-', 16)`.
+
+**HIR Semantic Analysis**
+- `cyc/hir/semantic_analysis/__init__.py`
+- `cyc/hir/semantic_analysis/monomorphize.py`
+- `cyc/hir/semantic_analysis/const_eval.py`
+- `cyc/hir/type_identity.py`
+- `cyc/hir/exception_effects.py`
+- `cyc/hir/symbol_identity.py`
+
+Key symbols to read:
+
+```python
+NameResolver
+TypeInferrer
+TypeInferrer._infer_expr()
+TypeInferrer._binop_type()
+TypeInferrer._primitive_method_target()
+TypeInferrer._grounded_call_type()
+```
+
+Primitive arithmetic type inference lives in:
+
+```python
+TypeInferrer._binop_type()
+```
+
+Logic:
+
+```text
+HirBinOp('+', left, right)
+  -> infer left/right types
+  -> if primitive + primitive
+  -> map operator to magic function name
+  -> query GroundingSpace.primitive_method_function(...)
+  -> use GroundedFunction.return_type as the expression type
+```
+
+Operator-to-magic-function mapping:
+
+```python
+'+': '__add__'
+'-': '__sub__'
+'*': '__mul__'
+'//': '__truncdiv__'
+'/': '__div__'
+```
+
+Post-inference no longer contains an HIR rewrite targeting Fibonacci source shapes. Adjacent base cases are left directly to LLVM O1/O2/O3; `tests/unit/test_fibonacci_backend_optimization.py` verifies that all three gate levels produce an unsigned `n < 2` hot path, keeping benchmark-specific patterns out of the language frontend.
+
+Cross-stage contracts are centered on three models: `CanonicalTypeKey` provides semantic and storage ABI identity, `ExceptionEffectSummary` uniformly describes unwind, cleanup, payload, and dynamic-call effects, and `FunctionSymbolIdentity` explicitly propagates source name, owner, origin module, instance kind, and capabilities. MIR and codegen consume this metadata instead of reverse-engineering semantics from `repr(type)` or final mangled spellings.
+
+**Print**
+- `builtins/print.cy`
+- `cyc/support.py`
+- `cyc/hir/semantic_analysis/monomorphize.py`
+- `cyc/mir/lower.py`
+- `cyc/grounding/grounding_space.py`
+- `support/_print.cpp`
+- `support/basic_types.cpp`
+
+`print` is a regular Cy builtin rather than a MIR special case.
+
+Flow:
+
+```text
+compile_file()
+  -> _inject_builtins()
+  -> inject builtins/print.cy
+  -> Monomorphizer
+  -> statically expand print(...) into a varargs instance tagged with VARIADIC_PRINT capability
+  -> MirLowerer lowers the function call normally
+  -> print__va_* internally calls _print and x.__str__()
+```
+
+`_print` visibility is configured in:
+
+```python
+cyc/grounding/grounding_space.py
+MODULE_FUNCTIONS = {
+    "print": {
+        "_print": GroundedFunction(...)
+    }
+}
+```
+
+The base `print` builtin receives this visibility via provenance; varargs instances explicitly inherit it through `FunctionSymbolIdentity.grounding_module="print"` without parsing instance names.
+
+Primitive `__str__` entries live in:
+
+```python
+cyc/grounding/primitive_types.py
+```
+
+Support implementations live in:
+
+```cpp
+support/basic_types.cpp
+_int64_to_str(...)
+_bool_to_str(...)
+_float64_to_str(...)
+_str_to_str(...)
+```
+
+The underlying output function lives in:
+
+```cpp
+support/_print.cpp
+extern "C" void _print(cy_str_t s)
+```
+
+**Grounding**
+- `cyc/grounding/grounded.py`
+- `cyc/grounding/grounding_space.py`
+- `cyc/grounding/primitive_types.py`
+- `generate_basictype_ops.py`
+- `support/basic_types.hpp`
+- `support/basic_types.cpp`
+- `cyc/codegen/inline_builtins.py`
+
+Data structures:
+
+```python
+GroundedFunction
+GroundedPrimitiveType
+GroundingSpace
+```
+
+Key entry points:
+
+```python
+GroundingSpace.function(...)
+GroundingSpace.primitive_method(...)
+GroundingSpace.primitive_method_function(...)
+all_grounded_functions()
+support_sources()
+```
+
+The primitive operator registry lives in:
+
+```python
+cyc/grounding/primitive_types.py
+```
+
+Example entry:
+
+```python
+GroundedFunction(
+    "__add__",
+    ("int8", "int16"),
+    "int16",
+    "_add_int8_int16",
+    support_source="support/basic_types.cpp",
+)
+```
+
+Generator source:
+
+```python
+generate_basictype_ops.py
+```
+
+It generates:
+
+```text
+cyc/grounding/primitive_types.py
+```
+
+For systematic changes to primitive operator rules, update `generate_basictype_ops.py` and regenerate rather than hand-editing generated registry entries. Native bodies for primitive arithmetic and comparison operations are no longer provided by C++ support headers; instead, LLVM codegen emits them as internal `alwaysinline` functions via `cyc/codegen/inline_builtins.py`.
+
+**MIR Lowering**
+
+Name resolution may replace ambiguous statements with bound HIR nodes; all nested statement bodies must preserve replacement results for type inference and downstream stages. When generic forms share syntax with subscripting, name resolution and type inference apply the same conversion rule recursively based on lexical bindings to restore nested expressions. Zero-argument dereferencing of reference fields resolves against the field type; constructing a `vref` from an addressable class subobject borrows its original address; when the source is `ref[T]`, the reference value is evaluated first and the `vref` is constructed from the pointee object address and `T` rather than the reference variable's own storage slot. MIR preserves the original object address when projecting class members to avoid writing into temporary copies, while `cref` remains read-only. Post-write expression narrowing must preserve the types of address-chain subexpressions; rebinding a reference loads the reference value from its slot first. Native opaque pointer pointee metadata must stay consistent with the MIR-resolved layout, and forward placeholders for recursive types must not overwrite the actual layout.
+
+HIR runtime syntax traversal must cover reference targets, deletion targets, slice bounds, evaluated expressions in reflection, arrays, and generic construction arguments; it must not recurse through resolved definitions, scopes, or other semantic back-links. Function default values and `match` arms preserve existing caller traversal contracts and must not pull uncalled default expressions into runtime dependencies.
+
+Fixed-size stack slots for regular local declarations are allocated in the function entry block so they dominate all subsequent accesses across branches and loops; initialization, construction, and cleanup still execute in their original control flow and scopes. When materializing a `match` rvalue subject into a slot, loading the subject from a slot, or writing a tuple-bound value into a slot, recursive callable storage ABI metadata is propagated from the actual source; this metadata does not carry ownership or cleanup state and must not be guessed from incomplete types.
+
+Name resolution records independent local bindings for branches proven to exit the function and marks those branches in HIR; MIR restores the pre-entry name mapping after branch cleanup and allocates distinct stack slots for same-named but distinct declarations. Bindings established before entering the branch remain shared; paths that may continue via loop exits or exception handlers cannot be isolated based on ordinary terminators alone.
+
+When a function parameter has allocated local storage, name reads must load from the currently bound storage rather than reusing the function-entry SSA value directly, so reassignments to parameters remain visible to subsequent reads. The entry value is read directly only when the name still binds directly to the entry variable without materialized storage. When cleanup falls back to locating the original owner due to narrowing bindings such as `match`, it must also prefer the materialized storage slot rather than selecting a stale parameter SSA value still recorded in `locals`. References, aggregates, and method receivers continue to follow their respective storage and ABI rules.
+
+The cross-module class layout dependency closure must include base classes and field types of resolved classes so independently compiled consumers and definers agree on inherited field order. Multiple-inheritance base-view adjustment computes addresses via GEP to the target field of the derived class's complete LLVM struct rather than manually summing field sizes (which would miss alignment padding); trailing empty base classes use the end address of the struct.
+
+Class methods record the symbol identity of their declaring class during HIR name binding; generic class instantiation updates the template owner to the concrete class. Call diagnostics for inherited methods may display the actual receiver, while dependency collection and ABI symbols continue to use the declaring identity.
+
+- `cyc/mir/ir.py`
+- `cyc/mir/lower.py`
+
+Key symbols to read:
+
+```python
+MirInstr
+Opcode
+MirLowerer._lower_expr()
+MirLowerer._primitive_binop_target()
+MirLowerer._get_operator_method()
+MirLowerer._emit_grounded_call()
+```
+
+Primitive arithmetic lowering lives in:
+
+```python
+cyc/mir/lower.py
+elif isinstance(expr, HirBinOp):
+```
+
+The lowering order is roughly:
+
+```text
+lower left/right
+-> if HIR resolved a class operator overload, emit a method CALL using HirBinOp.resolved_func
+-> if primitive binop, query grounding
+-> emit Opcode.CALL to _add_* / _sub_* / _mul_* / _truncdiv_* / _div_* or other grounded inline builtin
+-> user-visible primitive operators should not add new paths that lower directly to Opcode.ADD/SUB/MUL/DIV...
+```
+
+Accordingly, expressions in `examples/arith.cy` such as:
+
+```cy
+a = i8 + i16
+b = i16 - u8
+c = u8 * u16
+d = u16 // i8
+e = i16 / u8
+```
+
+lower to MIR `CALL` instructions rather than MIR `Opcode.ADD`, etc.
+
+**LLVM Codegen**
+- `cyc/codegen/llvm_gen.py`
+
+Key symbols to read:
+
+```python
+LLVMCodeGen.generate()
+LLVMCodeGen._declare_externs()
+LLVMCodeGen._declare_function()
+LLVMCodeGen._generate_function()
+LLVMCodeGen._translate_instr()
+LLVMCodeGen._llvm_type()
+LLVMCodeGen._llvm_type_name()
+LLVMCodeGen._get_operand()
+```
+
+Grounded runtime support functions are declared in:
+
+```python
+LLVMCodeGen._declare_externs()
+```
+
+It iterates over:
+
+```python
+all_grounded_functions()
+```
+
+and emits declarations such as:
+
+```llvm
+declare void @"_print"({i8*, i64})
+```
+
+For primitive operators marked `GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)`, `_declare_externs()` does not emit an external declaration; `_emit_grounded_call()` generates an internal `alwaysinline` definition on demand via `cyc/codegen/inline_builtins.py` when the primitive is actually used. O0 IR may retain `call` instructions to these used internal functions, while after O1/O2/O3 the residual checker requires all such calls, invokes, and external declarations to be eliminated.
+
+MIR `CALL` to LLVM `call` translation lives in:
+
+```python
+LLVMCodeGen._translate_instr()
+elif instr.opcode == Opcode.CALL:
+```
+
+At O0, primitive arithmetic emits an internal always-inline call, for example:
+
+```llvm
+%"popcall19" = call i16 @"_add_int8_int16"(i8 %"load17", i16 %"load18")
+```
+
+rather than:
+
+```llvm
+add i8 ...
+sub ...
+mul ...
+sdiv ...
+fdiv ...
+```
+
+After O1+ optimization, the call above must be inlined into native LLVM instructions. Note: `Opcode.ADD/SUB/MUL/DIV` still exist, but their use is narrowed to compiler-internal low-level constructs, inline builtin bodies, or explicitly marked legacy fallbacks. Do not lower new user-visible primitive operator semantics directly to these numeric opcodes.
+
+**Runtime LLVM IR**
+- `cyc/support.py`
+- `support/basic_types.hpp`
+- `support/basic_types.cpp`
+- `support/_print.cpp`
+- generated cache: `support/support.ll`
+
+Support compilation lives in:
+
+```python
+main.ensure_support_ir()
+```
+
+Current logic:
+
+```text
+support_sources()
+  -> support/_print.cpp
+  -> support/basic_types.cpp
+
+generate temporary aggregate .cpp:
+  #include ".../support/_print.cpp"
+  #include ".../support/basic_types.cpp"
+
+clang -S -emit-llvm ...
+  -> support/support.ll
+```
+
+Support linking lives in:
+
+```python
+main.link_support_into_module(main_ir)
+```
+
+It uses llvmlite bindings:
+
+```python
+main_mod = llvm.parse_assembly(main_ir)
+runtime_mod = llvm.parse_assembly(runtime_ir)
+main_mod.link_in(runtime_mod)
+```
+
+**JIT**
+- `cyc/support.py`
+
+Key symbols to read:
+
+```python
+_init_llvm()
+_jit_execute()
+```
+
+Flow:
+
+```text
+linked LLVM IR
+  -> llvm.parse_assembly()
+  -> mod.verify()
+  -> Target.from_default_triple()
+  -> create_mcjit_compiler()
+  -> finalize_object()
+  -> get_function_address("main")
+  -> ctypes.CFUNCTYPE(ctypes.c_int64)
+  -> main()
+```
+
+Therefore, `run` currently requires the module to define:
+
+```cy
+def main() -> int64:
+    ...
+```
+
+**Suggested Reading Order**
+1. `cyc/support.py`
+2. `cyc/hir/nodes.py`
+3. `cyc/hir/builder.py`
+4. `cyc/hir/semantic_analysis/__init__.py`
+5. `cyc/hir/semantic_analysis/monomorphize.py`
+6. `cyc/grounding/grounded.py`
+7. `cyc/grounding/grounding_space.py`
+8. `cyc/grounding/primitive_types.py`
+9. `cyc/mir/ir.py`
+10. `cyc/mir/lower.py`
+11. `cyc/codegen/llvm_gen.py`
+12. `support/basic_types.hpp`
+13. `support/basic_types.cpp`
+14. `cyc/codegen/inline_builtins.py`
+15. `support/_print.cpp`
+16. `generate_basictype_ops.py`
+
+**Common Modification Points**
+- Add syntax: edit `Cy.g4`, regenerate ANTLR sources, and update `HirBuilder`.
+- Add an HIR node: edit `cyc/hir/nodes.py`.
+- Add typing rules: edit `TypeInferrer`.
+- Add a primitive magic function: edit `generate_basictype_ops.py` first and regenerate `primitive_types.py`; if it is an inline primitive, also add its LLVM body in `cyc/codegen/inline_builtins.py`.
+- Add a grounded support function: edit `grounding_space.py` or `primitive_types.py`, then update `support/*.cpp`.
+- Change `print` behavior: check `builtins/print.cy` and `monomorphize.py` first.
+- Change operator lowering: check `MirLowerer._lower_expr()` and `_primitive_binop_target()`.
+- Change LLVM ABI/type mapping: check `LLVMCodeGen._llvm_type_name()`, `_llvm_type()`, and `support/basic_types.hpp`.
+
+Cleanup emitted at function exit belongs to the current control-flow path and must not clear lexical cleanup stacks still needed by other branches; emitted ranges are recorded on successor basic blocks to prevent duplicate cleanup upon leaving scopes. When the entrypoint function executes module finalizers after local cleanup, neither its normal nor exception path may clean up those local values again. Function-exit cleanup runs after all active `finally` blocks and `end_catch` calls complete, masking ended `catch_cleanup_landing` pads and intra-function `try` regions (retaining only `main_uncaught`) so exit destruction does not accidentally enter handlers within the exiting function.
+
+Python-style non-throwing `__del__` semantics are closed across all compiler stages: HIR removes restrictions on calls, construction, callables, and `raise` inside `__del__`; MIR exception-effect analysis treats `__del__` externally as `no_effect()` (`nothrow`). If a `__del__` body is statically proven not to unwind, it lowers directly to `ClassName____del__` (zero wrapper, zero personality, zero overhead). If the body may unwind, it lowers as an ordinary internal method `__cy_dtor_body__ClassName____del__` and `ClassName____del__` is generated as a thin wrapper that `invoke`s the body and, in a catch-all landingpad, emits a CPython-style `stderr` report via `MirReportUnraisableInstr` (backed by standard libc `write(2, ...)`), releases the user exception payload, calls `cy_end_catch`, and returns `void`. All containers, aggregates, closures, class fields, and the dynamic cleanup stack maintain a single non-terminating destruction path (passing `active_unwind=0` and the same `dtor` to the existing `lljit/` runtime ABI, without generating duplicate `_active_unwind` thunks or `cy_terminate` branches). Meanwhile, `MirRethrowTerminator` rethrows at function exit via `invoke @cy_rethrow` + cleanup `cy_end_catch` + `resume`, and rethrows to an enclosing intra-function landingpad by reading the four exception fields, calling `cy_end_catch`, and then `invoke @cy_throw`, strictly maintaining Itanium C++ ABI catch-stack pairing so an unmatched `try`/`except` inside a destructor during active unwinding never corrupts outer exception state.
+
+User variables declared in control-flow blocks (`if`/`match`/`for`/`while`/`try`/`except`/`finally`) uniformly belong to function scope: HIR uses `HirScope.is_lexical_subscope` / `binding_scope()` to isolate strictly local `except ... as e` and `match` pattern bindings in subscopes, while regular user variable declarations, `for` loop targets, and join-point pre-declarations bind to function scope. In MIR, `_leave_scope()`, loop `break`/`continue` cleanup, and intra-function `try` exception propagation clean up only `%`-prefixed compiler temporaries, whereas user variables are destroyed in true reverse construction order by the unified dynamic cleanup stack on redefinition, loop overwrite, and function exit (including uncaught exception unwind and `main_uncaught`).
+
+Scoped temporaries produced during `while` condition evaluation belong to the enclosing lexical scope; the loop body's `break`/`continue` cleanup boundary must be recorded after condition lowering so condition temporaries are neither destroyed prematurely nor are the loop body's own temporary resources skipped. `range` loops separate the internal incrementing counter slot from the user target variable slot, guaranteeing that zero iterations do not overwrite an outer variable of the same name and that normal completion retains the last yielded value.
+
+A directly constructed local class slot must carry the concrete type resolved by the construction expression rather than substituting an inheritance constraint for the concrete object layout; materialized class return values must preserve the MIR function return type for downstream ownership and ABI stages.
+
+When the native provider loads a `str` value, a field GEP may preserve the `{ptr, i64}` aggregate shape while losing pointee metadata on the inner byte pointer. The MIR-resolved `str` type establishes its fixed ABI; when the source address has a structurally equivalent aggregate layout, codegen re-annotates the address with that ABI before emitting the load so subsequent byte and Unicode operations can consume it. Other aggregates with unknown or incomplete callable ABI cannot infer layout this way and continue through existing paths.
+
+`and` / `or` emit conditional branches based on the left operand, evaluating the right operand only when needed, with the result slot placed in the function entry block; `&` / `|` evaluate both sides. For boolean literals, static `isinstance`, and boolean combinations that can be safely proven to short-circuit, the left side is still evaluated to preserve side effects and exceptions, while the unreachable right side is not lowered; numeric arithmetic or dynamic reflection retains dynamic branching. If a right-hand side that may be evaluated at runtime produces owned temporaries whose lifetime must extend to the enclosing lexical scope, MIR currently rejects it explicitly: such temporaries may be constructed only on one branch or multiple times in a loop and require runtime ownership registration for construction-order and exception-path cleanup rather than a single static cleanup.
+
+For containers, tuples, arrays, variants, and callables with recursively owned resources, overwriting existing storage must first retain or move the right-hand value into an independent temporary owner so target cleanup cannot destroy resources aliased with the source; during the overwrite, this temporary owner is registered on the MIR exception cleanup stack, and ownership transfers to the target once the write commits. Because user `__del__` methods catch exceptions at their own boundary and report them to `stderr` in CPython style, all destructors are externally `nothrow`, so destructor exception-propagation edges and active-unwind termination wrappers are no longer emitted. For whole-value assignment to containers/aggregates whose cleanup may invoke user destructor callbacks (custom `__del__`, unknown external classes, or callables that may capture destructible objects), the old value is moved to an independent retirement slot and the new value is committed before cleaning up the old slot; similarly, for `list` slice replacement of the same kind, replacement values are retained and removed elements are transferred out before committing the new slice and cleaning up removed elements in original slice order, ensuring destructor callbacks always observe the committed target. When cleanup is statically proven free of user destructor callbacks, the in-place cleanup path is preserved. Element cleanup for `list`, `dict`, `set`, `tuple`, `array`, and `variant` completes all remaining elements and container deallocation in their defined order. Variants pre-allocated across branches remain uninitialized until their first actual write, and exception/loop paths clean up only constructed values. Dynamic type-object owned results integrate uniformly into the dynamic cleanup stack (when enabled for the function) and clean up via runtime destroy, with unconstructed and already-destroyed headers safely idempotent.
+
+Hash-container resizing recomputes slots in an independent candidate buffer; the new buffer is committed only after all hash and equality callbacks succeed, and on failure only the candidate buffer is freed while existing entries remain owned by the original container. `dict`/`set` removal marks the slot deleted and decrements the length before starting element destruction, so even if a destructor reports an unraisable exception the entry is never destroyed again as a live item.
+
+Recursive aggregate types in external function signatures may reference classes only indirectly; HIR dependency collection must retain these class declarations and their provenance for layout and lifetime analysis. For external class cleanup, codegen references a destructor symbol only when the resolved declaration explicitly defines `__del__`; if the declaration is missing, codegen rejects generation rather than guessing a symbol or silently skipping destruction.
+
+Class cleanup for container values and `tuple`/`array`/`variant` elements uses a shared recursive wrapper: it invokes the object's own destructor first (which internally isolates uncaught exceptions) and then cleans up fields in reverse order; destructor wrappers cache function shells per class to support recursive type references.
+
+When explicitly deleting a class or array reference whose destructor may raise, MIR explicitly wires the enclosing unwind path and codegen resumes the original exception after freeing heap storage; array elements complete their remaining cleanup. For local or module/global names, destructor callbacks still observe the original reference while executing, and the storage slot is cleared afterward on both normal and exceptional paths; other aliases are not automatically cleared.
+
+A class's custom `__assign__` may manage resources behind references, so shallow copies of aggregate classes cannot be assumed safe for recursive destruction; until recursive value copying is complete, field cleanup boundaries must also check copy methods on the concrete class and its inheritance chain, behaving conservatively when declarations are missing. This does not replace full copy and destruction semantics.
+
+The destructor callback of a dynamic type-object owned result may raise; in normal cleanup, MIR must wire destruction to remaining scope cleanup and existing zero-cost unwind. Runtime storage deallocation and concrete object field cleanup after a throwing callback remain to be closed.
+
+Cross-module copied HIR declarations must not rely on Python object identity to compare provenance. Module loading records source file path, parsed text digest, and declaration order to identify the same source declaration across the compilation graph, falling back conservatively when provenance is missing. Semantic paths that check template origin for generic class templates may use this identity, but distinct concrete instantiations still require their structured type arguments and must not be merged by template origin identity; this internal identity is never used as a linkable ABI name.
+
+Standalone dependency objects determine public function/global exports, module lifecycle hooks, and result-destructor providers before running LLVM optimization at the requested optimization level; otherwise internal globals referenced only by other objects could be eliminated prematurely. Dependency preparation uses an isolated HIR/IR compilation graph to avoid cross-polluting the shared compilation cache with preparation callbacks; provider-local aliases for fresh constructors are still bound after optimization completes. The interface and caching behavior of regular `compile_file` remain unchanged.
+
+When re-assigning an already-bound local class variable directly with a same-type constructor call, constructor arguments are evaluated first, the old value is destroyed conditionally based on its initialization flag, and the new value is constructed in place; the flag is cleared before old destruction begins and re-registered only after new construction succeeds. First-time direct construction of an uninitialized local class uses a flag initialized to `false`. Construction failure preserves already-written state without invoking full destruction on an incomplete object. Existing `__assign__` resolution priority is unchanged; ordinary shallow-copy initialization and address-level state through references, fields, and container elements are not yet closed.
+
+Generic functions, classes, interface slots, and post-monomorphization instances must substitute type parameters inside independently copied parameter default expressions, reusing syntax traversal for nested constructs such as constructors, reflection, and arrays without mutating the template itself. This substitution does not replace definition-site binding of default expressions, nor does it expand existing support boundaries for parameterized type-object construction, generic variadic combinations, or interface wrapper default parameters.
+
+Function exception effects must include resolved class value-parameter copy hooks executed before entering the function body along with their actual default arguments; catches inside the function body do not intercept parameter-copy exceptions. HIR records default expressions following the copy source, and MIR evaluates them in parameter order, registering target cleanup only after copying succeeds. Inherited copy hooks receive the base-class subobject address of their declaring owner, and the value-parameter copy source is adjusted to the corresponding base view according to the hook's resolved reference parameter, reusing class-base address adjustment to preserve alignment and trailing empty-base layout. Ordinary assignment sources continue using HIR-resolved conversions without double adjustment. Default expressions retain their declaration-site bindings, and their global and call dependencies must be preserved prior to module lowering; same-named functions inlined across modules are distinguished by provenance without changing external ABI naming. Recursive call analysis and callable parameter-binding paths share exception summarization, conservatively treating unknown or declaration-only targets as potentially unwinding. Full default-argument evaluation contracts for ordinary calls, complex default-value ownership, and complete class copying remain to be closed separately.

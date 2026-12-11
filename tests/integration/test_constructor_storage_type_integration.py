@@ -1,4 +1,4 @@
-"""验证 class 直接构造的 MIR 存储类型。"""
+"""Verify the MIR storage type for direct class construction."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ConstructorStorageTypeIntegrationTests(unittest.TestCase):
-    """构造槽必须携带语义阶段解析出的实际对象类型。"""
+    """Construction slots must carry the actual object type resolved during semantic analysis."""
 
     def test_direct_constructor_slots_keep_concrete_type_and_behavior(self) -> None:
         module, ir = compile_source(

@@ -1,4 +1,4 @@
-"""函数 zero-cost EH 缓存。"""
+"""Function zero-cost EH cache."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 @dataclass(slots=True)
 class FunctionZeroCostCacheOrchestrator:
-    """拥有函数 zero-cost eligibility 的 uncached 查询。"""
+    """Own uncached queries for function zero-cost eligibility."""
 
     host: FunctionLoweringHost
 
@@ -25,13 +25,13 @@ class FunctionZeroCostCacheOrchestrator:
         self,
         func: HirFunction,
     ) -> bool:
-        """计算函数是否满足 zero-cost EH 快速路径。
+        """Compute whether a function qualifies for the zero-cost EH fast path.
 
         Args:
-            func: 待检查的 HIR 函数。
+            func: HIR function to check.
 
         Returns:
-            函数可以安全使用 zero-cost ABI 时为 ``True``。
+            ``True`` if the function can safely use the zero-cost ABI.
         """
 
         host = self.host
@@ -122,7 +122,7 @@ class FunctionZeroCostCacheOrchestrator:
             host.apply_function_execution_state(saved_state)
 
 class FunctionZeroCostCacheMixin:
-    """兼容 façade，委托 zero-cost eligibility 缓存协作者。"""
+    """Compatibility facade delegating to the zero-cost eligibility cache collaborator."""
 
     def _function_supports_zero_cost_fast_path_uncached(
         self: FunctionLoweringHost,

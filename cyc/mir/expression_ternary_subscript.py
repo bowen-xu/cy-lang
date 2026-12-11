@@ -1,4 +1,4 @@
-"""MIR 三元表达式与下标读取 lowering。"""
+"""MIR ternary expression and subscript read lowering."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ class ExpressionTernaryAndSubscriptLoweringMixin(
     _ExpressionTernarySubscriptHostBase,
     ABC,
 ):
-    """降低控制流三元表达式与 sequence/subscript 读取。"""
+    """Lower control-flow ternary expressions and sequence/subscript reads."""
 
     if TYPE_CHECKING:
 

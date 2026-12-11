@@ -6,7 +6,7 @@ from tests.integration.ref_model_helpers import compile_source as _compile_sourc
 from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
 
-# 本文件的行为断言与 legacy typed-pointer 运算符调用形状成组设计，固定测试 provider。
+# Behavioral assertions here pair with legacy typed-pointer operator call shapes; pin the test provider.
 compile_source = partial(
     _compile_source,
     ir_backend_provider=create_test_ir_backend_provider(),

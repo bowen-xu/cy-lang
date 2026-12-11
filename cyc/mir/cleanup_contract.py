@@ -1,4 +1,4 @@
-"""MIR cleanup fragments 共享的强类型状态与协作契约。"""
+"""Strongly typed state and collaboration contracts shared across MIR cleanup fragments."""
 
 from __future__ import annotations
 

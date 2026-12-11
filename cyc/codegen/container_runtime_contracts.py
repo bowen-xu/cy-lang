@@ -1,4 +1,4 @@
-"""定义 container runtime fragments 的静态 IR 与 metadata 契约。"""
+"""Define static IR and metadata contracts for container runtime fragments."""
 
 from __future__ import annotations
 
@@ -29,39 +29,39 @@ __all__: list[str] = [
 
 
 class ContainerIRValueLike(Protocol):
-    """声明 container runtime emitter 消费的 backend value 最小接口。"""
+    """Declare the minimal backend value interface consumed by container runtime emitters."""
 
     type: object
     name: str
 
 
 class ContainerIRFunctionLike(ContainerIRValueLike, Protocol):
-    """声明 container runtime callback function 的 backend 接口。"""
+    """Declare the backend interface for container runtime callback functions."""
 
 
 class ContainerIRPhiLike(ContainerIRValueLike, Protocol):
-    """声明 container runtime 控制流汇合节点的 backend 接口。"""
+    """Declare the backend interface for container runtime control-flow merge nodes."""
 
     def add_incoming(self, value: object, block: object) -> None:
-        """登记一个前驱 block 及其值。"""
+        """Register a predecessor block and its value."""
 
         ...
 
 
 class ContainerIRIntegerTypeLike(Protocol):
-    """声明 integer LLVM type 的 ABI width 接口。"""
+    """Declare the ABI width interface for an integer LLVM type."""
 
     width: int
 
 
 class _ContainerIRPointerTypeLike(Protocol):
-    """声明 provider 可选传播的 pointee metadata。"""
+    """Declare optional pointee metadata propagated by a provider."""
 
     pointee: object
 
 
 class _ClassCallbackOverloadsLike(Protocol):
-    """声明 class callback 解析使用的 overload 最小接口。"""
+    """Declare the minimal overload interface used for class callback resolution."""
 
     def resolve(
         self,
@@ -72,13 +72,13 @@ class _ClassCallbackOverloadsLike(Protocol):
         check_assignable: Callable[[HirType, HirType], None],
         skip_self: bool,
     ) -> HirFunction | None:
-        """解析与参数类型匹配的 callback overload。"""
+        """Resolve the callback overload matching the parameter types."""
 
         ...
 
 
 class _ProjectedCallableStorageFields(TypedDict, total=False):
-    """描述 recursive ABI 到固定 cleanup 参数的兼容投影。"""
+    """Describe the compatibility projection from recursive ABI to fixed cleanup parameters."""
 
     callable_abi: str
     tuple_elem_callable_abis: tuple[str | None, ...]
@@ -92,7 +92,7 @@ class _ProjectedCallableStorageFields(TypedDict, total=False):
 
 @dataclass(frozen=True, slots=True)
 class ContainerLifecycleCallableMetadata:
-    """保存容器 lifecycle callback 使用的固定 callable metadata。"""
+    """Store fixed callable metadata used by container lifecycle callbacks."""
 
     callable_abi: str | None = None
     tuple_elem_callable_abis: tuple[str | None, ...] | None = None
@@ -108,22 +108,22 @@ class ContainerLifecycleCallableMetadata:
 
 
 def ir_value_type(value: ContainerIRValueLike) -> object:
-    """返回 backend value 的 LLVM 类型句柄。"""
+    """Return the LLVM type handle of a backend value."""
 
     return value.type
 
 
 def ir_integer_width(typ: object) -> int:
-    """返回已经由 provider 确认为 integer type 的位宽。"""
+    """Return the bit width already confirmed by the provider as an integer type."""
 
     return cast(ContainerIRIntegerTypeLike, typ).width
 
 
 def optional_ir_pointer_pointee(typ: object) -> object | None:
-    """读取 opaque pointer 可选的 Cy pointee metadata。
+    """Read optional Cy pointee metadata from an opaque pointer.
 
-    Native provider 的合法 opaque pointer 通过 ``AttributeError`` 表示 metadata
-    未传播；调用方继续使用已解析的 HIR layout。
+    Valid opaque pointers from a native provider signal unpropagated metadata
+    via ``AttributeError``; callers continue using the resolved HIR layout.
     """
 
     try:
@@ -137,7 +137,7 @@ def resolve_class_callback_overload(
     arg_types: list[HirType],
     check_assignable: Callable[[HirType, HirType], None],
 ) -> HirFunction | None:
-    """解析 class callback overload，并固定 zero-cost callback 调用形态。"""
+    """Resolve a class callback overload and fix its zero-cost callback call shape."""
 
     resolver = cast(_ClassCallbackOverloadsLike, overloads)
     return resolver.resolve(
@@ -152,7 +152,7 @@ def resolve_class_callback_overload(
 def container_lifecycle_callable_metadata(
     abi: CallableStorageAbi,
 ) -> ContainerLifecycleCallableMetadata:
-    """将 recursive callable ABI 投影为 cleanup callback 的固定参数。"""
+    """Project a recursive callable ABI to fixed parameters for a cleanup callback."""
 
     projected = cast(
         _ProjectedCallableStorageFields,
@@ -176,7 +176,7 @@ def container_lifecycle_callable_metadata(
 def variant_member_callable_storage_abis(
     abi: CallableStorageAbi | None,
 ) -> tuple[CallableStorageAbi | None, ...] | None:
-    """返回 variant-family 各成员的 callable storage ABI。"""
+    """Return the callable storage ABI for each variant-family member."""
 
     if abi is None or abi.kind != "variant":
         return None
@@ -187,7 +187,7 @@ def variant_member_callable_storage_abi(
     member_abis: tuple[CallableStorageAbi | None, ...] | None,
     index: int,
 ) -> CallableStorageAbi | None:
-    """返回指定 variant 成员的 callable storage ABI。"""
+    """Return the callable storage ABI for the specified variant member."""
 
     if member_abis is None or index < 0 or index >= len(member_abis):
         return None

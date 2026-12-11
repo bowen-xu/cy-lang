@@ -30,7 +30,7 @@ from cyc.mir.ir import MirInstr, Opcode
 __all__: list[str] = ["ContainerCodegenMixin"]
 
 
-# 组合 facade 的 host 由 composition root 提供。
+# Host composing the facade is provided by the composition root.
 class ContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     ContainerRuntimeUtilsMixin,
     ListContainerCodegenMixin,
@@ -47,7 +47,7 @@ class ContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     )
 
     def _emit_container_instr(self, instr: MirInstr) -> bool:
-        """派发一个 container MIR instruction。"""
+        """Dispatch a container MIR instruction."""
 
         if instr.opcode not in self._CONTAINER_OPS:
             return False

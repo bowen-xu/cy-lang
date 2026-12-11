@@ -1,4 +1,4 @@
-"""泛型类型对象不能被调用方同名值重新绑定。"""
+"""Generic type objects cannot be rebound by same-named values at the call site."""
 
 from __future__ import annotations
 
@@ -210,7 +210,7 @@ def main()->int64:
 
 
 class GenericTypeObjectBindingTests(unittest.TestCase):
-    """验证静态类型参数和真正动态的类型对象分别保持语义。"""
+    """Verify that static type arguments and truly dynamic type objects each preserve their semantics."""
 
     def test_resolved_generic_type_is_not_shadowed_by_caller(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -281,7 +281,7 @@ class GenericTypeObjectBindingTests(unittest.TestCase):
                 and isinstance(node.callee, HirNameRef)
                 and node.callee.name == "t"
             )
-            # 模拟此前推断为类型对象零值调用，随后 callee 恢复成动态 class。
+            # Simulate prior inference as a zero-value type-object call before callee reverts to a dynamic class.
             call.is_type_object_zero_call = True
             call.resolved_type = None
             _ = new_type_inferrer().infer(module)
@@ -336,7 +336,7 @@ class GenericTypeObjectBindingTests(unittest.TestCase):
                 if isinstance(item, HirFunction) and item.name == "caller"
             )
             inferrer = new_type_inferrer()
-            # 特化重写会使调用体重新推断，验证已解析泛型目标不被同名 alias 抢占。
+            # Specialization rewriting re-infers the call body; verify resolved generic targets are not preempted by a same-named alias.
             inferrer._clear_inference_state(caller.body)  # pyright: ignore[reportPrivateUsage]
             _ = inferrer.infer(module)
             ir = compile_file(

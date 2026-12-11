@@ -1,4 +1,4 @@
-"""验证覆盖写入中析构失败的存储生命周期。"""
+"""Verify storage lifetime when a destructor fails during an overwrite."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ClassOverwriteUnwindIntegrationTests(unittest.TestCase):
-    """已析构的旧值不能在异常传播后重复清理。"""
+    """An already-destroyed old value must not be cleaned up again after exception propagation."""
 
     def test_element_constructor_keeps_self_reference_at_target_address(self) -> None:
         _, ir = compile_source("""

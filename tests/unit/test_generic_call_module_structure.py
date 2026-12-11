@@ -1,4 +1,4 @@
-"""泛型调用推断模块边界的结构门禁。"""
+"""Structural gate for generic-call inference module boundaries."""
 
 from __future__ import annotations
 
@@ -57,18 +57,18 @@ _MRO_CLASSES: Final[tuple[str, ...]] = (
 
 
 def _module_path(root: Path, module: str) -> Path:
-    """把仓库内模块名转换成 Python 源文件路径。"""
+    """Convert an in-repo module name to a Python source file path."""
     return root.joinpath(*module.split(".")).with_suffix(".py")
 
 
 def _tree(root: Path, module: str) -> ast.Module:
-    """解析指定模块的语法树。"""
+    """Parse the AST of the specified module."""
     source = _module_path(root, module).read_text(encoding="utf-8")
     return ast.parse(source)
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块静态声明的 ``__all__`` 名称。"""
+    """Read statically declared ``__all__`` names from a module."""
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
             continue
@@ -83,18 +83,18 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class GenericCallModuleStructureTests(unittest.TestCase):
-    """验证 facade、分片和宿主契约保持单向依赖。"""
+    """Verify that facades, slices, and host contracts maintain unidirectional dependencies."""
 
     root: ClassVar[Path]
 
     @classmethod
     @override
     def setUpClass(cls) -> None:
-        """定位仓库根目录。"""
+        """Locate the repository root directory."""
         cls.root = Path(__file__).resolve().parents[2]
 
     def test_generic_call_family_has_no_import_scc(self) -> None:
-        """目标模块族不得属于任何 import 强连通分量。"""
+        """Target module family must not belong to any import strongly connected component."""
         result = audit_compiler_dependencies(self.root)
         family = {_FACADE, _HOST, *_FRAGMENTS}
         offenders = [
@@ -103,7 +103,7 @@ class GenericCallModuleStructureTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_fragments_do_not_import_facade_or_private_cross_module_names(self) -> None:
-        """分片不得反向依赖 facade，也不得跨模块导入私有符号。"""
+        """Slices must not back-depend on the facade or import private symbols across modules."""
         for module in _FRAGMENTS:
             with self.subTest(module=module):
                 imports = [
@@ -121,7 +121,7 @@ class GenericCallModuleStructureTests(unittest.TestCase):
                 self.assertEqual([], private_names)
 
     def test_fragment_classes_are_public_and_exported(self) -> None:
-        """跨分片组合的类名必须公开并由 ``__all__`` 导出。"""
+        """Class names composed across slices must be public and exported via ``__all__``."""
         for module, class_name in zip(_FRAGMENTS, _PUBLIC_CLASSES, strict=True):
             with self.subTest(module=module):
                 tree = _tree(self.root, module)
@@ -134,7 +134,7 @@ class GenericCallModuleStructureTests(unittest.TestCase):
                 self.assertEqual((class_name,), _exported_names(tree))
 
     def test_legacy_private_fragment_paths_are_removed(self) -> None:
-        """旧编号私有分片路径不得继续存在或被 facade 导入。"""
+        """Legacy numbered private slice paths must no longer exist or be imported by the facade."""
         facade_source = _module_path(self.root, _FACADE).read_text(encoding="utf-8")
         for module_name in _PRIVATE_FRAGMENT_NAMES:
             with self.subTest(module=module_name):
@@ -150,7 +150,7 @@ class GenericCallModuleStructureTests(unittest.TestCase):
                 self.assertNotIn(module_name, facade_source)
 
     def test_fragments_inherit_runtime_empty_typed_host(self) -> None:
-        """职责模块必须共享不遮蔽组合方法的公开静态宿主。"""
+        """Responsibility modules must share a public static host that does not shadow composed methods."""
         for module, class_name in zip(_FRAGMENTS, _PUBLIC_CLASSES, strict=True):
             with self.subTest(module=module):
                 tree = _tree(self.root, module)
@@ -166,7 +166,7 @@ class GenericCallModuleStructureTests(unittest.TestCase):
                 self.assertEqual({"GenericCallInferenceMixinBase"}, bases)
 
     def test_runtime_host_is_empty_and_static_stub_declares_capabilities(self) -> None:
-        """运行时宿主不得遮蔽 MRO，静态能力只由同名 stub 声明。"""
+        """Runtime host must not shadow the MRO; static capabilities are declared only by the homonymous stub."""
         runtime_capabilities = {
             name
             for name in GenericCallInferenceMixinBase.__dict__
@@ -194,14 +194,14 @@ class GenericCallModuleStructureTests(unittest.TestCase):
         self.assertNotIn("# pyright:", host_source + stub_source)
 
     def test_facade_composes_exact_public_responsibilities(self) -> None:
-        """Facade 只按稳定次序组合七个公开职责。"""
+        """Facade composes only the seven public responsibilities in a stable order."""
         actual_order = tuple(
             base.__name__ for base in GenericCallInferenceMixin.__mro__[1:8]
         )
         self.assertEqual(_MRO_CLASSES, actual_order)
 
     def test_fragments_have_no_dynamic_probes(self) -> None:
-        """职责模块内不得恢复动态字段探测或 ``Any``。"""
+        """Responsibility modules must not reintroduce dynamic field probing or ``Any``."""
         forbidden_calls = {"getattr", "setattr", "hasattr"}
         for module in _FRAGMENTS:
             with self.subTest(module=module):
@@ -214,7 +214,7 @@ class GenericCallModuleStructureTests(unittest.TestCase):
                 self.assertNotIn("Any", names)
 
     def test_transitional_public_paths_are_removed(self) -> None:
-        """过渡 contract 与错位的 variadic name 模块必须退出。"""
+        """Transitional contract and misplaced variadic name modules must be retired."""
         package_root = self.root / "cyc" / "hir" / "semantic_analysis"
         for filename in (
             "generic_call_contract.py",
@@ -224,7 +224,7 @@ class GenericCallModuleStructureTests(unittest.TestCase):
                 self.assertFalse((package_root / filename).exists())
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """更新后的 generic-call family 必须满足项目 Python 规范扫描。"""
+        """Updated generic-call family must pass the project Python standard scan."""
         result = audit_python_coding_standard(self.root)
         family = {_FACADE, _HOST, *_FRAGMENTS}
         findings = {

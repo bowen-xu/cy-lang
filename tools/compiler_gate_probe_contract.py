@@ -1,4 +1,4 @@
-"""编译器 gate 探针共享的失败与 LLVM IR 查询契约。"""
+"""Shared failure and LLVM IR query contracts for compiler gate probes."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ COMPILER_GATE_ROOT: Path = Path(__file__).resolve().parents[1]
 
 
 class _CompileGateFile(Protocol):
-    """描述 gate 探针实际使用的窄编译入口。"""
+    """Describe the narrow compilation entry points used by gate probes."""
 
     def __call__(
         self,
@@ -41,9 +41,9 @@ class _CompileGateFile(Protocol):
 
 
 def compile_error_type() -> type[Exception]:
-    """返回编译器公开的编译失败类型。"""
+    """Return the public compilation failure type exposed by the compiler."""
 
-    # 延迟导入避免只读取 gate contract 时装载完整 compiler composition root。
+    # Lazy import avoids loading the full compiler composition root when only reading the gate contract.
     from cyc.compiler import CompileError
 
     return CompileError
@@ -56,9 +56,9 @@ def compile_gate_file(
     compiled: dict[str, object],
     opt_level: str | int | None = 0,
 ) -> str:
-    """通过编译器公开入口编译单个 gate 探针。"""
+    """Compile a single gate probe through the compiler's public entry point."""
 
-    # 延迟导入保持 gate step 的 import 边界轻量，并集中 compiler 装载位置。
+    # Lazy import keeps gate step import boundaries light and centralizes compiler loading.
     from cyc.compiler import compile_file as compiler_compile_file
 
     compile_file = cast(_CompileGateFile, compiler_compile_file)
@@ -79,7 +79,7 @@ def compile_gate_file_with_provider(
     externalize_imported_dependencies: bool = False,
     opt_level: str | int | None = 0,
 ) -> str:
-    """通过指定测试后端编译单个 gate 探针。"""
+    """Compile a single gate probe using the specified test backend."""
 
     from cyc.compiler import compile_file as compiler_compile_file
 
@@ -94,7 +94,7 @@ def compile_gate_file_with_provider(
 
 
 def compiler_gate_probe_errors() -> tuple[type[Exception], ...]:
-    """返回允许单项探针转换为 fail-closed 证据的边界异常。"""
+    """Return boundary exception types that allow converting a single probe into fail-closed evidence."""
 
     return (
         compile_error_type(),
@@ -106,7 +106,7 @@ def compiler_gate_probe_errors() -> tuple[type[Exception], ...]:
 
 
 def llvm_function_ir(ir: str, name: str) -> str:
-    """从模块 IR 中提取指定函数定义。"""
+    """Extract the specified function definition from module IR."""
 
     start = 0
     while True:
@@ -124,14 +124,14 @@ def llvm_function_ir(ir: str, name: str) -> str:
 
 
 def llvm_reachable_cleanup_ir(module_ir: str, function_ir: str) -> str:
-    """收集函数实际调用的内部 cleanup，实现跨 wrapper 的生命周期检查。
+    """Collect internal cleanup functions actually called by a function for cross-wrapper lifetime checks.
 
     Args:
-        module_ir: 包含调用方及其内部 cleanup 函数的 LLVM 模块。
-        function_ir: 待核对的调用方函数定义。
+        module_ir: LLVM module containing the caller and its internal cleanup functions.
+        function_ir: Caller function definition to inspect.
 
     Returns:
-        调用方及可达内部 cleanup 函数的 IR 文本；无关函数不会加入。
+        IR text of the caller and reachable internal cleanup functions; unrelated functions are excluded.
     """
     pattern: re.Pattern[str] = re.compile(
         r'(?:call|invoke)\s+void\s+@"?(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|set_dtor|tuple_dtor|array_dtor|dtor_variant|callable_clean_dtor)[A-Za-z0-9_]+)"?\s*\('
@@ -153,13 +153,13 @@ def llvm_reachable_cleanup_ir(module_ir: str, function_ir: str) -> str:
 
 
 def llvm_ir_has_call(ir: str, return_type: str, name: str) -> bool:
-    """判断 IR 是否包含指定普通调用。"""
+    """Check whether IR contains the specified regular call."""
 
     return f'call {return_type} @"{name}"' in ir or f"call {return_type} @{name}" in ir
 
 
 def llvm_ir_has_invoke(ir: str, return_type: str, name: str) -> bool:
-    """判断 IR 是否包含指定异常感知调用。"""
+    """Check whether IR contains the specified exception-aware call."""
 
     return f'invoke {return_type} @"{name}"' in ir or f"invoke {return_type} @{name}" in ir
 
@@ -169,7 +169,7 @@ def llvm_function_has_no_arg_signature(
     return_type: str,
     name: str,
 ) -> bool:
-    """判断函数定义是否具有指定的无参数签名。"""
+    """Check whether a function definition has the specified zero-argument signature."""
 
     if not function_ir:
         return False
@@ -180,12 +180,12 @@ def llvm_function_has_no_arg_signature(
 
 
 def llvm_ir_has_no_legacy_state(*irs: str) -> bool:
-    """判断 IR 集合是否完全不含旧异常状态。"""
+    """Check whether a collection of IR snippets is completely free of legacy exception state."""
 
     return all("__cy_legacy_exc_state" not in ir for ir in irs)
 
 
 def llvm_ir_has_no_call_exc_flag(*irs: str) -> bool:
-    """判断 IR 集合是否完全不含旧调用异常标记。"""
+    """Check whether a collection of IR snippets is completely free of legacy call-exception markers."""
 
     return all("call_exc_flag" not in ir for ir in irs)

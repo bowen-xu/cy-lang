@@ -16,7 +16,7 @@ __all__: list[str] = [
 
 
 class SummaryBindingWritesHost(Protocol):
-    """summary direct-binding 写入所需的最小宿主能力。"""
+    """Minimal host capability required for summary direct-binding writes."""
 
     max_variant_members: int
     _materialize_summary_binding: Callable[..., BindingFact]
@@ -30,10 +30,10 @@ def apply_summary_direct_binding_writes(
     *,
     materialization_site: str | None,
 ) -> TypeEnv:
-    """物化 summary 的 global、maybe-global 与 captured 直接写入。"""
+    """Materialize global, maybe-global, and captured direct writes from a summary."""
 
     current = env
-    # 这里通过内部 host contract 兼容既有 solver 入口。
+    # Keep compatibility with existing solver entry points via an internal host contract.
     materialize_binding = host._materialize_summary_binding  # pyright: ignore[reportPrivateUsage]
     for name, binding in summary.global_writes.items():
         existing = current.lookup(name)

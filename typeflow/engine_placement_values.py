@@ -28,7 +28,7 @@ from typeflow.model import (
 
 
 class _PlacementValuesHost(Protocol):
-    """placement new/array 分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for placement new/array analysis."""
 
     _allocation_sites: dict[object, str]
     _next_allocation_site: int
@@ -107,7 +107,7 @@ from typeflow.types import (
 
 
 class PlacementValues:
-    """推导 placement new/array 的目标、引用和 class values。"""
+    """Infer targets, references, and class values for placement new/array."""
 
     def _infer_new_object_with_values(
         self: _PlacementValuesHost,
@@ -120,59 +120,59 @@ class PlacementValues:
         allocation_site_key: object | None = None,
     ) -> AbstractValue:
         resolve_import_alias_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         check_type_visible = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_type_visible  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         closed_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._closed_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         substitute_function_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_function_annotations  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_args  # pyright: ignore[reportPrivateUsage]
         )
         complete_call_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
         )
         prepare_method_call_candidates = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
         )
         solve_method_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         allocation_sites = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._allocation_sites  # pyright: ignore[reportPrivateUsage]
         )
         next_allocation_site = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._next_allocation_site  # pyright: ignore[reportPrivateUsage]
         )
         class_name = resolve_import_alias_name(expr.class_name)
@@ -253,23 +253,23 @@ class PlacementValues:
     ) -> AbstractValue:
         current = env
         infer_call_args_and_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage]
         )
         infer_kwarg_unpacks = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage]
         )
         kwarg_unpack_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage]
         )
         infer_new_object_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
         )
         placement_new_ref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._placement_new_ref_value  # pyright: ignore[reportPrivateUsage]
         )
         args, arg_exprs = infer_call_args_and_exprs(expr.args, current)
@@ -301,35 +301,35 @@ class PlacementValues:
     ) -> tuple[AbstractValue, TypeEnv]:
         current = env
         infer_call_arg_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_arg_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_call_kwarg_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_kwarg_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_kwarg_unpack_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_kwarg_unpack_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_new_object_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
         )
         apply_constructor_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_constructor_effects  # pyright: ignore[reportPrivateUsage]
         )
         infer_placement_target_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_placement_target_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         assign_placement_target_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage]
         )
         placement_new_ref_value_from_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._placement_new_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
         )
         args: list[AbstractValue] = []
@@ -392,11 +392,11 @@ class PlacementValues:
         env: TypeEnv,
     ) -> TypeEnv:
         lvalue_owner_target_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         assign_placement_target_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage]
         )
         placement_value = self.infer_expr(expr.placement, env)
@@ -410,11 +410,11 @@ class PlacementValues:
         self: _PlacementValuesHost, expr: PlacementNew, env: TypeEnv
     ) -> AbstractValue:
         lvalue_owner_target_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         placement_new_ref_value_from_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._placement_new_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
         )
         placement_value = self.infer_expr(expr.placement, env)
@@ -433,11 +433,11 @@ class PlacementValues:
         env: TypeEnv,
     ) -> AbstractValue:
         resolve_import_alias_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         placement_ref_value_from_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._placement_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
         )
         class_name = resolve_import_alias_name(expr.class_name)
@@ -456,7 +456,7 @@ class PlacementValues:
         self: _PlacementValuesHost, value: AbstractValue
     ) -> bool:
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top or value.type_set.is_bottom:
@@ -476,7 +476,7 @@ class PlacementValues:
         env: TypeEnv,
     ) -> tuple[AbstractValue, TypeEnv, str | None, str | tuple[object, ...] | None]:
         infer_lvalue_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         return infer_lvalue_expr_for_statement(target, env)
@@ -491,31 +491,31 @@ class PlacementValues:
         env: TypeEnv,
     ) -> TypeEnv:
         placement_target_is_ref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._placement_target_is_ref_value  # pyright: ignore[reportPrivateUsage]
         )
         record_param_mutation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
         )
         is_current_effect_param = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_current_effect_param  # pyright: ignore[reportPrivateUsage]
         )
         assign_known_ref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_known_ref_value  # pyright: ignore[reportPrivateUsage]
         )
         assign_lvalue_expr_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_lvalue_expr_value  # pyright: ignore[reportPrivateUsage]
         )
         assign_ref_lvalue_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_ref_lvalue_target  # pyright: ignore[reportPrivateUsage]
         )
         assign_value_to_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_value_to_target  # pyright: ignore[reportPrivateUsage]
         )
         if placement_target_is_ref_value(placement_value):
@@ -545,15 +545,15 @@ class PlacementValues:
         error_message: str,
     ) -> AbstractValue:
         placement_target_is_ref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._placement_target_is_ref_value  # pyright: ignore[reportPrivateUsage]
         )
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         ref_value_for_lvalue = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._ref_value_for_lvalue  # pyright: ignore[reportPrivateUsage]
         )
         if placement_target_is_ref_value(placement_value):
@@ -604,11 +604,11 @@ class PlacementValues:
         self: _PlacementValuesHost, expr: PlacementArray, env: TypeEnv
     ) -> AbstractValue:
         infer_array_literal = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_array_literal  # pyright: ignore[reportPrivateUsage]
         )
         placement_array_ref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._placement_array_ref_value  # pyright: ignore[reportPrivateUsage]
         )
         array_value = infer_array_literal(expr.array, env)
@@ -618,19 +618,19 @@ class PlacementValues:
         self: _PlacementValuesHost, expr: PlacementArray, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_placement_target_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_placement_target_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         assign_placement_target_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage]
         )
         placement_array_ref_value_from_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._placement_array_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
         )
         array_value, current = infer_expr_for_statement(expr.array, env)
@@ -656,11 +656,11 @@ class PlacementValues:
         env: TypeEnv,
     ) -> TypeEnv:
         lvalue_owner_target_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         assign_placement_target_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage]
         )
         placement_value = self.infer_expr(expr.placement, env)
@@ -677,11 +677,11 @@ class PlacementValues:
         env: TypeEnv,
     ) -> AbstractValue:
         lvalue_owner_target_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         placement_array_ref_value_from_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._placement_array_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
         )
         placement_value = self.infer_expr(expr.placement, env)
@@ -702,7 +702,7 @@ class PlacementValues:
     ) -> AbstractValue:
         array_type = value.storage_type or value.type_set.to_storage_type()
         placement_ref_value_from_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._placement_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
         )
         return placement_ref_value_from_target(
@@ -722,27 +722,27 @@ class PlacementValues:
         self: _PlacementValuesHost, class_name: str, class_def: ClassDef
     ) -> dict[str, str]:
         class_type_base_matches = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_base_matches  # pyright: ignore[reportPrivateUsage]
         )
         split_constraint_items = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._split_constraint_items  # pyright: ignore[reportPrivateUsage]
         )
         split_mangled_class_type_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._split_mangled_class_type_args  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         check_class_type_arg_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_class_type_arg_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if not class_def.type_params:
@@ -782,19 +782,19 @@ class PlacementValues:
 
     def _closed_type_literal_name(self: _PlacementValuesHost, type_name: str) -> str:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         closed_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._closed_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         typ = parse_type(type_name)
@@ -816,7 +816,7 @@ class PlacementValues:
         if not class_def.type_params or len(bindings) != len(class_def.type_params):
             return class_name
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         qualified = qualified_class_name(class_def)

@@ -1,4 +1,4 @@
-"""语言内建 decorator 的语义注册表。"""
+"""Semantic registry for language built-in decorators."""
 
 from __future__ import annotations
 
@@ -28,24 +28,24 @@ __all__: list[str] = [
 
 
 class _DecoratorView(Protocol):
-    """decorator registry 查询与校验所需的最小只读契约。"""
+    """Minimal read-only contract required for querying and validating the decorator registry."""
 
     name: str
     called: bool
 
     def has_arguments(self) -> bool:
-        """判断 decorator 调用是否携带实参。"""
+        """Return whether a decorator call carries arguments."""
 
         ...
 
 
 class DecoratorSemanticError(Exception):
-    """表示源码 decorator 没有已定义的语言语义。"""
+    """Indicate that a source decorator has no defined language semantics."""
 
 
 @dataclass(frozen=True, slots=True)
 class DecoratorHandler:
-    """描述一种内建 decorator 的适用目标与语义开关。"""
+    """Describe the applicable targets and semantic flags of a built-in decorator."""
 
     name: str
     targets: frozenset[str]
@@ -66,7 +66,7 @@ class DecoratorHandler:
         target: str,
         display_name: str,
     ) -> None:
-        """校验 decorator 是否允许用于给定声明目标。"""
+        """Validate whether a decorator is allowed on the given declaration target."""
 
         if target not in self.targets:
             raise DecoratorSemanticError(
@@ -116,7 +116,7 @@ DECORATOR_HANDLERS: dict[str, DecoratorHandler] = {
 def decorators_strip_implicit_self(
     decorators: Iterable[_DecoratorView],
 ) -> bool:
-    """判断 decorator 组合是否移除隐式 self 参数。"""
+    """Return whether the decorator combination removes the implicit self parameter."""
 
     for decorator in decorators:
         handler = DECORATOR_HANDLERS.get(decorator.name)
@@ -126,7 +126,7 @@ def decorators_strip_implicit_self(
 
 
 def decorators_mark_const_method(decorators: Iterable[_DecoratorView]) -> bool:
-    """判断 decorator 组合是否声明 const receiver。"""
+    """Return whether the decorator combination declares a const receiver."""
 
     for decorator in decorators:
         handler = DECORATOR_HANDLERS.get(decorator.name)
@@ -136,19 +136,19 @@ def decorators_mark_const_method(decorators: Iterable[_DecoratorView]) -> bool:
 
 
 def decorators_mark_staticmethod(decorators: Iterable[_DecoratorView]) -> bool:
-    """判断 decorator 组合是否声明 staticmethod。"""
+    """Return whether the decorator combination declares a staticmethod."""
 
     return decorators_strip_implicit_self(decorators)
 
 
 def decorators_mark_overload(decorators: Iterable[_DecoratorView]) -> bool:
-    """判断 decorator 组合是否追加 overload。"""
+    """Return whether the decorator combination appends an overload."""
 
     return function_decorator_binding_mode(decorators) == "append"
 
 
 def decorators_mark_interface(decorators: Iterable[_DecoratorView]) -> bool:
-    """判断 decorator 组合是否声明 interface ABI。"""
+    """Return whether the decorator combination declares the interface ABI."""
 
     for decorator in decorators:
         handler = DECORATOR_HANDLERS.get(decorator.name)
@@ -160,7 +160,7 @@ def decorators_mark_interface(decorators: Iterable[_DecoratorView]) -> bool:
 def function_decorator_binding_mode(
     decorators: Iterable[_DecoratorView],
 ) -> _BindingMode:
-    """返回函数声明的 replace/append 绑定模式。"""
+    """Return the replace/append binding mode for a function declaration."""
 
     for decorator in decorators:
         handler = DECORATOR_HANDLERS.get(decorator.name)
@@ -172,7 +172,7 @@ def function_decorator_binding_mode(
 def import_decorator_binding_mode(
     decorators: Iterable[_DecoratorView],
 ) -> _BindingMode:
-    """返回 import 声明的 replace/append 绑定模式。"""
+    """Return the replace/append binding mode for an import declaration."""
 
     handlers = _import_decorator_handlers(decorators)
     if not handlers:
@@ -183,7 +183,7 @@ def import_decorator_binding_mode(
 def import_decorators_require_functions(
     decorators: Iterable[_DecoratorView],
 ) -> bool:
-    """判断 import decorator 是否只允许导入函数。"""
+    """Return whether the import decorator only allows importing functions."""
 
     return any(
         handler.import_functions_only
@@ -194,7 +194,7 @@ def import_decorators_require_functions(
 def import_decorators_allow_namespace(
     decorators: Iterable[_DecoratorView],
 ) -> bool:
-    """判断 import decorator 是否允许命名空间导入。"""
+    """Return whether the import decorator allows namespace imports."""
 
     handlers = _import_decorator_handlers(decorators)
     if not handlers:
@@ -203,14 +203,14 @@ def import_decorators_allow_namespace(
 
 
 def import_decorator_display_name(decorators: Iterable[_DecoratorView]) -> str:
-    """返回首个 import decorator 的诊断名称。"""
+    """Return the diagnostic name of the first import decorator."""
 
     handlers = _import_decorator_handlers(decorators)
     return handlers[0].name if handlers else ""
 
 
 def validate_import_decorators(decorators: Iterable[_DecoratorView]) -> None:
-    """校验 import decorator 组合。"""
+    """Validate an import decorator combination."""
 
     _ = _import_decorator_handlers(decorators)
 
@@ -255,7 +255,7 @@ def validate_decorators(
     target: str,
     display_name: str,
 ) -> None:
-    """校验普通声明上的 decorator 组合。"""
+    """Validate a decorator combination on a regular declaration."""
 
     handlers: list[DecoratorHandler] = []
     for decorator in decorators:

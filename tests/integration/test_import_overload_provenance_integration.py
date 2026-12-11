@@ -1,4 +1,4 @@
-"""验证跨模块 overload ABI 和生成成员在 JIT/native 中保持一致。"""
+"""Verify cross-module overload ABI and generated members remain consistent across JIT and native."""
 
 import subprocess
 import sys

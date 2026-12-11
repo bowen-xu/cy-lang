@@ -1,4 +1,4 @@
-"""生成 closure capture 的复制与释放 LLVM IR。"""
+"""Generate LLVM IR for copying and releasing closure captures."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ __all__: list[str] = ["CallCodegenClosureCaptureLifecycleMixin"]
 
 
 class CallCodegenClosureCaptureLifecycleMixin:
-    """封装 callable_lifecycle 相关的 LLVM 调用生成。"""
+    """Encapsulate LLVM call emission for callable_lifecycle."""
 
     def _closure_capture_copy_fn(
         self: CallCodegenHost,
@@ -41,7 +41,7 @@ class CallCodegenClosureCaptureLifecycleMixin:
         capture_types: list[object],
         metadata: ClosureCaptureMetadata,
     ) -> ContainerIRFunctionLike:
-        """返回或生成 closure captures 的深复制 callback。"""
+        """Return or generate the deep-copy callback for closure captures."""
 
         suffix = self._closure_capture_lifecycle_suffix(
             hir_func,
@@ -160,7 +160,7 @@ class CallCodegenClosureCaptureLifecycleMixin:
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,
     ) -> ContainerIRValueLike:
-        """按 capture 类型执行 callable/container/tuple/variant 深复制。"""
+        """Deep-copy a callable, container, tuple, or variant according to the capture type."""
 
         if isinstance(hir_type, HirFuncType):
             return self._emit_callable_copy_value(
@@ -254,7 +254,7 @@ class CallCodegenClosureCaptureLifecycleMixin:
         | None = None,
         elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike:
-        """递归复制 tuple capture 中需要 lifecycle 的成员。"""
+        """Recursively copy tuple capture members that require lifecycle management."""
 
         copied = tuple_value
         for index, element_type in enumerate(tuple_type.elements):
@@ -294,7 +294,7 @@ class CallCodegenClosureCaptureLifecycleMixin:
         | None = None,
         elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
-        """按逆序释放 tuple capture 中持有 lifecycle 的成员。"""
+        """Release tuple capture members with lifecycle ownership in reverse order."""
 
         for index, element_type in reversed(list(enumerate(tuple_type.elements))):
             elem_meta = tuple_child_capture_metadata(

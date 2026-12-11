@@ -28,7 +28,7 @@ __all__: list[str] = [
 
 
 def producer_backend_capability_dict() -> dict[str, object]:
-    """读取 producer backend capability 摘要。"""
+    """Read the producer backend capability summary."""
     try:
         from cyc.codegen.ir_backend_registry import ir_backend_provider_capabilities
 
@@ -46,7 +46,7 @@ def producer_backend_capability_dict() -> dict[str, object]:
 
 
 def selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, object]:
-    """按白名单提取对象属性并转换为 JSON 值。"""
+    """Extract whitelisted object attributes and convert them to JSON values."""
     data: dict[str, object] = {}
     for attr in attrs:
         value = cast(object, getattr(obj, attr))
@@ -62,7 +62,7 @@ def selected_attrs_dict(obj: object, attrs: tuple[str, ...]) -> dict[str, object
 
 
 def capability_missing_lld(report: dict[str, object]) -> bool:
-    """判断 capability report 是否缺少 LLD 能力。"""
+    """Determine whether a capability report lacks LLD capability."""
     missing = {str(item) for item in object_items(report.get("missing"))}
     details = object_map(report.get("details"))
     return (

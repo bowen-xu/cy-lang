@@ -152,7 +152,7 @@ _EXPLICIT_IMPLEMENTATION_FILES: dict[str, tuple[str, ...]] = {
 
 
 def read_gate_source(root: Path, relative_path: str) -> str:
-    """读取 gate 权威源码，并聚合已模块化的实现家族。"""
+    """Read the authoritative gate source and aggregate modularized implementation families."""
 
     source_path = root / relative_path
     fragment_patterns = {

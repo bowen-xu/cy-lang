@@ -34,7 +34,7 @@ from typeflow.types import (
 
 
 class _ReferenceValuesHost(Protocol):
-    """声明 ref/vref/lvalue 分析所需的最小宿主协作面。"""
+    """Declare the minimal host contract required for ref/vref/lvalue analysis."""
 
     max_variant_members: int
     infer_expr: Callable[..., AbstractValue]
@@ -87,37 +87,37 @@ class _ReferenceValuesHost(Protocol):
 
 
 class ReferenceValues:
-    """推导 ref/cref/vref、deref 和 addressable lvalue values。"""
+    """Infer ref/cref/vref, deref, and addressable lvalue values."""
 
     def _infer_ref_of(
         self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
     ) -> AbstractValue:
         infer_field_ref_of = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_field_ref_of  # pyright: ignore[reportPrivateUsage]
         )
         infer_index_ref_of = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_index_ref_of  # pyright: ignore[reportPrivateUsage]
         )
         infer_rvalue_ref_of = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_rvalue_ref_of  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         vref_interface_target_allows_runtime_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._vref_interface_target_allows_runtime_value  # pyright: ignore[reportPrivateUsage]
         )
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         validate_vref_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr.target, FieldAccess):
@@ -176,7 +176,7 @@ class ReferenceValues:
     ) -> AbstractValue:
         value = self.infer_expr(expr.target, env)
         infer_rvalue_ref_of_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_rvalue_ref_of_with_value  # pyright: ignore[reportPrivateUsage]
         )
         return infer_rvalue_ref_of_with_value(expr, value)
@@ -185,19 +185,19 @@ class ReferenceValues:
         self: _ReferenceValuesHost, expr: RefOf, value: AbstractValue
     ) -> AbstractValue:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         vref_interface_target_allows_runtime_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._vref_interface_target_allows_runtime_value  # pyright: ignore[reportPrivateUsage]
         )
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         validate_vref_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage]
         )
         target_type = (
@@ -229,7 +229,7 @@ class ReferenceValues:
         self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
     ) -> AbstractValue:
         infer_field_ref_of_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_field_ref_of_with_value  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(expr.target, FieldAccess):
@@ -244,11 +244,11 @@ class ReferenceValues:
         env: TypeEnv,
     ) -> AbstractValue:
         lvalue_owner_target_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         infer_field_ref_of_with_lvalue = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_field_ref_of_with_lvalue  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(expr.target, FieldAccess):
@@ -268,11 +268,11 @@ class ReferenceValues:
         env: TypeEnv,
     ) -> AbstractValue:
         field_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         ref_value_for_lvalue = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._ref_value_for_lvalue  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(expr.target, FieldAccess):
@@ -305,7 +305,7 @@ class ReferenceValues:
         self: _ReferenceValuesHost, expr: RefOf, env: TypeEnv
     ) -> AbstractValue:
         infer_index_ref_of_with_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_index_ref_of_with_index  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(expr.target, IndexAccess):
@@ -317,7 +317,7 @@ class ReferenceValues:
         self: _ReferenceValuesHost, expr: RefOf, index: AbstractValue, env: TypeEnv
     ) -> AbstractValue:
         infer_index_ref_of_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_index_ref_of_with_values  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(expr.target, IndexAccess):
@@ -334,11 +334,11 @@ class ReferenceValues:
         env: TypeEnv,
     ) -> AbstractValue:
         lvalue_owner_target_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         infer_index_ref_of_with_lvalue = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_index_ref_of_with_lvalue  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(expr.target, IndexAccess):
@@ -360,23 +360,23 @@ class ReferenceValues:
         env: TypeEnv,
     ) -> AbstractValue:
         is_slice_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_slice_value  # pyright: ignore[reportPrivateUsage]
         )
         index_reference_target_is_addressable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_reference_target_is_addressable  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         ref_value_for_lvalue = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._ref_value_for_lvalue  # pyright: ignore[reportPrivateUsage]
         )
         index_lvalue_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_lvalue_target  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(expr.target, IndexAccess):
@@ -411,31 +411,31 @@ class ReferenceValues:
         env: TypeEnv,
     ) -> tuple[AbstractValue, TypeEnv, str | None, str | tuple[object, ...] | None]:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_lvalue_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         apply_sequence_getitem_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage]
         )
         reject_deallocated_region_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         index_lvalue_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_lvalue_target  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, Name):
@@ -485,19 +485,19 @@ class ReferenceValues:
         origin: str,
     ) -> AbstractValue:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         vref_interface_target_allows_runtime_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._vref_interface_target_allows_runtime_value  # pyright: ignore[reportPrivateUsage]
         )
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         validate_vref_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if kind not in {"ref", "cref", "vref", "uref"}:
@@ -532,31 +532,31 @@ class ReferenceValues:
         self: _ReferenceValuesHost, target_type: str, value: AbstractValue
     ) -> bool:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_soft_interface_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         vref_runtime_value_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._vref_runtime_value_type  # pyright: ignore[reportPrivateUsage]
         )
         vref_runtime_type_assignable_to_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._vref_runtime_type_assignable_to_target  # pyright: ignore[reportPrivateUsage]
         )
         target_members = annotation_members(target_type)
@@ -601,27 +601,27 @@ class ReferenceValues:
         self: _ReferenceValuesHost, runtime_type: TypeKey, target_type: TypeKey
     ) -> bool:
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_satisfies_interface = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_satisfies_interface  # pyright: ignore[reportPrivateUsage]
         )
         lookup_soft_interface_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         if runtime_type.kind != TypeKind.CLASS or target_type.kind != TypeKind.CLASS:
@@ -661,11 +661,11 @@ class ReferenceValues:
         self: _ReferenceValuesHost, receiver: AbstractValue, index: AbstractValue
     ) -> bool:
         infer_sequence_getitem_raw = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_getitem_raw  # pyright: ignore[reportPrivateUsage]
         )
         writable_ref_value_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._writable_ref_value_type_set  # pyright: ignore[reportPrivateUsage]
         )
         if receiver.type_set.is_top:
@@ -696,7 +696,7 @@ class ReferenceValues:
     ) -> AbstractValue:
         ref_value = self.infer_expr(expr.ref, env)
         deref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._deref_value  # pyright: ignore[reportPrivateUsage]
         )
         return deref_value(ref_value, env)
@@ -705,19 +705,19 @@ class ReferenceValues:
         self: _ReferenceValuesHost, ref_value: AbstractValue, env: TypeEnv
     ) -> AbstractValue:
         reject_deallocated_region_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         has_derefable_ref_type = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._has_derefable_ref_type  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_lvalue_target = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._read_ref_lvalue_target  # pyright: ignore[reportPrivateUsage]
         )
         deref_storage_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._deref_storage_value  # pyright: ignore[reportPrivateUsage]
         )
         _ = reject_deallocated_region_value(ref_value, env, "deref")

@@ -21,109 +21,109 @@ __all__ = ["ClassInferenceAnalyzer", "ClassInferenceHost"]
 
 
 class ClassInferenceHost(Protocol):
-    """声明 class inference 所需的最小外部语义能力。"""
+    """Declare minimal external semantic capabilities required by class inference."""
 
     def class_inference_classes(self) -> dict[str, HirClass]:
-        """返回当前模块的 class 索引。"""
+        """Return the class index of the current module."""
         ...
 
     def class_inference_replace_classes(self, value: dict[str, HirClass]) -> None:
-        """替换当前模块的 class 索引。"""
+        """Replace the class index of the current module."""
         ...
 
     def class_inference_state(self) -> TypeInferenceState:
-        """返回当前函数级推断状态。"""
+        """Return the current function-level inference state."""
         ...
 
     def class_inference_type_error_cls(self) -> type[Exception]:
-        """返回 class inference 使用的类型错误类。"""
+        """Return the type error class used by class inference."""
         ...
 
     def class_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
-        """解析 class inference 中出现的类型。"""
+        """Resolve types appearing in class inference."""
         ...
 
     def class_inference_check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查 class inference 产生的类型是否可赋值。"""
+        """Check whether types produced by class inference are assignable."""
         ...
 
     def class_inference_associated_type_decls(
         self, cls: HirClass
     ) -> list[HirAssociatedTypeDecl]:
-        """返回 class 的 associated type 声明。"""
+        """Return associated type declarations of a class."""
         ...
 
     def class_inference_associated_type_defaults(
         self, cls: HirClass
     ) -> dict[str, HirType]:
-        """返回 class 的 associated type 默认绑定。"""
+        """Return default associated type bindings of a class."""
         ...
 
     def class_inference_associated_type_base_bindings(
         self, cls: HirClass
     ) -> dict[str, HirType]:
-        """返回 class 继承的 associated type 绑定。"""
+        """Return inherited associated type bindings of a class."""
         ...
 
     def class_inference_coerce_argument_expr(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """将表达式转换为 class inference 需要的参数类型。"""
+        """Convert an expression to the parameter type required by class inference."""
         ...
 
     def class_inference_coerce_protocol_value(
         self, expected_type: HirType, expr: HirExpression
     ) -> HirExpression:
-        """将表达式转换为 protocol storage 值。"""
+        """Convert an expression to a protocol storage value."""
         ...
 
     def class_inference_infer_expr(self, expr: HirExpression) -> None:
-        """推断 class 默认参数表达式。"""
+        """Infer class default argument expressions."""
         ...
 
     def class_inference_infer_function(self, func: HirFunction) -> None:
-        """推断 class 中的函数。"""
+        """Infer functions within a class."""
         ...
 
     def class_inference_is_protocol_type(self, typ: HirType) -> bool:
-        """判断类型是否为 protocol。"""
+        """Return whether a type is a protocol."""
         ...
 
     def class_inference_normalize_protocol_impls(self, cls: HirClass) -> None:
-        """规范化 class 的 protocol 实现声明。"""
+        """Normalize protocol implementation declarations of a class."""
         ...
 
     def class_inference_protocol_storage_type(self, typ: HirType) -> HirType:
-        """返回 protocol 值的 storage 类型。"""
+        """Return the storage type of a protocol value."""
         ...
 
     def class_inference_storage_type_context(self, typ: HirType) -> HirType:
-        """返回字段声明的 storage context 类型。"""
+        """Return the storage context type of a field declaration."""
         ...
 
     def class_inference_substitute_associated_types(
         self, typ: HirType, bindings: dict[str, HirType]
     ) -> HirType:
-        """替换类型中的 associated type。"""
+        """Substitute associated types in a type."""
         ...
 
     def class_inference_type_associated_type_ref_names(
         self, typ: HirType | None
     ) -> set[str]:
-        """收集类型中的 associated type 引用名称。"""
+        """Collect referenced associated type names in a type."""
         ...
 
     def class_inference_type_unresolved_associated_names(
         self, typ: HirType | None, associated_names: set[str]
     ) -> set[str]:
-        """收集尚未解析的 associated type 名称。"""
+        """Collect unresolved associated type names."""
         ...
 
 
 class ClassInferenceAnalyzer(ClassInferenceMixin):
-    """拥有 class 字段、方法和 associated type 推断的完整职责闭包。"""
+    """Owns the complete responsibility closure for class field, method, and associated type inference."""
 
     _host: ClassInferenceHost
     _type_error_cls: type[Exception]
@@ -251,21 +251,21 @@ class ClassInferenceAnalyzer(ClassInferenceMixin):
         )
 
     def infer_class(self, cls: HirClass) -> None:
-        """推断一个 class。"""
+        """Infer a class."""
 
         self._infer_class(cls)
 
     def close_concrete_class_method_associated_types(
         self, cls: HirClass, bindings: dict[str, HirType]
     ) -> None:
-        """闭合成员函数中的 associated type。"""
+        """Close associated types in member functions."""
 
         self._close_concrete_class_method_associated_types(cls, bindings)
 
     def close_type_with_class_associated_bindings(
         self, typ: HirType, associated_names: set[str], bindings: dict[str, HirType]
     ) -> HirType:
-        """替换类型中的 class associated type。"""
+        """Substitute class associated types in a type."""
 
         return self._close_type_with_class_associated_bindings(
             typ, associated_names, bindings
@@ -274,34 +274,34 @@ class ClassInferenceAnalyzer(ClassInferenceMixin):
     def validate_hard_protocol_class(
         self, cls: HirClass, base_classes: list[HirClass]
     ) -> None:
-        """校验 hard protocol class。"""
+        """Validate a hard protocol class."""
 
         self._validate_hard_protocol_class(cls, base_classes)
 
     def validate_interface_signature_defaults(
         self, cls: HirClass, method: HirFunction
     ) -> None:
-        """校验 interface 方法默认参数。"""
+        """Validate default parameters of an interface method."""
 
         self._validate_interface_signature_defaults(cls, method)
 
     def validate_interface_default_against_type(
         self, param: HirParam, param_type: HirType
     ) -> None:
-        """校验 interface 默认值类型。"""
+        """Validate interface default value types."""
 
         self._validate_interface_default_against_type(param, param_type)
 
     def validate_closed_interface_signature_defaults(
         self, method: HirFunction
     ) -> None:
-        """校验闭合 interface 默认参数。"""
+        """Validate closed interface default parameters."""
 
         self._validate_closed_interface_signature_defaults(method)
 
     def record_external_class_field(
         self, cls: HirClass, name: str, typ: HirType
     ) -> HirType:
-        """记录由函数体推断出的外部 class 字段。"""
+        """Record external class fields inferred from the function body."""
 
         return self._record_external_class_field(cls, name, typ)

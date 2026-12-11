@@ -33,7 +33,7 @@ from typeflow.types import (
 
 
 class _EngineInitializationHost(Protocol):
-    """声明初始化阶段访问的组合根状态与协作者。"""
+    """Declare composition root state and collaborators accessed during initialization."""
 
     policy: TypeFlowPolicy
     max_variant_members: int
@@ -185,7 +185,7 @@ EngineInitializationHost = _EngineInitializationHost
 
 
 class EngineInitialization:
-    """初始化 TypeFlow policy、声明索引和类型解析上下文。"""
+    """Initialize the TypeFlow policy, declaration index, and type resolution context."""
 
     def __init__(
         self: _EngineInitializationHost,
@@ -202,56 +202,56 @@ class EngineInitialization:
         max_generic_specializations: int = 64,
     ) -> None:
         class_with_declaring_module_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_with_declaring_module_methods  # pyright: ignore[reportPrivateUsage]
         )
         interface_with_declaring_module_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_with_declaring_module_methods  # pyright: ignore[reportPrivateUsage]
         )
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         qualified_interface_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
         )
         combined_type_aliases = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._combined_type_aliases  # pyright: ignore[reportPrivateUsage]
         )
         validate_type_aliases = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_type_aliases  # pyright: ignore[reportPrivateUsage]
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         class_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_defs  # pyright: ignore[reportPrivateUsage]
         )
         register_function = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._register_function  # pyright: ignore[reportPrivateUsage]
         )
         function_lookup_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_lookup_name  # pyright: ignore[reportPrivateUsage]
         )
         validate_class_inheritance = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_class_inheritance  # pyright: ignore[reportPrivateUsage]
         )
         validate_interface_inheritance = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_interface_inheritance  # pyright: ignore[reportPrivateUsage]
         )
         validate_interface_implementations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_interface_implementations  # pyright: ignore[reportPrivateUsage]
         )
         validate_definition_storage_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_definition_storage_annotations  # pyright: ignore[reportPrivateUsage]
         )
         self.policy: TypeFlowPolicy = policy or TypeFlowPolicy.research()
@@ -274,22 +274,22 @@ class EngineInitialization:
         self.classes: dict[str, ClassDef] = {
             qualified_class_name(class_def): class_def for class_def in prepared_classes
         }
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._classes_by_short_name: dict[str, list[ClassDef]] = {}  # pyright: ignore[reportPrivateUsage]
         for class_def in self.classes.values():
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._classes_by_short_name.setdefault(class_def.name, []).append(class_def)  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._classes_by_qualified_name: dict[str, ClassDef] = {}  # pyright: ignore[reportPrivateUsage]
         for class_def in self.classes.values():
             qualified = qualified_class_name(class_def)
             if qualified != class_def.name:
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._classes_by_qualified_name[qualified] = class_def  # pyright: ignore[reportPrivateUsage]
             elif "." in class_def.name:
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._classes_by_qualified_name[class_def.name] = class_def  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         for short_name, matches in self._classes_by_short_name.items():  # pyright: ignore[reportPrivateUsage]
             if len(matches) == 1 and short_name not in self.classes:
                 self.classes[short_name] = matches[0]
@@ -301,23 +301,23 @@ class EngineInitialization:
             qualified_interface_name(interface): interface
             for interface in prepared_interfaces
         }
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._interfaces_by_short_name: dict[str, list[InterfaceDef]] = {}  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
-        interfaces_by_short_name = self._interfaces_by_short_name  # pyright: ignore[reportPrivateUsage]  # 跨职责 contract
+        # Cross-responsibility host contract.
+        interfaces_by_short_name = self._interfaces_by_short_name  # pyright: ignore[reportPrivateUsage]  # Cross-responsibility contract
         for interface in self.interfaces.values():
             interfaces_by_short_name.setdefault(interface.name, []).append(interface)
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._interfaces_by_qualified_name: dict[str, InterfaceDef] = {}  # pyright: ignore[reportPrivateUsage]
         for interface in self.interfaces.values():
             qualified = qualified_interface_name(interface)
             if qualified != interface.name:
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._interfaces_by_qualified_name[qualified] = interface  # pyright: ignore[reportPrivateUsage]
             elif "." in interface.name:
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._interfaces_by_qualified_name[interface.name] = interface  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         for short_name, matches in self._interfaces_by_short_name.items():  # pyright: ignore[reportPrivateUsage]
             if len(matches) == 1 and short_name not in self.interfaces:
                 self.interfaces[short_name] = matches[0]
@@ -327,48 +327,48 @@ class EngineInitialization:
         )
         self.current_module: str | None = None
         validate_type_aliases()
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._module_envs: dict[str, TypeEnv] = {}  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._initializing_module_globals: bool = False  # pyright: ignore[reportPrivateUsage]
         self.functions: dict[str, list[FunctionDef]] = {}
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._summaries: dict[FunctionKey, FunctionSummary] = {}  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._seeded_summary_keys: set[FunctionKey] = set()  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._active_summaries: set[FunctionKey] = set()  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._generic_specializations: dict[  # pyright: ignore[reportPrivateUsage]
             tuple[object, ...], set[tuple[object, ...]]
         ] = {}
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._allocation_sites: dict[object, str] = {}  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._next_allocation_site: int = 0  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._container_sites: dict[int, str] = {}  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._next_container_site: int = 0  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._lambda_sites: dict[int, str] = {}  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]] = {}  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._lambda_captures: dict[str, frozenset[str]] = {}  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._next_lambda_site: int = 0  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._effect_stack: list[EffectContext] = []  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._effect_escape_site_contexts: dict[  # pyright: ignore[reportPrivateUsage]
             int, tuple[str, AbstractValue, TypeEnv]
         ] = {}
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._stop_iteration_effect_stack: set[int] = set()  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._static_callable_const_depth: int = 0  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         self._return_annotation_stack: list[str | None] = []  # pyright: ignore[reportPrivateUsage]
         self.diagnostics: list[str] = []
         for class_def in class_defs():
@@ -456,15 +456,15 @@ class EngineInitialization:
         self: _EngineInitializationHost, class_name: str, class_def: ClassDef
     ) -> str:
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_base_matches = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_type_base_matches  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         qualified = qualified_class_name(class_def)
@@ -484,11 +484,11 @@ class EngineInitialization:
         self: _EngineInitializationHost, base: str, class_def: ClassDef
     ) -> bool:
         canonical_class_identity_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._canonical_class_identity_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         return (
@@ -501,19 +501,19 @@ class EngineInitialization:
         self: _EngineInitializationHost, name: str, module: str | None = None
     ) -> ClassDef | None:
         resolve_import_alias_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_direct_class_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_direct_class_name  # pyright: ignore[reportPrivateUsage]
         )
         canonical_class_identity_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._canonical_class_identity_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         name = resolve_import_alias_name(name)
@@ -559,11 +559,11 @@ class EngineInitialization:
         self: _EngineInitializationHost, name: str, module: str | None = None
     ) -> ClassDef | None:
         classes_by_qualified_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._classes_by_qualified_name  # pyright: ignore[reportPrivateUsage]
         )
         classes_by_short_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._classes_by_short_name  # pyright: ignore[reportPrivateUsage]
         )
         direct = self.classes.get(name)
@@ -596,15 +596,15 @@ class EngineInitialization:
         self: _EngineInitializationHost, name: str, module: str | None = None
     ) -> InterfaceDef | None:
         resolve_import_alias_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         interfaces_by_qualified_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interfaces_by_qualified_name  # pyright: ignore[reportPrivateUsage]
         )
         interfaces_by_short_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interfaces_by_short_name  # pyright: ignore[reportPrivateUsage]
         )
         name = resolve_import_alias_name(name)
@@ -633,11 +633,11 @@ class EngineInitialization:
         self: _EngineInitializationHost, interface: InterfaceDef, name: str
     ) -> bool:
         qualified_interface_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         if interface.name == name or qualified_interface_name(interface) == name:
@@ -648,25 +648,25 @@ class EngineInitialization:
     def _validate_definition_storage_annotations(
         self: _EngineInitializationHost,
     ) -> None:
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         class_defs = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._class_defs  # pyright: ignore[reportPrivateUsage]
         )
         validate_class_storage_annotations = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._validate_class_storage_annotations  # pyright: ignore[reportPrivateUsage]
         )
         interface_defs = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._interface_defs  # pyright: ignore[reportPrivateUsage]
         )
         validate_interface_storage_annotations = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._validate_interface_storage_annotations  # pyright: ignore[reportPrivateUsage]
         )
         validate_function_storage_annotations = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._validate_function_storage_annotations  # pyright: ignore[reportPrivateUsage]
         )
         owner_method_ids: set[int] = set()
@@ -689,23 +689,23 @@ class EngineInitialization:
         self: _EngineInitializationHost, class_def: ClassDef
     ) -> None:
         check_storage_hashability = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._check_storage_hashability  # pyright: ignore[reportPrivateUsage]
         )
         soft_interface_associated_types = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._soft_interface_associated_types  # pyright: ignore[reportPrivateUsage]
         )
         is_soft_interface_class = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage]
         )
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         validate_owner_method_storage_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_owner_method_storage_annotations  # pyright: ignore[reportPrivateUsage]
         )
         previous_module = self.current_module
@@ -732,19 +732,19 @@ class EngineInitialization:
         self: _EngineInitializationHost, interface: InterfaceDef
     ) -> None:
         check_storage_hashability = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_storage_hashability  # pyright: ignore[reportPrivateUsage]
         )
         interface_associated_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_associated_types  # pyright: ignore[reportPrivateUsage]
         )
         qualified_interface_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
         )
         validate_owner_method_storage_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_owner_method_storage_annotations  # pyright: ignore[reportPrivateUsage]
         )
         previous_module = self.current_module
@@ -771,7 +771,7 @@ class EngineInitialization:
         self: _EngineInitializationHost, function: FunctionDef
     ) -> None:
         check_storage_hashability = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_storage_hashability  # pyright: ignore[reportPrivateUsage]
         )
         previous_module = self.current_module
@@ -792,11 +792,11 @@ class EngineInitialization:
         owner_refs: set[str],
     ) -> None:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         check_owner_method_storage_hashability = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_owner_method_storage_hashability  # pyright: ignore[reportPrivateUsage]
         )
         bindings = {
@@ -826,15 +826,15 @@ class EngineInitialization:
         if annotation is None:
             return
         substitute_owner_associated_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_owner_associated_annotation  # pyright: ignore[reportPrivateUsage]
         )
         annotation_mentions_associated_placeholder = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_mentions_associated_placeholder  # pyright: ignore[reportPrivateUsage]
         )
         check_storage_hashability = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_storage_hashability  # pyright: ignore[reportPrivateUsage]
         )
         resolved = substitute_owner_associated_annotation(
@@ -862,7 +862,7 @@ class EngineInitialization:
                 result = value
         if bindings:
             substitute_annotation = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
             )
             result = substitute_annotation(result, bindings) or result

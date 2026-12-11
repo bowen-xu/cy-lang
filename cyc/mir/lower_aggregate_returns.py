@@ -1,4 +1,4 @@
-"""聚合值返回与函数退出 cleanup 的 MIR lowering。"""
+"""MIR lowering for aggregate value returns and function exit cleanup."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class AggregateReturnLoweringOrchestrator:
-    """拥有 tuple、variant 返回值及 return 路径 cleanup。"""
+    """Own tuple and variant return values as well as return-path cleanup."""
 
     host: LoweringHost
 
@@ -32,7 +32,7 @@ class AggregateReturnLoweringOrchestrator:
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """移动自有 tuple 环境；借用值则复制全部可表示的成员 ABI metadata。"""
+        """Move an owned tuple environment, or copy all representable member ABI metadata for borrowed values."""
 
         return_type = required_mir_function_return_type(mir_function)
         return_storage_abi = value.callable_storage_abi or (
@@ -81,7 +81,7 @@ class AggregateReturnLoweringOrchestrator:
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """移动自有 variant；借用值则复制 active member 与递归 ABI metadata。"""
+        """Move an owned variant, or copy the active member and recursive ABI metadata for borrowed values."""
 
         host = self.host
         if value.owns_cleanup_resource("variant"):
@@ -125,16 +125,16 @@ class AggregateReturnLoweringOrchestrator:
         *,
         moved_class_temp: MirVar | None = None,
     ) -> bool:
-        """按 ABI 顺序执行 return 前清理，并报告当前路径是否仍可发出 RET。"""
+        """Execute pre-return cleanup in ABI order and report whether the current path can still emit RET."""
 
         host = self.host
-        # 1. finally 可以用 return/raise 覆盖原 return；覆盖后不得继续当前路径。
-        # 若返回值是直接构造的匿名 class 临时值，此时尚未标记 moved，finally 覆盖路径仍会释放它。
+        # 1. finally can override the return via return/raise; do not continue on the current path if overridden.
+        # If the return value is a directly constructed anonymous class temporary, it is not marked moved yet, so a finally override still frees it.
         host._emit_active_finally_bodies()
         if host._current_block.terminator is not None:
             return False
 
-        # 2. 确认路径仍返回后，再转移直接返回临时 class 的所有权，并清理其余局部值。
+        # 2. Once confirmed the path still returns, transfer ownership of any direct-return class temporary and clean up remaining locals.
         if moved_class_temp is not None:
             moved_class_temp.mark_cleanup_ownership_moved("class")
             host._emit_dynamic_cleanup_deactivate_for_alloc(moved_class_temp)
@@ -145,7 +145,7 @@ class AggregateReturnLoweringOrchestrator:
 
 
 class AggregateReturnLoweringMixin:
-    """兼容 façade，委托 aggregate return ownership 协作者。"""
+    """Compatibility facade delegating to the aggregate return ownership collaborator."""
 
     def _prepare_tuple_return_value(
         self: LoweringHost,

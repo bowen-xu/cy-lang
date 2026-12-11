@@ -1,4 +1,4 @@
-"""提供 TypeKey 树的无状态结构查询。"""
+"""Provide stateless structural queries over TypeKey trees."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ __all__: list[str] = [
 
 
 def type_key_contains(typ: TypeKey, predicate: Callable[[TypeKey], bool]) -> bool:
-    """判断类型树中是否有节点满足给定谓词。"""
+    """Check whether any node in the type tree satisfies the given predicate."""
 
     return predicate(typ) or any(type_key_contains(arg, predicate) for arg in typ.args)
 
@@ -28,7 +28,7 @@ def type_key_contains_in_invariant_position(
     *,
     invariant_context: bool = False,
 ) -> bool:
-    """判断满足谓词的节点是否出现在不变型容器路径内。"""
+    """Check whether a node satisfying the predicate appears inside an invariant container path."""
 
     if predicate(typ):
         return invariant_context
@@ -45,7 +45,7 @@ def type_key_contains_in_invariant_position(
 
 
 def type_key_contains_named_generic(typ: TypeKey, type_params: Collection[str]) -> bool:
-    """判断类型树是否引用给定名称集合中的泛型参数。"""
+    """Check whether the type tree references any generic parameter in the given name set."""
 
     return type_key_contains(
         typ,
@@ -64,7 +64,7 @@ def type_key_contains_named_generic_in_invariant_position(
     *,
     invariant_context: bool = False,
 ) -> bool:
-    """判断命名泛型参数是否位于不变型容器路径内。"""
+    """Check whether any named generic parameter is located inside an invariant container path."""
 
     return type_key_contains_in_invariant_position(
         typ,
@@ -79,7 +79,7 @@ def type_key_contains_named_generic_in_invariant_position(
 
 
 def type_key_contains_storage_sum(typ: TypeKey) -> bool:
-    """判断类型树是否包含 variant 或 union constraint。"""
+    """Check whether the type tree contains a variant or union constraint."""
 
     return type_key_contains(
         typ, lambda item: item.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}

@@ -28,75 +28,75 @@ __all__: list[str] = ["ConstructorInferenceAnalyzer", "ConstructorInferenceHost"
 
 
 class ConstructorInferenceHost(Protocol):
-    """声明 constructor analyzer 所需的最小语义能力。"""
+    """Declare the minimal semantic capabilities required by the constructor analyzer."""
 
     @property
     def type_error_cls(self) -> type[Exception]:
-        """返回类型错误异常类。"""
+        """Return the type error exception class."""
         ...
 
     @property
     def constructor_classes(self) -> dict[str, HirClass]:
-        """返回当前模块的 class 索引。"""
+        """Return the class index of the current module."""
         ...
 
     def storage_constructor_type(self, typ: HirType) -> HirType:
-        """解析构造目标的 storage 类型。"""
+        """Resolve the storage type of the construction target."""
         ...
 
     def infer_constructor_expr(self, expr: HirExpression) -> None:
-        """推断构造参数表达式。"""
+        """Infer constructor argument expressions."""
         ...
 
     def resolve_constructor_type(self, typ: HirType | None) -> HirType | None:
-        """解析构造相关类型。"""
+        """Resolve construction-related types."""
         ...
 
     def is_constructor_lvalue(self, expr: HirExpression) -> bool:
-        """判断构造目标是否为 lvalue。"""
+        """Return whether the construction target is an lvalue."""
         ...
 
     def is_constructor_readonly(self, expr: HirExpression) -> bool:
-        """判断构造目标是否只读。"""
+        """Return whether the construction target is read-only."""
         ...
 
     def ensure_concrete_constructor_class(self, cls: HirClass, context: str) -> None:
-        """校验构造目标为具体 class。"""
+        """Validate that the construction target is a concrete class."""
         ...
     def expand_constructor_kw_star_args(
         self, expr: HirCall | HirGenericClassConsExpr
     ) -> None:
-        """展开构造调用的关键字星号参数。"""
+        """Expand keyword star arguments for a constructor call."""
         ...
     def expand_runtime_constructor_kw_star_args(
         self, expr: HirCall, target: HirFunction, *, skip_self: bool = False
     ) -> None:
-        """展开运行时构造器的关键字星号参数。"""
+        """Expand keyword star arguments for a runtime constructor."""
         ...
     def infer_and_coerce_constructor_child(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """推断并转换构造器子表达式。"""
+        """Infer and convert constructor subexpressions."""
         ...
     def infer_constructor_function(
         self, func: HirFunction, owner_class: HirClass | None = None
     ) -> None:
-        """推断构造器函数签名。"""
+        """Infer the constructor function signature."""
         ...
 
     def check_constructor_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查构造参数的可赋值性。"""
+        """Check assignability of constructor arguments."""
         ...
 
     def check_constructor_kwargs(self, func: HirFunction, call: HirCall) -> None:
-        """检查构造调用关键字参数。"""
+        """Check keyword arguments for a constructor call."""
         ...
     def check_constructor_numeric_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查数值构造参数的可赋值性。"""
+        """Check assignability of numeric constructor arguments."""
         ...
     def coerce_constructor_argument(
         self,
@@ -105,12 +105,12 @@ class ConstructorInferenceHost(Protocol):
         *,
         generic_params: list[HirGenericParam] | None = None,
     ) -> HirExpression:
-        """转换构造器参数表达式。"""
+        """Convert constructor argument expressions."""
         ...
     def function_has_constructor_class_constraints(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断构造器是否含 class 约束参数。"""
+        """Return whether the constructor has class-constrained parameters."""
         ...
     def monomorphize_constructor_class_constraints(
         self,
@@ -121,26 +121,26 @@ class ConstructorInferenceHost(Protocol):
         skip_self: bool = False,
         owner_class: HirClass | None = None,
     ) -> HirFunction | None:
-        """特化构造器的 class 约束参数。"""
+        """Specialize class-constrained parameters of a constructor."""
         ...
 
     def resolve_constructor_array_size(self, size: object) -> int | str | None:
-        """解析数组构造尺寸。"""
+        """Resolve the array construction size."""
         ...
 
     def single_constructor_candidate(self, target: HirClass) -> HirFunction | None:
-        """返回单一构造器候选。"""
+        """Return the single constructor candidate."""
         ...
 
 
 @dataclass(slots=True)
 class ConstructorInferenceAnalyzer:
-    """拥有 ``new``、placement-new 与数组构造的类型推断。"""
+    """Owns type inference for ``new``, placement-new, and array construction."""
 
     host: ConstructorInferenceHost
 
     def infer_new_expr(self, expr: HirNewExpr) -> None:
-        """推断 class、array 与 placement-new 表达式。"""
+        """Infer class, array, and placement-new expressions."""
 
         target_type = self.host.storage_constructor_type(expr.target_type)
         if expr.placement is not None:
@@ -188,7 +188,7 @@ class ConstructorInferenceAnalyzer:
         expr.resolved_type = HirRefType(inner=target_type)
 
     def infer_placement_new_expr(self, expr: HirNewExpr, target_type: HirType) -> None:
-        """推断 class 或 array placement-new 的目标与构造器。"""
+        """Infer the target and constructor for class or array placement-new."""
 
         if isinstance(target_type, HirArrayType):
             self.infer_placement_new_array_expr(expr, target_type)
@@ -261,7 +261,7 @@ class ConstructorInferenceAnalyzer:
     def infer_placement_new_array_expr(
         self, expr: HirNewExpr, target_type: HirArrayType
     ) -> None:
-        """推断数组 placement-new 并校验目标数组类型。"""
+        """Infer array placement-new and validate the target array type."""
 
         placement = expr.placement
         if placement is None:
@@ -290,7 +290,7 @@ class ConstructorInferenceAnalyzer:
     def resolve_constructor_for_expr(
         self, cls: HirClass, class_name: str, expr: HirCall | HirNewExpr
     ) -> HirFunction | None:
-        """解析构造器 overload 并写回参数 coercion metadata。"""
+        """Resolve constructor overloads and write back argument coercion metadata."""
 
         fake_call = HirCall(
             callee=HirNameRef(name="__init__"), args=expr.args, kwargs=expr.kwargs
@@ -348,7 +348,7 @@ class ConstructorInferenceAnalyzer:
         return ctor
 
     def infer_new_array_expr(self, expr: HirNewExpr, target_type: HirArrayType) -> None:
-        """推断数组构造器的尺寸、初始化元素和默认构造器。"""
+        """Infer the size, initializer elements, and default constructor for an array constructor."""
 
         if expr.kwargs:
             raise self.host.type_error_cls("new array[T, N] does not accept keyword arguments")

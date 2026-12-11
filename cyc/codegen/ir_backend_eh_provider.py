@@ -9,9 +9,9 @@ __all__: list[str] = ["IRBackendEHProvider"]
 
 @runtime_checkable
 class IRBackendEHProvider(Protocol):
-    """声明 zero-cost EH 专用 IR 构造能力。"""
+    """Declare zero-cost EH-specific IR construction capability."""
 
     def catch_clause(self, value: object) -> object:
-        """创建 landingpad catch clause。"""
+        """Create a landingpad catch clause."""
 
         ...

@@ -1,4 +1,4 @@
-"""声明 numeric codegen fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by numeric codegen fragments."""
 
 from typing import Protocol, override
 
@@ -16,7 +16,7 @@ class NumericCodegenHost(
     LLVMTypePredicateHost,
     Protocol,
 ):
-    """声明数值、字符串比较与位运算 lowering 所需的 provider。"""
+    """Declare providers required for numeric, string comparison, and bitwise lowering."""
 
     _builder: object
     _double: object

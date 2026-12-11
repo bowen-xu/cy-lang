@@ -31,14 +31,14 @@ else:
 
 class _TextToken(Protocol):
     def getText(self) -> str:
-        """返回 token 的源码文本。"""
+        """Return the source text of a token."""
 
         ...
 
 
 class _NameProvider(Protocol):
     def NAME(self) -> _TextToken | None:
-        """返回声明名称 token。"""
+        """Return the declaration name token."""
 
         ...
 
@@ -46,7 +46,7 @@ __all__: list[str] = ["ConstructorExpressionBuilderMixin"]
 
 
 class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
-    """构造 new、泛型/数组/variant 以及运行时类型查询表达式。"""
+    """Construct new, generic/array/variant, and runtime type-query expressions."""
 
     @staticmethod
     def _required_expr(ctx: CyParser.ExprContext | None) -> CyParser.ExprContext:
@@ -62,7 +62,7 @@ class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
         return token.getText()
 
     def visitNewExpr(self, ctx: CyParser.NewExprContext) -> HirNewExpr:
-        """构造普通或 placement ``new`` 表达式。"""
+        """Construct a regular or placement ``new`` expression."""
 
         arglist = self._visit_arglist(ctx.arglist())
         args, kwargs = arglist.args, arglist.kwargs
@@ -84,7 +84,7 @@ class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
         self,
         ctx: CyParser.ArrayConsExprContext,
     ) -> HirArrayConsExpr:
-        """构造固定长度数组值。"""
+        """Construct a fixed-length array value."""
 
         arglist = self._visit_arglist(ctx.arglist())
         args, kwargs = arglist.args, arglist.kwargs
@@ -114,7 +114,7 @@ class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
         self,
         ctx: CyParser.GenericClassConsExprContext,
     ) -> HirGenericClassConsExpr:
-        """构造显式类型实参的泛型类调用。"""
+        """Construct a generic class call with explicit type arguments."""
 
         arglist = self._visit_arglist(ctx.arglist())
         args, kwargs = arglist.args, arglist.kwargs
@@ -136,7 +136,7 @@ class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
         self,
         ctx: CyParser.GenericClassTypeObjectExprContext,
     ) -> HirGenericClassTypeObjectExpr:
-        """构造泛型类类型对象表达式。"""
+        """Construct a generic class type-object expression."""
 
         type_exprs = cast(
             CyParser.Type_exprContext | list[CyParser.Type_exprContext],
@@ -153,7 +153,7 @@ class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
         self,
         ctx: CyParser.VariantConsExprContext,
     ) -> HirVariantConsExpr:
-        """构造显式 variant 值。"""
+        """Construct an explicit variant value."""
 
         type_exprs = cast(
             CyParser.Type_exprContext | list[CyParser.Type_exprContext],
@@ -172,7 +172,7 @@ class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
         self,
         ctx: CyParser.IsinstanceExprContext,
     ) -> HirIsinstance:
-        """构造运行时类型检查表达式。"""
+        """Construct a runtime type-check expression."""
 
         return HirIsinstance(
             expr=cast(HirExpression, self.visit(self._required_expr(ctx.expr()))),
@@ -180,14 +180,14 @@ class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
         )
 
     def visitTypeExpr(self, ctx: CyParser.TypeExprContext) -> HirTypeExpr:
-        """构造运行时类型标识查询。"""
+        """Construct a runtime type-identity query."""
 
         return HirTypeExpr(
             expr=cast(HirExpression, self.visit(self._required_expr(ctx.expr())))
         )
 
     def visitHasattrExpr(self, ctx: CyParser.HasattrExprContext) -> HirHasattr:
-        """构造运行时字段存在性查询。"""
+        """Construct a runtime field-existence query."""
 
         token = ctx.STRING()
         if token is None:

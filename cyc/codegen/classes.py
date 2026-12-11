@@ -37,7 +37,7 @@ class ClassTypeCodegenMixin:
         field_name: str,
         field_type: HirType | None,
     ) -> object:
-        """返回 class field 在模块 callable ABI 下的 LLVM 类型。"""
+        """Return the LLVM type of a class field under the module callable ABI."""
 
         storage_abi = self._class_field_clean_storage_abi(cls, field_name)
         if storage_abi is not None and field_type is not None:
@@ -66,7 +66,7 @@ class ClassTypeCodegenMixin:
         cls: HirClass,
         field_name: str,
     ) -> CallableStorageAbi | None:
-        """返回 class field 的递归 callable storage ABI。"""
+        """Return the recursive callable storage ABI of a class field."""
 
         metadata = self._class_field_callable_storage_metadata(cls, field_name)
         if metadata is None:
@@ -78,7 +78,7 @@ class ClassTypeCodegenMixin:
         cls: HirClass,
         field_name: str,
     ) -> ClassCallableFieldStorageMetadata | None:
-        """沿继承链查找拥有指定 field 的 callable ABI metadata。"""
+        """Look up callable ABI metadata owning the specified field along the inheritance chain."""
 
         for scan_cls in class_inheritance_chain(cls, self._hir_class_map):
             metadata = self._callable_abi_metadata.class_callable_field_storage.get(

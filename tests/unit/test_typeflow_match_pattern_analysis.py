@@ -1,4 +1,4 @@
-"""TypeFlow 匹配模式结构分析测试。"""
+"""Tests for TypeFlow match-pattern structure analysis."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typeflow.model import Literal, MatchPattern
 
 
 class MatchPatternAnalysisTests(unittest.TestCase):
-    """验证匹配模式查询覆盖嵌套元素和字段。"""
+    """Verify that match-pattern queries cover nested elements and fields."""
 
     def test_finds_nested_binding(self) -> None:
         pattern = MatchPattern(

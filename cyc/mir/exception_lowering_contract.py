@@ -1,4 +1,4 @@
-"""raise 与 zero-cost cleanup lowering 的强类型状态契约。"""
+"""Strongly typed state contract for raise and zero-cost cleanup lowering."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class ExceptionLoweringStateSlots:
-    """保存 legacy 显式异常状态使用的全部 MIR slot。
+    """Hold all MIR slots used by legacy explicit exception state.
 
-    该模型仅表达仍由异常 lowering helper 消费的固定布局；zero-cost EH
-    主线不会创建这类状态。
+    This model expresses only the fixed layout still consumed by exception lowering
+    helpers; the zero-cost EH mainline never creates this state.
     """
 
     flag: MirVar
@@ -31,6 +31,6 @@ class ExceptionLoweringStateSlots:
 
 @dataclass(frozen=True, slots=True)
 class ExceptionTryTransferFrame:
-    """记录 legacy try transfer 的显式检查目标。"""
+    """Record explicit check targets for legacy try transfer."""
 
     check_label: str | None

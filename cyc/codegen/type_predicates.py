@@ -15,21 +15,21 @@ __all__: list[str] = ["LLVMTypePredicateMixin"]
 
 @runtime_checkable
 class _IRIntegerTypeLike(Protocol):
-    """声明整数类型比较所需属性。"""
+    """Declare attributes required for integer type comparison."""
 
     width: int
 
 
 @runtime_checkable
 class _IRLiteralStructTypeLike(Protocol):
-    """声明 literal struct 比较所需属性。"""
+    """Declare attributes required for literal struct comparison."""
 
     elements: tuple[object, ...]
 
 
 @runtime_checkable
 class _IRArrayTypeLike(Protocol):
-    """声明 array 类型比较所需属性。"""
+    """Declare attributes required for array type comparison."""
 
     count: int
     element: object
@@ -37,13 +37,13 @@ class _IRArrayTypeLike(Protocol):
 
 @runtime_checkable
 class _IRPointerTypeLike(Protocol):
-    """声明 pointer metadata 可用时的 pointee 属性。"""
+    """Declare the pointee attribute when pointer metadata is available."""
 
     pointee: object
 
 
 def _optional_pointer_pointee(typ: object) -> object | None:
-    """读取可选 pointee metadata；opaque pointer 缺失时返回 None。"""
+    """Read optional pointee metadata; return None when missing on an opaque pointer."""
 
     try:
         return cast(_IRPointerTypeLike, typ).pointee
@@ -111,7 +111,7 @@ class LLVMTypePredicateMixin:
     def _llvm_types_equivalent(
         self: LLVMTypePredicateHost, left: object, right: object
     ) -> bool:
-        """按 LLVM 类型结构比较，避免依赖 backend 的调试字符串。"""
+        """Compare LLVM types structurally instead of relying on backend debug strings."""
 
         if left == right:
             return True
@@ -148,8 +148,8 @@ class LLVMTypePredicateMixin:
                 right.element,
             )
         # Native pointer-to-function handles expose both PointerType and
-        # FunctionType capability names；先按 pointer metadata 比较，不能把 pointer
-        # 本身传给 function_type_arg_types。
+        # FunctionType capability names; compare by pointer metadata first, do not pass
+        # the pointer itself to function_type_arg_types.
         if self._is_pointer_type(left) and self._is_pointer_type(right):
             left_pointee = _optional_pointer_pointee(left)
             right_pointee = _optional_pointer_pointee(right)

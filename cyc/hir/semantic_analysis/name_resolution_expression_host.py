@@ -1,8 +1,8 @@
-"""运行时为空的表达式名称解析静态宿主边界。"""
+"""Static host boundary for expression name resolution, empty at runtime."""
 
 __all__: list[str] = ["ExpressionNameResolutionHost"]
 
 
 class ExpressionNameResolutionHost:
-    """仅提供类型检查时的表达式名称解析协作能力声明。"""
+    """Declares type-checking-only collaborator capabilities for expression name resolution."""
 

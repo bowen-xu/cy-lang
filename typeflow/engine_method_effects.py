@@ -24,7 +24,7 @@ from typeflow.types import TypeKey
 
 
 class _MethodEffectsHost(Protocol):
-    """方法 effect 应用所需的 receiver、summary 与 cleanup 协作契约。"""
+    """Receiver, summary, and cleanup collaboration contract required for applying method effects."""
 
     max_variant_members: int
     policy: TypeFlowPolicy
@@ -91,30 +91,30 @@ def _apply_builtin_stop_iteration_effects(
     *,
     call_site: str | None,
 ) -> TypeEnv:
-    """应用 builtin mutation 的 StopIteration-only effects。"""
+    """Apply StopIteration-only effects for builtin mutations."""
 
     apply_iterable_consumption_effects = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
     )
     list_sort_key_reverse_args = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
     )
     arg_expr_for_value_slot = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage]
     )
     apply_bool_like_stop_prefix_and_normal_effects = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._apply_bool_like_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage]
     )
     sort_key_callback_may_raise_stop_iteration = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
     )
     apply_sort_key_callback_effects = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage]
     )
     if expr.method_name != "sort":
@@ -163,38 +163,38 @@ def _apply_builtin_mutation_effects(
     *,
     call_site: str | None,
 ) -> TypeEnv:
-    """应用 builtin mutation 的普通 effects。"""
+    """Apply standard effects for builtin mutations."""
 
     field_assignment_root_name = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
     )
     record_param_mutation = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._record_param_mutation  # pyright: ignore[reportPrivateUsage]
     )
     list_sort_key_reverse_args = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
     )
     arg_expr_for_value_slot = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage]
     )
     apply_bool_like_value_effects = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
     )
     apply_iterable_consumption_effects = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
     )
     apply_sort_key_callback_effects = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage]
     )
     update_static_builtin_method_fact = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._update_static_builtin_method_fact  # pyright: ignore[reportPrivateUsage]
     )
     root_name = field_assignment_root_name(expr.receiver)
@@ -231,7 +231,7 @@ def _apply_builtin_mutation_effects(
 
 
 class MethodEffects:
-    """应用方法调用的 receiver、argument 和 cleanup effects。"""
+    """Apply receiver, argument, and cleanup effects for a method call."""
 
     def _apply_method_call_effects(
         self: _MethodEffectsHost,
@@ -244,39 +244,39 @@ class MethodEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         field_assignment_root_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
         )
         record_param_mutation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
         )
         apply_unknown_external_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         is_type_object_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
         )
         apply_type_object_method_call_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_type_object_method_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_positional_builtin_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_positional_builtin_effects  # pyright: ignore[reportPrivateUsage]
         )
         method_receiver_dispatch_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage]
         )
         apply_positional_builtin_type_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_positional_builtin_type_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_positional_custom_method_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_positional_custom_method_effects  # pyright: ignore[reportPrivateUsage]
         )
         receiver = args[0]
@@ -360,17 +360,17 @@ class MethodEffects:
         call_site: str | None,
         stop_iteration_only: bool,
     ) -> TypeEnv | None:
-        """应用 receiver 已确定时的 builtin method effects。"""
+        """Apply builtin method effects when the receiver is resolved."""
         infer_builtin_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
         )
         builtin_method_mutates_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
         )
         apply_builtin_readonly_method_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage]
         )
         if infer_builtin_method(expr.method_name, receiver, args) is None:
@@ -416,45 +416,45 @@ class MethodEffects:
         call_site: str | None,
         stop_iteration_only: bool,
     ) -> tuple[TypeEnv, bool]:
-        """应用单一 receiver type 的 builtin method effects。"""
+        """Apply builtin method effects for a single receiver type."""
         infer_builtin_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
         )
         builtin_method_mutates_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
         )
         list_sort_key_reverse_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
         )
         apply_builtin_method_iterable_consumption_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_sort_key_callback_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage]
         )
         field_assignment_root_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
         )
         record_param_mutation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         builtin_mutation_written_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_mutation_written_values  # pyright: ignore[reportPrivateUsage]
         )
         apply_builtin_readonly_method_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage]
         )
         if infer_builtin_method(expr.method_name, receiver, args) is None:
@@ -523,7 +523,7 @@ class MethodEffects:
         call_site: str | None,
         stop_iteration_only: bool,
     ) -> tuple[TypeEnv, bool]:
-        """应用无 kwargs 方法调用的用户方法 summary effects。"""
+        """Apply user method summary effects for a method call without kwargs."""
 
         return apply_named_custom_type_effects(
             self,

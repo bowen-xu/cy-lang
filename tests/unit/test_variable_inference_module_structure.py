@@ -1,4 +1,4 @@
-"""HIR variable inference 职责闭包的结构门禁。"""
+"""Structural gate for the HIR variable inference responsibility closure."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ __all__ = ["VariableInferenceModuleStructureTests"]
 
 
 class VariableInferenceModuleStructureTests(unittest.TestCase):
-    """验证 variable inference 不再直接注入 composition root。"""
+    """Verify that variable inference is no longer directly injected into the composition root."""
 
     def test_type_inferrer_uses_variable_inference_collaborator(self) -> None:
-        """TypeInferrer 通过显式 analyzer 访问 variable inference。"""
+        """TypeInferrer accesses variable inference through an explicit analyzer."""
         self.assertNotIn(VariableInferenceMixin, TypeInferrer.__mro__)
         self.assertEqual(
             "VariableInferenceAnalyzer", VariableInferenceAnalyzer.__name__

@@ -1,4 +1,4 @@
-"""验证 match guard 对控制流合流和异常资格的影响。"""
+"""Verify the effect of match guards on control-flow merging and exception eligibility."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def main() -> int64:
 
 
 class MatchGuardCoverageIntegrationTests(unittest.TestCase):
-    """仅把可证明的 guard 作为无落通匹配。"""
+    """Treat only provable guards as non-fallthrough matches."""
 
     def _compile(self, source: str, gate: str) -> str:
         with tempfile.TemporaryDirectory() as temporary_directory:

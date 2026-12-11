@@ -1,4 +1,4 @@
-"""解析 interface ABI 使用的受控 LLVM IR 文本语法。"""
+"""Parse the constrained LLVM IR text syntax used by the interface ABI."""
 
 from __future__ import annotations
 

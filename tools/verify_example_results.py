@@ -1,4 +1,4 @@
-"""核对示例索引与 LLJIT 或原生可执行文件的返回值。"""
+"""Verify example index entries against LLJIT or native executable exit codes."""
 
 from __future__ import annotations
 
@@ -21,13 +21,13 @@ ROW_PATTERN: Final[re.Pattern[str]] = re.compile(
     r"^\| `((?:algorithms|data_structures|patterns)/[^`]+\.cy)` "
     + r"\| [^|]* \| ([^|]*) \|$"
 )
-EXPECTED_PATTERN: Final[re.Pattern[str]] = re.compile(r"返回 (-?\d+)")
+EXPECTED_PATTERN: Final[re.Pattern[str]] = re.compile(r"(?:returns|返回) (-?\d+)")
 EXIT_PATTERN: Final[re.Pattern[str]] = re.compile(r"^exit code: (-?\d+)$", re.MULTILINE)
 
 
 @dataclass(frozen=True, slots=True)
 class _Example:
-    """保存索引中的示例路径及可验证的预期值。"""
+    """Store an indexed example path and its verifiable expected return value."""
 
     path: Path
     expected: int | None
@@ -45,7 +45,7 @@ def _parse_index(index_text: str) -> tuple[_Example, ...]:
             raise ValueError(f"示例索引重复：{path}")
         seen.add(path)
         status = row.group(2).strip()
-        is_passing = status.startswith("通过")
+        is_passing = status.startswith(("Pass", "通过"))
         expected_match = EXPECTED_PATTERN.search(status)
         if is_passing and expected_match is None:
             raise ValueError(f"通过示例缺少预期返回值：{path}")
@@ -133,7 +133,7 @@ def _check_build(example: _Example, timeout: float) -> str | None:
             )
         except subprocess.TimeoutExpired:
             return f"{example.path}: 构建或执行超过 {timeout:g} 秒"
-    # 操作系统进程退出码只保留 main 返回值的低 8 位。
+    # OS process exit codes preserve only the low 8 bits of main's return value.
     expected_exit = example.expected % 256
     if result.returncode != expected_exit:
         return (
@@ -143,13 +143,13 @@ def _check_build(example: _Example, timeout: float) -> str | None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """验证索引中标记通过的示例，并报告未核对预期值的样例数量。
+    """Verify examples marked as passing in the index and report the number of examples without verified expected values.
 
     Args:
-        argv: 可选命令行参数；为 `None` 时读取当前进程参数。
+        argv: Optional command-line arguments; reads current process arguments when `None`.
 
     Returns:
-        索引完整且所有通过示例返回预期值时为 0，否则为 1。
+        0 if the index is complete and all passing examples return their expected values, otherwise 1.
     """
 
     parser = argparse.ArgumentParser(description="核对示例索引与实际返回值")

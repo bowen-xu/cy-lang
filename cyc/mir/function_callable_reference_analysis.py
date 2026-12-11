@@ -1,4 +1,4 @@
-"""函数引用 callable storage 分析。"""
+"""Function reference callable storage analysis."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionCallableReferenceAnalysisMixin:
-    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _expr_is_clean_ref_callable_deref(
         self: FunctionLoweringHost, expr: HirExpression | None

@@ -19,7 +19,7 @@ from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 from tools.compiler_gate_probe_contract import llvm_reachable_cleanup_ir
 
 
-# 该历史集成套件同时执行程序并检查 typed-pointer IR 的细粒度 ABI 形状。
+# This legacy integration suite executes programs while checking fine-grained typed-pointer IR ABI shapes.
 _TEST_IR_BACKEND_PROVIDER = create_test_ir_backend_provider()
 compile_file = partial(
     _compile_file,
@@ -36,7 +36,7 @@ def execute_linked_main_value(ir: str) -> int:
 
 
 def _slice_cleanup_function(ir: str) -> str:
-    """提取切片替换的清理 IR；无独立异常包装函数时直接检查 main。"""
+    """Extract cleanup IR for slice replacement; inspect main directly when no separate EH wrapper exists."""
     main_ir = ir_function(ir, "main")
     match = re.search(r'(?:call|invoke) void @"(__cy_slice_[^"]+)"', main_ir)
     if match is None:
@@ -3176,7 +3176,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        # 函数作用域下 for/enumerate 目标覆写同函数外层绑定，退出后保留末轮值 1 + 2 = 3。
+        # In function scope, for/enumerate targets overwrite outer bindings, keeping final value 1 + 2 = 3 after exit.
         self.assertEqual(jit_execute(linked, "array_enumerate_shadow"), 3)
 
     def test_range_for_continue_runs_step_before_next_condition(self):
@@ -3203,7 +3203,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        # 函数作用域下 for 目标覆写同函数外层绑定，退出后保留末轮值 2。
+        # In function scope, for targets overwrite outer bindings in the same function, keeping final value 2 after exit.
         self.assertEqual(jit_execute(linked, "range_shadow"), 2)
 
     def test_raise_stop_iteration_breaks_range_for_loop(self):
@@ -3627,7 +3627,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        # 函数作用域下 for/enumerate 目标覆写同函数外层绑定，退出后保留末轮值 1 + 2 = 3。
+        # In function scope, for/enumerate targets overwrite outer bindings, keeping final value 1 + 2 = 3 after exit.
         self.assertEqual(jit_execute(linked, "list_enumerate_shadow"), 3)
 
     def test_enumerate_requires_two_loop_targets(self):
@@ -3708,7 +3708,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "local_function_nonlocal_capture"), 212)
 
-        # native opaque-pointer producer 也必须保留 referent store 的值类型。
+        # Native opaque-pointer producer must also preserve the referent store's value type.
         _, native_ir = _compile_source(source)
         native_linked = link_support_into_module(native_ir)
         self.assertEqual(jit_execute(native_linked, "native_local_function_nonlocal_capture"), 212)

@@ -1,4 +1,4 @@
-"""验证 CST -> HIR -> 单态化全链路的 SourceSpan 与编码列偏移转换。"""
+"""Verify SourceSpan and encoded column offset conversion across the CST -> HIR -> monomorphization pipeline."""
 
 from __future__ import annotations
 
@@ -125,7 +125,7 @@ def test_unicode_utf16_and_utf8_column_conversions() -> None:
     line = 'msg = "你好🚀" + x'
     col_x = line.index("x")
     utf16_col = unicode_column_to_utf16_offset(line, col_x)
-    # 🚀 占 2 个 UTF-16 code units，因此 UTF-16 偏移比码点索引大 1。
+    # 🚀 takes 2 UTF-16 code units, so the UTF-16 offset exceeds the code point index by 1.
     assert utf16_col == col_x + 1
     assert utf16_offset_to_unicode_column(line, utf16_col) == col_x
 

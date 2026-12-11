@@ -1,4 +1,4 @@
-"""TypeFlow index、构造和调用的期望类型推导职责。"""
+"""Expected type inference responsibility for TypeFlow indexing, construction, and calls."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from typeflow.types import TypeKey, TypeKind
 
 
 class _ExpectedIndexCallHost(Protocol):
-    """expected index/call 分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for expected index/call analysis."""
 
     _infer_expr_for_statement_with_expected: Callable[
         ..., tuple[AbstractValue, TypeEnv]
@@ -103,7 +103,7 @@ class _ExpectedIndexCallHost(Protocol):
 
 
 class ExpectedIndexCallAnalysis:
-    """推导静态 index、slice、构造器和普通调用的期望类型。"""
+    """Infer expected types for static index, slice, constructor, and regular calls."""
 
     def _infer_static_index_access_for_statement_with_expected(
         self: _ExpectedIndexCallHost,
@@ -112,39 +112,39 @@ class ExpectedIndexCallAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         infer_static_slice_access = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_static_slice_access_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_static_dict_index_access = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_static_dict_index_access_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         static_int_index_position = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_int_index_position  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         tuple_literal_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage]
         )
         list_literal_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_literal_from_values  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         reject_deallocated_region_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         value = infer_static_slice_access(expr, env, expected)
@@ -187,43 +187,43 @@ class ExpectedIndexCallAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         static_slice_expr_for_expected_context = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_slice_expr_for_expected_context  # pyright: ignore[reportPrivateUsage]
         )
         static_slice_selected_indices = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_slice_selected_indices  # pyright: ignore[reportPrivateUsage]
         )
         static_slice_receiver_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_slice_receiver_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         tuple_literal_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage]
         )
         list_literal_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_literal_from_values  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         static_slice_result_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_slice_result_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         reject_deallocated_region_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(expr.receiver, (TupleLiteral, ListLiteral)):
@@ -268,7 +268,7 @@ class ExpectedIndexCallAnalysis:
         self: _ExpectedIndexCallHost, value: AbstractValue, expected: str
     ) -> AbstractValue:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -294,15 +294,15 @@ class ExpectedIndexCallAnalysis:
         self: _ExpectedIndexCallHost, index_expr: Expr, env: TypeEnv
     ) -> SliceExpr | None:
         static_expected_binding_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         static_slice_step_is_zero = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_slice_step_is_zero  # pyright: ignore[reportPrivateUsage]
         )
         slice_expr = index_expr if isinstance(index_expr, SliceExpr) else None
@@ -322,7 +322,7 @@ class ExpectedIndexCallAnalysis:
         self: _ExpectedIndexCallHost, length: int, slice_expr: SliceExpr
     ) -> tuple[int, ...] | None:
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if not slice_has_constant_bounds(slice_expr):
@@ -347,11 +347,11 @@ class ExpectedIndexCallAnalysis:
         expected: str,
     ) -> dict[int, str] | None:
         expected_container_element_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
         )
         expected_tuple_element_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_tuple_element_annotations  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(receiver, ListLiteral):
@@ -377,27 +377,27 @@ class ExpectedIndexCallAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         static_dict_literal_target_entry_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_literal_target_entry_index  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         dict_literal_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         reject_deallocated_region_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(expr.receiver, DictLiteral):
@@ -426,7 +426,7 @@ class ExpectedIndexCallAnalysis:
         env: TypeEnv,
     ) -> int | None:
         static_expected_binding_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         index_value = static_expected_binding_value(index_expr, env)
@@ -445,7 +445,7 @@ class ExpectedIndexCallAnalysis:
         self: _ExpectedIndexCallHost, expr: Expr, env: TypeEnv
     ) -> int | None:
         static_expected_binding_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         index = static_expected_binding_value(expr, env)
@@ -465,19 +465,19 @@ class ExpectedIndexCallAnalysis:
         allocation_site_key: object | None = None,
     ) -> tuple[AbstractValue, TypeEnv]:
         constructor_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._constructor_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         infer_call_parts_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_new_object_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
         )
         apply_constructor_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_constructor_effects  # pyright: ignore[reportPrivateUsage]
         )
         positional_expected, keyword_expected = constructor_expected_annotations(
@@ -509,23 +509,23 @@ class ExpectedIndexCallAnalysis:
         self: _ExpectedIndexCallHost, expr: NewObject, expected: str
     ) -> NewObject | None:
         resolve_import_alias_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_name_has_explicit_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_name_has_explicit_args  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         class_name = resolve_import_alias_name(expr.class_name)
@@ -567,51 +567,51 @@ class ExpectedIndexCallAnalysis:
         expected_return: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         builtin_call_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_call_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         call_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._call_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         has_any_call_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._has_any_call_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_call_parts_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         type_object_constructor_expr_for_expected_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_constructor_expr_for_expected_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_new_object_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
         )
         apply_constructor_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_constructor_effects  # pyright: ignore[reportPrivateUsage]
         )
         infer_call_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_named  # pyright: ignore[reportPrivateUsage]
         )
         next_call_is_definitely_exhausted = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._next_call_is_definitely_exhausted  # pyright: ignore[reportPrivateUsage]
         )
         advance_static_next_iterator = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._advance_static_next_iterator  # pyright: ignore[reportPrivateUsage]
         )
         advance_alloc_generations_for_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._advance_alloc_generations_for_call  # pyright: ignore[reportPrivateUsage]
         )
         apply_call_effects_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_call_effects_named  # pyright: ignore[reportPrivateUsage]
         )
         builtin_expected = builtin_call_expected_annotations(expr, env, expected_return)
@@ -696,11 +696,11 @@ class ExpectedIndexCallAnalysis:
         expected_return: str,
     ) -> NewObject | None:
         type_object_call_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_call_target  # pyright: ignore[reportPrivateUsage]
         )
         type_object_constructor_expr_for_expected_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_constructor_expr_for_expected_value  # pyright: ignore[reportPrivateUsage]
         )
         type_object = type_object_call_target(name, env)
@@ -717,11 +717,11 @@ class ExpectedIndexCallAnalysis:
         expected_return: str,
     ) -> NewObject | None:
         type_object_constructible_class_names = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage]
         )
         new_object_expr_with_expected_class = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._new_object_expr_with_expected_class  # pyright: ignore[reportPrivateUsage]
         )
         class_names = type_object_constructible_class_names(name, type_object)

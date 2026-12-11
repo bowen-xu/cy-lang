@@ -1,4 +1,4 @@
-"""Exception lowering 的 raise_construction 职责分片 4。"""
+"""Responsibility slice 4 of raise_construction for exception lowering."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ from cyc.mir.ir import (
 
 
 class ExceptionRaiseObjectConstructionMixin:
-    """封装 raise_construction 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior related to raise_construction."""
 
     def _zero_cost_builtin_raise_supported_before_catch_cleanup(
         self: ExceptionLoweringHost,

@@ -1,4 +1,4 @@
-"""分析 exception record view 的无状态 alias 闭包。"""
+"""Analyze stateless alias closures for exception record views."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ __all__: list[str] = ["ExceptionRecordAliasQueries"]
 
 @dataclass(slots=True)
 class ExceptionRecordAliasQueries:
-    """组合 alias source、控制流与 record view 安全查询。"""
+    """Compose alias source, control-flow, and record-view safety queries."""
 
     host: ExceptionAnalysisHost
     queries: ExceptionRecordBaseQueries
@@ -30,7 +30,7 @@ class ExceptionRecordAliasQueries:
     def except_binding_alias_closure(
         self, name: str, body: list[HirStatement]
     ) -> set[str]:
-        """执行 exception record alias 查询“except_binding_alias_closure”。"""
+        """Execute the exception record alias query "except_binding_alias_closure"."""
         alias_sources, _invalid_aliases = self.except_binding_record_view_alias_sources(
             name, body
         )
@@ -50,7 +50,7 @@ class ExceptionRecordAliasQueries:
     def except_binding_use_kind(
         self, name: str, body: list[HirStatement], *, payload_field_allowed: bool
     ) -> ExceptBindingUseKind:
-        """执行 exception record alias 查询“except_binding_use_kind”。"""
+        """Execute the exception record alias query "except_binding_use_kind"."""
         record_view_aliases, ignored_invalid_aliases = (
             self.except_binding_record_view_alias_info(
                 name,
@@ -138,7 +138,7 @@ class ExceptionRecordAliasQueries:
         payload_field_allowed: bool = False,
         direct_alias_payload_field_allowed: bool = False,
     ) -> tuple[set[str], set[str]]:
-        """执行 exception record alias 查询“except_binding_record_view_alias_info”。"""
+        """Execute the exception record alias query "except_binding_record_view_alias_info"."""
         alias_sources, invalid_aliases = self.except_binding_record_view_alias_sources(
             name, body
         )
@@ -169,7 +169,7 @@ class ExceptionRecordAliasQueries:
     def except_binding_record_view_alias_sources(
         self, name: str, body: list[HirStatement]
     ) -> tuple[dict[str, str], set[str]]:
-        """执行 exception record alias 查询“except_binding_record_view_alias_sources”。"""
+        """Execute the exception record alias query "except_binding_record_view_alias_sources"."""
         state = ExceptionRecordAliasState(record_names={name})
         sources = state.sources
         invalid = state.invalid_aliases
@@ -220,7 +220,7 @@ class ExceptionRecordAliasQueries:
         payload_field_allowed: bool = False,
         direct_alias_payload_field_allowed: bool = False,
     ) -> bool:
-        """执行 exception record alias 查询“except_binding_aliases_are_record_view_only”。"""
+        """Execute the exception record alias query "except_binding_aliases_are_record_view_only"."""
         record_view_names = {name, *aliases}
         allowed_use_kinds = {
             ExceptBindingUseKind.UNUSED,
@@ -295,7 +295,7 @@ class ExceptionRecordAliasQueries:
         payload_field_allowed: bool = False,
         direct_alias_payload_field_allowed: bool = False,
     ) -> bool:
-        """执行 exception record alias 查询“stmt_is_record_view_alias_safe_control_flow”。"""
+        """Execute the exception record alias query "stmt_is_record_view_alias_safe_control_flow"."""
         if isinstance(stmt, HirMatch):
             return self.match_is_record_view_alias_safe_control_flow(
                 stmt,
@@ -343,7 +343,7 @@ class ExceptionRecordAliasQueries:
         payload_field_allowed: bool = False,
         direct_alias_payload_field_allowed: bool = False,
     ) -> bool:
-        """执行 exception record alias 查询“match_is_record_view_alias_safe_control_flow”。"""
+        """Execute the exception record alias query "match_is_record_view_alias_safe_control_flow"."""
         if (
             self.flow.expr_except_binding_use_kind(name, stmt.subject, aliases)
             is ExceptBindingUseKind.DYNAMIC_PAYLOAD
@@ -385,14 +385,14 @@ class ExceptionRecordAliasQueries:
     def stmt_is_except_binding_record_view_alias_binding(
         self, stmt: HirStatement, name: str, aliases: set[str]
     ) -> bool:
-        """执行 exception record alias 查询“stmt_is_except_binding_record_view_alias_binding”。"""
+        """Run exception record alias query `stmt_is_except_binding_record_view_alias_binding`."""
         alias_name = self.except_binding_alias_name_from(stmt, {name, *aliases})
         return alias_name in aliases
 
     def except_binding_alias_name_from(
         self, stmt: HirStatement, names: set[str]
     ) -> str | None:
-        """执行 exception record alias 查询“except_binding_alias_name_from”。"""
+        """Run exception record alias query `except_binding_alias_name_from`."""
         alias_name, source_name = self.flow.except_binding_alias_pair(stmt)
         if source_name in names:
             return alias_name
@@ -401,14 +401,14 @@ class ExceptionRecordAliasQueries:
     def stmt_is_record_view_alias_binding(
         self, stmt: HirStatement, names: set[str]
     ) -> bool:
-        """执行 exception record alias 查询“stmt_is_record_view_alias_binding”。"""
+        """Run exception record alias query `stmt_is_record_view_alias_binding`."""
         alias_name, source_name = self.flow.except_binding_alias_pair(stmt)
         return alias_name in names and source_name in names
 
     def stmt_is_record_view_container_alias_binding(
         self, stmt: HirStatement, aliases: set[str], container_names: set[str]
     ) -> bool:
-        """执行 exception record alias 查询“stmt_is_record_view_container_alias_binding”。"""
+        """Run exception record alias query `stmt_is_record_view_container_alias_binding`."""
         alias_name = self.queries.except_binding_container_literal_alias_name(
             stmt, container_names
         )
@@ -417,6 +417,6 @@ class ExceptionRecordAliasQueries:
     def stmt_is_ignored_invalid_record_view_alias_binding(
         self, stmt: HirStatement, record_view_names: set[str], invalid_aliases: set[str]
     ) -> bool:
-        """执行 exception record alias 查询“stmt_is_ignored_invalid_record_view_alias_binding”。"""
+        """Run exception record alias query `stmt_is_ignored_invalid_record_view_alias_binding`."""
         alias_name, source_name = self.flow.except_binding_alias_pair(stmt)
         return alias_name in invalid_aliases and source_name in record_view_names

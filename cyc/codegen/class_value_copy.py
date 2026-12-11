@@ -1,4 +1,4 @@
-"""为拥有托管资源的 class value 生成递归深复制与所有权转移代码。"""
+"""Generate recursive deep-copy and ownership-transfer code for class values owning managed resources."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def _unwrap_const(typ: HirType | None) -> HirType | None:
 
 
 def _direct_custom_assign(declaration: HirClass) -> HirFunction | None:
-    """返回 class 直接定义的 ``__assign__`` 方法（若存在）。"""
+    """Return the ``__assign__`` method directly defined by the class, if any."""
 
     for member in (*declaration.members, *declaration.method_definitions.values()):
         if (
@@ -67,7 +67,7 @@ def _callable_custom_assign_function(
     host: ContainerCleanupHost,
     declaration: HirClass,
 ) -> ContainerIRFunctionLike | None:
-    """若 class 定义了可直接以 ``(dst, src)`` 调用的 ``__assign__``，返回其 LLVM 函数。"""
+    """Return the LLVM function if the class defines an ``__assign__`` directly callable as ``(dst, src)``."""
 
     assign_method = _direct_custom_assign(declaration)
     if assign_method is None or len(assign_method.params) != 2:
@@ -95,7 +95,7 @@ def class_has_unhandled_custom_assign(
     typ: HirType | None,
     visiting: set[str],
 ) -> bool:
-    """判断类型树中是否包含无法由自动 copy wrapper 调用的自定义 ``__assign__``。"""
+    """Check whether the type tree contains a custom ``__assign__`` that cannot be called by the automatic copy wrapper."""
 
     typ = _unwrap_const(typ)
     if typ is None or isinstance(
@@ -152,7 +152,7 @@ def _class_has_destructor(
     declaration: HirClass,
     visiting: set[str],
 ) -> bool:
-    """判断 class 或其直接名义基类是否定义了 ``__del__``。"""
+    """Check whether the class or its direct nominal base classes define ``__del__``."""
 
     if declaration.name in visiting:
         return False
@@ -180,7 +180,7 @@ def _type_needs_owned_copy(
     typ: HirType | None,
     visiting: set[str],
 ) -> bool:
-    """递归判断字段或元素类型在值拷贝时是否需要深复制/retain。"""
+    """Recursively check whether a field or element type requires deep copy or retain on value copy."""
 
     typ = _unwrap_const(typ)
     if typ is None or isinstance(
@@ -217,14 +217,14 @@ def _type_needs_owned_copy(
 
 
 class ClassValueCopyCodegenMixin:
-    """生成并分派 class value 的递归 owned-field 复制 helper。"""
+    """Generate and dispatch recursive owned-field copy helpers for class values."""
 
     def _class_needs_owned_copy(
         self: ContainerCleanupHost,
         hir_type: HirType | None,
         visiting: set[str] | None = None,
     ) -> bool:
-        """判断给定类型是否为需要深复制托管字段或调用 ``__assign__`` 的 class 值。"""
+        """Check whether the given type is a class value requiring deep copy of managed fields or invocation of ``__assign__``."""
 
         unwrapped = _unwrap_const(hir_type)
         if not isinstance(unwrapped, HirUnresolvedType):
@@ -239,7 +239,7 @@ class ClassValueCopyCodegenMixin:
         self: ContainerCleanupHost,
         hir_type: HirType,
     ) -> ContainerIRFunctionLike | None:
-        """返回或生成 ``void(i8* dst, i8* src)`` 形式的 class 递归深复制 helper。"""
+        """Return or generate a recursive class deep-copy helper of signature ``void(i8* dst, i8* src)``."""
 
         unwrapped = _unwrap_const(hir_type)
         if not isinstance(unwrapped, HirUnresolvedType):
@@ -257,7 +257,7 @@ class ClassValueCopyCodegenMixin:
         i8_ptr = self._ptr_to(self._int8)
         wrapper = self._create_function(name, self._void, [i8_ptr, i8_ptr])
         self._set_linkage(wrapper, "internal")
-        # 先缓存函数壳，确保 list[Node]/dict[str, Node] 等递归类型引用同一 copy helper。
+        # Cache function shell first so recursive types like list[Node]/dict[str, Node] reference the same copy helper.
         self._func_cache[name] = wrapper
 
         saved_builder = self._builder
@@ -273,7 +273,7 @@ class ClassValueCopyCodegenMixin:
 
             assign_fn = _callable_custom_assign_function(self, declaration)
             if assign_fn is not None:
-                # 目标槽是未初始化栈/容器内存，先清零避免用户 __assign__ 改写托管字段时释放野指针。
+                # Zero uninitialized stack/container target slot first to prevent user __assign__ from freeing wild pointers when overwriting managed fields.
                 _ = self._store(self._null(struct_type), dst_ptr)
                 arg_types = self._function_arg_types(assign_fn)
                 dst_arg = self._coerce_value_to_type(dst_ptr, arg_types[0])
@@ -384,7 +384,7 @@ class ClassValueCopyCodegenMixin:
         copied_cleanups: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]],
         index: int,
     ) -> None:
-        """在嵌套字段复制可能抛异常时，异常路径按逆序回滚已复制字段。"""
+        """Roll back already-copied fields in reverse order on the exception path when nested field copying may throw."""
 
         self._register_extra_personality_function(wrapper.name, DEFAULT_EH_PERSONALITY)
         normal = self._append_basic_block(wrapper, f"copy_field_ok_{index}")
@@ -408,7 +408,7 @@ class ClassValueCopyCodegenMixin:
         hir_type: HirType,
         source_var: MirVar | None = None,
     ) -> ContainerIRValueLike:
-        """在值边界转移已拥有 class value，或调用递归深复制生成独立副本。"""
+        """Transfer an owned class value at a value boundary, or invoke recursive deep copy to produce an independent copy."""
 
         copy_fn = self._class_copy_fn_for_type(hir_type)
         if copy_fn is None:
@@ -443,7 +443,7 @@ class ClassValueCopyCodegenMixin:
         return self._load(dst_slot, name="class_copy_value")
 
     def _emit_class_copy(self: ContainerCleanupHost, instr: MirInstr) -> None:
-        """翻译 ``Opcode.CLASS_COPY`` 指令并标记返回副本拥有 class 所有权。"""
+        """Translate ``Opcode.CLASS_COPY`` instruction and mark the returned copy as owning the class."""
 
         if instr.lhs is None or instr.dest is None or instr.rhs is None:
             raise TypeError("CLASS_COPY requires source, destination, and HIR type")

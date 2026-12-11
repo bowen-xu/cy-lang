@@ -1,0 +1,527 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  urlcolor=blue!55!black,
+  citecolor=blue!55!black
+}
+
+\lstdefinelanguage{cy}{
+  morekeywords={
+    def,class,if,else,elif,return,raise,try,except,finally,as,for,in,while,
+    break,continue,match,case,from,import,pass,True,False,None,not,and,or,
+    new,ref,cref,vref,variant,callable
+  },
+  sensitive=true,
+  morecomment=[l]{\#},
+  morestring=[b]",
+  morestring=[b]'
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!65!black},
+  commentstyle=\color{green!35!black},
+  stringstyle=\color{red!45!black},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  frame=single,
+  framerule=0.2pt,
+  breaklines=true,
+  tabsize=2
+}
+
+\setlength{\emergencystretch}{3em}
+
+\title{Technical Report on the Cy Exception Handling Mechanism}
+\author{Cy Compiler Implementation Notes}
+\date{June 22, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This report systematically presents Cy's current exception handling mechanism. Rather than listing every completed change, it explains why the mechanism migrated from the earlier explicit exception-state propagation model to a C++-like zero-cost exception model, how user-level semantics map to compiler intermediate representations, how the LLVM layer expresses exception control flow using \texttt{invoke}/\texttt{landingpad}/\texttt{resume}, and how resource cleanup, user exception payloads, \texttt{finally}, destructors, dynamic dispatch, and module lifecycles cooperate within a single model. Finally, the report describes the verification system and performance acceptance criteria, explaining why the Fibonacci hot path, exception ABI residual audit, primitive inline guard, and external lifecycle guard must together serve as completion evidence.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Structure and Reading Guide}
+
+Exception handling is easily reduced to a list of implementation details: a given function emits \texttt{invoke}, a given test checks for the absence of \texttt{call\_exc\_flag}, or a payload cleanup path calls \texttt{cy\_end\_catch()}. While useful to maintainers, such a presentation is unhelpful to readers because it fails to explain what overarching problem those details jointly solve.
+
+This report is organized from high-level motivation to low-level verification:
+
+\begin{enumerate}[leftmargin=2em]
+  \item First, the problem background: why the early explicit \texttt{ExceptionState*} model was easy to implement, yet polluted the normal execution path.
+  \item Next, the target model: Cy does not aim for ad-hoc no-throw special cases, but instead adopts C++-like zero-cost exceptions so that normal calls maintain a clean ABI.
+  \item Then, lowering from user semantics to compiler implementation: how \texttt{raise}, \texttt{try/except/finally}, user exception payloads, and destructor cleanups are lowered across layers.
+  \item Next, error-prone boundaries: \texttt{finally} overriding an active exception, constructor failure cleanup, exception propagation in destructors, runtime callable and \texttt{vref} dynamic dispatch, and external lifecycles.
+  \item Finally, the verification system: why passing isolated tests is insufficient, and why a unified gate must simultaneously verify semantics, IR shape, and performance.
+\end{enumerate}
+
+Readers can approach this report in two ways. Those focused on design rationale should prioritize Sections~\ref{sec:background}--\ref{sec:target-model}; compiler maintainers should focus on Sections~\ref{sec:compiler-pipeline}--\ref{sec:advanced-paths}; and those assessing completion status should focus on Section~\ref{sec:verification}.
+
+\section{Background: Why Change the Exception ABI}
+\label{sec:background}
+
+\subsection{The Early Explicit-State Model}
+
+Cy's early exception mechanism relied on explicit state propagation. Any function that might throw received a hidden \texttt{ExceptionState*} parameter. When a callee encountered an exception, it wrote the exception details into this state; after every call, the caller inspected an exception flag and decided whether to continue execution, jump to a handler, or propagate the exception upward.
+
+This model had straightforward advantages:
+
+\begin{itemize}[leftmargin=2em]
+  \item It did not depend on a platform unwinder, keeping initial implementation cost low.
+  \item \texttt{try/except/finally} could be expressed initially using ordinary control flow and flag-based dispatch.
+  \item User exception payloads, built-in exception messages, and catch bindings could all be stored in the same state object.
+  \item Resource cleanup could also be written as explicit branches: if the flag was set, run cleanup and return.
+\end{itemize}
+
+Its drawback, however, was equally clear: the normal path had to pay for exceptions. Even when no exception was thrown, function calls still passed a hidden parameter and checked a flag after every call, compounding overhead in recursive and small-function calls.
+
+\subsection{Problems Exposed by Fibonacci}
+
+The recursive Fibonacci benchmark serves as an effective stress test. It performs virtually no complex object manipulation and relies on no dynamic dispatch; its cost comes almost entirely from function calls, integer comparisons, addition/subtraction, and recursive control flow. In early experiments, even after primitive addition and subtraction were inlined, Cy remained noticeably slower than C++. Temporarily disabling exception handling closed much of the performance gap. This demonstrated that the primary bottleneck was not primitive helpers such as \texttt{\_add\_int64\_int64}, but rather the pollution of the function ABI by exception state.
+
+Consequently, local peephole optimizations or no-throw special-casing could not solve the root problem. The underlying exception mechanism had to migrate to a model where the normal path pays zero cost.
+
+\section{Target Model: C++-Like Zero-Cost Exceptions}
+\label{sec:target-model}
+
+\subsection{Core Principles}
+
+Cy's current target is C++-like zero-cost exception handling, rather than an exact replica of C++ source-level semantics. Here, ``zero-cost'' refers to the normal execution path: when no exception occurs, ordinary function calls neither pass hidden exception state nor check a flag after each call. Only when an exception is actually thrown does the platform unwinder unwind the stack and transfer control to a landingpad to execute a handler or cleanup.
+
+This leads to three core principles:
+
+\begin{enumerate}[leftmargin=2em]
+  \item \textbf{Clean function signatures by default.} Ordinary functions, methods, constructors, clean callable thunks, and clean \texttt{vref} wrappers do not carry \texttt{ExceptionState*}.
+  \item \textbf{Calls that may unwind use \texttt{invoke}.} If the current function has a local handler or pending cleanup requiring the exception to enter local control flow, codegen emits an LLVM \texttt{invoke}; otherwise, ordinary calls may use \texttt{call}, leaving exception propagation to the outer unwinder.
+  \item \textbf{Exception edges are concentrated in landingpads.} Catch dispatch, payload cleanup, \texttt{finally}, destructor cleanup, and \texttt{resume} are all expressed in explicit EH regions rather than scattered across post-call flag checks.
+\end{enumerate}
+
+\subsection{Similarities and Differences with C++}
+
+The similarity lies in the underlying execution model: the normal path performs no exception checks; throwing transfers control via a runtime carrier and the platform unwinder; and cleanup logic is driven by landingpads and a personality routine.
+
+The differences arise from Cy's own language-level exception objects, payload rules, and type dispatch:
+
+\begin{itemize}[leftmargin=2em]
+  \item Cy's built-in and user exceptions must carry a type id, message, and payload.
+  \item In \texttt{except MyError as e}, \texttt{e} can be a typed payload reference rather than a simple C++ catch-by-reference.
+  \item \texttt{finally} can override a pending return, break, continue, or raise, which requires tracking pending control flow.
+  \item Runtime \texttt{callable}, \texttt{vref} dynamic dispatch, and \texttt{variant} method dispatch must all interoperate with the clean ABI.
+\end{itemize}
+
+\section{User-Level Semantics: What Programmers See}
+
+From the programmer's perspective, the exception mechanism comprises four categories of semantics.
+
+\subsection{\texttt{raise}}
+
+\texttt{raise ValueError("divide by zero")} constructs an exception object and hands it to the runtime to throw. Built-in exceptions typically carry a message; user exceptions may also carry a payload object.
+
+\begin{lstlisting}[language=cy]
+def checked_div(a: int64, b: int64) -> int64:
+    if b == 0:
+        raise ValueError("divide by zero")
+    return a // b
+\end{lstlisting}
+
+In the zero-cost model, this \texttt{raise} no longer sets a flag in the caller; instead, it constructs a runtime carrier and invokes the throw entry point, handing control to the unwinder.
+
+\subsection{\texttt{try/except}}
+
+The semantics of \texttt{try/except} are as follows: an exception thrown inside the \texttt{try} body enters the landingpad, the runtime retrieves the caught exception's type id, and Cy's catch clauses perform type matching in order.
+
+\begin{lstlisting}[language=cy]
+def main() -> int64:
+    try:
+        return checked_div(42, 0)
+    except ValueError as err:
+        print(err.message)
+        return 0
+\end{lstlisting}
+
+The key here is not ``checking a flag after the call'', but emitting an \texttt{invoke} for \texttt{checked\_div} when a local handler is active, with the unwind edge targeting the function's landingpad.
+
+\subsection{\texttt{finally}}
+
+\texttt{finally} has more intricate semantics than an ordinary catch. It must execute on normal exit, exceptional exit, \texttt{return}, \texttt{break}, and \texttt{continue}, and it can itself override the pending control flow.
+
+\begin{lstlisting}[language=cy]
+def use_resource() -> int64:
+    try:
+        return work()
+    finally:
+        cleanup()
+\end{lstlisting}
+
+If \texttt{work()} returns normally, \texttt{cleanup()} runs before the function actually returns. If \texttt{work()} throws an exception, \texttt{cleanup()} runs before the exception propagates. If \texttt{cleanup()} itself throws a new exception, the new exception overrides the old one, and the old exception's payload must be cleaned up properly.
+
+\subsection{User Exception Payloads}
+
+User exceptions can carry structured payloads. A catch binding may provide a restricted borrowed view of the payload. The current mechanism permits read-only use of the payload ref inside the handler as well as certain read-only helper chains, but forbids storing the borrowed payload ref into persistent locations, returning it from the handler, or letting it escape through unknown helpers.
+
+The goal of this rule is not to limit expressiveness, but to keep payload lifetimes clear: when the handler exits or the exception is overridden, payload cleanup must execute safely without leaving dangling references.
+
+\section{Layered Compiler Implementation}
+\label{sec:compiler-pipeline}
+
+Cy's exception mechanism is not implemented by a single module; rather, it emerges from the collaboration of HIR, MIR, LLVM codegen, and runtime support.
+
+\subsection{HIR and Semantic Analysis}
+
+The HIR layer identifies language constructs and establishes core semantic facts:
+
+\begin{itemize}[leftmargin=2em]
+  \item Whether the current function can use the zero-cost exception ABI.
+  \item Whether a given call site may unwind.
+  \item Whether a catch binding's payload ref may escape.
+  \item Which helper calls inside a destructor are proven safe to propagate exceptions, and which must be rejected.
+  \item Whether \texttt{callable}/\texttt{vref}/container storage has been proven to follow the clean ABI.
+\end{itemize}
+
+A critical principle is that boundaries not proven safe must be diagnosed as unsupported boundaries rather than silently falling back to a hidden \texttt{ExceptionState*}.
+
+\subsection{MIR: Explicit Exception Control Flow}
+
+The MIR layer lowers structured language semantics into a representation closer to a control-flow graph. Core exception-related concepts include:
+
+\begin{itemize}[leftmargin=2em]
+  \item EH region: the set of blocks within a function governed by the same exception-handling region.
+  \item Landing block: the target block for an unwind edge.
+  \item Cleanup block: executes cleanup for owned locals, containers, payloads, and partially constructed objects.
+  \item Catch dispatch: reads the caught exception's type id and branches to the matching handler.
+  \item Resume: after completing local cleanup, hands the exception back to the outer unwinder.
+\end{itemize}
+
+MIR does not lower exceptions to ordinary flags; instead, it preserves enough structure for LLVM codegen to emit \texttt{invoke}/\texttt{landingpad}/\texttt{resume}.
+
+\subsection{LLVM Codegen: \texttt{call} vs.\ \texttt{invoke}}
+
+The LLVM layer selects either a regular \texttt{call} or an \texttt{invoke} based on context:
+
+\begin{itemize}[leftmargin=2em]
+  \item If a call site requires neither local exception handling nor local cleanup, a regular \texttt{call} is sufficient.
+  \item If the current function has an active handler, \texttt{finally}, owned local cleanup, constructor rollback, or module lifecycle cleanup, an \texttt{invoke} may be required.
+  \item Inside the landingpad, exception metadata is extracted from the runtime carrier to perform Cy-level dispatch or cleanup.
+\end{itemize}
+
+A simplified IR shape is shown below:
+
+\begin{lstlisting}
+%result = invoke i64 %callee(...)
+    to label %normal
+    unwind label %landing
+
+landing:
+    %lp = landingpad { ptr, i32 }
+        cleanup
+    ; read runtime carrier, cleanup, dispatch, or resume
+    resume { ptr, i32 } %lp
+\end{lstlisting}
+
+\section{Runtime Boundary}
+
+\subsection{Exception Carrier}
+
+The underlying unwinder propagates a runtime carrier rather than a Cy source-level object directly. The carrier holds enough information for a landingpad to reconstruct the Cy-level exception record:
+
+\begin{itemize}[leftmargin=2em]
+  \item exception type id;
+  \item message;
+  \item payload pointer;
+  \item payload cleanup metadata;
+  \item runtime state required by the active catch context.
+\end{itemize}
+
+\subsection{\texttt{cy\_throw}, \texttt{cy\_rethrow}, and \texttt{cy\_end\_catch}}
+
+These three entry points form the boundary between the runtime and compiler EH lowering:
+
+\begin{description}[leftmargin=2em]
+  \item[\texttt{cy\_throw}] Constructs or accepts a runtime carrier and initiates unwinding.
+  \item[\texttt{cy\_rethrow}] Continues propagating the current exception after catch or \texttt{finally} cleanup, typically on paths where the old exception was not overridden.
+  \item[\texttt{cy\_end\_catch}] Closes the current catch context and releases the runtime's ownership of the caught exception.
+\end{description}
+
+A crucial detail arises when a new exception thrown inside \texttt{finally} overrides an old exception: the old payload must first be cleaned up and its catch context closed; the new exception must then enter the outer EH region directly without re-entering the old exception's cleanup landing, which would otherwise cause duplicate \texttt{cy\_end\_catch()} calls or double destruction.
+
+\section{Core Path 1: Ordinary Calls and Hot Paths}
+
+Ordinary function calls form the primary path of the exception ABI. The current mechanism requires ordinary function signatures to be clean by default:
+
+\begin{lstlisting}[language=cy]
+def fibonacci(n: int64) -> int64:
+    if n < 2:
+        return n
+    return fibonacci(n - 1) + fibonacci(n - 2)
+\end{lstlisting}
+
+After optimization, the hot path must contain none of the following:
+
+\begin{itemize}[leftmargin=2em]
+  \item \texttt{\_\_cy\_legacy\_exc\_state};
+  \item \texttt{call\_exc\_flag};
+  \item normal-path flag checks related to exception handling;
+  \item residual calls to inline primitives;
+  \item unnecessary \texttt{invoke} instructions.
+\end{itemize}
+
+This is why Fibonacci is not merely a performance benchmark, but also an ABI shape test: it simultaneously verifies that ordinary recursive calls, primitive inlining, basic integer operations, and the default exception ABI have not regressed.
+
+\section{Core Path 2: \texttt{try/except} and Catch Dispatch}
+
+\subsection{From \texttt{invoke} to Handler}
+
+When a call inside a \texttt{try} body may be caught by the enclosing function, the call site emits an \texttt{invoke}. Once an exception reaches the landingpad, the runtime carrier is converted into a Cy exception record, and catch dispatch matches clauses by type id.
+
+\subsection{Built-In vs.\ User Exceptions}
+
+Built-in exceptions typically require only a message and a type id, whereas user exceptions also include a payload object. The current mechanism supports:
+
+\begin{itemize}[leftmargin=2em]
+  \item reading \texttt{message}, \texttt{type\_id}, and \texttt{payload} of built-in exceptions;
+  \item binding a typed payload ref via \texttt{except MyError as e};
+  \item restricted read-only access to the payload ref inside the handler;
+  \item restricted rethrow of payload ref aliases;
+  \item payload cleanup on handler exit, exception override, or continued propagation.
+\end{itemize}
+
+\subsection{Why Payload Rules Are Strict}
+
+A payload ref is a borrowed view whose lifetime is managed by the active caught exception. Allowing it to escape freely would introduce two hazards:
+
+\begin{enumerate}[leftmargin=2em]
+  \item After the handler exits, the payload has been freed while external code still holds a ref to it.
+  \item When \texttt{finally} or a new exception overrides the old exception, the old payload is cleaned up, turning external aliases into dangling references.
+\end{enumerate}
+
+Accordingly, the current mechanism prefers rejecting ambiguous payload escapes over falling back to the legacy explicit ABI.
+
+\section{Core Path 3: \texttt{finally} and Control-Flow Overrides}
+
+\subsection{Pending Control Flow}
+
+\texttt{finally} must handle multiple kinds of pending control flow:
+
+\begin{itemize}[leftmargin=2em]
+  \item normal fallthrough;
+  \item \texttt{return};
+  \item \texttt{break} / \texttt{continue};
+  \item \texttt{raise};
+  \item cleanup unwind.
+\end{itemize}
+
+In the implementation, \texttt{finally} is not simply a block appended to the end; it intercepts every exit edge leaving the \texttt{try} body. The outgoing control flow is recorded as pending state; after \texttt{finally} finishes, execution either resumes that pending control flow or is overridden by a new \texttt{return}, \texttt{break}, \texttt{continue}, or \texttt{raise} within \texttt{finally}.
+
+\subsection{Exception Overriding Exception}
+
+The most error-prone case is the exceptional path:
+
+\begin{lstlisting}[language=cy]
+try:
+    raise MyError()
+finally:
+    raise RuntimeError("override")
+\end{lstlisting}
+
+The required semantics are that \texttt{RuntimeError} overrides \texttt{MyError}. The implementation must:
+
+\begin{enumerate}[leftmargin=2em]
+  \item catch the old exception and enter the \texttt{finally} cleanup;
+  \item clean up the old exception's payload;
+  \item close the old catch context;
+  \item throw the new exception;
+  \item prevent the new exception from re-entering the old exception's cleanup landing.
+\end{enumerate}
+
+This is why the current implementation must carefully track whether the old exception has already been consumed.
+
+\section{Core Path 4: Resource Cleanup and Object Lifecycles}
+
+\subsection{Owned Local Cleanup}
+
+If a function holds owned locals---such as class values, \texttt{list}, \texttt{dict}, \texttt{set}, \texttt{tuple}, \texttt{array}, or \texttt{variant}---they must be cleaned up before an exception leaves the scope. Under the zero-cost model, these cleanups are executed uniformly in cleanup landing blocks rather than via post-call flag branches.
+
+\subsection{Constructor Failure Cleanup}
+
+Constructors represent a high-risk path for exception handling. If an exception is thrown partway through object construction, fields already initialized must be destroyed, while uninitialized fields must not be destroyed.
+
+The current mechanism explicitly tracks initialization progress in constructor-local cleanup state. If a helper called inside the constructor body throws, unwinding enters the constructor cleanup landing, destroys only the initialized fields, and resumes propagating the exception.
+
+\subsection{Heap Object and Array Construction}
+
+When \texttt{new Class(...)} or array element construction fails, already allocated heap storage or the already constructed prefix must also be released. The current mechanism requires:
+
+\begin{itemize}[leftmargin=2em]
+  \item emitting constructor calls through an EH-aware builder;
+  \item routing construction failure to a payload/object constructor cleanup landing;
+  \item freeing the heap object or owned array storage;
+  \item destroying constructed elements in exact prefix order;
+  \item leaving unconstructed elements untouched.
+\end{itemize}
+
+\section{Exceptions in Destructors}
+
+Destructors are another boundary that demands careful handling. Rather than permitting arbitrary dynamic calls to throw from \texttt{\_\_del\_\_}, the current policy supports statically provable propagation paths first:
+
+\begin{itemize}[leftmargin=2em]
+  \item direct \texttt{raise};
+  \item direct helper calls;
+  \item owner \texttt{@staticmethod} helpers;
+  \item \texttt{self.method()};
+  \item restricted \texttt{ref(self)} / \texttt{cref(self)} receiver methods;
+  \item local constructor receiver methods;
+  \item field methods that introduce no ownership ambiguity.
+\end{itemize}
+
+Dynamic calls, aliases with ambiguous ownership, hidden cleanup boundaries, and complex \texttt{try/finally} constructs inside helpers must still be explicitly rejected. The core reason is that destructor exception propagation composes with an active unwind state; without a clear cleanup ordering, duplicate cleanups or ill-defined exception override rules can easily occur.
+
+\section{Dynamic Dispatch: \texttt{callable}, \texttt{vref}, and \texttt{variant}}
+\label{sec:advanced-paths}
+
+\subsection{Runtime \texttt{callable}}
+
+Runtime \texttt{callable} values historically tended to fall back to the legacy ABI because a callable value carries both a code pointer and an environment and may originate from function values, closures, fields, container elements, or return values. The clean ABI requires callable code pointers to have the signature:
+
+\begin{lstlisting}
+fn(env, args...) -> ret
+\end{lstlisting}
+
+rather than:
+
+\begin{lstlisting}
+fn(env, args..., ExceptionState*) -> ret
+\end{lstlisting}
+
+In an active EH region, a callable value proven clean has its code pointer and environment extracted and is invoked via an indirect \texttt{invoke}. Legacy callable storage that cannot be proven clean is no longer bridged via a local \texttt{ExceptionState} adapter; instead, it is treated as an unsupported boundary.
+
+\subsection{\texttt{vref} Dynamic Dispatch}
+
+The goal of \texttt{vref[T]} is to invoke the actual method through a clean wrapper. The vtable retains clean slots; legacy slots remain strictly as layout/inventory boundaries and cannot be targeted by lowering.
+
+Inside an active EH region, a \texttt{vref} method call lowers to:
+
+\begin{enumerate}[leftmargin=2em]
+  \item load the object pointer;
+  \item load the clean wrapper pointer;
+  \item bitcast to the clean function type;
+  \item issue an indirect \texttt{invoke} on the wrapper pointer.
+\end{enumerate}
+
+If the actual method still has a legacy explicit signature, the clean wrapper does not synthesize a local legacy bridge; instead, it emits an unsupported stub or is diagnosed by the frontend.
+
+\subsection{\texttt{variant} Method Dispatch}
+
+\texttt{variant} method dispatch selects a case target based on the active member. The current mechanism requires that \texttt{callable}/\texttt{vref}/container storage metadata from case targets continue to propagate through return values, narrowing, \texttt{match} bindings, subscripts, loops, and cleanups. Otherwise, a function signature may appear clean on the surface while extracting and invoking a stored callable still falls back to a legacy layout.
+
+\section{External Lifecycles and Module Boundaries}
+
+Exception handling must hold not only within a single file. Imported dependencies, module globals, \texttt{\_\_cy\_module\_init}, \texttt{\_\_cy\_module\_fini}, and initialization rollback must all maintain the clean ABI.
+
+The current external lifecycle guard covers several representative paths:
+
+\begin{itemize}[leftmargin=2em]
+  \item when a dependency returns a nested container owner, the current module's normal and unwind scope exits release that owner;
+  \item after by-value parameter transfer, the callee is responsible for cleanup and the caller does not double-clean;
+  \item normal finalization of dependency module globals;
+  \item rollback when a module global constructor fails;
+  \item external destructor calls for active members of \texttt{dict}/\texttt{list}/\texttt{set}/\texttt{tuple}/\texttt{array}/\texttt{variant}.
+\end{itemize}
+
+Together, these paths demonstrate that the exception mechanism holds not only intraprocedurally, but also across module boundaries with clean lifecycle signatures and sound cleanup.
+
+\section{Verification System}
+\label{sec:verification}
+
+\subsection{Why a Unified Gate Is Necessary}
+
+The correctness of an exception ABI cannot be established by any single test. An implementation might pass \texttt{try/except} semantic tests while leaving hidden state on the Fibonacci hot path; it might meet performance targets while mishandling payload cleanup; or it might work within a single file while failing on external module lifecycles.
+
+Therefore, \texttt{tools/compiler\_runtime\_optimization\_gate.py} serves as the unified gate, combining the following evidence:
+
+\begin{longtable}{p{0.27\linewidth}p{0.63\linewidth}}
+\toprule
+Evidence Item & Purpose \\
+\midrule
+Exception ABI residual audit & Scans compiler sources and Cy samples to confirm no residual hidden-state ABI, legacy markers, or legacy callable storage targets remain. \\
+Fibonacci performance/IR guard & Compares reported timings of \texttt{benchmarks/fibonacci/fibonacci.cy} and \texttt{benchmarks/fibonacci/fibonacci.cpp}, and checks O1/O2/O3 IR hot paths for zero exception noise and no residual primitive calls. \\
+Primitive support guard & Confirms primitive operators are grounded to always-inline builtins with no residual helper \texttt{call}/\texttt{invoke} after optimization. \\
+Callable storage ABI guard & Confirms recursive \texttt{callable}/\texttt{vref}/container storage metadata is consumed across lvalues, subscripts, copies, cleanups, and codegen. \\
+Destructor policy guard & Confirms both allowed and rejected destructor propagation paths are covered by automated checks. \\
+External lifecycle guard & Confirms imported dependencies, module globals, scope exits, by-value parameters, and rollback cleanups do not fall back to hidden state. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Completion Criteria}
+
+The unified gate emits a \texttt{completion\_assessment}. Beyond a simple ``passed'' status, it reports four tracks:
+
+\begin{itemize}[leftmargin=2em]
+  \item \texttt{dynamic\_dispatch\_storage\_abi};
+  \item \texttt{exception\_payload\_ownership};
+  \item \texttt{destructor\_unwind\_policy};
+  \item \texttt{external\_lifecycle\_cleanup}.
+\end{itemize}
+
+When the unified gate passes, the external lifecycle guard is present and passes, and all four tracks have zero open stage blockers, \texttt{full\_goal\_complete=true}. A recent end-to-end gate run used the command:
+
+\begin{lstlisting}
+python tools/compiler_runtime_optimization_gate.py \
+  --runs 1 \
+  --max-ratio 1.25 \
+  --summary-json /tmp/cy-compiler-runtime-gate-full-goal.json
+\end{lstlisting}
+
+That run passed with a Fibonacci Cy/C++ best ratio of \texttt{0.900x}, \texttt{1798} symbols in the inline primitive registry, external lifecycle cleanup passing, all four tracks reporting \texttt{full\_track\_complete=true}, and \texttt{unproven\_full\_goal\_requirements=[]}.
+
+\section{Engineering Trade-offs}
+
+\subsection{Why Not Rely on No-Throw Analysis}
+
+No-throw analysis can eliminate some local \texttt{invoke} instructions, but it does not eliminate ABI pollution. As long as function signatures still carry \texttt{ExceptionState*}, the normal path continues to pay a cost. Cy therefore makes the ABI clean first and lets LLVM optimize ordinary control flow.
+
+\subsection{Why Reject Ambiguous Boundaries}
+
+The most dangerous practice during migration is silently emitting a legacy bridge whenever a path cannot yet be proven clean. Although programs appear to run in the short term, hidden state gradually creeps back in from the edges. The current policy requires dynamic \texttt{callable}/\texttt{vref}/payload/destructor boundaries that cannot be proven clean to be diagnosed or tracked in an explicit inventory rather than falling back automatically to the legacy ABI.
+
+\subsection{Why Verification Must Inspect IR}
+
+Exception semantic tests only prove that outputs are correct, not that the normal path is clean. Performance benchmarks only show that a run was fast on a given machine, not that hidden state is absent. IR guards directly verify:
+
+\begin{itemize}[leftmargin=2em]
+  \item whether \texttt{\_\_cy\_legacy\_exc\_state} appears;
+  \item whether \texttt{call\_exc\_flag} appears;
+  \item whether unnecessary \texttt{invoke} instructions appear on hot paths;
+  \item whether residual inline primitive calls remain;
+  \item whether clean wrappers, callable thunks, and lifecycle entry points use clean signatures.
+\end{itemize}
+
+This makes the completion status of the exception mechanism machine-verifiable rather than dependent on manual inspection.
+
+\section{Conclusion}
+
+Cy's exception handling mechanism has migrated from its early explicit \texttt{ExceptionState*} propagation model to an implementation with zero-cost exceptions as the default ABI. On the normal path, ordinary functions, direct calls, methods, constructors, clean callables, clean \texttt{vref} wrappers, and representative module lifecycles no longer depend on hidden exception state. When an exception is actually thrown, the platform unwinder transfers control to a landingpad, which performs Cy-level catch dispatch, payload cleanup, \texttt{finally}, owned local cleanup, constructor rollback, destructor policy enforcement, and \texttt{resume}.
+
+The primary value of this mechanism extends beyond performance to clearer engineering boundaries: clean paths, unsupported boundaries, payload ownership, destructor propagation, dynamic dispatch ABI, and external lifecycles are unified under a single verification framework. The compiler/runtime gate now validates exception semantics, hot-path IR, primitive inlining, dynamic storage, and cross-module lifecycles as a cohesive whole---far more reliable than inspecting any single test or IR snippet in isolation.
+
+As language features expand, the maintenance principles should remain unchanged: default to the clean ABI, explicitly diagnose unproven boundaries, and accompany every new path with semantic tests, IR shape checks, and unified gate evidence.
+
+\end{document}

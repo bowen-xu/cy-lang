@@ -1,4 +1,4 @@
-"""HIR 函数特化元数据的单元测试。"""
+"""Unit tests for HIR function specialization metadata."""
 
 import unittest
 from dataclasses import fields
@@ -8,7 +8,7 @@ from cyc.hir.nodes import HirFunction
 
 
 class FunctionSpecializationMetadataTests(unittest.TestCase):
-    """验证模板、实例与 interface slot 的显式状态约束。"""
+    """Verify explicit state constraints for templates, instances, and interface slots."""
 
     def test_marking_instance_replaces_same_kind_template(self) -> None:
         template = HirFunction(name="collect")

@@ -26,7 +26,7 @@ _EMPTY_STRING_SET: frozenset[str] = frozenset()
 
 
 class _BuiltinMethodFactsHost(Protocol):
-    """builtin 静态事实更新所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for updating builtin static facts."""
 
     def _update_static_list_entries_fact(
         self,
@@ -331,7 +331,7 @@ class _BuiltinMethodFactsHost(Protocol):
 
 
 class BuiltinMethodFacts:
-    """更新 builtin method 的静态 container facts。"""
+    """Update static container facts for a builtin method."""
 
     def _update_static_builtin_method_fact(
         self: _BuiltinMethodFactsHost,
@@ -340,33 +340,33 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv:
-        """按静态容器职责顺序更新 builtin method facts。"""
+        """Update builtin method facts in static container responsibility order."""
         update_static_list_entries_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_list_entries_fact  # pyright: ignore[reportPrivateUsage]
         )
         update_static_list_prefix_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_list_prefix_fact  # pyright: ignore[reportPrivateUsage]
         )
         update_static_set_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_set_fact  # pyright: ignore[reportPrivateUsage]
         )
         update_static_dict_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_dict_fact  # pyright: ignore[reportPrivateUsage]
         )
         update_static_clear_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_clear_fact  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         builtin_mutation_written_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_mutation_written_values  # pyright: ignore[reportPrivateUsage]
         )
         handled = update_static_list_entries_fact(expr, receiver, args, env)
@@ -398,37 +398,37 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理静态 builtin 的 list_entries 事实。"""
+        """Handle list_entries facts for static builtins."""
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         receiver_has_kind = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._receiver_has_kind  # pyright: ignore[reportPrivateUsage]
         )
         single_container_element_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
         )
         coerce_value_for_static_container_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage]
         )
         update_static_list_entries_extend = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_list_entries_extend  # pyright: ignore[reportPrivateUsage]
         )
         update_static_list_indexed_mutation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_list_indexed_mutation  # pyright: ignore[reportPrivateUsage]
         )
         update_static_list_ordered_mutation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_list_ordered_mutation  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         list_entries = static_list_entries(receiver)
@@ -474,33 +474,33 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理静态 list 的 insert/pop 索引变更。"""
+        """Handle insert/pop index changes for a static list."""
         coerce_value_for_static_container_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_static_list_insert_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_static_list_insert_entries  # pyright: ignore[reportPrivateUsage]
         )
         normalize_list_insert_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_list_insert_index  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_static_list_pop_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_static_list_pop_entries  # pyright: ignore[reportPrivateUsage]
         )
         if expr.method_name == "insert" and len(args) == 2:
@@ -560,29 +560,29 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理静态 list 的 remove/reverse/sort/clear 变更。"""
+        """Handle remove/reverse/sort/clear mutations on a static list."""
         static_list_remove_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_remove_entries  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         list_sort_key_reverse_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
         )
         static_list_sort_entries_by_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_sort_entries_by_key  # pyright: ignore[reportPrivateUsage]
         )
         static_list_sort_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_sort_entries  # pyright: ignore[reportPrivateUsage]
         )
         if expr.method_name == "remove" and len(args) == 1:
@@ -628,49 +628,49 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理 list.extend 的静态 entries 与尾部事实。"""
+        """Handle static entries and tail facts for list.extend."""
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         coerce_value_for_static_container_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_entries_from_sized_iterable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_prefix_tail_child_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_const  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         source = args[0]
@@ -742,37 +742,37 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理静态 builtin 的 list_prefix 事实。"""
+        """Handle list_prefix facts for static builtins."""
         static_list_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         receiver_has_kind = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._receiver_has_kind  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_const_preserving_tail = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
         )
         update_static_list_prefix_pop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_list_prefix_pop  # pyright: ignore[reportPrivateUsage]
         )
         update_static_list_prefix_insert = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_list_prefix_insert  # pyright: ignore[reportPrivateUsage]
         )
         static_list_remove_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_remove_entries  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix = static_list_prefix_entries(receiver)
@@ -820,33 +820,33 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理带未知尾部的 list prefix insert。"""
+        """Handle list prefix insert with an unknown tail."""
         single_container_element_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
         )
         coerce_value_for_static_container_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_const_preserving_tail = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_list_prefix_insert_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_list_prefix_insert_entries  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         list_element_type = single_container_element_storage(receiver, TypeKind.LIST)
@@ -899,25 +899,25 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """更新带未知尾部的 list prefix 的 pop 事实。"""
+        """Update pop facts for a list prefix with an unknown tail."""
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_const_preserving_tail = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_static_list_pop_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_static_list_pop_entries  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         if not args:
@@ -977,45 +977,45 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理静态 builtin 的 set 事实。"""
+        """Handle set facts for static builtins."""
         receiver_has_kind = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._receiver_has_kind  # pyright: ignore[reportPrivateUsage]
         )
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         single_container_element_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
         )
         coerce_value_for_static_container_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage]
         )
         static_set_maybe_present_entry = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         static_set_multi_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_multi_entries  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         static_set_remove_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_remove_entries  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_static_set_pop_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_static_set_pop_entries  # pyright: ignore[reportPrivateUsage]
         )
         if receiver_has_kind(receiver, TypeKind.SET):
@@ -1101,33 +1101,33 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理静态 builtin 的 dict 事实。"""
+        """Handle dict facts for static builtins."""
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         update_static_dict_update_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_dict_update_fact  # pyright: ignore[reportPrivateUsage]
         )
         update_static_dict_remove_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_dict_remove_fact  # pyright: ignore[reportPrivateUsage]
         )
         update_static_dict_pop_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_dict_pop_fact  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_popitem_updated_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_popitem_updated_entries  # pyright: ignore[reportPrivateUsage]
         )
         update_static_dict_setdefault_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_dict_setdefault_fact  # pyright: ignore[reportPrivateUsage]
         )
         dict_entries = static_dict_entries(receiver)
@@ -1174,17 +1174,17 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理静态 dict.remove 的键删除事实。"""
+        """Handle key removal facts for static dict.remove."""
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_key_cannot_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_remove_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_remove_entries  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != 1:
@@ -1214,21 +1214,21 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理静态 dict.pop 的键删除与 fail-closed 事实。"""
+        """Handle key removal and fail-closed facts for static dict.pop."""
         static_dict_dynamic_key_cannot_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_remove_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_remove_entries  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) not in {1, 2}:
@@ -1260,9 +1260,9 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理静态 dict.setdefault 的默认值与键事实。"""
+        """Handle default value and key facts for static dict.setdefault."""
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) not in {1, 2}:
@@ -1296,33 +1296,33 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """应用静态 dict.update 的 source 事实。"""
+        """Apply source facts for static dict.update."""
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_constructor_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_prefix_update_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_update_entry = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         apply_static_dict_update_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_static_dict_update_entries  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         updated = dict_entries
@@ -1355,13 +1355,13 @@ class BuiltinMethodFacts:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """处理静态 builtin 的 clear 事实。"""
+        """Handle clear facts for static builtins."""
         receiver_has_kind = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._receiver_has_kind  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         if (

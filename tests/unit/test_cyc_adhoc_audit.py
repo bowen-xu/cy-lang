@@ -1,4 +1,4 @@
-"""Cy 编译器 ad hoc 契约库存审计测试。"""
+"""Inventory audit tests for ad hoc contracts in the Cy compiler."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tools.cyc_adhoc_audit import (
 
 
 class CycAdhocAuditTests(unittest.TestCase):
-    """验证 AST 规则、生成文件排除和递减 baseline。"""
+    """Verify AST rules, generated file exclusions, and decreasing baseline."""
 
     def test_detects_semantic_contract_categories(self) -> None:
         with TemporaryDirectory() as temporary_directory:

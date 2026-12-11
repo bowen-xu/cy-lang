@@ -1,4 +1,4 @@
-"""Expression helper 的结果存储 ABI 与所有权传播。"""
+"""Result storage ABI and ownership propagation for expression helpers."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from cyc.mir.ir import MirVar
 
 
 class ExpressionResultStorageMixin:
-    """封装 result_storage 相关的 MIR helper。"""
+    """Encapsulate MIR helpers related to result_storage."""
 
     def _mark_callable_result_storage_abi(
         self: FunctionLoweringHost,
@@ -345,7 +345,7 @@ def _copy_callable_storage_metadata(
     *,
     preserve_existing: bool,
 ) -> None:
-    """复制 backend 仍消费的固定 callable storage 兼容字段。"""
+    """Copy fixed callable storage compatibility fields still consumed by the backend."""
 
     target.callable_storage_abi = _selected_metadata_value(
         source.callable_storage_abi,
@@ -430,7 +430,7 @@ def _copy_set_storage_metadata(
     *,
     preserve_existing: bool,
 ) -> None:
-    """复制 set storage 的固定 callable metadata。"""
+    """Copy fixed callable metadata for set storage."""
 
     target.set_elem_callable_abi = _selected_metadata_value(
         source.set_elem_callable_abi, target.set_elem_callable_abi, preserve_existing
@@ -504,7 +504,7 @@ def _copy_dict_tuple_ref_metadata(
     *,
     preserve_existing: bool,
 ) -> None:
-    """复制 dict、tuple 与 ref storage 的固定 callable metadata。"""
+    """Copy fixed callable metadata for dict, tuple, and ref storage."""
 
     target.dict_value_callable_abi = _selected_metadata_value(
         source.dict_value_callable_abi,
@@ -596,7 +596,7 @@ def _selected_metadata_value[ValueT](
     current: ValueT,
     preserve_existing: bool,
 ) -> ValueT:
-    """在 preserving copy 中忽略 ``None``，其余情况保留原复制语义。"""
+    """Ignore ``None`` in preserving copy while keeping original copy semantics otherwise."""
 
     if preserve_existing and source is None:
         return current

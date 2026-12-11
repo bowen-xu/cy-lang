@@ -1,4 +1,4 @@
-"""Exception lowering 的 finally_fast_path 职责分片 6。"""
+"""Responsibility slice 6 of finally_fast_path for exception lowering."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from cyc.mir.exception_contract import TryCallableContext
 
 
 class ExceptionFinallyLoopAnalysisMixin:
-    """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior for finally_fast_path."""
 
     def _try_finally_loop_exit_branch_supports_zero_cost(
         self: ExceptionFinallyHost,
@@ -38,7 +38,7 @@ class ExceptionFinallyLoopAnalysisMixin:
         visiting: set[int] | None,
         context: TryCallableContext,
     ) -> tuple[bool, bool]:
-        """用分支入口的 clean-context 递归扫描 finally loop 子体。"""
+        """Recursively scan a finally-loop sub-body with the branch-entry clean-context."""
         return self._try_finally_loop_exit_body_supports_zero_cost(
             body,
             current_func,
@@ -53,7 +53,7 @@ class ExceptionFinallyLoopAnalysisMixin:
         visiting: set[int] | None,
         context: TryCallableContext,
     ) -> bool:
-        """检查不含控制流子体的 finally-loop 语句及其调用边界。"""
+        """Check a finally-loop statement without control-flow sub-bodies and its call boundaries."""
         if isinstance(
             nested, HirVarDecl
         ) and not self._var_decl_supports_zero_cost_fast_path(

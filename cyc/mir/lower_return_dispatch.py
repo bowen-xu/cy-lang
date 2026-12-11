@@ -1,4 +1,4 @@
-"""return 语句分派与返回类型所有权选择。"""
+"""Return statement dispatch and return-type ownership selection."""
 
 from __future__ import annotations
 
@@ -39,12 +39,12 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class ReturnDispatchLoweringOrchestrator:
-    """拥有 return 分派与返回值所有权选择。"""
+    """Own return dispatch and return-value ownership selection."""
 
     host: LoweringHost
 
     def lower(self, stmt: HirReturn) -> None:
-        """降低 return 并按函数 ABI 发射退出清理。"""
+        """Lower a return statement and emit exit cleanup according to the function ABI."""
 
         host = self.host
         host._emit_finally_override_exception_cleanup()
@@ -101,9 +101,9 @@ class ReturnDispatchLoweringOrchestrator:
         value_type: HirType | None,
         mir_function: MirFunction,
     ) -> MirVar:
-        """将表达式结果转换为符合函数返回所有权约定的 MIR 值。"""
+        """Convert an expression result into a MIR value conforming to the function return ownership convention."""
 
-        # 第一步：class/tuple 地址临时值只需物化；它们已有独立返回所有权。
+        # Step 1: class/tuple address temporaries only need materialization; they already have independent return ownership.
         materialized = self.materialize_direct_value(
             source_expr=source_expr,
             value=value,
@@ -113,7 +113,7 @@ class ReturnDispatchLoweringOrchestrator:
         if materialized is not None:
             return materialized
 
-        # 第二步：按返回类型选择 copy/move 规则，并同步递归 callable ABI metadata。
+        # Step 2: select copy/move rules by return type and synchronize recursive callable ABI metadata.
         host = self.host
         return_type = host._canonical_type(mir_function_return_type(mir_function))
         if isinstance(return_type, HirArrayType):
@@ -164,7 +164,7 @@ class ReturnDispatchLoweringOrchestrator:
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar | None:
-        """若返回表达式产生位于栈顶的匿名 class 构造临时槽，返回该槽以便直接转移所有权。"""
+        """Return the anonymous class construction temporary slot at the top of the stack for direct ownership transfer, if produced by the return expression."""
 
         host = self.host
         return_type = mir_function_return_type(mir_function)
@@ -191,7 +191,7 @@ class ReturnDispatchLoweringOrchestrator:
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """从即将转移所有权的匿名 class 临时槽加载返回值，避免多余拷贝与临时析构。"""
+        """Load the return value from an anonymous class temporary slot about to transfer ownership, avoiding redundant copies and temporary destruction."""
 
         return_type = mir_function_return_type(mir_function)
         loaded_value = mir_function.new_var("retval")
@@ -212,7 +212,7 @@ class ReturnDispatchLoweringOrchestrator:
         return_type: HirType,
         mir_function: MirFunction,
     ) -> MirVar:
-        """在函数退出清理前递增堆分配 iterator 的共享引用计数。"""
+        """Increment the shared reference count of a heap-allocated iterator before function exit cleanup."""
 
         retained = mir_function.new_var("iter_ret")
         retained.type = return_type
@@ -234,7 +234,7 @@ class ReturnDispatchLoweringOrchestrator:
         return_type: HirType,
         mir_function: MirFunction,
     ) -> MirVar:
-        """在函数退出清理前深复制包含托管字段的 class 返回值。"""
+        """Deep-copy a class return value containing managed fields before function exit cleanup."""
 
         copied_value = mir_function.new_var("class_ret")
         copied_value.type = return_type
@@ -257,7 +257,7 @@ class ReturnDispatchLoweringOrchestrator:
         value_type: HirType | None,
         mir_function: MirFunction,
     ) -> MirVar | None:
-        """物化已有独立所有权的地址值；其他值交给类型专属路径。"""
+        """Materialize address values that already have independent ownership; delegate other values to type-specific paths."""
 
         is_reference_return = isinstance(
             mir_function_return_type(mir_function),
@@ -305,7 +305,7 @@ class ReturnDispatchLoweringOrchestrator:
         value: MirVar,
         mir_function: MirFunction,
     ) -> MirVar:
-        """复制 array 返回值，并保留元素的递归 callable ABI metadata。"""
+        """Copy an array return value while preserving element recursive callable ABI metadata."""
 
         loaded_value = mir_function.new_var("retval")
         return_type = required_mir_function_return_type(mir_function)
@@ -353,7 +353,7 @@ class ReturnDispatchLoweringOrchestrator:
 
 
 class ReturnDispatchLoweringMixin:
-    """兼容 façade，委托 return lowering 协作者。"""
+    """Compatibility facade delegating to the return lowering collaborator."""
 
     def _lower_return(self: LoweringHost, stmt: HirReturn) -> None:
         ReturnDispatchLoweringOrchestrator(self).lower(stmt)

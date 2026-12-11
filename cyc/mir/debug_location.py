@@ -1,4 +1,4 @@
-"""MIR 函数与基本块共享的源码调试位置追踪与指令自动标记列表。"""
+"""Shared source debug-location tracker and auto-tagging instruction list for MIR functions and basic blocks."""
 
 from __future__ import annotations
 
@@ -17,14 +17,14 @@ __all__: list[str] = [
 
 @runtime_checkable
 class _DataclassWithParams(Protocol):
-    """声明 dataclass 实例的内部元数据接口。"""
+    """Declare the internal metadata interface for dataclass instances."""
 
     __dataclass_params__: _DataclassParams
 
 
 @runtime_checkable
 class _DataclassParams(Protocol):
-    """声明 dataclass 参数对象上的 frozen 标记。"""
+    """Declare the frozen flag on a dataclass parameter object."""
 
     frozen: bool
 
@@ -39,29 +39,29 @@ def _is_frozen_dataclass_instance(item: object) -> bool:
 
 @runtime_checkable
 class _DebugSpannedItem(Protocol):
-    """声明可承载 ``debug_span`` 的 MIR 指令或终结符协议。"""
+    """Protocol for MIR instructions or terminators that can carry a ``debug_span``."""
 
     debug_span: SourceSpan | None
 
 
 @dataclass(slots=True)
 class MirDebugLocationTracker:
-    """维护单个 MIR 函数 lowering 期间的源码/合成位置栈与指令映射表。"""
+    """Maintain the source/synthetic span stack and instruction mapping during lowering of a single MIR function."""
 
     _stack: list[SourceSpan] = field(default_factory=list)
     _spans_by_id: dict[int, tuple[object, SourceSpan]] = field(default_factory=dict)
 
     @property
     def current_span(self) -> SourceSpan | None:
-        """返回当前活跃的源码位置或编译器合成位置（``SYNTHETIC_SOURCE_SPAN``）。"""
+        """Return the currently active source span or compiler-synthesized span (``SYNTHETIC_SOURCE_SPAN``)."""
         return self._stack[-1] if self._stack else None
 
     @contextmanager
     def push_span(self, span: SourceSpan | None) -> Generator[None]:
-        """在降低某个 HIR 语句或表达式期间压入其源码区间。
+        """Push the source span of an HIR statement or expression while lowering it.
 
         Args:
-            span: 节点携带的源码区间；为 ``None`` 时保持当前外层区间不变。
+            span: Source span carried by the node; keeps the outer span unchanged when ``None``.
         """
         if span is not None:
             self._stack.append(span)
@@ -73,7 +73,7 @@ class MirDebugLocationTracker:
 
     @contextmanager
     def push_synthetic(self) -> Generator[None]:
-        """在发射编译器自动生成的 RAII 析构或 cleanup 区域时压入合成标记。"""
+        """Push a synthetic marker when emitting compiler-generated RAII destruction or cleanup regions."""
         self._stack.append(SYNTHETIC_SOURCE_SPAN)
         try:
             yield
@@ -81,7 +81,7 @@ class MirDebugLocationTracker:
             _ = self._stack.pop()
 
     def stamp(self, item: object | None) -> None:
-        """若目标指令或终结符尚未标记位置，则记录其活跃区间。"""
+        """Record the active span on the target instruction or terminator if it is not yet tagged."""
         active = self.current_span
         if active is None or item is None:
             return
@@ -97,7 +97,7 @@ class MirDebugLocationTracker:
         self._spans_by_id[item_id] = (item, active)
 
     def span_for(self, item: object | None) -> SourceSpan | None:
-        """查询任意 MIR 指令或冻结终结符关联的源码/合成区间。"""
+        """Query the source or synthetic span associated with any MIR instruction or frozen terminator."""
         if item is None:
             return None
         entry = self._spans_by_id.get(id(item))
@@ -109,7 +109,7 @@ class MirDebugLocationTracker:
 
 
 class MirInstructionList[InstrT](list[InstrT]):
-    """在追加或插入 MIR 指令时自动附带当前函数调试位置的列表。"""
+    """List that automatically attaches the current function debug span when appending or inserting MIR instructions."""
 
     _tracker: MirDebugLocationTracker | None
 
@@ -125,7 +125,7 @@ class MirInstructionList[InstrT](list[InstrT]):
             self.extend(items)
 
     def bind_tracker(self, tracker: MirDebugLocationTracker | None) -> None:
-        """关联所属 MIR 函数的调试位置追踪器。"""
+        """Bind the debug-span tracker of the owning MIR function."""
         self._tracker = tracker
 
     def _stamp_item(self, item: InstrT) -> InstrT:
@@ -135,17 +135,17 @@ class MirInstructionList[InstrT](list[InstrT]):
 
     @override
     def append(self, object: InstrT, /) -> None:
-        """追加单条指令并自动标记当前函数活跃的调试位置。"""
+        """Append a single instruction and automatically tag it with the function's active debug span."""
         super().append(self._stamp_item(object))
 
     @override
     def extend(self, iterable: Iterable[InstrT], /) -> None:
-        """批量追加指令序列并逐项标记当前函数活跃的调试位置。"""
+        """Extend with a sequence of instructions and tag each with the function's active debug span."""
         super().extend(self._stamp_item(item) for item in iterable)
 
     @override
     def insert(self, index: SupportsIndex, object: InstrT, /) -> None:
-        """在指定索引处插入指令并标记当前函数活跃的调试位置。"""
+        """Insert an instruction at the specified index and tag it with the function's active debug span."""
         super().insert(index, self._stamp_item(object))
 
     @overload

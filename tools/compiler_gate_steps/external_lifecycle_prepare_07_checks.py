@@ -1,4 +1,4 @@
-"""External lifecycle prepare-07 的 IR 检查状态工厂。"""
+"""IR check state factory for external lifecycle prepare-07."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class ExternalLifecyclePrepare07Checks:
-    """保存 prepare-07 六组模块生命周期 IR 检查结果。"""
+    """Store the six sets of module lifecycle IR check results for prepare-07."""
 
     dependency_module_global_variant_list_rollback: dict[str, bool]
     dependency_module_global_array_list_lifecycle: dict[str, bool]
@@ -24,7 +24,7 @@ class ExternalLifecyclePrepare07Checks:
 
 
 def initial_external_lifecycle_prepare_07_checks() -> ExternalLifecyclePrepare07Checks:
-    """创建 prepare-07 的 fail-closed IR 检查初始状态。"""
+    """Create the initial fail-closed IR check state for prepare-07."""
 
     return ExternalLifecyclePrepare07Checks(
         dependency_module_global_variant_list_rollback={

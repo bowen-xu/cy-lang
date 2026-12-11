@@ -1,4 +1,4 @@
-"""Attribute-style call lowering 的组合入口。"""
+"""Composed entry point for attribute-style call lowering."""
 
 from __future__ import annotations
 
@@ -24,4 +24,4 @@ class AttributeCallLoweringMixin(
     AttributeCallCollectionAndClassLoweringMixin,
     AttributeCallArgumentsAndReceiverLoweringMixin,
 ):
-    """Attribute call 的 facade，仅组合四个职责 fragment。"""
+    """Facade for attribute calls that composes only the four responsibility fragments."""

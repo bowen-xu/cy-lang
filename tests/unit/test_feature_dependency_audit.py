@@ -1,4 +1,4 @@
-"""HIR semantic implementation 穿透依赖门禁测试。"""
+"""Gate tests for leaky dependencies on HIR semantic implementation."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from tools.audit_feature_dependencies import audit_forbidden_feature_imports
 
 
 class FeatureDependencyAuditTests(unittest.TestCase):
-    """验证 lower stage 不直接依赖 HIR semantic-analysis 实现。"""
+    """Verify that the lower stage does not directly depend on HIR semantic-analysis implementations."""
 
     def test_current_tree_has_no_forbidden_feature_imports(self) -> None:
         root = Path(__file__).resolve().parents[2]

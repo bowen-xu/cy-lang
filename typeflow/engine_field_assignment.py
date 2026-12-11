@@ -37,7 +37,7 @@ from typeflow.types import (
 
 
 class _FieldAssignmentHost(Protocol):
-    """字段与索引写入分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for field and index write analysis."""
 
     infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
     _infer_expr_for_statement: Callable[[Expr, TypeEnv], tuple[AbstractValue, TypeEnv]]
@@ -94,7 +94,7 @@ class _FieldAssignmentHost(Protocol):
 
 
 class FieldAssignment:
-    """处理字段左值、owner target 和字段 storage 校验。"""
+    """Handle field lvalues, owner targets, and field storage validation."""
 
     def _update_static_slice_index_fact(
         self: _FieldAssignmentHost,
@@ -104,37 +104,37 @@ class FieldAssignment:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        """应用 slice assignment 的静态容器事实更新。"""
+        """Apply static container fact updates for slice assignment."""
         static_list_slice_assignment = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_slice_assignment  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         static_list_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_list_prefix_slice_assignment = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_slice_assignment  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_const_preserving_tail = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_tail_slice_assignment_preserves_prefix = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_tail_slice_assignment_preserves_prefix  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_slice_assignment_safe_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_slice_assignment_safe_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(index.const_value, SliceExpr):
@@ -188,25 +188,25 @@ class FieldAssignment:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv | None:
-        """应用 tuple index assignment 的静态事实更新。"""
+        """Apply static fact updates for tuple index assignment."""
         value_has_type_kind = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_has_type_kind  # pyright: ignore[reportPrivateUsage]
         )
         static_tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         tuple_const_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         if not value_has_type_kind(receiver, TypeKind.TUPLE):
@@ -261,23 +261,23 @@ class FieldAssignment:
         env: TypeEnv,
     ) -> TypeEnv:
         field_assignment_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_assignment_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         field_assignment_root_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
         )
         record_param_mutation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
         )
         record_param_index_field_write_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_index_field_write_fact  # pyright: ignore[reportPrivateUsage]
         )
         storage_type = field_assignment_storage_type(receiver_value, field_name, value)
@@ -312,7 +312,7 @@ class FieldAssignment:
         value: AbstractValue,
     ) -> str:
         field_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -343,11 +343,11 @@ class FieldAssignment:
         self: _FieldAssignmentHost, expr: Expr, env: TypeEnv
     ) -> str | tuple[object, ...] | None:
         lvalue_owner_target_for_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         index_lvalue_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_lvalue_target  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, Name):
@@ -369,23 +369,23 @@ class FieldAssignment:
         self: _FieldAssignmentHost, stmt: IndexAssign, env: TypeEnv
     ) -> TypeEnv:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         index_assignment_expected_value_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_assignment_expected_value_annotation  # pyright: ignore[reportPrivateUsage]
         )
         index_assignment_check_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_assignment_check_receiver  # pyright: ignore[reportPrivateUsage]
         )
         assign_index_value_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_index_value_with_values  # pyright: ignore[reportPrivateUsage]
         )
         receiver_value, env = infer_expr_for_statement(stmt.receiver, env)
@@ -420,7 +420,7 @@ class FieldAssignment:
     ) -> TypeEnv:
         infer_expr = self.infer_expr
         assign_index_value_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_index_value_with_values  # pyright: ignore[reportPrivateUsage]
         )
         receiver_value = infer_expr(receiver_expr, env)
@@ -442,27 +442,27 @@ class FieldAssignment:
         index: AbstractValue,
     ) -> str | None:
         is_slice_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_slice_value  # pyright: ignore[reportPrivateUsage]
         )
         check_int_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_int_index  # pyright: ignore[reportPrivateUsage]
         )
         single_container_element_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         dict_receiver_key_value_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if receiver.type_set.is_top or is_slice_value(index):
@@ -504,47 +504,47 @@ class FieldAssignment:
         allow_tuple_index_assignment: bool = False,
     ) -> TypeEnv:
         static_slice_step_is_zero = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_slice_step_is_zero  # pyright: ignore[reportPrivateUsage]
         )
         check_index_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_index_assignable  # pyright: ignore[reportPrivateUsage]
         )
         index_assignment_check_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_assignment_check_receiver  # pyright: ignore[reportPrivateUsage]
         )
         record_param_mutation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
         )
         field_assignment_root_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
         )
         apply_sequence_setitem_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_sequence_setitem_effects  # pyright: ignore[reportPrivateUsage]
         )
         is_slice_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_slice_value  # pyright: ignore[reportPrivateUsage]
         )
         receiver_has_kind = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._receiver_has_kind  # pyright: ignore[reportPrivateUsage]
         )
         apply_iterable_consumption_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
         )
         record_param_index_write_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_index_write_fact  # pyright: ignore[reportPrivateUsage]
         )
         update_static_index_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(index_value.const_value, SliceExpr) and static_slice_step_is_zero(
@@ -596,7 +596,7 @@ class FieldAssignment:
         env: TypeEnv,
     ) -> AbstractValue:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(receiver_expr, Name):
@@ -626,43 +626,43 @@ class FieldAssignment:
         env: TypeEnv,
     ) -> TypeEnv:
         is_slice_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_slice_value  # pyright: ignore[reportPrivateUsage]
         )
         update_static_slice_index_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_slice_index_fact  # pyright: ignore[reportPrivateUsage]
         )
         update_static_tuple_index_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._update_static_tuple_index_fact  # pyright: ignore[reportPrivateUsage]
         )
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         static_list_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_const_preserving_tail = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_dynamic_key_cannot_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
         )
         clear_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         if is_slice_value(index):

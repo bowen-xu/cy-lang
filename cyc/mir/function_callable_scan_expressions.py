@@ -1,4 +1,4 @@
-"""函数 callable storage 表达式扫描。"""
+"""Expression scanning for function callable storage."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionCallableExpressionScanMixin:
-    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _collect_legacy_callable_storage_target_names_from_dict(
         self: FunctionLoweringHost,
@@ -36,7 +36,7 @@ class FunctionCallableExpressionScanMixin:
         names: set[str],
         context: _LegacyCallableScanContext,
     ) -> None:
-        """分别按 key 与 value 的 storage 约束扫描 dict literal。"""
+        """Scan dict literals using separate storage constraints for keys and values."""
 
         key_expected = (
             context.expected_type.key
@@ -69,7 +69,7 @@ class FunctionCallableExpressionScanMixin:
         names: set[str],
         context: _LegacyCallableScanContext,
     ) -> None:
-        """按已选择的 variant member 传播类型与 child ABI。"""
+        """Propagate the type and child ABI for the selected variant member."""
 
         selected_index = (expr).selected_index
         variant_type = (
@@ -102,7 +102,7 @@ class FunctionCallableExpressionScanMixin:
         names: set[str],
         context: _LegacyCallableScanContext,
     ) -> None:
-        """将 ref/cref storage 的 inner 类型与 ABI 传播给目标表达式。"""
+        """Propagate the inner type and ABI of ref/cref storage to the target expression."""
 
         target_expected = (
             context.expected_type.inner
@@ -122,7 +122,7 @@ class FunctionCallableExpressionScanMixin:
         names: set[str],
         context: _LegacyCallableScanContext,
     ) -> None:
-        """把 cref load 的结果约束还原为 source cref storage 约束。"""
+        """Restore a cref load result constraint back to the source cref storage constraint."""
 
         source_expected = (
             HirCrefType(inner=context.expected_type)
@@ -148,7 +148,7 @@ class FunctionCallableExpressionScanMixin:
         context: _LegacyCallableScanContext,
         storage_kind: str,
     ) -> None:
-        """按同一元素 ABI 递归扫描 list、set 或 array literal。"""
+        """Recursively scan a list, set, or array literal using the same element ABI."""
 
         allow_clean_callable = context.child_allows_clean_callable(storage_kind, 0)
         for element in elements:

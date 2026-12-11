@@ -1,4 +1,4 @@
-"""解析 vref interface slot 对应的实际 class 或 runtime method。"""
+"""Resolve the concrete class or runtime method for a vref interface slot."""
 
 from __future__ import annotations
 
@@ -15,14 +15,14 @@ __all__: list[str] = ["VrefWrapperCodegenActualMethodResolutionMixin"]
 
 
 class VrefWrapperCodegenActualMethodResolutionMixin:
-    """按照 resolved HIR signature 解析 witness slot 的实际方法。"""
+    """Resolve the concrete method for a witness slot by its resolved HIR signature."""
 
     def _find_vref_actual_method(
         self: VrefWrapperCodegenHost,
         actual_cls: HirClass | None,
         interface_method: HirFunction,
     ) -> HirFunction | None:
-        """查找包含 interface specialization 的实际实现方法。"""
+        """Find the concrete implementation method with interface specialization."""
 
         if actual_cls is None:
             return None
@@ -55,7 +55,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
         actual_cls: HirClass | None,
         interface_method: HirFunction,
     ) -> HirFunction | None:
-        """查找不带 interface specialization 的 runtime 方法。"""
+        """Find the runtime method without interface specialization."""
 
         if actual_cls is None:
             return None
@@ -81,7 +81,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
         runtime_method: HirFunction,
         interface_method: HirFunction,
     ) -> bool:
-        """判断 runtime 方法能否复用 interface slot 的 clean ABI。"""
+        """Check whether a runtime method can reuse the clean ABI of an interface slot."""
 
         if self._vref_receiver_key(runtime_method) != self._vref_receiver_key(
             interface_method
@@ -111,7 +111,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
     def _method_is_imported_dependency(
         self: VrefWrapperCodegenHost, method: HirFunction
     ) -> bool:
-        """判断方法 symbol 是否来自外部模块。"""
+        """Check whether a method symbol originates from an external module."""
 
         origin_module = method.provenance.origin_module_name
         return bool(origin_module and origin_module != self._module_name)
@@ -121,7 +121,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
         candidate: HirFunction,
         interface_method: HirFunction,
     ) -> bool:
-        """判断候选方法是否可作为具体 witness 实现。"""
+        """Check whether a candidate method is valid as a concrete witness implementation."""
 
         if candidate.is_ellipsis_body:
             return False
@@ -143,7 +143,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
     def _is_class_interface_method(
         self: VrefWrapperCodegenHost, method: HirFunction
     ) -> bool:
-        """判断方法是否属于 class-interface ABI。"""
+        """Check whether a method belongs to the class-interface ABI."""
 
         return (
             method.symbol_identity.owner_name is not None
@@ -153,7 +153,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
     def _is_vref_protocol_method(
         self: VrefWrapperCodegenHost, method: HirFunction
     ) -> bool:
-        """判断方法名称是否属于 vref protocol ABI。"""
+        """Check whether a method name belongs to the vref protocol ABI."""
 
         return is_vref_protocol_method_name(method.source_name or method.name)
 
@@ -162,7 +162,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
         actual_name: str,
         method: HirFunction,
     ) -> bool:
-        """判断实际 class 是否继承 interface method 的 owner。"""
+        """Check whether the concrete class inherits from the interface method's owner."""
 
         actual_cls = self._hir_class_map.get(actual_name)
         if actual_cls is None:
@@ -181,7 +181,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
         candidate: HirFunction,
         interface_method: HirFunction,
     ) -> bool:
-        """判断候选签名能否接收 interface slot 的实参。"""
+        """Check whether a candidate signature can accept the arguments of an interface slot."""
 
         candidate_name = candidate.source_name or candidate.name
         interface_name = interface_method.source_name or interface_method.name
@@ -205,7 +205,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
     def _method_value_params(
         self: VrefWrapperCodegenHost, method: HirFunction
     ) -> list[HirParam]:
-        """返回去除隐式 self 后的 ABI value parameters。"""
+        """Return the ABI value parameters with implicit self stripped."""
 
         if method.params and method.params[0].name == "self":
             return method.params[1:]
@@ -214,7 +214,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
     def _vref_param_declared_type(
         self: VrefWrapperCodegenHost, parameter: HirParam
     ) -> HirType | None:
-        """返回参数用于 witness signature 的 resolved HIR type。"""
+        """Return the resolved HIR type of a parameter for the witness signature."""
 
         return vref_parameter_declared_type(parameter)
 
@@ -223,7 +223,7 @@ class VrefWrapperCodegenActualMethodResolutionMixin:
         actual: HirType | None,
         expected: HirType | None,
     ) -> bool:
-        """判断实际参数类型与 interface 参数类型是否语义等价。"""
+        """Determine whether the actual parameter type is semantically equivalent to the interface parameter type."""
 
         if actual is None or expected is None:
             return actual is expected

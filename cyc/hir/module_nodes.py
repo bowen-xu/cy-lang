@@ -1,4 +1,4 @@
-"""HIR 模块与作用域节点定义。"""
+"""HIR module and scope node definitions."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = [
 
 @dataclass
 class HirImport(HirNode):
-    """源码中的 import 声明。"""
+    """Import declaration in source code."""
 
     module: str
     names: list[tuple[str, str | None]] = field(default_factory=list)
@@ -46,7 +46,7 @@ class HirImport(HirNode):
 
 @dataclass
 class HirResolvedImport:
-    """按源码顺序解析完成的一条 import 名称绑定。"""
+    """An import name binding resolved in source order."""
 
     local_name: str
     imported_module: HirModule
@@ -56,7 +56,7 @@ class HirResolvedImport:
 
 @dataclass
 class HirModule(HirNode):
-    """作为编译单元的顶层 HIR 模块。"""
+    """Top-level HIR module representing a compilation unit."""
 
     name: str
     imports: list[HirImport] = field(default_factory=list)

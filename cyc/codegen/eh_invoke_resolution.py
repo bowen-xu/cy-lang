@@ -1,4 +1,4 @@
-"""解析 zero-cost EH invoke callee、function type 与参数所有权。"""
+"""Resolve zero-cost EH invoke callee, function type, and argument ownership."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ __all__: list[str] = ["EHInvokeResolutionMixin"]
 
 
 class EHInvokeResolutionMixin:
-    """解析 direct/function-pointer/clean-callable invoke ABI。"""
+    """Resolve direct, function-pointer, and clean-callable invoke ABIs."""
 
     def _function_value_type(self: EHCodegenHost, callee: EHIRValueLike) -> object:
         return self._fn_type(

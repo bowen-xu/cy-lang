@@ -1,4 +1,4 @@
-"""语义 HIR 与 TypeFlow 类型关系的独立实现。"""
+"""Standalone implementation of semantic HIR and TypeFlow type relations."""
 
 from __future__ import annotations
 
@@ -12,11 +12,11 @@ from typeflow.differential import TypeRelation
 
 
 class _NamedDefinition(Protocol):
-    """类型关系索引所需的名称属性。"""
+    """Name attributes required by the type relation index."""
 
     @property
     def name(self) -> str:
-        """提供用于类型关系索引的名称。"""
+        """Provide the name used for the type relation index."""
 
         ...
 
@@ -42,7 +42,7 @@ def _unique_by_short_name(
 
 
 class SemanticHIRTypeRelation(TypeRelation):
-    """按语义 HIR 类与协议定义判断 TypeFlow 子类型关系。"""
+    """Determine TypeFlow subtype relations from semantic HIR class and protocol definitions."""
 
     def __init__(
         self, classes: Iterable[ClassDef], interfaces: Iterable[InterfaceDef]
@@ -77,7 +77,7 @@ class SemanticHIRTypeRelation(TypeRelation):
 
     @override
     def class_is_subtype(self, actual_name: str, expected_name: str) -> bool:
-        """判断实际类是否满足期望类或协议。"""
+        """Determine whether the actual class satisfies the expected class or protocol."""
         if self._same_class_name(actual_name, expected_name):
             return True
         actual = self._lookup_class(actual_name)

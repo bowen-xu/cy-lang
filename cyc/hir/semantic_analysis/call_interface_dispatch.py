@@ -1,4 +1,4 @@
-"""interface、vref 与泛型方法调用解析。"""
+"""Call resolution for interface, vref, and generic methods."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ __all__: list[str] = ["CallInterfaceDispatchMixin"]
 
 
 class CallInterfaceDispatchMixin(CallExpressionInferenceMixinBase):
-    """解析 interface、vref 与泛型方法调用。"""
+    """Resolve interface, vref, and generic method calls."""
 
     @override
     def _select_interface_type_object_static_requirement(

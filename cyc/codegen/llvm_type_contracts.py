@@ -1,4 +1,4 @@
-"""定义 LLVM type codegen fragment 共享的静态协作契约。"""
+"""Define static collaboration contracts shared by LLVM type codegen fragments."""
 
 from __future__ import annotations
 
@@ -29,46 +29,46 @@ __all__: list[str] = [
 
 
 class LLVMIntegerTypeLike(Protocol):
-    """声明 ABI size 计算需要的整数类型属性。"""
+    """Declare integer type properties required for ABI size calculation."""
 
     width: int
 
 
 class LLVMArrayTypeLike(Protocol):
-    """声明 ABI size 计算需要的 array 类型属性。"""
+    """Declare array type properties required for ABI size calculation."""
 
     element: object
     count: int
 
 
 class LLVMLiteralStructTypeLike(Protocol):
-    """声明 ABI size 计算需要的 literal struct 属性。"""
+    """Declare literal struct properties required for ABI size calculation."""
 
     elements: tuple[object, ...]
 
 
 class LLVMPointerTypeLike(Protocol):
-    """声明 opaque pointer metadata 可用时暴露的 pointee 属性。"""
+    """Declare pointee properties exposed when opaque pointer metadata is available."""
 
     @property
     def pointee(self) -> object:
-        """返回 Cy provider 传播的 pointee metadata。"""
+        """Return the pointee metadata propagated by the Cy provider."""
 
         ...
 
 
 class LLVMValueLike(Protocol):
-    """声明 callable code pointer 适配所需的 value 类型属性。"""
+    """Declare value type properties required for callable code pointer adaptation."""
 
     @property
     def type(self) -> LLVMPointerTypeLike:
-        """返回 value 的 LLVM 类型。"""
+        """Return the LLVM type of the value."""
 
         ...
 
 
 class TupleChildCallableMetadata(TypedDict):
-    """描述 tuple child 已解析的 callable storage metadata。"""
+    """Describe resolved callable storage metadata for a tuple child."""
 
     callable_storage_abi: CallableStorageAbi | None
     callable_abi: str | None
@@ -83,7 +83,7 @@ type _ArraySizeMetadata = int | str | HirLiteral | None
 
 @dataclass(frozen=True, slots=True)
 class ArrayIteratorLayout:
-    """保存 array iterator lowering 已解析的元素类型与固定长度。"""
+    """Store the resolved element type and fixed length for array iterator lowering."""
 
     element_type: HirType
     size: int
@@ -91,13 +91,13 @@ class ArrayIteratorLayout:
 
 @dataclass(frozen=True, slots=True)
 class TupleIteratorLayout:
-    """保存 tuple iterator lowering 已解析的元素类型。"""
+    """Store the resolved element types for tuple iterator lowering."""
 
     element_types: tuple[HirType, ...]
 
 
 def array_iterator_layout(hir_type: HirUnresolvedType) -> ArrayIteratorLayout:
-    """读取语义/MIR 阶段写入 array iterator 类型的显式布局 metadata。"""
+    """Read explicit layout metadata written to the array iterator type during semantic/MIR phases."""
 
     metadata = hir_type.iterator_metadata
     if metadata.inner is None or metadata.array_size is None:
@@ -106,7 +106,7 @@ def array_iterator_layout(hir_type: HirUnresolvedType) -> ArrayIteratorLayout:
 
 
 def tuple_iterator_layout(hir_type: HirUnresolvedType) -> TupleIteratorLayout:
-    """读取语义/MIR 阶段写入 tuple iterator 类型的显式布局 metadata。"""
+    """Read explicit layout metadata written to the tuple iterator type during semantic/MIR phases."""
 
     elements = hir_type.iterator_metadata.elements
     if elements is None:
@@ -115,7 +115,7 @@ def tuple_iterator_layout(hir_type: HirUnresolvedType) -> TupleIteratorLayout:
 
 
 def concrete_array_size(hir_type: HirArrayType) -> int:
-    """返回已经完成语义解析的固定 array 长度。"""
+    """Return the semantically resolved fixed array length."""
 
     size = cast(_ArraySizeMetadata, hir_type.size)
     if isinstance(size, HirLiteral):

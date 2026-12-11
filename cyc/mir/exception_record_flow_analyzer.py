@@ -1,4 +1,4 @@
-"""求解 exception record identity、容器 view 与 use-kind 的递归 flow。"""
+"""Solve recursive flow for exception record identity, container views, and use-kind."""
 
 from __future__ import annotations
 
@@ -28,14 +28,14 @@ class ExceptionRecordFlowAnalyzer(
     ExceptionRecordIdentityFlowMixin,
     ExceptionRecordIdentityCallsMixin,
 ):
-    """封装必须共享递归状态的 exception record flow 闭包。"""
+    """Encapsulate exception record flow closures that must share recursive state."""
 
     host: ExceptionAnalysisHost
     queries: ExceptionRecordBaseQueries
     container_flow: ExceptionRecordContainerFlowAnalyzer = field(init=False)
 
     def __post_init__(self) -> None:
-        """安装 container flow collaborator 与主 record-use 闭包。"""
+        """Install the container flow collaborator and main record-use closures."""
 
         self.container_flow = ExceptionRecordContainerFlowAnalyzer(
             self.host,
@@ -51,7 +51,7 @@ class ExceptionRecordFlowAnalyzer(
         expr: HirExpression | None,
         visiting: set[RecordIdentityVisitKey] | None = None,
     ) -> ExceptBindingUseKind:
-        """委派 exception record 容器 view 的调用 use-kind 分析。"""
+        """Delegate call use-kind analysis for exception record container views."""
 
         return self.container_flow.expr_exception_record_container_view_call_use_kind(
             container_names, expr, visiting=visiting
@@ -64,7 +64,7 @@ class ExceptionRecordFlowAnalyzer(
         resolved: HirFunction,
         visiting: set[tuple[int, str]],
     ) -> ExceptBindingUseKind:
-        """委派容器 view 调用目标的递归 use-kind 分析。"""
+        """Delegate recursive use-kind analysis for container view call targets."""
 
         return self.container_flow.expr_exception_record_container_view_call_target_use_kind(
             container_names, expr, resolved, visiting
@@ -80,7 +80,7 @@ class ExceptionRecordFlowAnalyzer(
         payload_field_allowed: bool = False,
         direct_container_payload_field_allowed: bool = False,
     ) -> bool:
-        """委派容器 literal 的安全 view 判定。"""
+        """Delegate safe-view determination for container literals."""
 
         return self.container_flow.stmt_is_safe_exception_record_container_view_literal(
             stmt,
@@ -98,7 +98,7 @@ class ExceptionRecordFlowAnalyzer(
         payload_field_allowed: bool = False,
         direct_container_payload_field_allowed: bool = False,
     ) -> bool:
-        """委派容器表达式的 safe-view 递归判定。"""
+        """Delegate recursive safe-view determination for container expressions."""
 
         return self.container_flow.expr_references_exception_record_container_only_as_safe_view(
             expr,
@@ -115,7 +115,7 @@ class ExceptionRecordFlowAnalyzer(
         payload_field_allowed: bool = False,
         direct_container_payload_field_allowed: bool = False,
     ) -> bool:
-        """委派单个容器表达式的 safe-view 判定。"""
+        """Delegate safe-view determination for a single container expression."""
 
         return self.container_flow.expr_is_safe_exception_record_container_view(
             expr,
@@ -127,7 +127,7 @@ class ExceptionRecordFlowAnalyzer(
     def expr_is_safe_exception_record_container_view_call(
         self, expr: HirCall, local_name: str, *, payload_field_allowed: bool = False
     ) -> bool:
-        """委派容器 view helper call 的安全判定。"""
+        """Delegate safety determination for container view helper calls."""
 
         return self.container_flow.expr_is_safe_exception_record_container_view_call(
             expr, local_name, payload_field_allowed=payload_field_allowed
@@ -141,7 +141,7 @@ class ExceptionRecordFlowAnalyzer(
         *,
         payload_field_allowed: bool = False,
     ) -> bool:
-        """委派容器 view helper 调用目标的安全判定。"""
+        """Delegate safety determination for container view helper call targets."""
 
         return self.container_flow.exception_record_container_view_call_target_is_safe(
             expr,
@@ -157,7 +157,7 @@ class ExceptionRecordFlowAnalyzer(
         *,
         payload_field_allowed: bool = False,
     ) -> bool:
-        """委派容器 view 参数的安全判定。"""
+        """Delegate safety determination for container view arguments."""
 
         return self.container_flow.exception_record_container_view_param_is_safe(
             func, param, payload_field_allowed=payload_field_allowed
@@ -171,7 +171,7 @@ class ExceptionRecordFlowAnalyzer(
         payload_field_allowed: bool = False,
         visiting: set[tuple[int, str, str]] | None = None,
     ) -> bool:
-        """委派容器参数的递归安全判定。"""
+        """Delegate recursive safety determination for container arguments."""
 
         return self.container_flow.exception_record_container_param_is_safe(
             func,

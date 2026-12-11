@@ -1,4 +1,4 @@
-"""析构函数 raise 表达式的异常边界扫描。"""
+"""Exception boundary scan for destructor raise expressions."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ __all__: list[str] = ["CallDestructorRaiseMixin"]
 
 
 class CallDestructorRaiseMixin(CallExpressionInferenceMixinBase):
-    """检查析构函数 raise payload 的构造与调用边界。"""
+    """Check construction and call boundaries for destructor raise payloads."""
 
     @override
     def _destructor_raise_expr_uses_restricted_exception_boundary(

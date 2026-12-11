@@ -1,4 +1,4 @@
-"""判断 match case guard 的可达性和覆盖范围。"""
+"""Determine the reachability and coverage of match case guards."""
 
 from __future__ import annotations
 
@@ -24,13 +24,13 @@ __all__: list[str] = [
 def match_case_guard_value(
     case: HirMatchCase,
 ) -> bool | None:
-    """返回 guard 的已证明布尔值；未知时返回 None。
+    """Return the proven boolean value of the guard, or None if unknown.
 
     Args:
-        case: 待检查的 match case。
+        case: The match case to inspect.
 
     Returns:
-        无 guard 或可证明恒真时为 True，可证明恒假时为 False，否则为 None。
+        True if unguarded or provably always true, False if provably always false, or None otherwise.
     """
     return True if case.guard is None else _normal_result_bool(case.guard)
 
@@ -60,14 +60,14 @@ def match_case_is_exhaustive_wildcard(
     case: HirMatchCase,
     previous: HirMatchCase | None = None,
 ) -> bool:
-    """判断 case 是否必然匹配此前未匹配的正常控制流。
+    """Return whether the case must match all previously unmatched normal control flow.
 
     Args:
-        case: 待检查的 match case。
-        previous: 紧邻此前的 case，用于判断无副作用的互补 guard。
+        case: The match case to inspect.
+        previous: Immediately preceding case, used to detect pure complementary guards.
 
     Returns:
-        必然匹配剩余路径时返回 True。
+        True if the remaining paths are guaranteed to match.
     """
     if case.kind != "wildcard":
         return False
@@ -79,16 +79,16 @@ def match_case_is_exhaustive_wildcard(
 
 
 def match_guards_are_complementary(first: HirMatchCase, second: HirMatchCase) -> bool:
-    """判断相邻两个 case 的 guard 是否读取同一 bool 且互补。
+    """Return whether two adjacent case guards read the same bool and are complementary.
 
-    调用方须另行证明两个 pattern 覆盖相同的值且中间无其他 case。
+    Callers must separately prove that both patterns cover the same values with no intervening cases.
 
     Args:
-        first: 较早执行的 case。
-        second: 紧邻其后的 case。
+        first: The earlier case.
+        second: The immediately following case.
 
     Returns:
-        两次纯读取必然取相反值时返回 True。
+        True if both pure reads must evaluate to opposite values.
     """
     if first.bind_name is not None or second.bind_name is not None:
         return False

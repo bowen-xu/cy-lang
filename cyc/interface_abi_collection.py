@@ -1,4 +1,4 @@
-"""收集并聚合 LLVM 模块公开的 interface ABI manifest。"""
+"""Collects and aggregates interface ABI manifests exposed by LLVM modules."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ __all__: list[str] = ["collect_interface_abi_manifests"]
 def collect_interface_abi_manifests(
     ir_modules: list[str] | tuple[str, ...],
 ) -> InterfaceAbiManifestCollection:
-    """从一个或多个 LLVM IR 模块收集并合并 interface ABI manifest。"""
+    """Collects and merges interface ABI manifests from one or more LLVM IR modules."""
 
     manifests: list[InterfaceAbiModuleManifest] = []
     by_symbol: dict[str, InterfaceAbiModuleManifest] = {}

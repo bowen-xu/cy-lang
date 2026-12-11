@@ -1,4 +1,4 @@
-"""定义 expression helper 共享的 callable storage metadata。"""
+"""Define callable storage metadata shared across expression helpers."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ NestedCallableAbis = tuple[OptionalCallableAbis | None, ...]
 
 
 class CallableStorageMetadata(TypedDict, total=False):
-    """描述一个 storage 节点的递归 callable ABI 投影。"""
+    """Describe the recursive callable ABI projection of a storage node."""
 
     callable_storage_abi: CallableStorageAbi | None
     callable_abi: str | None
@@ -62,13 +62,13 @@ class CallableStorageMetadata(TypedDict, total=False):
 def callable_storage_metadata_for_abi(
     abi: CallableStorageAbi | None,
 ) -> CallableStorageMetadata:
-    """把递归 ABI 适配为当前 MIR lowering 消费的固定 payload。
+    """Adapt a recursive ABI into the fixed payload consumed by current MIR lowering.
 
     Args:
-        abi: 权威递归 callable storage ABI。
+        abi: Authoritative recursive callable storage ABI.
 
     Returns:
-        类型化的兼容字段投影。
+        Typed compatibility field projection.
     """
 
     projected = project_callable_storage_fields_for_abi(abi)

@@ -1,4 +1,4 @@
-"""Flow inference 的 reachability 职责分片。"""
+"""The reachability responsibility slice of flow inference."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ __all__: list[str] = ["FlowReachabilityInferenceMixin"]
 
 
 class FlowReachabilityInferenceMixin(_FlowInferenceMixinBase, ABC):
-    """封装控制流推导的 reachability 阶段。"""
+    """Encapsulate the reachability phase of flow inference."""
 
     @override
     def _reachable_if_branch_specs(

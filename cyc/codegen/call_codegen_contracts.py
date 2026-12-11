@@ -1,4 +1,4 @@
-"""定义 call lowering 的参数、closure capture metadata 与基础类型契约。"""
+"""Define parameters, closure capture metadata, and basic type contracts for call lowering."""
 
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ type UnicodeCodepointRanges = tuple[UnicodeCodepointRange, ...]
 
 
 def reject_legacy_callable_value_generation(context: str) -> NoReturn:
-    """拒绝在 codegen 阶段重新生成已经删除的 legacy callable value ABI。"""
+    """Reject regenerating the removed legacy callable value ABI during codegen."""
 
     message = (
         f"legacy callable value generation is disabled for {context}; "
@@ -174,23 +174,23 @@ GRAPHEME_ZWJ_RANGES = cast(
 
 @runtime_checkable
 class _NamedCallTarget(Protocol):
-    """声明 CALL 指令允许携带的命名 target。"""
+    """Declare named targets allowed on a CALL instruction."""
 
     name: str
 
 
 class GroundingRegistryLike(Protocol):
-    """声明 call dispatch 消费的 grounding registry 最小接口。"""
+    """Declare the minimal grounding registry interface consumed by call dispatch."""
 
     def function(self, name: str) -> GroundedFunction | None:
-        """按语言级名称返回 grounded function。"""
+        """Return the grounded function for a language-level name."""
 
         ...
 
 
 @dataclass(frozen=True, slots=True)
 class CallSliceBounds:
-    """保存 string slice 指令的起止 MIR variable。"""
+    """Hold the start and end MIR variables for a string slice instruction."""
 
     start: MirVar
     stop: MirVar
@@ -198,7 +198,7 @@ class CallSliceBounds:
 
 @dataclass(frozen=True, slots=True)
 class CaptureCallableMetadata:
-    """保存一个 capture/tuple child 的 callable lifecycle metadata。"""
+    """Hold callable lifecycle metadata for a capture/tuple child."""
 
     callable_storage_abi: CallableStorageAbi | None = None
     callable_abi: str | None = None
@@ -209,7 +209,7 @@ class CaptureCallableMetadata:
 
 @dataclass(frozen=True, slots=True)
 class ClosureCaptureMetadata:
-    """保存一个 closure 全部 capture 的 recursive callable ABI 投影。"""
+    """Hold the recursive callable ABI projection for all captures of a closure."""
 
     callable_abis: tuple[str | None, ...] = ()
     tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] = ()
@@ -220,7 +220,7 @@ class ClosureCaptureMetadata:
 
 
 def call_instruction_arguments(instr: MirInstr) -> list[CallArgument]:
-    """解析 CALL 指令的强类型参数列表。"""
+    """Resolve the strongly typed argument list of a CALL instruction."""
 
     if instr.rhs is None:
         return []
@@ -240,7 +240,7 @@ def call_instruction_arguments(instr: MirInstr) -> list[CallArgument]:
 
 
 def call_target_name(instr: MirInstr) -> str:
-    """解析 CALL 指令的 direct target 名称。"""
+    """Resolve the direct target name of a CALL instruction."""
 
     lhs = required_lhs(instr)
     if lhs.kind == "var":
@@ -254,27 +254,27 @@ def call_target_name(instr: MirInstr) -> str:
 
 
 def mir_var_hir_type(var: MirVar) -> HirType | None:
-    """返回 MIR variable 在 codegen 阶段携带的 HIR 类型。"""
+    """Return the HIR type carried by a MIR variable during codegen."""
 
     value = cast(object, var.type)
     return value if isinstance(value, HirType) else None
 
 
 def operand_hir_type(operand: MirOperand) -> HirType | None:
-    """返回 MIR operand 在 lowering 阶段携带的 HIR 类型。"""
+    """Return the HIR type carried by a MIR operand during lowering."""
 
     value = cast(object, operand.type)
     return value if isinstance(value, HirType) else None
 
 
 def operand_value(operand: MirOperand) -> object:
-    """把 MIR operand 的兼容字段收窄为静态 object 边界。"""
+    """Narrow the compatibility field of a MIR operand to a static object boundary."""
 
     return operand.value
 
 
 def resolved_capture_type(captured: HirVarDecl) -> HirType:
-    """返回已经过语义分析的 closure capture 类型。"""
+    """Return the semantically analyzed closure capture type."""
 
     hir_type = captured.type_annotation or captured.resolved_type
     if hir_type is None:
@@ -283,7 +283,7 @@ def resolved_capture_type(captured: HirVarDecl) -> HirType:
 
 
 def instruction_callable_type(instr: MirInstr) -> HirFuncType | None:
-    """读取 callable lifecycle 指令携带的显式 callable 类型。"""
+    """Read the explicit callable type carried by a callable lifecycle instruction."""
 
     if instr.rhs is not None:
         raw_metadata = instr.rhs.value
@@ -299,7 +299,7 @@ def instruction_callable_type(instr: MirInstr) -> HirFuncType | None:
 
 
 def required_destination(instr: MirInstr) -> MirVar:
-    """返回 call instruction 必需的目标 MIR variable。"""
+    """Return the required destination MIR variable of a call instruction."""
 
     if instr.dest is None:
         raise TypeError(f"{instr.opcode.name} requires a destination")
@@ -307,7 +307,7 @@ def required_destination(instr: MirInstr) -> MirVar:
 
 
 def required_lhs(instr: MirInstr) -> MirOperand:
-    """返回 lowering 指令必需的左操作数。"""
+    """Return the required left operand of a lowering instruction."""
 
     if instr.lhs is None:
         raise TypeError(f"{instr.opcode.name} requires a left operand")
@@ -315,7 +315,7 @@ def required_lhs(instr: MirInstr) -> MirOperand:
 
 
 def required_rhs(instr: MirInstr) -> MirOperand:
-    """返回 lowering 指令必需的右操作数。"""
+    """Return the required right operand of a lowering instruction."""
 
     if instr.rhs is None:
         raise TypeError(f"{instr.opcode.name} requires a right operand")
@@ -323,7 +323,7 @@ def required_rhs(instr: MirInstr) -> MirOperand:
 
 
 def required_slice_bounds(instr: MirInstr) -> CallSliceBounds:
-    """解析 string slice 指令携带的强类型边界 metadata。"""
+    """Resolve the strongly typed bounds metadata carried by a string slice instruction."""
 
     raw_metadata = required_rhs(instr).value
     if not isinstance(raw_metadata, dict):
@@ -349,7 +349,7 @@ def tuple_child_capture_metadata(
     | None = None,
     elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
 ) -> CaptureCallableMetadata:
-    """投影一个 tuple capture child 的固定 lifecycle metadata。"""
+    """Project fixed lifecycle metadata for a tuple capture child."""
 
     def at[T](values: tuple[T | None, ...] | None) -> T | None:
         return values[index] if values is not None and index < len(values) else None
@@ -370,7 +370,7 @@ def tuple_child_capture_metadata(
 def list_element_callable_storage_abi(
     abi: CallableStorageAbi | None,
 ) -> CallableStorageAbi | None:
-    """返回 list storage 的 element callable ABI。"""
+    """Return the element callable ABI of list storage."""
 
     return abi.child("list") if abi is not None else None
 
@@ -378,7 +378,7 @@ def list_element_callable_storage_abi(
 def dict_value_callable_storage_abi(
     abi: CallableStorageAbi | None,
 ) -> CallableStorageAbi | None:
-    """返回 dict storage 的 value callable ABI。"""
+    """Return the value callable ABI of dict storage."""
 
     return abi.child("dict_value") if abi is not None else None
 
@@ -386,6 +386,6 @@ def dict_value_callable_storage_abi(
 def set_element_callable_storage_abi(
     abi: CallableStorageAbi | None,
 ) -> CallableStorageAbi | None:
-    """返回 set storage 的 element callable ABI。"""
+    """Return the element callable ABI of set storage."""
 
     return abi.child("set") if abi is not None else None

@@ -1,4 +1,4 @@
-"""HIR class inference 职责闭包的结构门禁。"""
+"""Structural gate for the HIR class inference responsibility closure."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ __all__ = ["ClassInferenceModuleStructureTests"]
 
 
 class ClassInferenceModuleStructureTests(unittest.TestCase):
-    """验证 class inference 不再直接注入 composition root。"""
+    """Verify that class inference is no longer directly injected into the composition root."""
 
     def test_type_inferrer_uses_class_inference_collaborator(self) -> None:
-        """TypeInferrer 通过显式 analyzer 访问 class inference。"""
+        """TypeInferrer accesses class inference through an explicit analyzer."""
         self.assertNotIn(ClassInferenceMixin, TypeInferrer.__mro__)
         self.assertEqual("ClassInferenceAnalyzer", ClassInferenceAnalyzer.__name__)
 

@@ -50,7 +50,7 @@ def analyze_path_to_jsonable(
     include_lowering_issues: bool = False,
     validate_annotation_apply: bool = False,
 ) -> dict[str, object]:
-    """提供工具层的 analyze_path_to_jsonable 操作。"""
+    """Provides the analyze_path_to_jsonable operation in the tools layer."""
     module = load_semantic_hir_for_report(path, search_paths=search_paths)
     adapter = CyHIRAdapter()
     builtin_classes = builtin_exception_classes()
@@ -140,7 +140,7 @@ def _analyze_path_worker(
                 validate_annotation_apply=validate_annotation_apply,
             )
         )
-    # 子进程必须把任意失败序列化回父进程，否则会被错误报告为超时。
+    # Child process must serialize any failure back to parent, otherwise it is misreported as a timeout.
     except (
         AttributeError,
         KeyError,
@@ -195,7 +195,7 @@ def analyze_path_to_jsonable_with_timeout(
     include_lowering_issues: bool = False,
     validate_annotation_apply: bool = False,
 ) -> dict[str, object]:
-    """提供工具层的 analyze_path_to_jsonable_with_timeout 操作。"""
+    """Provides the analyze_path_to_jsonable_with_timeout operation in the tools layer."""
     if timeout is None:
         return analyze_path_to_jsonable(
             path,

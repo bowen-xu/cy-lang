@@ -15,7 +15,7 @@ def materialize_summary_lvalue_targets(
     param_names: tuple[str, ...],
     args: list[AbstractValue],
 ) -> frozenset[tuple[object, ...]]:
-    """将 summary lvalue target 集合映射到调用方参数。"""
+    """Map a set of summary lvalue targets to caller arguments."""
 
     if not targets:
         return targets
@@ -30,7 +30,7 @@ def materialize_summary_lvalue_target(
     param_names: tuple[str, ...],
     args: list[AbstractValue],
 ) -> tuple[object, ...]:
-    """映射单个 field/index/index-dynamic lvalue target。"""
+    """Map a single field/index/index-dynamic lvalue target."""
 
     if not target:
         return target
@@ -56,7 +56,7 @@ def materialize_summary_dynamic_index(
     param_names: tuple[str, ...],
     args: list[AbstractValue],
 ) -> object | None:
-    """将参数名或字面量 marker 解析为可哈希的静态索引。"""
+    """Resolve a parameter name or literal marker into a hashable static index."""
 
     if isinstance(marker, Name) and marker.name in param_names:
         index = param_names.index(marker.name)
@@ -80,7 +80,7 @@ def materialize_summary_lvalue_owner(
     param_names: tuple[str, ...],
     args: list[AbstractValue],
 ) -> object:
-    """递归映射 lvalue owner 及其嵌套 field/index 路径。"""
+    """Recursively map an lvalue owner and its nested field/index path."""
 
     if isinstance(owner, str) and owner in param_names:
         index = param_names.index(owner)

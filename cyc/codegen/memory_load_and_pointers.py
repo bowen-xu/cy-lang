@@ -1,4 +1,4 @@
-"""生成 memory load、pointer arithmetic 与 raw allocation。"""
+"""Emit memory loads, pointer arithmetic, and raw allocations."""
 
 from __future__ import annotations
 
@@ -36,10 +36,10 @@ from cyc.mir.ir import MirInstr, MirVar
 __all__: list[str] = ["MemoryCodegenLoadAndPointersMixin"]
 
 
-class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstractClass]  # host
     MemoryCodegenMixinBase,
 ):
-    """负责 load、pointer arithmetic、raw allocation 与 pointer metadata。"""
+    """Handle loads, pointer arithmetic, raw allocations, and pointer metadata."""
 
     @override
     def _coerce_store_value(
@@ -48,7 +48,7 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         destination_pointee: object,
         destination_hir_type: HirType | None = None,
     ) -> ContainerIRValueLike:
-        """把待存储值转换为 destination pointee 的稳定 ABI layout。"""
+        """Convert the value to be stored into the destination pointee's stable ABI layout."""
 
         source_type = ir_value_type(source)
         source_pointee = (
@@ -141,7 +141,7 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         ):
             resolved_layout = self._llvm_type_for_mir_var(destination)
             if self._llvm_types_equivalent(pointee, resolved_layout):
-                # 字段 GEP 可能保留聚合类型但丢失内部指针元数据。
+                # Field GEP may preserve the aggregate type while losing inner pointer metadata.
                 pointer = self._bitcast(pointer, self._ptr_to(resolved_layout))
         result = self._load(pointer, name=destination.name.strip("%"))
         result = self._annotate_pointer_from_hir_type(result, destination)
@@ -155,7 +155,7 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         value: IRValueLike,
         variable: MirVar | None,
     ) -> IRValueLike:
-        """用 MIR 已解析 layout 恢复 native opaque pointer 的 pointee metadata。"""
+        """Recover pointee metadata of a native opaque pointer from the MIR resolved layout."""
 
         value_type = ir_value_type(value)
         if not self._is_pointer_type(value_type):
@@ -163,12 +163,12 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         hir_type = cast(HirType | None, variable.type) if variable is not None else None
         target_pointee: object | None = None
         if variable is not None and isinstance(hir_type, (HirRefType, HirCrefType)):
-            # ref/cref 可包裹 callable container；必须复用 MIR storage metadata，
-            # 不能绕过 clean callable ABI 再做通用 HirFuncType lowering。
+            # ref/cref can wrap a callable container; reuse MIR storage metadata,
+            # rather than bypassing the clean callable ABI with generic HirFuncType lowering.
             target_pointer = self._llvm_type_for_mir_var(variable)
             target_pointee = optional_ir_pointer_pointee(target_pointer)
         elif isinstance(hir_type, HirUrefType):
-            # uref 的语言 ABI 是 opaque i8 pointer，不携带 typed inner HIR。
+            # Language ABI for uref is an opaque i8 pointer without typed inner HIR.
             target_pointee = self._int8
         elif variable is not None and (
             isinstance(hir_type, (HirArrayType, HirTupleType))
@@ -178,7 +178,7 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         if target_pointee is None:
             return value
         current_pointee = optional_ir_pointer_pointee(value_type)
-        # 自引用 class 的字段声明可能携带前向占位类型；MIR 已解析类型才是实际布局。
+        # Self-referential class fields may carry forward-placeholder types; MIR resolved type is the actual layout.
         if current_pointee is not None and self._llvm_types_equivalent(
             current_pointee, target_pointee
         ):

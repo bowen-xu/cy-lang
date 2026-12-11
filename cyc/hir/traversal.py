@@ -1,4 +1,4 @@
-"""提供 HIR 树的公共遍历辅助函数。"""
+"""Provide common traversal helpers for HIR trees."""
 
 from __future__ import annotations
 
@@ -56,21 +56,21 @@ __all__: list[str] = [
 
 
 def walk_hir(nodes: Iterable[HirNode]) -> Iterator[HirNode]:
-    """按前序遍历给定节点及其表达式、语句子节点。"""
+    """Traverse the given node and its expression and statement children in preorder."""
     for node in nodes:
         yield node
         yield from walk_hir_children(node)
 
 
 def walk_hir_children(node: HirNode) -> Iterator[HirNode]:
-    """递归遍历一个 HIR 节点的语义子节点。"""
+    """Recursively traverse the semantic children of an HIR node."""
     children = direct_hir_children(node)
     if children:
         yield from walk_hir(children)
 
 
 def direct_hir_children(node: HirNode) -> list[HirNode]:
-    """返回常见表达式或语句节点的直接 HIR 子节点。"""
+    """Return direct HIR child nodes of common expression or statement nodes."""
     if isinstance(node, HirArrayConsExpr):
         return list(node.elements)
     if isinstance(node, HirGenericClassConsExpr):
@@ -182,7 +182,7 @@ def _match_pattern_expr_children(case: HirMatchCase) -> list[HirNode]:
 
 
 def walk_functions(nodes: Iterable[HirNode]) -> Iterator[HirFunction]:
-    """按 HIR 前序遍历顺序返回所有函数声明。"""
+    """Return all function declarations in HIR preorder traversal order."""
     for node in walk_hir(nodes):
         if isinstance(node, HirFunction):
             yield node

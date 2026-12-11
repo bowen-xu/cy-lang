@@ -1,4 +1,4 @@
-"""物化可选 fresh-storage constructor 能力，保持旧 boxed ABI 不变。"""
+"""Materialize optional fresh-storage constructor capabilities while keeping the legacy boxed ABI unchanged."""
 
 from __future__ import annotations
 
@@ -203,13 +203,13 @@ def _pairs_in_module(ir: str, component: str) -> tuple[_Pair, ...]:
 
 
 def bind_fresh_constructor_aliases(ir: str) -> str:
-    """将能力条目中的旧 helper 地址绑定到 provider 内部不可抢占的 alias。
+    """Bind legacy helper addresses in capability entries to non-preemptible provider-local aliases.
 
     Args:
-        ir: 当前 module 优化后的 LLVM IR。
+        ir: Optimized LLVM IR of the current module.
 
     Returns:
-        已绑定 provider-local alias 的 LLVM IR。
+        LLVM IR bound to provider-local aliases.
     """
     aliases: dict[str, str] = {}
     replacements: list[tuple[int, int, str]] = []
@@ -305,14 +305,14 @@ def _conflicts_with_local_symbol(ir: str, pair: _Pair) -> bool:
 
 
 def materialize_fresh_constructor_index(main_ir: str, linkable_irs: list[str]) -> str:
-    """合并可链接 sidecar 中提供的 fresh helper，缺失能力则沿用旧 helper。
+    """Merge fresh helpers provided in linkable sidecars, falling back to legacy helpers when capability is absent.
 
     Args:
-        main_ir: 主模块已生成的 LLVM IR。
-        linkable_irs: 实际参与链接的依赖 IR 或 sidecar，不包含 ABI-only 输入。
+        main_ir: Generated LLVM IR of the main module.
+        linkable_irs: Dependency IRs or sidecars actually participating in linking, excluding ABI-only inputs.
 
     Returns:
-        以合并后的 helper 指针对更新 lookup 的主模块 IR。
+        Main module IR with lookups updated using merged helper pointer pairs.
     """
     manifests = parse_interface_abi_manifests(main_ir)
     components = [
@@ -342,13 +342,13 @@ def materialize_fresh_constructor_index(main_ir: str, linkable_irs: list[str]) -
                     )
                 ):
                     continue
-                # 同名的模块表不能证明属于同一个 object。
+                # Identical module table names do not prove they belong to the same object.
                 if (
                     not is_main
                     and global_definition_match(main_ir, pair.table) is not None
                 ):
                     continue
-                # 同名的 main 内部符号与 foreign 外部符号并非同一地址。
+                # An internal main symbol and an external foreign symbol with the same name do not share the same address.
                 if not is_main and _conflicts_with_local_symbol(main_ir, pair):
                     continue
                 previous = mapping.get(pair.old)
