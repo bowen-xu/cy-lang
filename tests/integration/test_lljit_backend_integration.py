@@ -743,7 +743,7 @@ def main() -> int64:
         self._require_lljit_backend(("run_ir", "link_ir_modules", "cy_support_runtime_symbols"))
 
         result = self._execute_cy_file(
-            ROOT / "fibonacci.cy",
+            ROOT / "benchmarks" / "fibonacci" / "fibonacci.cy",
             "lljit_repository_fibonacci",
         )
 

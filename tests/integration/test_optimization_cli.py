@@ -981,7 +981,7 @@ class OptimizationCliTests(unittest.TestCase):
                 self.assertNotIn("_mod_int64_int64", remainder_ir)
 
     def test_repository_fibonacci_hot_path_stays_clean(self):
-        ir_o3 = compile_file(os.path.join(ROOT, "fibonacci.cy"), search_paths=[ROOT], compiled={}, opt_level=3)
+        ir_o3 = compile_file(os.path.join(ROOT, "benchmarks", "fibonacci", "fibonacci.cy"), search_paths=[ROOT], compiled={}, opt_level=3)
 
         assert_clean_fibonacci_hot_path(ir_o3)
         fib_ir = ir_function(ir_o3, "fibonacci")
@@ -5256,7 +5256,7 @@ class OptimizationCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             output = os.path.join(tmpdir, "fibonacci")
             subprocess.run(
-                [CY, "build", "-O3", os.path.join(ROOT, "fibonacci.cy"), "-o", output],
+                [CY, "build", "-O3", os.path.join(ROOT, "benchmarks", "fibonacci", "fibonacci.cy"), "-o", output],
                 cwd=ROOT,
                 capture_output=True,
                 text=True,

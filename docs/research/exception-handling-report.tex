@@ -460,7 +460,7 @@ variant method dispatch 需要根据 active member 选择 case target。当前�
 证据项 & 作用 \\
 \midrule
 Exception ABI residual audit & 扫描 compiler source 和 Cy 样例，确认没有 hidden-state ABI 残留、legacy marker、legacy callable storage target。 \\
-Fibonacci performance/IR guard & 用 \texttt{fibonacci.cy} 和 \texttt{fibonacci.cpp} 的报告时间对比，并检查 O1/O2/O3 IR 热路径无异常噪音和 primitive residual call。 \\
+Fibonacci performance/IR guard & 用 \texttt{benchmarks/fibonacci/fibonacci.cy} 和 \texttt{benchmarks/fibonacci/fibonacci.cpp} 的报告时间对比，并检查 O1/O2/O3 IR 热路径无异常噪音和 primitive residual call。 \\
 Primitive support guard & 确认 primitive operator grounding 到 always-inline builtin，优化后不残留 helper call/invoke。 \\
 Callable storage ABI guard & 确认 callable/vref/container recursive storage metadata 在 lvalue、subscript、copy、cleanup、codegen 中被消费。 \\
 Destructor policy guard & 确认析构期允许路径和拒绝路径都被机器检查覆盖。 \\

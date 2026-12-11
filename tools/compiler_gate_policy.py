@@ -27,7 +27,7 @@ __all__: list[str] = [
 ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_CY_GLOBS = (
-    "*.cy",
+    "benchmarks/**/*.cy",
     "builtins/*.cy",
     "examples/**/*.cy",
 )

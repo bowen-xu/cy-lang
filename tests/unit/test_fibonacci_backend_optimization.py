@@ -21,7 +21,7 @@ class FibonacciBackendOptimizationTests(unittest.TestCase):
     def test_llvm_optimization_forms_unsigned_base_case_at_all_gate_levels(
         self,
     ) -> None:
-        source = ROOT / "fibonacci.cy"
+        source = ROOT / "benchmarks" / "fibonacci" / "fibonacci.cy"
 
         for opt_level in (1, 2, 3):
             with self.subTest(opt_level=opt_level):

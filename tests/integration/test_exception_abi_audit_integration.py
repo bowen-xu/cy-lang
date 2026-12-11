@@ -67,8 +67,8 @@ class ExceptionAbiAuditIntegrationTests(unittest.TestCase):
     def test_builtins_compile_with_clean_exception_abi(self):
         self._assert_cy_glob_is_clean("builtins/*.cy")
 
-    def test_repository_root_cy_files_compile_with_clean_exception_abi(self):
-        self._assert_cy_glob_is_clean("*.cy")
+    def test_benchmarks_compile_with_clean_exception_abi(self):
+        self._assert_cy_glob_is_clean("benchmarks/**/*.cy")
 
     def test_real_samples_have_no_optimized_inline_primitive_residuals(self):
         for pattern in self.SAMPLE_PATTERNS:

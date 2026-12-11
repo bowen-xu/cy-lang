@@ -1,4 +1,4 @@
-"""核对示例索引与 LLJIT 或原生可执行文件的返回值。"""
+"""Verify example index entries against LLJIT or native executable exit codes."""
 
 from __future__ import annotations
 
@@ -21,13 +21,13 @@ ROW_PATTERN: Final[re.Pattern[str]] = re.compile(
     r"^\| `((?:algorithms|data_structures|patterns)/[^`]+\.cy)` "
     + r"\| [^|]* \| ([^|]*) \|$"
 )
-EXPECTED_PATTERN: Final[re.Pattern[str]] = re.compile(r"返回 (-?\d+)")
+EXPECTED_PATTERN: Final[re.Pattern[str]] = re.compile(r"(?:returns|返回) (-?\d+)")
 EXIT_PATTERN: Final[re.Pattern[str]] = re.compile(r"^exit code: (-?\d+)$", re.MULTILINE)
 
 
 @dataclass(frozen=True, slots=True)
 class _Example:
-    """保存索引中的示例路径及可验证的预期值。"""
+    """Store an indexed example path and its verifiable expected return value."""
 
     path: Path
     expected: int | None
@@ -45,7 +45,7 @@ def _parse_index(index_text: str) -> tuple[_Example, ...]:
             raise ValueError(f"示例索引重复：{path}")
         seen.add(path)
         status = row.group(2).strip()
-        is_passing = status.startswith("通过")
+        is_passing = status.startswith(("Pass", "通过"))
         expected_match = EXPECTED_PATTERN.search(status)
         if is_passing and expected_match is None:
             raise ValueError(f"通过示例缺少预期返回值：{path}")

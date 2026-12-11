@@ -1,157 +1,162 @@
-# Cy 示例验证集
+# Cy Example Suite
 
-这些示例面向实际使用，按算法、数据结构和设计模式拆分为可独立运行的 `.cy` 文件。每个程序都有 `main() -> int64`，可以直接执行：
-
-后续待补充的算法、数据结构和设计模式见 [示例覆盖待实现清单](coverage-roadmap.md)。
+This directory contains runnable `.cy` programs organized by **algorithms**, **data structures**, and **design patterns**. Each program defines `main() -> int64` and can be executed directly with the Cy CLI:
 
 ```bash
 ./cy run examples/algorithms/knapsack.cy
 ```
 
-返回值就是算法结果；需要观察中间过程时，可以在示例中加入 `print(...)`。
+The process exit code carries the program result; you can also add `print(...)` calls to inspect intermediate values.
 
-## 当前目录
+## Catalog
 
-### 算法
+### Algorithms
 
-| 文件 | 内容 | 当前状态 |
+| File | Description | Status |
 | --- | --- | --- |
-| `algorithms/gcd.cy` | 欧几里得算法 | 通过，返回 6 |
-| `algorithms/binary_search.cy` | 有序列表二分查找 | 通过，返回 3 |
-| `algorithms/insertion_sort.cy` | 原地插入排序 | 短路错误已修复；值参数不会修改调用方列表，示例待修正 |
-| `algorithms/sieve.cy` | 埃拉托斯特尼筛法 | 通过，返回 10 |
-| `algorithms/knapsack.cy` | 一维 0/1 背包动态规划 | 通过，返回 7 |
-| `algorithms/factorial_recursive.cy` | 递归阶乘 | 通过，返回 720 |
-| `algorithms/fibonacci_iterative.cy` | 迭代 Fibonacci | 通过，返回 55 |
-| `algorithms/prefix_sum.cy` | 列表前缀和 | 通过，返回 2740 |
-| `algorithms/coin_change.cy` | 最少硬币数动态规划 | 通过，返回 2 |
-| `algorithms/floyd_warshall.cy` | Floyd-Warshall 全源最短路 | 通过，返回 4 |
-| `algorithms/graph_bfs.cy` | 邻接矩阵 BFS | 通过，返回 2 |
-| `algorithms/linear_search.cy` | 线性查找 | 通过，返回 2 |
-| `algorithms/count_frequency.cy` | dict 频次统计 | 通过，返回 321 |
-| `algorithms/quick_sort.cy` | 原地快速排序 | LLVM 错误已修复；值参数不会修改调用方列表，示例待修正 |
-| `algorithms/dfs.cy` | 递归深度优先搜索 | 通过，使用 `ref[list[bool]]` 共享 visited，返回 4 |
-| `algorithms/dijkstra.cy` | 邻接矩阵 Dijkstra | 通过，返回 4 |
-| `algorithms/topological_sort.cy` | Kahn 拓扑排序 | 通过，返回 4 |
-| `algorithms/union_find.cy` | 并查集 | 发现 class 列表状态触发 zero-cost EH 边界拒绝，保留为 bug 复现 |
-| `algorithms/lcs.cy` | 最长公共子序列 | 通过，返回 3 |
-| `algorithms/lis.cy` | 最长递增子序列 | 通过，返回 4 |
-| `algorithms/rod_cutting.cy` | 钢条切割动态规划 | 通过，返回 22 |
-| `algorithms/edit_distance.cy` | 编辑距离动态规划 | 通过，返回 2 |
-| `algorithms/activity_selection.cy` | 活动选择贪心算法 | 通过，返回 4 |
-| `algorithms/subset_sum.cy` | 子集和回溯 | 通过，返回 1 |
-| `algorithms/n_queens.cy` | N 皇后回溯 | 通过，返回 1 |
-| `algorithms/bellman_ford.cy` | Bellman-Ford 负权最短路 | 通过，返回 5 |
-| `algorithms/prim.cy` | Prim 最小生成树 | 通过，返回 4 |
-| `algorithms/bipartite.cy` | 二分图染色 | 通过，返回 1 |
-| `algorithms/merge_sort.cy` | 归并排序 | 通过，返回 12345 |
-| `algorithms/counting_sort.cy` | 计数排序 | 通过，返回 11234 |
-| `algorithms/modular_power.cy` | 模快速幂 | 通过，返回 24 |
-| `algorithms/prime_factors.cy` | 素因数分解 | 通过，返回 2237 |
-| `algorithms/kmp.cy` | KMP 字节串查找 | 通过，返回 10 |
-| `algorithms/rabin_karp.cy` | Rabin–Karp 字节串查找 | 通过，返回 6 |
-| `algorithms/byte_palindrome.cy` | 字节回文检测 | 通过，返回 1 |
-| `algorithms/run_length_encoding.cy` | 字节 RLE | 通过，返回 632 |
-| `algorithms/segment_intersection.cy` | 线段相交 | 通过，返回 1 |
-| `algorithms/heap_sort.cy` | 堆排序 | 通过，返回 12345 |
-| `algorithms/radix_sort.cy` | 基数排序 | 通过，返回 1 |
-| `algorithms/kruskal.cy` | Kruskal 最小生成树 | 通过，返回 4 |
-| `algorithms/strong_components.cy` | Kosaraju 强连通分量 | 通过，返回 2 |
-| `algorithms/matrix_chain.cy` | 矩阵链乘动态规划 | 通过，返回 18000 |
-| `algorithms/permutations.cy` | 排列生成 | 通过，返回 61332 |
-| `algorithms/huffman_cost.cy` | Huffman 合并成本 | 通过，返回 224 |
-| `algorithms/sudoku.cy` | 4×4 Sudoku 求解和完整解验证 | 通过，返回 1 |
-| `algorithms/convex_hull.cy` | 单调链凸包 | 通过，返回 4 |
-| `algorithms/merge_sort_edges.cy` | 归并排序空输入和重复值 | 通过，返回 1 |
-| `algorithms/merge_stability.cy` | 归并稳定性 | 通过，返回 1 |
-| `algorithms/counting_sort_edges.cy` | 计数排序空输入和范围边界 | 通过，返回 1 |
-| `algorithms/dfs_iterative.cy` | 显式栈 DFS | 通过，返回 4 |
-| `algorithms/codepoint_palindrome.cy` | Unicode 码点回文 | 通过，返回 1 |
-| `algorithms/segment_intersection_edges.cy` | 共线与端点相交边界 | 通过，返回 1 |
-| `algorithms/quick_sort_ref.cy` | 引用语义快速排序及空/重复值 | 通过，返回 1 |
-| `algorithms/dijkstra_priority_queue.cy` | 优先队列 Dijkstra | 队列 class 触发 EH 边界拒绝 |
-| `algorithms/topological_cycle.cy` | 拓扑排序环检测 | 通过，返回 1 |
-| `algorithms/edit_distance_string.cy` | 字节串编辑距离 | 通过，返回 3 |
-| `algorithms/huffman_tree.cy` | Huffman 编码树与码字输出 | 通过，返回 224 |
-| `algorithms/sudoku9.cy` | 9×9 Sudoku 求解和完整解验证 | 通过，返回 1 |
+| `algorithms/gcd.cy` | Euclidean GCD algorithm | Pass, returns 6 |
+| `algorithms/binary_search.cy` | Binary search on sorted list | Pass, returns 3 |
+| `algorithms/insertion_sort.cy` | In-place insertion sort | Known issue: value parameter does not mutate caller list |
+| `algorithms/sieve.cy` | Sieve of Eratosthenes | Pass, returns 10 |
+| `algorithms/knapsack.cy` | 1D 0/1 knapsack dynamic programming | Pass, returns 7 |
+| `algorithms/factorial_recursive.cy` | Recursive factorial | Pass, returns 720 |
+| `algorithms/fibonacci_iterative.cy` | Iterative Fibonacci | Pass, returns 55 |
+| `algorithms/prefix_sum.cy` | List prefix sums | Pass, returns 2740 |
+| `algorithms/coin_change.cy` | Minimum coins dynamic programming | Pass, returns 2 |
+| `algorithms/floyd_warshall.cy` | Floyd-Warshall all-pairs shortest paths | Pass, returns 4 |
+| `algorithms/graph_bfs.cy` | Adjacency-matrix BFS | Pass, returns 2 |
+| `algorithms/linear_search.cy` | Linear search | Pass, returns 2 |
+| `algorithms/count_frequency.cy` | Frequency counting with `dict` | Pass, returns 321 |
+| `algorithms/quick_sort.cy` | In-place quicksort | Known issue: value parameter does not mutate caller list |
+| `algorithms/dfs.cy` | Recursive DFS with `ref[list[bool]]` visited state | Pass, returns 4 |
+| `algorithms/dijkstra.cy` | Adjacency-matrix Dijkstra shortest path | Pass, returns 4 |
+| `algorithms/topological_sort.cy` | Kahn topological sort | Pass, returns 4 |
+| `algorithms/union_find.cy` | Disjoint-set union | Known issue: class list field hits zero-cost EH boundary |
+| `algorithms/lcs.cy` | Longest common subsequence | Pass, returns 3 |
+| `algorithms/lis.cy` | Longest increasing subsequence | Pass, returns 4 |
+| `algorithms/rod_cutting.cy` | Rod cutting dynamic programming | Pass, returns 22 |
+| `algorithms/edit_distance.cy` | Edit distance dynamic programming | Pass, returns 2 |
+| `algorithms/activity_selection.cy` | Greedy activity selection | Pass, returns 4 |
+| `algorithms/subset_sum.cy` | Subset sum backtracking | Pass, returns 1 |
+| `algorithms/n_queens.cy` | N-Queens backtracking | Pass, returns 1 |
+| `algorithms/bellman_ford.cy` | Bellman-Ford shortest paths with negative edges | Pass, returns 5 |
+| `algorithms/prim.cy` | Prim minimum spanning tree | Pass, returns 4 |
+| `algorithms/bipartite.cy` | Bipartite graph coloring | Pass, returns 1 |
+| `algorithms/merge_sort.cy` | Merge sort | Pass, returns 12345 |
+| `algorithms/counting_sort.cy` | Counting sort | Pass, returns 11234 |
+| `algorithms/modular_power.cy` | Modular exponentiation | Pass, returns 24 |
+| `algorithms/prime_factors.cy` | Prime factorization | Pass, returns 2237 |
+| `algorithms/kmp.cy` | KMP byte-string search | Pass, returns 10 |
+| `algorithms/rabin_karp.cy` | Rabin-Karp byte-string search | Pass, returns 6 |
+| `algorithms/byte_palindrome.cy` | Byte palindrome check | Pass, returns 1 |
+| `algorithms/run_length_encoding.cy` | Byte run-length encoding | Pass, returns 632 |
+| `algorithms/segment_intersection.cy` | Line segment intersection | Pass, returns 1 |
+| `algorithms/heap_sort.cy` | Heap sort | Pass, returns 12345 |
+| `algorithms/radix_sort.cy` | Radix sort | Pass, returns 1 |
+| `algorithms/kruskal.cy` | Kruskal minimum spanning tree | Pass, returns 4 |
+| `algorithms/strong_components.cy` | Kosaraju strongly connected components | Pass, returns 2 |
+| `algorithms/matrix_chain.cy` | Matrix chain multiplication DP | Pass, returns 18000 |
+| `algorithms/permutations.cy` | Permutation generation | Pass, returns 61332 |
+| `algorithms/huffman_cost.cy` | Huffman merge cost | Pass, returns 224 |
+| `algorithms/sudoku.cy` | 4x4 Sudoku solver and verifier | Pass, returns 1 |
+| `algorithms/convex_hull.cy` | Monotone chain convex hull | Pass, returns 4 |
+| `algorithms/merge_sort_edges.cy` | Merge sort empty and duplicate edge cases | Pass, returns 1 |
+| `algorithms/merge_stability.cy` | Merge sort stability check | Pass, returns 1 |
+| `algorithms/counting_sort_edges.cy` | Counting sort empty and range boundary cases | Pass, returns 1 |
+| `algorithms/dfs_iterative.cy` | Explicit-stack iterative DFS | Pass, returns 4 |
+| `algorithms/codepoint_palindrome.cy` | Unicode code point palindrome | Pass, returns 1 |
+| `algorithms/segment_intersection_edges.cy` | Collinear and endpoint intersection edges | Pass, returns 1 |
+| `algorithms/quick_sort_ref.cy` | Reference-based quicksort with edge cases | Pass, returns 1 |
+| `algorithms/dijkstra_priority_queue.cy` | Priority-queue Dijkstra | Known issue: queue class hits zero-cost EH boundary |
+| `algorithms/topological_cycle.cy` | Topological sort cycle detection | Pass, returns 1 |
+| `algorithms/edit_distance_string.cy` | Byte-string edit distance | Pass, returns 3 |
+| `algorithms/huffman_tree.cy` | Huffman coding tree and codewords | Pass, returns 224 |
+| `algorithms/sudoku9.cy` | 9x9 Sudoku solver and verifier | Pass, returns 1 |
 
-### 数据结构
+### Data Structures
 
-| 文件 | 内容 | 当前状态 |
+| File | Description | Status |
 | --- | --- | --- |
-| `data_structures/stack.cy` | 固定容量栈 | class 列表状态触发 zero-cost EH 边界拒绝 |
-| `data_structures/queue.cy` | 固定容量队列 | class 列表状态触发 zero-cost EH 边界拒绝 |
-| `data_structures/circular_queue.cy` | 循环队列 | class 列表状态触发 zero-cost EH 边界拒绝 |
-| `data_structures/min_heap.cy` | 最小堆 | 当前被 zero-cost EH 边界拒绝 |
-| `data_structures/binary_tree_traversal.cy` | 二叉树中序遍历 | 递归返回推断修复后被 zero-cost EH 边界拒绝 |
-| `data_structures/singly_linked_list.cy` | 单向链表和手动释放 | 通过，返回 6 |
-| `data_structures/doubly_linked_list.cy` | 双向链表 | 通过，返回 444 |
-| `data_structures/bst.cy` | 二叉搜索树查找 | 通过，返回 1 |
-| `data_structures/adjacency_list.cy` | 图邻接表 | class 列表状态触发 EH 边界拒绝 |
-| `data_structures/sparse_matrix.cy` | 稀疏矩阵行乘向量 | class 列表状态触发 EH 边界拒绝 |
-| `data_structures/trie.cy` | Trie 前缀树 | class 列表状态触发 EH 边界拒绝 |
-| `data_structures/deque.cy` | 双端队列 | class 列表状态触发 EH 边界拒绝 |
-| `data_structures/avl_tree.cy` | AVL 插入与旋转 | 通过，返回 213 |
-| `data_structures/priority_queue.cy` | 优先队列 | class 列表状态触发 EH 边界拒绝 |
-| `data_structures/lru_cache.cy` | LRU 缓存 | class 列表状态触发 EH 边界拒绝 |
-| `data_structures/immutable_snapshot.cy` | 值语义快照 | class 列表状态触发 EH 边界拒绝 |
-| `data_structures/copy_on_write.cy` | Copy-on-write 容器 | 通过，返回 19 |
-| `data_structures/bst_mutation.cy` | BST 插入、删除与清理 | 通过，返回 1 |
-| `data_structures/list_value_lifecycle.cy` | 列表返回、复制与赋值隔离 | 通过，返回 1 |
-| `data_structures/linked_list_lifecycle.cy` | 链表引用、返回和析构计数 | 通过，返回 1 |
-| `data_structures/exception_cleanup.cy` | 异常展开时析构 | 通过，返回 1 |
-| `data_structures/container_lifecycle.cy` | 含列表 class 的复制和析构 | 被 zero-cost EH 边界拒绝；示例预期的析构次数需核对 |
-| `data_structures/iterator_mutation_probe.cy` | 迭代期间追加的观察 | 当前 LLJIT 和原生构建均返回 203；语义待设计，不作为保证 |
+| `data_structures/stack.cy` | Fixed-capacity stack | Known issue: class list field hits zero-cost EH boundary |
+| `data_structures/queue.cy` | Fixed-capacity queue | Known issue: class list field hits zero-cost EH boundary |
+| `data_structures/circular_queue.cy` | Circular queue | Known issue: class list field hits zero-cost EH boundary |
+| `data_structures/min_heap.cy` | Binary min-heap | Known issue: hits zero-cost EH boundary |
+| `data_structures/binary_tree_traversal.cy` | Binary tree in-order traversal | Known issue: hits zero-cost EH boundary |
+| `data_structures/singly_linked_list.cy` | Singly linked list with manual deallocation | Pass, returns 6 |
+| `data_structures/doubly_linked_list.cy` | Doubly linked list | Pass, returns 444 |
+| `data_structures/bst.cy` | Binary search tree lookup | Pass, returns 1 |
+| `data_structures/adjacency_list.cy` | Graph adjacency list | Known issue: class list field hits zero-cost EH boundary |
+| `data_structures/sparse_matrix.cy` | Sparse matrix-vector multiply | Known issue: class list field hits zero-cost EH boundary |
+| `data_structures/trie.cy` | Trie prefix tree | Known issue: class list field hits zero-cost EH boundary |
+| `data_structures/deque.cy` | Double-ended queue | Known issue: class list field hits zero-cost EH boundary |
+| `data_structures/avl_tree.cy` | AVL tree insertion and rotations | Pass, returns 213 |
+| `data_structures/priority_queue.cy` | Priority queue | Known issue: class list field hits zero-cost EH boundary |
+| `data_structures/lru_cache.cy` | LRU cache | Known issue: class list field hits zero-cost EH boundary |
+| `data_structures/immutable_snapshot.cy` | Value-semantics snapshot | Known issue: class list field hits zero-cost EH boundary |
+| `data_structures/copy_on_write.cy` | Copy-on-write container | Pass, returns 19 |
+| `data_structures/bst_mutation.cy` | BST insertion, deletion, and cleanup | Pass, returns 1 |
+| `data_structures/list_value_lifecycle.cy` | List return, copy, and assignment isolation | Pass, returns 1 |
+| `data_structures/linked_list_lifecycle.cy` | Linked list references, returns, and destructor counts | Pass, returns 1 |
+| `data_structures/exception_cleanup.cy` | Destructor cleanup during exception unwind | Pass, returns 1 |
+| `data_structures/container_lifecycle.cy` | Copy and destruction of class containing list | Known issue: hits zero-cost EH boundary |
+| `data_structures/iterator_mutation_probe.cy` | Observation of appending during iteration | Observation: currently returns 203; semantics unspecified |
 
-### 设计模式
+### Design Patterns
 
-| 文件 | 内容 | 当前状态 |
+| File | Description | Status |
 | --- | --- | --- |
-| `patterns/strategy.cy` | 函数值实现 Strategy | 通过，返回 29 |
-| `patterns/factory.cy` | 分支工厂创建不同 class | 通过，返回 50 |
-| `patterns/adapter.cy` | FahrenheitAdapter 包装 CelsiusSensor | 通过，返回 68 |
-| `patterns/state_machine.cy` | TrafficLight 状态转换 | 通过，返回 1 |
-| `patterns/closure_factory.cy` | 闭包工厂 | 通过，返回 22 |
-| `patterns/template_method.cy` | Template Method 与 `vref` hooks | 通过，返回 28 |
-| `patterns/dynamic_dispatch.cy` | `vref` interface 动态派发 | 通过，返回 33 |
-| `patterns/builder.cy` | Builder 链式构造 | 通过，返回 220 |
-| `patterns/null_object.cy` | Null Object 配合 `vref` | 通过，返回 195 |
-| `patterns/repository.cy` | dict 封装 Repository | 含 dict 字段的 class 触发 zero-cost EH 边界拒绝，保留为 bug 复现 |
-| `patterns/visitor.cy` | Visitor + `vref` 双重派发 | 通过，返回 25 |
-| `patterns/decorator.cy` | 闭包 Decorator | 通过，返回 23 |
-| `patterns/memento.cy` | 状态保存与恢复 | 通过，返回 4 |
-| `patterns/facade.cy` | Checkout 协调库存和支付 | 通过，返回 13 |
-| `patterns/bridge.cy` | Shape 与 Renderer 分离 | 通过，返回 23 |
-| `patterns/proxy.cy` | 访问控制 Proxy | 通过，返回 24 |
-| `patterns/chain_of_responsibility.cy` | 责任链校验 | 通过，返回 7 |
-| `patterns/observer.cy` | 订阅者列表与通知 | 通过，返回 77 |
-| `patterns/command.cy` | 可撤销 Command | 通过，返回 10 |
-| `patterns/prototype.cy` | 含列表对象的 Prototype 克隆 | 返回类型触发 zero-cost EH 边界拒绝，保留为问题复现 |
-| `patterns/factory_method.cy` | Factory Method | 通过，返回 42 |
-| `patterns/composite.cy` | Composite 对象树 | 通过，返回 12 |
-| `patterns/interpreter.cy` | 表达式 Interpreter | 通过，返回 6 |
-| `patterns/mediator.cy` | Dialog Mediator | 通过，返回 30 |
-| `patterns/flyweight.cy` | 共享 Style Flyweight | 通过，返回 9 |
-| `patterns/iterator.cy` | 自定义 Iterator 协议 | 通过，返回 10 |
-| `patterns/dependency_injection.cy` | 构造注入税务策略 | 通过，返回 45 |
-| `patterns/pipeline.cy` | 两阶段数据处理 | 通过，返回 14 |
-| `patterns/mvc.cy` | Counter MVC | 通过，返回 20 |
-| `patterns/event_bus.cy` | 事件总线 | 通过，返回 7 |
-| `patterns/transaction.cy` | 事务回滚 | 通过，返回 100 |
-| `patterns/object_pool.cy` | 固定容量对象池 | class 列表状态触发 EH 边界拒绝，保留为问题复现 |
-| `patterns/abstract_factory.cy` | Abstract Factory | 通过，返回 12 |
-| `patterns/layered_decorator.cy` | 多层 Decorator 与异常传播 | 通过，返回 23 |
-| `patterns/ttl_cache.cy` | 注入逻辑时钟的 TTL 缓存 | 通过，返回 1 |
-| `patterns/caching_proxy.cy` | 缓存 Proxy | 通过，返回 1 |
-| `patterns/object_pool_lifecycle.cy` | 对象池借还与资源析构 | 通过，返回 1 |
-| `patterns/command_replay.cy` | Command 撤销与重放 | 通过，返回 15 |
-| `patterns/singleton.cy` | 显式生命周期的 Singleton | 通过，返回 42 |
+| `patterns/strategy.cy` | Strategy via function values | Pass, returns 29 |
+| `patterns/factory.cy` | Factory returning distinct classes | Pass, returns 50 |
+| `patterns/adapter.cy` | `FahrenheitAdapter` wrapping `CelsiusSensor` | Pass, returns 68 |
+| `patterns/state_machine.cy` | `TrafficLight` state transitions | Pass, returns 1 |
+| `patterns/closure_factory.cy` | Closure factory | Pass, returns 22 |
+| `patterns/template_method.cy` | Template Method with `vref` hooks | Pass, returns 28 |
+| `patterns/dynamic_dispatch.cy` | Dynamic dispatch through `vref` interface | Pass, returns 33 |
+| `patterns/builder.cy` | Chained Builder construction | Pass, returns 220 |
+| `patterns/null_object.cy` | Null Object with `vref` | Pass, returns 195 |
+| `patterns/repository.cy` | Repository wrapping `dict` | Known issue: class dict field hits zero-cost EH boundary |
+| `patterns/visitor.cy` | Visitor + `vref` double dispatch | Pass, returns 25 |
+| `patterns/decorator.cy` | Closure Decorator | Pass, returns 23 |
+| `patterns/memento.cy` | State save and restore | Pass, returns 4 |
+| `patterns/facade.cy` | Checkout coordinating inventory and payment | Pass, returns 13 |
+| `patterns/bridge.cy` | Separating `Shape` and `Renderer` | Pass, returns 23 |
+| `patterns/proxy.cy` | Access-control Proxy | Pass, returns 24 |
+| `patterns/chain_of_responsibility.cy` | Validation chain of responsibility | Pass, returns 7 |
+| `patterns/observer.cy` | Subscriber list and notifications | Pass, returns 77 |
+| `patterns/command.cy` | Undoable Command | Pass, returns 10 |
+| `patterns/prototype.cy` | Prototype cloning with list field | Known issue: return type hits zero-cost EH boundary |
+| `patterns/factory_method.cy` | Factory Method | Pass, returns 42 |
+| `patterns/composite.cy` | Composite object tree | Pass, returns 12 |
+| `patterns/interpreter.cy` | Expression Interpreter | Pass, returns 6 |
+| `patterns/mediator.cy` | Dialog Mediator | Pass, returns 30 |
+| `patterns/flyweight.cy` | Shared Style Flyweight | Pass, returns 9 |
+| `patterns/iterator.cy` | Custom Iterator protocol | Pass, returns 10 |
+| `patterns/dependency_injection.cy` | Constructor-injected tax strategy | Pass, returns 45 |
+| `patterns/pipeline.cy` | Two-stage data processing pipeline | Pass, returns 14 |
+| `patterns/mvc.cy` | Counter MVC | Pass, returns 20 |
+| `patterns/event_bus.cy` | Event bus | Pass, returns 7 |
+| `patterns/transaction.cy` | Transaction rollback | Pass, returns 100 |
+| `patterns/object_pool.cy` | Fixed-capacity object pool | Known issue: class list field hits zero-cost EH boundary |
+| `patterns/abstract_factory.cy` | Abstract Factory | Pass, returns 12 |
+| `patterns/layered_decorator.cy` | Layered Decorator with exception propagation | Pass, returns 23 |
+| `patterns/ttl_cache.cy` | TTL cache with injected logical clock | Pass, returns 1 |
+| `patterns/caching_proxy.cy` | Caching Proxy | Pass, returns 1 |
+| `patterns/object_pool_lifecycle.cy` | Object pool borrow/return and resource destruction | Pass, returns 1 |
+| `patterns/command_replay.cy` | Command undo and replay | Pass, returns 15 |
+| `patterns/singleton.cy` | Singleton with explicit lifecycle | Pass, returns 42 |
 
-失败示例仍然保留在验证集里，因为它们代表用户会自然编写的程序形态。它们不通过改写 Cy 源码来规避，而是在编译器 review 记录中维护最小复现和诊断。
+Known-issue examples are intentionally kept in the suite as natural user-written regression targets rather than rewritten around compiler limitations.
 
-## 验证约定
+## Verification
 
-- `PASS` 表示编译、链接和 LLJIT 执行完成。
-- `BUG` 表示示例本身符合当前语言文档的写法，但编译器出现崩溃、错误诊断或错误的类型推断。
-- 新增一批示例后，应逐文件运行 `conda run -n cylang python -m cyc.main run <file>`，并把结果写回本页和 `.codex/review/compiler-review.md`。
-- 运行 `conda run -n cylang python tools/verify_example_results.py` 核对 LLJIT 返回值；添加 `--build` 可构建并运行原生可执行文件。两种模式都检查索引完整性，并将已知问题与观察项计入未核对预期值的数量。默认 LLJIT 每例 20 秒、原生构建每阶段 60 秒，可用 `--timeout` 调整。
+Run the example result verifier (checks index completeness and expected LLJIT exit codes):
+
+```bash
+python tools/verify_example_results.py
+```
+
+Pass `--build` to also build and run native executables:
+
+```bash
+python tools/verify_example_results.py --build
+```
