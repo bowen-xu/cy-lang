@@ -642,11 +642,7 @@ class CFGBuilder:
             if pattern_condition is None and case.guard is None:
                 self._add_edge(unmatched, case_entry)
                 self._blocks[case_entry].statements.extend(bindings)
-                exits.extend(
-                    self._match_case_body(
-                        case.body, (case_entry,), self._match_bound_names(case)
-                    )
-                )
+                exits.extend(self._build_sequence(case.body, (case_entry,)))
                 return self._join_exits(exits)
 
             next_unmatched = self._new_block()
@@ -699,11 +695,7 @@ class CFGBuilder:
             elif pattern_condition is None or bindings:
                 self._add_edge(bind_block, case_entry)
 
-            exits.extend(
-                self._match_case_body(
-                    case.body, (case_entry,), self._match_bound_names(case)
-                )
-            )
+            exits.extend(self._build_sequence(case.body, (case_entry,)))
             unmatched = next_unmatched
 
         self._blocks[unmatched].statements.append(MatchNonExhaustive(stmt.subject))
@@ -768,47 +760,6 @@ class CFGBuilder:
         if case.bind_name is not None:
             return MatchPattern("wildcard", bind_name=case.bind_name)
         return None
-
-    def _match_case_body(
-        self,
-        body: list[Stmt],
-        current: tuple[BlockId, ...],
-        bound_names: tuple[str, ...],
-    ) -> tuple[BlockId, ...]:
-        if bound_names:
-            self._case_cleanup_stack.append(bound_names)
-        try:
-            exits = self._build_sequence(body, current)
-        finally:
-            if bound_names:
-                _ = self._case_cleanup_stack.pop()
-        if not exits or not bound_names:
-            return exits
-        cleanup_exits: list[BlockId] = []
-        for block_id in exits:
-            cleanup = self._new_block()
-            self._add_edge(block_id, cleanup)
-            self._blocks[cleanup].statements.append(MatchUnbind(bound_names))
-            cleanup_exits.append(cleanup)
-        return tuple(cleanup_exits)
-
-    def _match_bound_names(self, case: MatchCase) -> tuple[str, ...]:
-        pattern = self._match_case_pattern(case)
-        if pattern is None:
-            return ()
-        names: list[str] = []
-        self._collect_pattern_bound_names(pattern, names)
-        return tuple(dict.fromkeys(names))
-
-    def _collect_pattern_bound_names(
-        self, pattern: MatchPattern, names: list[str]
-    ) -> None:
-        if pattern.bind_name is not None:
-            names.append(pattern.bind_name)
-        for element in pattern.elements:
-            self._collect_pattern_bound_names(element, names)
-        for _, field_pattern in pattern.fields:
-            self._collect_pattern_bound_names(field_pattern, names)
 
     def _join_exits(self, exits: list[BlockId]) -> tuple[BlockId, ...]:
         if not exits:

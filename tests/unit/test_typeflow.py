@@ -21305,7 +21305,7 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "int64")
 
-    def test_cfg_match_type_pattern_binding_is_case_local(self):
+    def test_cfg_match_type_pattern_binding_narrows_bound_name(self):
         env = TypeEnv().assign("cond", AbstractValue.of_type("bool"))
         result = TypeFlowEngine().analyze_cfg(
             [
@@ -21352,12 +21352,36 @@ class TypeFlowEngineTests(unittest.TestCase):
 
         self.assertEqual(result.return_type, "int64")
 
-    def test_cfg_match_binding_does_not_leak_after_match(self):
-        with self.assertRaisesRegex(TypeFlowError, "name 'n' is not definitely initialized"):
+    def test_cfg_match_binding_survives_after_exhaustive_match(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                Match(
+                    Literal(1),
+                    [
+                        MatchCase(
+                            literal=Literal(1),
+                            bind_name="n",
+                            body=[ExprStmt(Name("n"))],
+                        ),
+                    ],
+                ),
+                Return(Name("n")),
+            ]
+        )
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_cfg_match_binding_requires_definite_assignment_after_non_exhaustive_match(
+        self,
+    ):
+        env = TypeEnv().assign("x", AbstractValue.of_type("int64"))
+        with self.assertRaisesRegex(
+            TypeFlowError, "name 'n' is not definitely initialized"
+        ):
             TypeFlowEngine().analyze_cfg(
                 [
                     Match(
-                        Literal(1),
+                        Name("x"),
                         [
                             MatchCase(
                                 literal=Literal(1),
@@ -21367,101 +21391,106 @@ class TypeFlowEngineTests(unittest.TestCase):
                         ],
                     ),
                     Return(Name("n")),
-                ]
+                ],
+                initial_env=env,
             )
 
-    def test_cfg_match_binding_unbinds_before_finally_on_case_return(self):
-        with self.assertRaisesRegex(TypeFlowError, "name 'n' is not definitely initialized"):
-            TypeFlowEngine().analyze_cfg(
-                [
-                    Try(
-                        try_body=[
-                            Match(
-                                Literal(1),
-                                [
-                                    MatchCase(
-                                        literal=Literal(1),
-                                        bind_name="n",
-                                        body=[Return(Literal(0))],
-                                    )
-                                ],
-                            )
-                        ],
-                        finally_body=[Return(Name("n"))],
-                    ),
-                ]
-            )
+    def test_cfg_match_binding_survives_into_finally_on_case_return(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                Try(
+                    try_body=[
+                        Match(
+                            Literal(1),
+                            [
+                                MatchCase(
+                                    literal=Literal(1),
+                                    bind_name="n",
+                                    body=[Return(Literal(0))],
+                                )
+                            ],
+                        )
+                    ],
+                    finally_body=[Return(Name("n"))],
+                ),
+            ]
+        )
 
-    def test_cfg_match_binding_unbinds_before_case_break(self):
-        with self.assertRaisesRegex(TypeFlowError, "name 'n' is not definitely initialized"):
-            TypeFlowEngine().analyze_cfg(
-                [
-                    While(
-                        BoolLiteral(True),
-                        [
-                            Match(
-                                Literal(1),
-                                [
-                                    MatchCase(
-                                        literal=Literal(1),
-                                        bind_name="n",
-                                        body=[Break()],
-                                    )
-                                ],
-                            )
-                        ],
-                    ),
-                    Return(Name("n")),
-                ]
-            )
+        self.assertEqual(result.return_type, "int64")
 
-    def test_cfg_match_binding_unbinds_before_case_stop_iteration_break(self):
-        with self.assertRaisesRegex(TypeFlowError, "name 'n' is not definitely initialized"):
-            TypeFlowEngine().analyze_cfg(
-                [
-                    For(
-                        "item",
-                        ListLiteral((Literal(1),)),
-                        [
-                            Match(
-                                Literal(1),
-                                [
-                                    MatchCase(
-                                        literal=Literal(1),
-                                        bind_name="n",
-                                        body=[Raise(Name("StopIteration"))],
-                                    )
-                                ],
-                            )
-                        ],
-                    ),
-                    Return(Name("n")),
-                ]
-            )
+    def test_cfg_match_binding_survives_after_case_break(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                While(
+                    BoolLiteral(True),
+                    [
+                        Match(
+                            Literal(1),
+                            [
+                                MatchCase(
+                                    literal=Literal(1),
+                                    bind_name="n",
+                                    body=[Break()],
+                                )
+                            ],
+                        )
+                    ],
+                ),
+                Return(Name("n")),
+            ]
+        )
 
-    def test_cfg_match_binding_unbinds_before_case_exception_handler(self):
-        with self.assertRaisesRegex(TypeFlowError, "name 'n' is not definitely initialized"):
-            TypeFlowEngine().analyze_cfg(
-                [
-                    Try(
-                        try_body=[
-                            Match(
-                                Literal(1),
-                                [
-                                    MatchCase(
-                                        literal=Literal(1),
-                                        bind_name="n",
-                                        body=[Raise(Literal("boom"))],
-                                    )
-                                ],
-                            )
-                        ],
-                        handlers=[
-                            ExceptHandler(body=[Return(Name("n"))]),
-                        ],
-                    ),
-                ]
-            )
+        self.assertEqual(result.return_type, "int64")
+
+    def test_cfg_match_binding_survives_after_case_stop_iteration_break(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                For(
+                    "item",
+                    ListLiteral((Literal(1),)),
+                    [
+                        Match(
+                            Literal(1),
+                            [
+                                MatchCase(
+                                    literal=Literal(1),
+                                    bind_name="n",
+                                    body=[Raise(Name("StopIteration"))],
+                                )
+                            ],
+                        )
+                    ],
+                ),
+                Return(Name("n")),
+            ]
+        )
+
+        self.assertEqual(result.return_type, "int64")
+
+    def test_cfg_match_binding_survives_into_case_exception_handler(self):
+        result = TypeFlowEngine().analyze_cfg(
+            [
+                Try(
+                    try_body=[
+                        Match(
+                            Literal(1),
+                            [
+                                MatchCase(
+                                    literal=Literal(1),
+                                    bind_name="n",
+                                    body=[Raise(Literal("boom"))],
+                                )
+                            ],
+                        )
+                    ],
+                    handlers=[
+                        ExceptHandler(body=[Return(Name("n"))]),
+                    ],
+                ),
+            ]
+        )
+
+        self.assertEqual(result.return_type, "int64")
 
     def test_cfg_match_expression_subject_temp_unbinds_before_case_return(self):
         result = TypeFlowEngine().analyze_cfg(

@@ -34,6 +34,7 @@ from typeflow.model import (
     LiteralPatternMatch,
     LocalFunctionExpr,
     Match,
+    MatchCase,
     MatchPattern,
     MethodCall,
     Move,
@@ -265,9 +266,7 @@ def _free_names_in_statement(
             _free_names_in_expression(statement.subject, bound=bound, globals_=globals_)
         )
         for case in statement.cases:
-            case_bound = set(bound)
-            if case.bind_name is not None:
-                case_bound.add(case.bind_name)
+            case_bound = set(bound) | _match_case_bound_names(case)
             if case.literal is not None:
                 free.update(
                     _free_names_in_expression(
@@ -311,7 +310,37 @@ def _statement_bound_names(statement: Stmt) -> set[str]:
         return _merge_name_groups(_target_names(target) for target in statement.targets)
     if isinstance(statement, For):
         return set(_target_names(statement.target))
+    if isinstance(statement, Match):
+        return _merge_name_groups(
+            _match_case_bound_names(case) for case in statement.cases
+        )
     return set()
+
+
+def _match_case_bound_names(case: MatchCase) -> set[str]:
+    names: set[str] = set()
+    if case.bind_name is not None:
+        names.add(case.bind_name)
+    if case.tuple_pattern is not None:
+        _collect_match_pattern_bound_names(case.tuple_pattern, names)
+    if case.class_pattern is not None:
+        _collect_match_pattern_bound_names((case.class_pattern,), names)
+    return names
+
+
+def _collect_match_pattern_bound_names(
+    patterns: Iterable[MatchPattern], names: set[str]
+) -> None:
+    for pattern in patterns:
+        if pattern.bind_name is not None:
+            names.add(pattern.bind_name)
+        if pattern.elements:
+            _collect_match_pattern_bound_names(pattern.elements, names)
+        if pattern.fields:
+            _collect_match_pattern_bound_names(
+                (field_pattern for _, field_pattern in pattern.fields),
+                names,
+            )
 
 
 def _free_names_in_assignment_target(

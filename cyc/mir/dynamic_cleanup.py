@@ -24,6 +24,7 @@ from cyc.hir.nodes import (
     HirIsinstance,
     HirListLiteral,
     HirMatch,
+    HirMatchCase,
     HirNameRef,
     HirNewExpr,
     HirNode,
@@ -206,6 +207,19 @@ def _assign_target_has_implicit_value_var_decl(target: HirExpression) -> bool:
     return False
 
 
+def _match_case_has_value_binding(case: HirMatchCase) -> bool:
+    """Determine whether a match case or nested pattern binds a resource-owning variable."""
+
+    if isinstance(case.bind_decl, HirVarDecl) and _var_decl_may_own_cleanup_resource(
+        case.bind_decl
+    ):
+        return True
+    return any(
+        _match_case_has_value_binding(child)
+        for child in (*case.pattern_elements, *case.pattern_fields)
+    )
+
+
 def _stmts_contain_value_var_decl(stmts: Iterable[HirStatement] | None) -> bool:
     """Determine whether a control-flow statement sequence declares runtime variables that may own cleanup resources."""
 
@@ -231,7 +245,11 @@ def _stmts_contain_value_var_decl(stmts: Iterable[HirStatement] | None) -> bool:
             ):
                 return True
         elif isinstance(stmt, HirMatch):
-            if any(_stmts_contain_value_var_decl(case.body) for case in stmt.cases):
+            if any(
+                _match_case_has_value_binding(case)
+                or _stmts_contain_value_var_decl(case.body)
+                for case in stmt.cases
+            ):
                 return True
         elif isinstance(stmt, HirWhile):
             if _stmts_contain_value_var_decl(stmt.body):
@@ -307,6 +325,8 @@ def _stmts_need_dynamic_cleanup(stmts: Iterable[HirStatement] | None) -> bool:
             if _expr_has_dynamic_short_circuit_temp(stmt.subject):
                 return True
             for case in stmt.cases:
+                if _match_case_has_value_binding(case):
+                    return True
                 if _expr_has_dynamic_short_circuit_temp(case.guard):
                     return True
                 if _stmts_contain_value_var_decl(case.body):

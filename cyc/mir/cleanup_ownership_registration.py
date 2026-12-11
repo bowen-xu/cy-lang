@@ -157,6 +157,40 @@ def _register_guarded_aggregate_cleanup(
     )
 
 
+def _register_owned_storage(
+    host: FunctionLoweringHost,
+    name: str,
+    value_type: HirType | None,
+    *,
+    initialized: bool,
+) -> None:
+    """Register cleanup metadata and class type_hint for an owned local or temp slot."""
+
+    if value_type is None:
+        return
+    allocation = host._alloc_for_name(name)
+    struct_hint = host._class_name_from_type(value_type)
+    if (
+        allocation is not None
+        and struct_hint is not None
+        and not host._is_ref_like_type(value_type)
+    ):
+        allocation.type_hint = struct_hint
+    host._register_owned_container(name, value_type, initialized=initialized)
+    host._register_owned_array(name, value_type, initialized=initialized)
+    host._register_owned_variant(name, value_type, initialized=initialized)
+    host._register_owned_tuple(name, value_type, initialized=initialized)
+    host._register_owned_callable(name, value_type, initialized=initialized)
+    host._register_owned_iterator(name, value_type, initialized=initialized)
+    host._register_owned_dict_view(name, value_type, initialized=initialized)
+    if initialized:
+        host._register_owned_type_object_result(name, value_type)
+    if struct_hint is not None and not host._is_ref_like_type(value_type):
+        host._register_initialized_class_cleanup(
+            name, struct_hint, initialized=initialized
+        )
+
+
 class CleanupOwnershipRegistrationLoweringMixin:
     """Register owned MIR storage to be released in reverse scope order."""
 
@@ -374,27 +408,16 @@ class CleanupOwnershipRegistrationLoweringMixin:
     ) -> None:
         """Register uninitialized cleanup metadata and class type_hint for cross-branch preallocated merge locals."""
 
-        if value_type is None:
-            return
-        allocation = self._alloc_for_name(name)
-        struct_hint = self._class_name_from_type(value_type)
-        if (
-            allocation is not None
-            and struct_hint is not None
-            and not self._is_ref_like_type(value_type)
-        ):
-            allocation.type_hint = struct_hint
-        self._register_owned_container(name, value_type, initialized=False)
-        self._register_owned_array(name, value_type, initialized=False)
-        self._register_owned_variant(name, value_type, initialized=False)
-        self._register_owned_tuple(name, value_type, initialized=False)
-        self._register_owned_callable(name, value_type, initialized=False)
-        self._register_owned_iterator(name, value_type, initialized=False)
-        self._register_owned_dict_view(name, value_type, initialized=False)
-        if struct_hint is not None and not self._is_ref_like_type(value_type):
-            self._register_initialized_class_cleanup(
-                name, struct_hint, initialized=False
-            )
+        _register_owned_storage(self, name, value_type, initialized=False)
+
+    def _register_owned_temp_slot(
+        self: FunctionLoweringHost,
+        name: str,
+        value_type: HirType | None,
+    ) -> None:
+        """Register an initialized owned temporary storage slot for scope cleanup."""
+
+        _register_owned_storage(self, name, value_type, initialized=True)
 
     def _register_owned_type_object_result(
         self: CleanupLoweringContext,

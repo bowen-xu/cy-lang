@@ -463,10 +463,10 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
         """
         _run_jit_and_native(self, source, "while_true_break_user_var", 42)
 
-    def test_match_case_body_user_var_survives_while_pattern_binding_is_case_local(
+    def test_match_pattern_binding_and_case_body_user_var_share_function_scope(
         self,
     ) -> None:
-        """User variables in a match case body belong to function scope, whereas pattern bindings are visible only within that case."""
+        """Pattern bindings and case-body variables share function scope and obey definite assignment."""
 
         source = """
             destroyed: int64 = 0
@@ -487,15 +487,16 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
                         chosen = Guard(bound)
                         inside = chosen.tag
                     case _:
-                        chosen = Guard(9)
+                        bound = 9
+                        chosen = Guard(bound)
                         inside = chosen.tag
-                # 模式绑定 bound 仅属于 case 子作用域，match 后可独立声明同名变量；chosen 仍存活。
-                bound: int64 = 5
-                return chosen.tag * 100 + inside * 10 + bound + destroyed * 1000
+                after_match = bound
+                bound = 5
+                return chosen.tag * 1000 + inside * 100 + after_match * 10 + bound + destroyed * 10000
 
             def main() -> int64:
                 res = run((3, 1))
-                if res == 335 and destroyed == 3:
+                if res == 3335 and destroyed == 3:
                     return 42
                 return 1
         """
@@ -560,6 +561,187 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
                 return 1
         """
         _run_jit_and_native(self, source, "try_joined_local_after_raise", 42)
+
+    def test_match_pattern_binding_cross_case_type_rules(self) -> None:
+        """Cross-case pattern bindings must share type unless explicitly declared as an outer variant."""
+
+        with self.assertRaises((CompileError, ModuleLoadError)):
+            _ = compile_source(
+                """
+                def main() -> int64:
+                    value: int64 | str = 1
+                    match value:
+                        case int64 as n:
+                            pass
+                        case str as n:
+                            pass
+                    return 0
+                """
+            )
+
+        source = """
+            def inspect_val(value: variant[int64, str]) -> int64:
+                out: int64 | str
+                match value:
+                    case int64 as out:
+                        pass
+                    case str as out:
+                        pass
+                    case _:
+                        out = 0
+                match out:
+                    case int64 as num:
+                        return num
+                    case str as text:
+                        return len(text)
+                    case _:
+                        return 0
+
+            def main() -> int64:
+                v1: variant[int64, str] = 37
+                v2: variant[int64, str] = "hello"
+                a = inspect_val(v1)
+                b = inspect_val(v2)
+                return a + b
+        """
+        _run_jit_and_native(self, source, "match_binding_outer_variant", 42)
+
+    def test_match_pattern_binding_guard_sees_binding_and_fallthrough_semantics(
+        self,
+    ) -> None:
+        """A case guard can read pattern bindings; failed guards fall through and do not satisfy definite assignment."""
+
+        source = """
+            def classify(value: variant[int64, str]) -> int64:
+                match value:
+                    case int64 as n if n > 10:
+                        tag = 100
+                    case int64 as n:
+                        tag = 200
+                    case _:
+                        n = 7
+                        tag = 300
+                return tag + n
+
+            def main() -> int64:
+                v1: variant[int64, str] = 15
+                v2: variant[int64, str] = 5
+                v3: variant[int64, str] = "x"
+                a = classify(v1)
+                b = classify(v2)
+                c = classify(v3)
+                if a == 115 and b == 205 and c == 307:
+                    return 42
+                return 1
+        """
+        _run_jit_and_native(self, source, "match_binding_guard_fallthrough", 42)
+
+        with self.assertRaises((CompileError, ModuleLoadError)):
+            _ = compile_source(
+                """
+                def main() -> int64:
+                    value = 5
+                    match value:
+                        case int64 as n if n > 10:
+                            pass
+                    return n
+                """
+            )
+
+    def test_match_class_pattern_binding_outlives_temporary_subject_and_variant_reassignment(
+        self,
+    ) -> None:
+        """Function-scoped class pattern bindings own an independent copy that outlives temporary subjects and variant updates."""
+
+        source = """
+            destroyed: int64 = 0
+
+            class Guard:
+                tag: int64
+
+                def __init__(self, tag: int64):
+                    self.tag = tag
+
+                def bump(self):
+                    self.tag = self.tag + 1
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed * 10 + self.tag
+
+            def make_guard() -> Guard:
+                return Guard(4)
+
+            def from_temp() -> int64:
+                match make_guard():
+                    case Guard as item:
+                        item.bump()
+                    case _:
+                        item = Guard(9)
+                return item.tag
+
+            def from_variant() -> int64:
+                holder: variant[Guard, int64] = Guard(2)
+                match holder:
+                    case Guard as saved:
+                        saved.bump()
+                    case _:
+                        saved = Guard(8)
+                holder = 99
+                return saved.tag
+
+            def main() -> int64:
+                global destroyed
+                t = from_temp()
+                d1 = destroyed
+                destroyed = 0
+                v = from_variant()
+                d2 = destroyed
+                if t == 5 and d1 == 45 and v == 3 and d2 == 23:
+                    return 42
+                return 1
+        """
+        _run_jit_and_native(self, source, "match_class_binding_outlives_subject", 42)
+
+    def test_match_class_pattern_binding_in_loop_retires_previous_copy_each_iteration(
+        self,
+    ) -> None:
+        """Rebinding a class value across loop iterations retires the previous copy cleanly and destroys the final copy on exit."""
+
+        source = """
+            destroyed: int64 = 0
+
+            class Guard:
+                tag: int64
+
+                def __init__(self, tag: int64):
+                    self.tag = tag
+
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed * 10 + self.tag
+
+            def run() -> int64:
+                i = 1
+                while True:
+                    src = Guard(i)
+                    match src:
+                        case Guard as item:
+                            pass
+                        case _:
+                            item = Guard(9)
+                    if i == 3:
+                        break
+                    i = i + 1
+                return item.tag
+
+            def main() -> int64:
+                last = run()
+                if last == 3 and destroyed == 112233:
+                    return 42
+                return 1
+        """
+        _run_jit_and_native(self, source, "match_class_binding_loop_reentry", 42)
 
 
 if __name__ == "__main__":

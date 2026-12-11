@@ -35,6 +35,7 @@ from typeflow.model import (
     LiteralPatternMatch,
     LocalFunctionExpr,
     Match,
+    MatchCase,
     MatchPattern,
     MethodCall,
     Name,
@@ -153,9 +154,7 @@ def _targets_in_statement(
             )
         )
         for case in statement.cases:
-            case_bound = set(bound)
-            if case.bind_name is not None:
-                case_bound.add(case.bind_name)
+            case_bound = set(bound) | _match_case_bound_names(case)
             if case.guard is not None:
                 targets.update(
                     _targets_in_expression(
@@ -243,6 +242,32 @@ def _targets_in_statement(
             )
         )
     return frozenset(targets)
+
+
+def _match_case_bound_names(case: MatchCase) -> set[str]:
+    names: set[str] = set()
+    if case.bind_name is not None:
+        names.add(case.bind_name)
+    if case.tuple_pattern is not None:
+        _collect_match_pattern_bound_names(case.tuple_pattern, names)
+    if case.class_pattern is not None:
+        _collect_match_pattern_bound_names((case.class_pattern,), names)
+    return names
+
+
+def _collect_match_pattern_bound_names(
+    patterns: Iterable[MatchPattern], names: set[str]
+) -> None:
+    for pattern in patterns:
+        if pattern.bind_name is not None:
+            names.add(pattern.bind_name)
+        if pattern.elements:
+            _collect_match_pattern_bound_names(pattern.elements, names)
+        if pattern.fields:
+            _collect_match_pattern_bound_names(
+                (field_pattern for _, field_pattern in pattern.fields),
+                names,
+            )
 
 
 def _targets_in_expression(

@@ -13,6 +13,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirUnresolvedType,
+    HirVarDecl,
     HirVariantType,
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
@@ -525,6 +526,8 @@ if TYPE_CHECKING:
             _value_addr: MirVar,
             _bind_type: HirType,
             _bind_name: str,
+            *,
+            bind_decl: HirVarDecl | None = None,
         ) -> None: ...
 
         def _bind_variant_scalar_match_pattern_value(
@@ -533,6 +536,26 @@ if TYPE_CHECKING:
             _value_type: HirVariantType,
             _bind_type: HirType,
             _bind_name: str,
+            *,
+            bind_decl: HirVarDecl | None = None,
+        ) -> None: ...
+
+        def _commit_match_binding_value(
+            self,
+            _bind_name: str,
+            _bind_type: HirType,
+            _value: MirVar,
+            *,
+            bind_decl: HirVarDecl | None = None,
+        ) -> None: ...
+
+        def _commit_match_binding_from_addr(
+            self,
+            _bind_name: str,
+            _bind_type: HirType,
+            _value_addr: MirVar,
+            *,
+            bind_decl: HirVarDecl | None = None,
         ) -> None: ...
 
 else:

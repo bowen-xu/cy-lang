@@ -11,6 +11,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirUnresolvedType,
+    HirVarDecl,
     HirVariantType,
 )
 from cyc.hir.type_identity import semantic_types_equal
@@ -80,8 +81,13 @@ class MatchPatternPatternBindingsMixin:
                 index,
                 "match_tuple_bind_addr",
             )
+            bind_decl = (
+                element_case.bind_decl
+                if isinstance(element_case.bind_decl, HirVarDecl)
+                else None
+            )
             self._bind_scalar_match_pattern_value(  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
-                elem_addr, bind_type, element_case.bind_name
+                elem_addr, bind_type, element_case.bind_name, bind_decl=bind_decl
             )
 
     def _bind_tuple_rest_pattern_value(
@@ -99,10 +105,10 @@ class MatchPatternPatternBindingsMixin:
         rest_type = match_pattern_rest_type(case, tuple_type)
         if rest_type is None:
             raise TypeError("tuple rest pattern requires a derived rest tuple type")
-        alloc = MirVar(name=f"%{rest_case.bind_name}_addr", type=rest_type)
-        self._current_func.locals.append(alloc)  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
+        temp_slot = self._current_func.new_var("match_tuple_rest_tmp")  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
+        temp_slot.type = rest_type
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
-            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
+            MirInstr(opcode=Opcode.ALLOCA, dest=temp_slot)
         )
         for offset, elem_type in enumerate(rest_type.elements):
             source_index = rest_index + offset
@@ -110,7 +116,7 @@ class MatchPatternPatternBindingsMixin:
                 tuple_addr, elem_type, source_index
             )
             dest_addr = self._tuple_elem_addr(  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
-                alloc,
+                temp_slot,
                 elem_type,
                 offset,
                 "match_tuple_rest_elem_addr",
@@ -122,7 +128,25 @@ class MatchPatternPatternBindingsMixin:
                     rhs=MirOperand(kind="var", value=dest_addr),
                 )
             )
-        self._var_map[rest_case.bind_name] = alloc  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
+        rest_value = self._current_func.new_var("match_tuple_rest_val")  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
+        rest_value.type = rest_type
+        rest_value.mark_tuple_environment_owned()
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=rest_value,
+                lhs=MirOperand(kind="var", value=temp_slot),
+            )
+        )
+        bind_decl = (
+            rest_case.bind_decl if isinstance(rest_case.bind_decl, HirVarDecl) else None
+        )
+        self._commit_match_binding_value(  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
+            rest_case.bind_name,
+            rest_type,
+            rest_value,
+            bind_decl=bind_decl,
+        )
 
     def _bind_tuple_pattern_value(
         self: MatchPatternLoweringContext,
@@ -132,28 +156,13 @@ class MatchPatternPatternBindingsMixin:
     ) -> None:
         if not case.bind_name:
             return
-        alloc = MirVar(name=f"%{case.bind_name}_addr", type=tuple_type)
-        self._current_func.locals.append(alloc)  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
-            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
+        bind_decl = case.bind_decl if isinstance(case.bind_decl, HirVarDecl) else None
+        self._commit_match_binding_from_addr(  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
+            case.bind_name,
+            tuple_type,
+            tuple_addr,
+            bind_decl=bind_decl,
         )
-        tuple_value = self._current_func.new_var("match_tuple_pattern_bind")  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
-        tuple_value.type = tuple_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
-            MirInstr(
-                opcode=Opcode.LOAD,
-                dest=tuple_value,
-                lhs=MirOperand(kind="var", value=tuple_addr),
-            )
-        )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=tuple_value),
-                rhs=MirOperand(kind="var", value=alloc),
-            )
-        )
-        self._var_map[case.bind_name] = alloc  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
 
     def _bind_class_pattern_values(
         self: MatchPatternLoweringContext,
@@ -162,7 +171,15 @@ class MatchPatternPatternBindingsMixin:
         case: HirMatchCase,
     ) -> None:
         if case.bind_name:
-            self._var_map[case.bind_name] = class_addr  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
+            bind_decl = (
+                case.bind_decl if isinstance(case.bind_decl, HirVarDecl) else None
+            )
+            self._commit_match_binding_from_addr(  # pyright: ignore[reportPrivateUsage]  # narrow match-pattern host contract
+                case.bind_name,
+                class_type,
+                class_addr,
+                bind_decl=bind_decl,
+            )
         for field_case in self._class_match_field_cases(case):  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
             field_type = self._class_match_field_type(class_type, field_case)  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
             field_addr = self._class_field_addr(  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
@@ -193,8 +210,11 @@ class MatchPatternPatternBindingsMixin:
                 if subcase.kind in ("wildcard", "literal")
                 else required_pattern_type(subcase)
             )
+            bind_decl = (
+                subcase.bind_decl if isinstance(subcase.bind_decl, HirVarDecl) else None
+            )
             self._bind_scalar_match_pattern_value(  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-                value_addr, bind_type, subcase.bind_name
+                value_addr, bind_type, subcase.bind_name, bind_decl=bind_decl
             )
 
     def _bind_tuple_subpattern_values(
@@ -230,6 +250,8 @@ class MatchPatternPatternBindingsMixin:
         value_addr: MirVar,
         bind_type: HirType,
         bind_name: str,
+        *,
+        bind_decl: HirVarDecl | None = None,
     ) -> None:
         bind_type = self._canonical_type(bind_type)  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
         raw_value_type = cast(object, value_addr.type)
@@ -245,33 +267,15 @@ class MatchPatternPatternBindingsMixin:
                 value_type,
                 bind_type,
                 bind_name,
+                bind_decl=bind_decl,
             )
             return
-        if self._class_name_from_type(bind_type) is not None:  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-            self._var_map[bind_name] = value_addr  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-            return
-        alloc = MirVar(name=f"%{bind_name}_addr", type=bind_type)
-        self._current_func.locals.append(alloc)  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
+        self._commit_match_binding_from_addr(  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
+            bind_name,
+            bind_type,
+            value_addr,
+            bind_decl=bind_decl,
         )
-        value = self._current_func.new_var("match_bind_value")  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-        value.type = bind_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-            MirInstr(
-                opcode=Opcode.LOAD,
-                dest=value,
-                lhs=MirOperand(kind="var", value=value_addr),
-            )
-        )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=value),
-                rhs=MirOperand(kind="var", value=alloc),
-            )
-        )
-        self._var_map[bind_name] = alloc  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
 
     def _bind_variant_scalar_match_pattern_value(
         self: MatchPatternLoweringContext,
@@ -279,6 +283,8 @@ class MatchPatternPatternBindingsMixin:
         value_type: HirVariantType,
         bind_type: HirType,
         bind_name: str,
+        *,
+        bind_decl: HirVarDecl | None = None,
     ) -> None:
         member_index = self._variant_member_index(value_type, bind_type)  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
         if member_index is None:
@@ -301,7 +307,12 @@ class MatchPatternPatternBindingsMixin:
                     rhs=MirOperand(kind="const", value=member_metadata),
                 )
             )
-            self._var_map[bind_name] = member_addr  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
+            self._commit_match_binding_from_addr(  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
+                bind_name,
+                member_type,
+                member_addr,
+                bind_decl=bind_decl,
+            )
             return
         variant_value = self._current_func.new_var("match_variant_bind_subject")  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
         variant_value.type = value_type
@@ -317,16 +328,9 @@ class MatchPatternPatternBindingsMixin:
             variant_value,
             bind_type,
         )
-        alloc = MirVar(name=f"%{bind_name}_addr", type=bind_type)
-        self._current_func.locals.append(alloc)  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
+        self._commit_match_binding_value(  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
+            bind_name,
+            bind_type,
+            bind_value,
+            bind_decl=bind_decl,
         )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=bind_value),
-                rhs=MirOperand(kind="var", value=alloc),
-            )
-        )
-        self._var_map[bind_name] = alloc  # pyright: ignore[reportPrivateUsage]  # Narrow match-pattern host contract

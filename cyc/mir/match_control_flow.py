@@ -35,6 +35,8 @@ class MatchLoweringMixin(
     def _lower_match(self: MatchControlFlowHost, stmt: HirMatch) -> None:
         mf = self._current_func
         self._preallocate_type_object_union_locals(stmt)
+        self._preallocate_match_binding_locals(stmt)
+        self._enter_scope()
         subject_slot, subject_type = self._lower_match_subject_slot(stmt)
 
         merge_block = mf.new_block("match_merge")
@@ -101,6 +103,10 @@ class MatchLoweringMixin(
                 if guard is None:
                     raise TypeError("match guard block requires a guard expression")
                 self._current_block = guard_block
+                if not statically_unreachable:
+                    self._bind_match_case_value(stmt, subject_slot, subject_type, case)
+                    self._bind_tuple_match_case_values(subject_slot, subject_type, case)
+                    self._bind_class_match_case_values(subject_slot, subject_type, case)
                 guard_val, _ = self._lower_expr(guard)
                 self._current_block.terminator = MirInstr(
                     opcode=Opcode.BR_COND,
@@ -117,7 +123,13 @@ class MatchLoweringMixin(
                     lhs=MirOperand(kind="const", value=merge_block.label),
                 )
                 continue
-            self._lower_match_case_body(stmt, case, subject_slot, subject_type)
+            self._lower_match_case_body(
+                stmt,
+                case,
+                subject_slot,
+                subject_type,
+                bind_patterns=guard_block is None,
+            )
             if self._current_block.terminator is None:
                 self._current_block.terminator = MirInstr(
                     opcode=Opcode.BR,
@@ -129,6 +141,7 @@ class MatchLoweringMixin(
             opcode=Opcode.BR, lhs=MirOperand(kind="const", value=merge_block.label)
         )
         self._current_block = merge_block
+        self._leave_scope()
 
     @override
     def _lower_match_case_body(
@@ -137,44 +150,33 @@ class MatchLoweringMixin(
         case: HirMatchCase,
         subject_slot: MirVar,
         subject_type: HirType,
+        *,
+        bind_patterns: bool = True,
     ) -> None:
-        """Bind local state for a match case, lower its body, and restore all entry state."""
+        """Bind function-scoped pattern values if needed, apply case-local narrowing, and lower the body."""
 
         self._enter_scope()
-        old_binding = self._var_map.get(case.bind_name) if case.bind_name else None
         narrowed_name = self._match_case_narrowed_subject_name(case)
         old_narrowed = self._var_map.get(narrowed_name) if narrowed_name else None
-        pattern_bind_names = self._match_pattern_bind_names(case)
-        old_pattern_bindings = {
-            name: self._var_map.get(name) for name in pattern_bind_names
-        }
+        narrowing_len = len(self._match_narrowing_stack)
         try:
             narrowed_var = self._bind_match_case_narrowed_subject(
                 stmt, subject_slot, subject_type, case
             )
             self._push_match_case_narrowing(stmt, case, narrowed_var)
-            self._bind_match_case_value(stmt, subject_slot, subject_type, case)
-            self._bind_tuple_match_case_values(subject_slot, subject_type, case)
-            self._bind_class_match_case_values(subject_slot, subject_type, case)
+            if bind_patterns:
+                self._bind_match_case_value(stmt, subject_slot, subject_type, case)
+                self._bind_tuple_match_case_values(subject_slot, subject_type, case)
+                self._bind_class_match_case_values(subject_slot, subject_type, case)
             for child in case.body:
                 self._lower_stmt(child)
         finally:
-            _ = self._match_narrowing_stack.pop()
-            if case.bind_name:
-                if old_binding is None:
-                    _ = self._var_map.pop(case.bind_name, None)
-                else:
-                    self._var_map[case.bind_name] = old_binding
+            del self._match_narrowing_stack[narrowing_len:]
             if narrowed_name:
                 if old_narrowed is None:
                     _ = self._var_map.pop(narrowed_name, None)
                 else:
                     self._var_map[narrowed_name] = old_narrowed
-            for name, old_pattern_binding in old_pattern_bindings.items():
-                if old_pattern_binding is None:
-                    _ = self._var_map.pop(name, None)
-                else:
-                    self._var_map[name] = old_pattern_binding
             self._leave_scope()
 
     @override
@@ -209,9 +211,20 @@ class MatchLoweringMixin(
         subject_slot = self._current_func.new_var("match_subject_addr")
         subject_slot.type = subject_type
         self._copy_callable_storage_abi(subject_slot, subject_val)
-        self._current_block.instructions.append(
-            MirInstr(opcode=Opcode.ALLOCA, dest=subject_slot)
+        entry_block = self._current_func.entry_block or self._current_block
+        insert_idx = 0
+        while insert_idx < len(entry_block.instructions):
+            inst = entry_block.instructions[insert_idx]
+            if not isinstance(inst, MirInstr) or inst.opcode != Opcode.ALLOCA:
+                break
+            insert_idx += 1
+        entry_block.instructions.insert(
+            insert_idx, MirInstr(opcode=Opcode.ALLOCA, dest=subject_slot)
         )
+        struct_hint = self._class_name_from_type(subject_type)
+        if struct_hint is not None and not self._is_ref_like_type(subject_type):
+            subject_slot.type_hint = struct_hint
+            self._discard_class_cleanup_for_var(subject_val)
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.STORE,
@@ -219,6 +232,7 @@ class MatchLoweringMixin(
                 rhs=MirOperand(kind="var", value=subject_slot),
             )
         )
+        self._register_owned_temp_slot(subject_slot.name, subject_type)
         return subject_slot, subject_type
 
     @override

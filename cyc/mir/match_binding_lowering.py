@@ -13,13 +13,23 @@ from cyc.hir.nodes import (
     HirType,
     HirUnionType,
     HirUnresolvedType,
+    HirVarDecl,
     HirVariantType,
 )
 from cyc.hir.type_identity import semantic_types_equal
+from cyc.mir.assignment_value_staging import (
+    DynamicSlotOwnedReplacementHost,
+    OwnedAssignmentStagingHost,
+    emit_conditional_retired_destructor,
+    replace_dynamic_slot_throwing_owned_value,
+    replace_throwing_owned_value,
+    staged_owned_assignment,
+)
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
     project_callable_storage_fields_for_abi,
 )
+from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_control_flow_host import MatchControlFlowHost
 
@@ -38,6 +48,49 @@ if TYPE_CHECKING:
         def _var_map(self) -> dict[str, MirVar]: ...
         @_var_map.setter
         def _var_map(self, value: dict[str, MirVar]) -> None: ...
+        @property
+        def _match_narrowing_stack(self) -> list[dict[str, MirVar | None]]: ...
+        @property
+        def _dynamic_cleanup_stack(self) -> MirVar | None: ...
+        @property
+        def _dynamic_slot_vars(self) -> dict[str, MirVar]: ...
+
+        def _module_global_for_decl(self, decl: HirVarDecl) -> MirVar | None: ...
+        def _register_uninitialized_owned_local(
+            self, name: str, value_type: HirType | None
+        ) -> None: ...
+        def _has_registered_cleanup_owner(self, name: str) -> bool: ...
+        def _emit_registered_cleanup_before_store(
+            self, name: str
+        ) -> MirVar | None: ...
+        def _mark_cleanup_owner_reinitialized(
+            self, variable_name: str, *, push_dynamic_slot: bool = True
+        ) -> None: ...
+        def _store_class_cleanup_initialized_flag(
+            self, flag_var: MirVar | None, value: bool
+        ) -> None: ...
+        def _emit_destructor_for_address(
+            self, addr: MirVar, value_type: HirType | None
+        ) -> None: ...
+        def _sync_assignment_callable_storage_metadata(
+            self, target: MirVar, value: MirVar
+        ) -> None: ...
+        def _commit_match_binding_value(
+            self,
+            bind_name: str,
+            bind_type: HirType,
+            value: MirVar,
+            *,
+            bind_decl: HirVarDecl | None = None,
+        ) -> None: ...
+        def _commit_match_binding_from_addr(
+            self,
+            bind_name: str,
+            bind_type: HirType,
+            value_addr: MirVar,
+            *,
+            bind_decl: HirVarDecl | None = None,
+        ) -> None: ...
 
         def _bind_match_tuple_case_value(
             self,
@@ -141,8 +194,208 @@ else:
 __all__: list[str] = ["MatchBindingLoweringMixin"]
 
 
+def _collect_match_binding_decls(
+    case: HirMatchCase, out: list[HirVarDecl]
+) -> None:
+    """Collect match pattern binding declarations in deterministic source order."""
+
+    if isinstance(case.bind_decl, HirVarDecl):
+        out.append(case.bind_decl)
+    for child in (*case.pattern_elements, *case.pattern_fields):
+        _collect_match_binding_decls(child, out)
+
+
+def _allocate_entry_match_binding_slot(
+    host: _MatchBindingHost,
+    bind_name: str,
+    bind_type: HirType,
+) -> MirVar:
+    """Allocate a function-scoped match binding slot in the entry block."""
+
+    canonical_type = host._canonical_type(bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+    struct_hint = host._class_name_from_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+    function = host._current_func  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+    alloc = MirVar(name=f"%{bind_name}_addr", type=canonical_type, type_hint=struct_hint)
+    used_names = {local.name for local in (*function.params, *function.locals)}
+    if alloc.name in used_names:
+        base_name = alloc.name
+        suffix = len(function.locals)
+        while alloc.name in used_names:
+            alloc.name = f"{base_name}__cy_scope{suffix}"
+            suffix += 1
+    function.locals.append(alloc)
+    entry = function.entry_block or host._current_block  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+    insert_at = 0
+    while insert_at < len(entry.instructions):
+        instruction = entry.instructions[insert_at]
+        if not isinstance(instruction, MirInstr) or instruction.opcode != Opcode.ALLOCA:
+            break
+        insert_at += 1
+    entry.instructions.insert(insert_at, MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
+    host._mark_clean_callable_storage_abi(alloc, canonical_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+    host._mark_match_binding_clean_callable_value(alloc, canonical_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+    host._var_map[bind_name] = alloc  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+    host._register_uninitialized_owned_local(bind_name, canonical_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+    return alloc
+
+
 class MatchBindingLoweringMixin(MatchControlFlowHost):
     """Lower match bindings while consuming the shared control-flow host."""
+
+    @override
+    def _preallocate_match_binding_locals(
+        self: _MatchBindingHost,
+        stmt: HirMatch,
+    ) -> None:
+        """Preallocate entry-block storage slots for new function-scoped match bindings."""
+
+        decls: list[HirVarDecl] = []
+        for case in stmt.cases:
+            _collect_match_binding_decls(case, decls)
+        for decl in decls:
+            if decl.is_redefinition or decl.name in self._var_map:  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+                continue
+            decl_type = decl.resolved_type or decl.type_annotation
+            if decl_type is None:
+                continue
+            _ = _allocate_entry_match_binding_slot(self, decl.name, decl_type)
+
+    @override
+    def _commit_match_binding_value(
+        self: _MatchBindingHost,
+        bind_name: str,
+        bind_type: HirType,
+        value: MirVar,
+        *,
+        bind_decl: HirVarDecl | None = None,
+    ) -> None:
+        """Store a match pattern value into its function-scoped slot with full ownership semantics."""
+
+        alloc = self._var_map.get(bind_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        if alloc is None and bind_decl is not None and bind_decl.is_redefinition:
+            target = bind_decl.redefined_target
+            if isinstance(target, HirVarDecl) and target.is_global:
+                alloc = self._module_global_for_decl(target)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        if alloc is None:
+            alloc = _allocate_entry_match_binding_slot(self, bind_name, bind_type)
+
+        raw_alloc_type = mir_hir_type(alloc)
+        alloc_type = (
+            self._canonical_type(raw_alloc_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            if raw_alloc_type is not None
+            else self._canonical_type(bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        )
+        canonical_bind = self._canonical_type(bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        store_value = value
+        if (
+            isinstance(alloc_type, HirVariantType)
+            and not semantic_types_equal(alloc_type, canonical_bind)
+        ):
+            selected_index = self._variant_member_index(alloc_type, canonical_bind)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            if selected_index is None:
+                raise TypeError(
+                    f"match binding type {canonical_bind} is not a member of {alloc_type}"
+                )
+            boxed = self._current_func.new_var("match_bind_variant")  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            boxed.type = alloc_type
+            self._copy_callable_storage_abi(boxed, value)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+                MirInstr(
+                    opcode=Opcode.VARIANT_NEW,
+                    dest=boxed,
+                    lhs=MirOperand(kind="var", value=value),
+                    rhs=MirOperand(
+                        kind="const",
+                        value={
+                            "variant_type": alloc_type,
+                            "selected_index": selected_index,
+                            "value_type": canonical_bind,
+                        },
+                    ),
+                )
+            )
+            store_value = boxed
+
+        self._mark_clean_callable_storage_abi(store_value, alloc_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        self._mark_match_binding_clean_callable_value(store_value, alloc_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        has_cleanup = self._has_registered_cleanup_owner(bind_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        uses_dynamic_slot = (
+            self._dynamic_cleanup_stack is not None  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            and alloc.name in self._dynamic_slot_vars  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        )
+        staged_type = alloc_type if has_cleanup else None
+        staging_host = cast(OwnedAssignmentStagingHost, cast(object, self))
+        dynamic_host = cast(DynamicSlotOwnedReplacementHost, cast(object, self))
+        retired = None
+        dynamic_retired: tuple[MirVar, MirVar] | None = None
+        initialized_flag = None
+        with staged_owned_assignment(
+            staging_host, store_value, staged_type
+        ) as staged_value:
+            if has_cleanup:
+                if uses_dynamic_slot:
+                    dynamic_retired = replace_dynamic_slot_throwing_owned_value(
+                        dynamic_host, bind_name, alloc, staged_value, staged_type
+                    )
+                else:
+                    retired = replace_throwing_owned_value(
+                        staging_host, alloc, staged_value, staged_type
+                    )
+            if dynamic_retired is None and retired is None:
+                initialized_flag = self._emit_registered_cleanup_before_store(bind_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            if dynamic_retired is None:
+                self._sync_assignment_callable_storage_metadata(alloc, staged_value)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            if dynamic_retired is None and retired is None:
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=staged_value),
+                        rhs=MirOperand(kind="var", value=alloc),
+                    )
+                )
+        if dynamic_retired is None:
+            self._mark_cleanup_owner_reinitialized(bind_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        self._store_class_cleanup_initialized_flag(initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        if dynamic_retired is not None:
+            retired_slot, was_active = dynamic_retired
+            emit_conditional_retired_destructor(
+                dynamic_host, retired_slot, was_active, staged_type
+            )
+        elif retired is not None:
+            self._emit_destructor_for_address(retired, staged_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        narrowing_key = f"name:{bind_name}"
+        for frame in self._match_narrowing_stack:  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            if narrowing_key in frame:
+                frame[narrowing_key] = alloc
+
+    @override
+    def _commit_match_binding_from_addr(
+        self: _MatchBindingHost,
+        bind_name: str,
+        bind_type: HirType,
+        value_addr: MirVar,
+        *,
+        bind_decl: HirVarDecl | None = None,
+    ) -> None:
+        """Load a matched value from an address and store an owned copy into its binding slot."""
+
+        canonical_bind = self._canonical_type(bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        loaded = self._current_func.new_var("match_bind_value")  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        loaded.type = canonical_bind
+        self._copy_callable_storage_abi(loaded, value_addr)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=loaded,
+                lhs=MirOperand(kind="var", value=value_addr),
+            )
+        )
+        self._commit_match_binding_value(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            bind_name,
+            canonical_bind,
+            loaded,
+            bind_decl=bind_decl,
+        )
 
     @override
     def _bind_match_case_value(
@@ -161,7 +414,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         if case.kind == "class":
             self._bind_match_class_case_value(subject_slot, subject_type, case)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
             return
-        bind_decl = case.bind_decl
+        bind_decl = case.bind_decl if isinstance(case.bind_decl, HirVarDecl) else None
         bind_type = (bind_decl.resolved_type if bind_decl is not None else None) or (
             subject_type
             if case.kind in ("wildcard", "literal")
@@ -174,21 +427,18 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
             subject_slot, bind_type, case
         )
         if subject_alias is not None:
-            self._var_map[bind_name] = subject_alias  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            self._commit_match_binding_from_addr(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+                bind_name, bind_type, subject_alias, bind_decl=bind_decl
+            )
             return
         member_addr = self._lower_match_binding_addr(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
             stmt, subject_slot, bind_type, case
         )
         if member_addr is not None:
-            self._var_map[bind_name] = member_addr  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            self._commit_match_binding_from_addr(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+                bind_name, bind_type, member_addr, bind_decl=bind_decl
+            )
             return
-        alloc = MirVar(name=f"%{bind_name}_addr", type=bind_type)
-        self._mark_clean_callable_storage_abi(alloc, bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-        self._mark_match_binding_clean_callable_value(alloc, bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-        self._current_func.locals.append(alloc)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
-        )
         subject_value = self._current_func.new_var("match_bind_subject")  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
         subject_value.type = subject_type
         self._copy_callable_storage_abi(subject_value, subject_slot)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
@@ -200,16 +450,9 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
             )
         )
         bind_value = self._lower_match_binding_value(stmt, subject_value, bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-        self._mark_clean_callable_storage_abi(bind_value, bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-        self._mark_match_binding_clean_callable_value(bind_value, bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=bind_value),
-                rhs=MirOperand(kind="var", value=alloc),
-            )
+        self._commit_match_binding_value(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            bind_name, bind_type, bind_value, bind_decl=bind_decl
         )
-        self._var_map[bind_name] = alloc  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
 
     @override
     def _bind_match_tuple_case_value(
@@ -225,11 +468,6 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         bind_type = case.pattern_type or self._tuple_match_case_type(subject_type, case)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
         if not isinstance(bind_type, HirTupleType):
             return
-        alloc = MirVar(name=f"%{bind_name}_addr", type=bind_type)
-        self._current_func.locals.append(alloc)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
-        )
         subject_value = self._current_func.new_var("match_tuple_bind_subject")  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
         subject_value.type = subject_type
         self._copy_callable_storage_abi(subject_value, subject_slot)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
@@ -241,15 +479,10 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
             )
         )
         bind_value = self._lower_match_binding_value(stmt, subject_value, bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-        self._copy_callable_storage_abi(alloc, bind_value)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=bind_value),
-                rhs=MirOperand(kind="var", value=alloc),
-            )
+        bind_decl = case.bind_decl if isinstance(case.bind_decl, HirVarDecl) else None
+        self._commit_match_binding_value(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            bind_name, bind_type, bind_value, bind_decl=bind_decl
         )
-        self._var_map[bind_name] = alloc  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
 
     @override
     def _bind_match_class_case_value(
@@ -267,7 +500,10 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         class_addr = self._class_match_subject_addr(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
             subject_slot, subject_type, bind_type
         )
-        self._var_map[bind_name] = class_addr  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        bind_decl = case.bind_decl if isinstance(case.bind_decl, HirVarDecl) else None
+        self._commit_match_binding_from_addr(  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            bind_name, bind_type, class_addr, bind_decl=bind_decl
+        )
 
     @override
     def _bind_match_case_narrowed_subject(

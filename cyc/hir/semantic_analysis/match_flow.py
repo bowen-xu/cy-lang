@@ -96,15 +96,14 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                     if decl.resolved_type is not None:
                         joined_branch_types[id(decl)].append(decl.resolved_type)
                         decl.resolved_type = None
-            # Match pattern bindings are scoped to the current case and do not leak into the post-match definitely-assigned set.
-            case_local_names = set(case_bind_names)
-            if isinstance(narrowed_subject, HirVarDecl):
-                case_local_names.add(narrowed_subject.name)
-            for local_name in case_local_names:
-                if local_name not in incoming.assigned:
-                    branch_state.assigned.discard(local_name)
-                    branch_state.local_constructor_receivers.discard(local_name)
-                    branch_state.self_ref_receivers.discard(local_name)
+            # Only implicit subject narrowing is case-local; pattern bindings belong to function scope.
+            if (
+                isinstance(narrowed_subject, HirVarDecl)
+                and narrowed_subject.name not in incoming.assigned
+            ):
+                branch_state.assigned.discard(narrowed_subject.name)
+                branch_state.local_constructor_receivers.discard(narrowed_subject.name)
+                branch_state.self_ref_receivers.discard(narrowed_subject.name)
             if (
                 match_case_guard_value(case) is not False
                 and self._block_can_fallthrough(case.body)
@@ -306,6 +305,22 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                 f"match binding {case.bind_name} was not resolved"
             )
         bind_type = self._resolve_type(bind_source_type)
+        if bind_decl.is_redefinition and bind_decl.redefined_target is not None:
+            target = bind_decl.redefined_target
+            if target.is_const:
+                raise self._type_error_cls(
+                    f"Cannot reassign const variable {bind_decl.name}"
+                )
+            raw_target_type = target.resolved_type or target.type_annotation
+            target_type = self._resolve_type(raw_target_type)
+            if isinstance(target_type, HirCrefType):
+                raise self._type_error_cls(
+                    f"Cannot reassign cref variable {bind_decl.name}"
+                )
+            if target_type is not None and bind_type is not None:
+                self._check_assignable(target_type, bind_type)
+            if target.resolved_type is None and bind_type is not None:
+                target.resolved_type = target_type or bind_type
         bind_decl.type_annotation = bind_type
         bind_decl.resolved_type = bind_type
 

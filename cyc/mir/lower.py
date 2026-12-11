@@ -1436,11 +1436,50 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
         case: HirMatchCase,
         subject_slot: MirVar,
         subject_type: HirType,
+        *,
+        bind_patterns: bool = True,
     ) -> None:
         """Lower the match case body via the control-flow collaborator."""
 
         self._control_flow_orchestrator.lower_match_case_body(
-            stmt, case, subject_slot, subject_type
+            stmt,
+            case,
+            subject_slot,
+            subject_type,
+            bind_patterns=bind_patterns,
+        )
+
+    def _preallocate_match_binding_locals(self, stmt: HirMatch) -> None:
+        """Preallocate function-scoped match binding slots via the control-flow collaborator."""
+
+        self._control_flow_orchestrator.preallocate_match_binding_locals(stmt)
+
+    def _commit_match_binding_value(
+        self,
+        bind_name: str,
+        bind_type: HirType,
+        value: MirVar,
+        *,
+        bind_decl: HirVarDecl | None = None,
+    ) -> None:
+        """Commit a match pattern binding value via the control-flow collaborator."""
+
+        self._control_flow_orchestrator.commit_match_binding_value(
+            bind_name, bind_type, value, bind_decl=bind_decl
+        )
+
+    def _commit_match_binding_from_addr(
+        self,
+        bind_name: str,
+        bind_type: HirType,
+        value_addr: MirVar,
+        *,
+        bind_decl: HirVarDecl | None = None,
+    ) -> None:
+        """Commit an address-sourced match binding via the control-flow collaborator."""
+
+        self._control_flow_orchestrator.commit_match_binding_from_addr(
+            bind_name, bind_type, value_addr, bind_decl=bind_decl
         )
 
     def _match_case_narrowed_subject_name(
@@ -1780,12 +1819,17 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
         )
 
     def _bind_scalar_match_pattern_value(
-        self, value_addr: MirVar, bind_type: HirType, bind_name: str
+        self,
+        value_addr: MirVar,
+        bind_type: HirType,
+        bind_name: str,
+        *,
+        bind_decl: HirVarDecl | None = None,
     ) -> None:
         """Bind a scalar pattern via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_scalar_match_pattern_value(
-            value_addr, bind_type, bind_name
+            value_addr, bind_type, bind_name, bind_decl=bind_decl
         )
 
     def _bind_variant_scalar_match_pattern_value(
@@ -1794,11 +1838,17 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
         value_type: HirVariantType,
         bind_type: HirType,
         bind_name: str,
+        *,
+        bind_decl: HirVarDecl | None = None,
     ) -> None:
         """Bind a variant scalar pattern via the control-flow collaborator."""
 
         self._control_flow_orchestrator.bind_variant_scalar_match_pattern_value(
-            value_addr, value_type, bind_type, bind_name
+            value_addr,
+            value_type,
+            bind_type,
+            bind_name,
+            bind_decl=bind_decl,
         )
 
     def _load_tuple_match_element(

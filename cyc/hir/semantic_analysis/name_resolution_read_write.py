@@ -235,18 +235,17 @@ class ReadWriteNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
             return
         if isinstance(node, HirMatch):
             for case in node.cases:
-                case_locals: set[str] = set()
                 pending_cases: list[HirMatchCase] = [case]
                 while pending_cases:
                     current_case = pending_cases.pop()
-                    if current_case.bind_name:
-                        case_locals.add(current_case.bind_name)
+                    if current_case.bind_name and self._is_outer_binding_name(
+                        current_case.bind_name
+                    ):
+                        writes.add(current_case.bind_name)
                     pending_cases.extend(current_case.pattern_elements)
                     pending_cases.extend(current_case.pattern_fields)
-                case_writes: set[str] = set()
                 for stmt in case.body:
-                    self._collect_implicit_local_writes(stmt, case_writes)
-                writes.update(case_writes - case_locals)
+                    self._collect_implicit_local_writes(stmt, writes)
             return
         if isinstance(node, HirTry):
             for stmt in node.body:

@@ -1825,7 +1825,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_tuple_pattern_bind_whole_and_elements"), 42)
 
-    def test_match_tuple_pattern_whole_binding_is_case_scoped(self):
+    def test_match_tuple_pattern_whole_binding_requires_definite_assignment(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 def main() -> int64:
@@ -1979,7 +1979,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_class_pattern_variant_member"), 42)
 
-    def test_match_class_pattern_class_field_binding_aliases_original_field(self):
+    def test_match_class_pattern_class_field_binding_copies_original_field(self):
         module, ir = compile_source("""
             class Cell:
                 def __init__(self, value: int64):
@@ -1997,13 +1997,15 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 match box:
                     case Box(cell as cell):
                         cell.bump()
-                return box.cell.value
+                        return cell.value * 100 + box.cell.value
+                    case _:
+                        return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "match_class_pattern_field_alias"), 42)
+        self.assertEqual(jit_execute(linked, "match_class_pattern_field_copy"), 4237)
 
-    def test_match_class_pattern_whole_binding_aliases_subject(self):
+    def test_match_class_pattern_whole_binding_copies_subject(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self):
@@ -2017,13 +2019,13 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 match box:
                     case Box(value as value) as item:
                         item.bump()
-                        return value + box.value - 37
+                        return item.value * 100 + value + box.value - 37
                     case _:
                         return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "match_class_pattern_whole_alias"), 42)
+        self.assertEqual(jit_execute(linked, "match_class_pattern_whole_copy"), 4237)
 
     def test_match_class_pattern_can_nest_class_pattern(self):
         module, ir = compile_source("""
@@ -2085,7 +2087,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_class_pattern_cref_subject"), 42)
 
-    def test_match_class_pattern_ref_subject_class_field_binding_aliases_original_field(self):
+    def test_match_class_pattern_ref_subject_class_field_binding_copies_original_field(self):
         module, ir = compile_source("""
             class Cell:
                 def __init__(self, value: int64):
@@ -2104,11 +2106,13 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 match ptr:
                     case Box(cell as cell):
                         cell.bump()
-                return box.cell.value
+                        return cell.value * 100 + box.cell.value
+                    case _:
+                        return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "match_class_pattern_ref_subject_field_alias"), 42)
+        self.assertEqual(jit_execute(linked, "match_class_pattern_ref_subject_field_copy"), 4237)
 
     def test_match_class_pattern_can_destructure_vref_subject(self):
         module, ir = compile_source("""
@@ -2130,7 +2134,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_class_pattern_vref_subject"), 42)
 
-    def test_match_class_pattern_vref_whole_binding_aliases_original_object(self):
+    def test_match_class_pattern_vref_whole_binding_copies_original_object(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self, value: int64):
@@ -2145,11 +2149,13 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 match ptr:
                     case Box(value as value) as item:
                         item.bump()
-                return box.value
+                        return item.value * 100 + box.value
+                    case _:
+                        return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "match_class_pattern_vref_whole_alias"), 42)
+        self.assertEqual(jit_execute(linked, "match_class_pattern_vref_whole_copy"), 4237)
 
     def test_match_class_pattern_can_destructure_vref_runtime_subclass_subject(self):
         module, ir = compile_source("""
@@ -2984,7 +2990,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_type_binding_call_subject_once"), 42)
 
-    def test_match_type_binding_aliases_call_subject_class_variant_member(self):
+    def test_match_type_binding_copies_call_subject_class_variant_member(self):
         module, ir = compile_source("""
             class A:
                 def __init__(self):
@@ -3016,7 +3022,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_class_value_binding_call_subject"), 42)
 
-    def test_match_type_binding_is_case_scoped(self):
+    def test_match_type_binding_requires_definite_assignment(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 def main() -> int64:
@@ -3043,7 +3049,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_literal_binding"), 42)
 
-    def test_match_literal_binding_is_case_scoped(self):
+    def test_match_literal_binding_requires_definite_assignment(self):
         with self.assertRaises(ModuleLoadError):
             compile_source("""
                 def main() -> int64:
@@ -3070,7 +3076,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_literal_binding_guard_false"), 42)
 
-    def test_match_type_binding_aliases_class_value_variant_member(self):
+    def test_match_type_binding_reads_class_value_variant_member(self):
         module, ir = compile_source("""
             class A:
                 def __init__(self):
@@ -3099,7 +3105,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_class_value_binding_read"), 3)
 
-    def test_match_type_binding_mutates_class_value_variant_member(self):
+    def test_match_type_binding_copies_class_value_variant_member(self):
         module, ir = compile_source("""
             class A:
                 def __init__(self):
@@ -3123,15 +3129,15 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 match value:
                     case A as item:
                         item.bump()
+                        return item.score() * 10 + value.score()
                     case _:
-                        pass
-                return value.score()
+                        return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "match_class_value_binding_mutate"), 7)
+        self.assertEqual(jit_execute(linked, "match_class_value_binding_copy"), 73)
 
-    def test_match_type_binding_class_value_does_not_double_destroy(self):
+    def test_match_type_binding_class_value_destroys_subject_and_binding_once_each(self):
         module, ir = compile_source("""
             destroyed: int64 = 0
 
@@ -3151,8 +3157,12 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                     global destroyed
                     destroyed = destroyed + 10
 
-            def run():
-                value: variant[A, B] = A()
+            def run(use_a: bool):
+                value: variant[A, B]
+                if use_a:
+                    value = A()
+                else:
+                    value = B()
                 match value:
                     case A as item:
                         pass
@@ -3160,14 +3170,15 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                         pass
 
             def main() -> int64:
-                run()
+                run(True)
+                run(False)
                 return destroyed
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "match_class_value_binding_dtor"), 1)
+        self.assertEqual(jit_execute(linked, "match_class_value_binding_dtor"), 12)
 
-    def test_match_type_binding_aliases_direct_class_value_subject(self):
+    def test_match_type_binding_copies_direct_class_value_subject(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self):
@@ -3184,13 +3195,15 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 match box:
                     case Box as item:
                         item.bump()
-                return box.score()
+                        return item.score() * 10 + box.score()
+                    case _:
+                        return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "match_direct_class_type_binding_alias"), 7)
+        self.assertEqual(jit_execute(linked, "match_direct_class_type_binding_copy"), 72)
 
-    def test_match_type_binding_direct_class_value_does_not_double_destroy(self):
+    def test_match_type_binding_direct_class_value_destroys_subject_and_binding_once_each(self):
         module, ir = compile_source("""
             destroyed: int64 = 0
 
@@ -3214,7 +3227,7 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "match_direct_class_type_binding_dtor"), 1)
+        self.assertEqual(jit_execute(linked, "match_direct_class_type_binding_dtor"), 2)
 
     def test_match_wildcard_binding_binds_subject_value(self):
         module, ir = compile_source("""
@@ -3228,18 +3241,20 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_wildcard_binding_value"), 42)
 
-    def test_match_wildcard_binding_is_case_scoped(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                def main() -> int64:
-                    value = 1
-                    match value:
-                        case _ as item:
-                            pass
-                    return item
-            """)
+    def test_match_wildcard_binding_survives_after_match(self):
+        module, ir = compile_source("""
+            def main() -> int64:
+                value = 41
+                match value:
+                    case _ as item:
+                        pass
+                return item + 1
+        """)
 
-    def test_match_wildcard_binding_aliases_class_value_subject(self):
+        linked = link_support_into_module(ir)
+        self.assertEqual(jit_execute(linked, "match_wildcard_binding_survives"), 42)
+
+    def test_match_wildcard_binding_copies_class_value_subject(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self):
@@ -3256,11 +3271,11 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                 match box:
                     case _ as item:
                         item.bump()
-                return box.score()
+                return item.score() * 10 + box.score()
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "match_wildcard_binding_class_alias"), 7)
+        self.assertEqual(jit_execute(linked, "match_wildcard_binding_class_copy"), 72)
 
     def test_match_subject_is_evaluated_once(self):
         module, ir = compile_source("""

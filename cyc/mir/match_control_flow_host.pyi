@@ -11,6 +11,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirUnresolvedType,
+    HirVarDecl,
     HirVariantType,
     HirWhile,
 )
@@ -120,6 +121,25 @@ class MatchControlFlowHost:
         case: HirMatchCase,
         subject_slot: MirVar,
         subject_type: HirType,
+        *,
+        bind_patterns: bool = True,
+    ) -> None: ...
+    def _preallocate_match_binding_locals(self, stmt: HirMatch) -> None: ...
+    def _commit_match_binding_value(
+        self,
+        bind_name: str,
+        bind_type: HirType,
+        value: MirVar,
+        *,
+        bind_decl: HirVarDecl | None = None,
+    ) -> None: ...
+    def _commit_match_binding_from_addr(
+        self,
+        bind_name: str,
+        bind_type: HirType,
+        value_addr: MirVar,
+        *,
+        bind_decl: HirVarDecl | None = None,
     ) -> None: ...
     def _match_case_narrowed_subject_name(
         self, case: HirMatchCase
@@ -313,7 +333,12 @@ class MatchControlFlowHost:
         self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
     ) -> None: ...
     def _bind_scalar_match_pattern_value(
-        self, value_addr: MirVar, bind_type: HirType, bind_name: str
+        self,
+        value_addr: MirVar,
+        bind_type: HirType,
+        bind_name: str,
+        *,
+        bind_decl: HirVarDecl | None = None,
     ) -> None: ...
     def _bind_variant_scalar_match_pattern_value(
         self,
@@ -321,6 +346,8 @@ class MatchControlFlowHost:
         value_type: HirVariantType,
         bind_type: HirType,
         bind_name: str,
+        *,
+        bind_decl: HirVarDecl | None = None,
     ) -> None: ...
     def _load_tuple_match_element(
         self, tuple_addr: MirVar, elem_type: HirType, index: int
@@ -353,6 +380,8 @@ class MatchControlFlowHost:
     ) -> list[int]: ...
 
     def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
+    def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
+    def _is_ref_like_type(self, typ: HirType | None) -> bool: ...
     def _is_none_type(self, typ: HirType | None) -> bool: ...
     def _variant_member_indexes(
         self, variant_type: HirVariantType, target_type: HirType
@@ -376,6 +405,10 @@ class MatchControlFlowHost:
     def _register_uninitialized_owned_local(
         self, name: str, value_type: HirType | None
     ) -> None: ...
+    def _register_owned_temp_slot(
+        self, name: str, value_type: HirType | None
+    ) -> None: ...
+    def _discard_class_cleanup_for_var(self, variable: MirVar) -> None: ...
     def _loop_info(
         self, merge_label: str, continue_label: str
     ) -> CleanupLoopInfo: ...

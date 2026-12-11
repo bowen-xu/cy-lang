@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirType,
     HirUnaryOp,
     HirUnresolvedType,
+    HirVarDecl,
     HirVariantType,
     HirWhile,
 )
@@ -295,11 +296,53 @@ class ControlFlowLoweringOrchestrator:
         case: HirMatchCase,
         subject_slot: MirVar,
         subject_type: HirType,
+        *,
+        bind_patterns: bool = True,
     ) -> None:
         """Lower a match case's bindings, body, and scope cleanup."""
 
         MatchLoweringMixin._lower_match_case_body(  # pyright: ignore[reportPrivateUsage]  # Call fragment via match host contract
-            self.host, stmt, case, subject_slot, subject_type
+            self.host,
+            stmt,
+            case,
+            subject_slot,
+            subject_type,
+            bind_patterns=bind_patterns,
+        )
+
+    def preallocate_match_binding_locals(self, stmt: HirMatch) -> None:
+        """Preallocate function-scoped entry slots for match pattern bindings."""
+
+        MatchBindingLoweringMixin._preallocate_match_binding_locals(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Call fragment core via narrow match-binding host contract
+            self.host, stmt
+        )
+
+    def commit_match_binding_value(
+        self,
+        bind_name: str,
+        bind_type: HirType,
+        value: MirVar,
+        *,
+        bind_decl: HirVarDecl | None = None,
+    ) -> None:
+        """Store a match pattern binding value into its function-scoped slot."""
+
+        MatchBindingLoweringMixin._commit_match_binding_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Call fragment core via narrow match-binding host contract
+            self.host, bind_name, bind_type, value, bind_decl=bind_decl
+        )
+
+    def commit_match_binding_from_addr(
+        self,
+        bind_name: str,
+        bind_type: HirType,
+        value_addr: MirVar,
+        *,
+        bind_decl: HirVarDecl | None = None,
+    ) -> None:
+        """Load a match pattern binding from an address and commit an owned copy."""
+
+        MatchBindingLoweringMixin._commit_match_binding_from_addr(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Call fragment core via narrow match-binding host contract
+            self.host, bind_name, bind_type, value_addr, bind_decl=bind_decl
         )
 
     def match_case_narrowed_subject_name(self, case: HirMatchCase) -> str | None:
@@ -648,12 +691,17 @@ class ControlFlowLoweringOrchestrator:
         )
 
     def bind_scalar_match_pattern_value(
-        self, value_addr: MirVar, bind_type: HirType, bind_name: str
+        self,
+        value_addr: MirVar,
+        bind_type: HirType,
+        bind_name: str,
+        *,
+        bind_decl: HirVarDecl | None = None,
     ) -> None:
         """Bind a scalar match pattern value."""
 
         MatchPatternLoweringMixin._bind_scalar_match_pattern_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Invoke fragment kernel via narrow match-pattern host contract
-            self.host, value_addr, bind_type, bind_name
+            self.host, value_addr, bind_type, bind_name, bind_decl=bind_decl
         )
 
     def bind_variant_scalar_match_pattern_value(
@@ -662,11 +710,18 @@ class ControlFlowLoweringOrchestrator:
         value_type: HirVariantType,
         bind_type: HirType,
         bind_name: str,
+        *,
+        bind_decl: HirVarDecl | None = None,
     ) -> None:
         """Bind a variant scalar match pattern value."""
 
         MatchPatternLoweringMixin._bind_variant_scalar_match_pattern_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Invoke fragment kernel via narrow match-pattern host contract
-            self.host, value_addr, value_type, bind_type, bind_name
+            self.host,
+            value_addr,
+            value_type,
+            bind_type,
+            bind_name,
+            bind_decl=bind_decl,
         )
 
     def load_tuple_match_element(
