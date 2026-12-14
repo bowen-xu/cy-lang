@@ -10,9 +10,10 @@ Usage:
         [--profile-dir DIR] [--profile-snapshots off|summary|full]
         [--typeflow-return-gate off|audit|enforce|apply]
         [--dependency-ir FILE] [--dependency-source-imports]
-        [--interface-abi-ir FILE] <file.cy>
+        [--interface-abi-ir FILE] [--cylib-dynamic MODULE] <file.cy>
     python -m cyc.main build [-O0|-O1|-O2|-O3]
-        [--emit executable|object|static-archive|shared-library] [--profile]
+        [--emit executable|object|static-archive|shared-library|cylib]
+        [--cylib-linkage static|dynamic] [--cylib-dynamic MODULE] [--profile]
         [--profile-dir DIR] [--profile-snapshots off|summary|full]
         [--typeflow-return-gate off|audit|enforce|apply]
         [--dependency-ir FILE] [--dependency-object FILE]
@@ -24,6 +25,9 @@ Usage:
         [--dependency-ir FILE] [--dependency-object FILE]
         [--dependency-source FILE] [--dependency-source-imports]
         [--interface-abi-ir FILE] <file.cy>
+    python -m cyc.main inspect <lib.cylib> [--json]
+    python -m cyc.main inspect --emit-cyi <lib.cylib> [-o out.cyi]
+    python -m cyc.main inspect --check-cyi <stub.cyi> <lib.cylib>
     python -m cyc.main lljit-status [--json] [--enforce-complete]
         [--producer-plan] [--producer-plan-top-files N] [--linker-details]
 """
@@ -115,6 +119,54 @@ def __getattr__(name: str) -> object:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def _compile_entry_ir(
+    filepath: str,
+    *,
+    opt_level: int,
+    typeflow_return_gate: str,
+    profiler: CompilerProfileConfig | object,
+    debug_info: bool,
+    externalize_imports: bool,
+) -> str:
+    """Compile an entry source file while keeping legacy kwarg call shapes when inactive."""
+
+    from cyc.compiler import compile_file
+    from cyc.profiler import CompilerProfiler
+
+    active_profiler = cast(CompilerProfiler, profiler)
+    if externalize_imports and debug_info:
+        return compile_file(
+            filepath,
+            externalize_imported_dependencies=True,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=active_profiler,
+            debug_info=True,
+        )
+    if externalize_imports:
+        return compile_file(
+            filepath,
+            externalize_imported_dependencies=True,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=active_profiler,
+        )
+    if debug_info:
+        return compile_file(
+            filepath,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=active_profiler,
+            debug_info=True,
+        )
+    return compile_file(
+        filepath,
+        opt_level=opt_level,
+        typeflow_return_gate=typeflow_return_gate,
+        profiler=active_profiler,
+    )
+
+
 def run_file(
     filepath: str,
     *,
@@ -126,7 +178,8 @@ def run_file(
 ) -> None:
     """Compile and execute a Cy source file."""
 
-    from cyc.compiler import CompileError, compile_file
+    from cyc.compiler import CompileError
+    from cyc.cylib.link_plan import discover_cylib_link_plan
     from cyc.profiler import create_compiler_profiler
     from cyc.support import execute_linked_ir, link_support_into_module
 
@@ -145,21 +198,16 @@ def run_file(
                 + "by `build` and `ir`; "
                 + "`run` uses JIT execution"
             )
-        ir_str = (
-            compile_file(
-                filepath,
-                opt_level=opt_level,
-                typeflow_return_gate=typeflow_return_gate,
-                profiler=profiler,
-                debug_info=True,
-            )
-            if debug_info
-            else compile_file(
-                filepath,
-                opt_level=opt_level,
-                typeflow_return_gate=typeflow_return_gate,
-                profiler=profiler,
-            )
+        cylib_plan = discover_cylib_link_plan(
+            filepath, forced_dynamic=link_inputs.forced_dynamic_modules
+        )
+        ir_str = _compile_entry_ir(
+            filepath,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=profiler,
+            debug_info=debug_info,
+            externalize_imports=cylib_plan.active,
         )
         dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
             filepath,
@@ -170,16 +218,23 @@ def run_file(
         )
         linked_ir = link_support_into_module(
             ir_str,
-            dependency_ir_modules=_read_ir_inputs(
-                link_inputs.dependency_ir_paths, label="dependency"
-            ),
-            interface_abi_materialization_ir_modules=dependency_source_import_abi_irs,
+            dependency_ir_modules=[
+                *_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
+                *cylib_plan.jit_dependency_irs(opt_level=opt_level),
+            ],
+            interface_abi_materialization_ir_modules=[
+                *dependency_source_import_abi_irs,
+                *cylib_plan.interface_abi_irs(),
+            ],
             interface_abi_ir_modules=_read_ir_inputs(
                 link_inputs.interface_abi_ir_paths, label="interface ABI"
             ),
             opt_level=opt_level,
             profiler=profiler,
         )
+        if cylib_plan.active:
+            linked_ir = cylib_plan.bind_jit_lifecycle(linked_ir)
+            _ = cylib_plan.load_dynamic_images(ir_str)
         result = execute_linked_ir(
             linked_ir,
             os.path.basename(filepath),
@@ -205,7 +260,8 @@ def emit_ir(
 ) -> None:
     """Compile a Cy source file and emit the linked LLVM IR to stdout."""
 
-    from cyc.compiler import CompileError, compile_file
+    from cyc.compiler import CompileError
+    from cyc.cylib.link_plan import discover_cylib_link_plan
     from cyc.profiler import create_compiler_profiler
     from cyc.support import link_support_into_module
 
@@ -217,23 +273,21 @@ def emit_ir(
     )
     try:
         link_inputs = link_inputs or LinkInputPaths()
-        ir_str = (
-            compile_file(
-                filepath,
-                opt_level=opt_level,
-                typeflow_return_gate=typeflow_return_gate,
-                profiler=profiler,
-                debug_info=True,
-            )
-            if debug_info
-            else compile_file(
-                filepath,
-                opt_level=opt_level,
-                typeflow_return_gate=typeflow_return_gate,
-                profiler=profiler,
-            )
+        cylib_plan = discover_cylib_link_plan(
+            filepath, forced_dynamic=link_inputs.forced_dynamic_modules
         )
-        dependency_irs = _read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency")
+        ir_str = _compile_entry_ir(
+            filepath,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=profiler,
+            debug_info=debug_info,
+            externalize_imports=cylib_plan.active,
+        )
+        dependency_irs = [
+            *_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
+            *cylib_plan.jit_dependency_irs(opt_level=opt_level),
+        ]
         dependency_source_artifacts = _dependency_source_artifacts(
             link_inputs,
             opt_level=opt_level,
@@ -253,6 +307,7 @@ def emit_ir(
             *dependency_object_abi_irs,
             *dependency_source_artifacts.interface_abi_irs,
             *dependency_source_import_abi_irs,
+            *cylib_plan.interface_abi_irs(),
         ]
         if opt_level or dependency_irs or interface_abi_materialization_irs or abi_only_irs:
             ir_str = link_support_into_module(
@@ -280,10 +335,12 @@ def build_file(
     profile_config: CompilerProfileConfig | None = None,
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
+    cylib_linkage: str = "static",
 ) -> None:
-    """Compile a Cy source file into an executable, object, archive, or shared library."""
+    """Compile a Cy source file into an executable, object, archive, shared library, or `.cylib`."""
 
     from cyc.compiler import CompileError
+    from cyc.cylib.link_plan import discover_cylib_link_plan
     from cyc.profiler import create_compiler_profiler
     from cyc.support import (
         compile_to_exe,
@@ -299,9 +356,23 @@ def build_file(
         config=profile_config,
     )
     try:
-        if emit not in {"executable", "object", "static-archive", "shared-library"}:
+        if emit not in _BUILD_EMIT_KINDS:
             raise ValueError(f"invalid build emit kind: {emit}")
         link_inputs = link_inputs or LinkInputPaths()
+        if emit == "cylib":
+            from cyc.support_artifacts import compile_to_cylib
+
+            artifact = compile_to_cylib(
+                filepath,
+                output,
+                linkage=cylib_linkage,
+                opt_level=opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                forced_dynamic_modules=link_inputs.forced_dynamic_modules,
+            )
+            profiler.finish()
+            print(f"Built: {artifact}")
+            return
         final_linker_capability = None
         if emit == "executable":
             from cyc.build_backend import require_in_process_linker
@@ -317,6 +388,9 @@ def build_file(
                 profiler=profiler,
                 context="cy build shared-library generation",
             )
+        cylib_plan = discover_cylib_link_plan(
+            filepath, forced_dynamic=link_inputs.forced_dynamic_modules
+        )
         from cyc.compiler import compile_file, compile_file_with_debug_manifest
 
         dependency_source_import_artifacts = _dependency_source_import_artifacts(
@@ -326,13 +400,14 @@ def build_file(
             profiler=profiler,
             typeflow_return_gate=typeflow_return_gate,
         )
+        externalize_imports = (
+            bool(dependency_source_import_artifacts.object_paths) or cylib_plan.active
+        )
         debug_manifest = None
         if debug_info:
             ir_str, debug_manifest = compile_file_with_debug_manifest(
                 filepath,
-                externalize_imported_dependencies=bool(
-                    dependency_source_import_artifacts.object_paths
-                ),
+                externalize_imported_dependencies=externalize_imports,
                 opt_level=opt_level,
                 typeflow_return_gate=typeflow_return_gate,
                 profiler=profiler,
@@ -340,9 +415,7 @@ def build_file(
         else:
             ir_str = compile_file(
                 filepath,
-                externalize_imported_dependencies=bool(
-                    dependency_source_import_artifacts.object_paths
-                ),
+                externalize_imported_dependencies=externalize_imports,
                 opt_level=opt_level,
                 typeflow_return_gate=typeflow_return_gate,
                 profiler=profiler,
@@ -353,16 +426,32 @@ def build_file(
             profiler=profiler,
             typeflow_return_gate=typeflow_return_gate,
         )
+        cylib_source_artifacts = (
+            _dependency_source_artifacts(
+                LinkInputPaths(dependency_source_paths=cylib_plan.source_import_paths),
+                opt_level=opt_level,
+                profiler=profiler,
+                typeflow_return_gate=typeflow_return_gate,
+                externalize_imports=True,
+                qualify_public_functions=True,
+            )
+            if cylib_plan.active and not link_inputs.discover_dependency_source_imports
+            else DependencySourceArtifacts()
+        )
         dependency_object_paths = (
             *link_inputs.dependency_object_paths,
             *dependency_source_artifacts.object_paths,
             *dependency_source_import_artifacts.object_paths,
+            *cylib_source_artifacts.object_paths,
+            *(cylib_plan.build_link_inputs(ir_str) if cylib_plan.active else ()),
         )
         dependency_ir_modules = _read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency")
         interface_abi_materialization_ir_modules = [
             *_dependency_object_abi_irs(link_inputs),
             *dependency_source_artifacts.interface_abi_irs,
             *dependency_source_import_artifacts.interface_abi_irs,
+            *cylib_source_artifacts.interface_abi_irs,
+            *cylib_plan.interface_abi_irs(),
         ]
         interface_abi_ir_modules = _read_ir_inputs(
             link_inputs.interface_abi_ir_paths, label="interface ABI"
@@ -472,8 +561,40 @@ def build_file(
     profiler.finish()
     print(f"Built: {artifact}")
 
+_BUILD_EMIT_KINDS = frozenset(
+    {"executable", "object", "static-archive", "shared-library", "cylib"}
+)
+_BUILD_EMIT_USAGE = (
+    "build --emit expects executable, object, static-archive, shared-library, or cylib"
+)
+
+
+def _take_cylib_linkage(args: list[str]) -> tuple[list[str], str]:
+    """Extract ``--cylib-linkage static|dynamic`` from build arguments."""
+
+    linkage = "static"
+    remaining: list[str] = []
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg == "--cylib-linkage":
+            if index + 1 >= len(args):
+                usage_error("--cylib-linkage expects static or dynamic")
+            linkage = args[index + 1]
+            index += 2
+            continue
+        if arg.startswith("--cylib-linkage="):
+            linkage = arg.split("=", 1)[1]
+        else:
+            remaining.append(arg)
+        index += 1
+    if linkage not in {"static", "dynamic"}:
+        usage_error("--cylib-linkage expects static or dynamic")
+    return remaining, linkage
+
+
 def main() -> None:
-    """Parse CLI subcommands and dispatch run, ir, build, and lljit-status."""
+    """Parse CLI subcommands and dispatch run, ir, build, inspect, and lljit-status."""
 
     if len(sys.argv) < 2:
         print(__doc__)
@@ -513,10 +634,7 @@ def main() -> None:
         if "--emit" in args:
             idx = args.index("--emit")
             if idx + 1 >= len(args):
-                usage_error(
-                    "build --emit expects executable, object, static-archive, "
-                    + "or shared-library"
-                )
+                usage_error(_BUILD_EMIT_USAGE)
             emit = args[idx + 1]
             args = args[:idx] + args[idx + 2:]
         else:
@@ -525,11 +643,9 @@ def main() -> None:
                     emit = arg.split("=", 1)[1]
                     args = args[:idx] + args[idx + 1:]
                     break
-        if emit not in {"executable", "object", "static-archive", "shared-library"}:
-            usage_error(
-                "build --emit expects executable, object, static-archive, "
-                + "or shared-library"
-            )
+        if emit not in _BUILD_EMIT_KINDS:
+            usage_error(_BUILD_EMIT_USAGE)
+        args, cylib_linkage = _take_cylib_linkage(args)
         if "-o" in args:
             idx = args.index("-o")
             if idx + 1 >= len(args):
@@ -547,8 +663,13 @@ def main() -> None:
             profile_config=options.profile_config,
             link_inputs=options.link_inputs,
             typeflow_return_gate=options.typeflow_return_gate,
+            cylib_linkage=cylib_linkage,
         )
         return
+    if command == "inspect":
+        from cyc.cylib.cli import run_inspect
+
+        sys.exit(run_inspect(sys.argv[2:]))
     if command == "lljit-status":
         args = sys.argv[2:]
         json_output = False

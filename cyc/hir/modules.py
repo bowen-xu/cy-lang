@@ -15,6 +15,13 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import Protocol
 
+from cyc.cylib.errors import CylibError
+from cyc.cylib.loader import (
+    find_cylib,
+    materialize_cylib_import,
+    remap_hir_provenance_to_cyi,
+    template_origin_archive,
+)
 from cyc.grammar.lexer import LexerError, ParseError, parse, parse_collecting_errors
 from cyc.hir.builder import HirBuilder
 from cyc.hir.builder_errors import DuplicateKeywordArgumentError
@@ -299,6 +306,9 @@ def load_semantic_hir(
     # ownership and order so provenance remains identifiable if copied later.
     with profiler.stage("hir.tag_origin", module=module_name):
         tag_module_origin(hir_module)
+        origin_cylib = template_origin_archive(abs_path)
+        if origin_cylib is not None:
+            remap_hir_provenance_to_cyi(hir_module, origin_cylib)
     if os.path.abspath(filepath).startswith(os.path.abspath(BUILTINS_DIR) + os.sep):
         # Inject builtin modules directly into each other to avoid circular lookup failures.
         with profiler.stage("builtins.compile", module=module_name):
@@ -431,7 +441,11 @@ def find_module(
     *,
     source_overrides: Mapping[str, str] | None = None,
 ) -> str | None:
-    """Locate a Cy module across import search paths, in-memory overrides, and the builtin directory."""
+    """Locate a Cy module across import search paths, in-memory overrides, and the builtin directory.
+
+    Within each search directory a ``.cy`` source wins over a ``.cylib``
+    provider; a ``.cylib`` resolves to its verified, materialized template.
+    """
 
     parts = name.split(".")
     overrides = source_overrides or {}
@@ -446,6 +460,14 @@ def find_module(
         candidate = os.path.join(path, *parts, "__init__.cy")
         if os.path.abspath(candidate) in overrides or os.path.exists(candidate):
             return candidate
+        cylib_path = find_cylib(name, [path])
+        if cylib_path is not None:
+            # A `.cylib` provider is imported through the trusted template
+            # extracted from its fingerprinted container, never via `.cyi`.
+            try:
+                return materialize_cylib_import(cylib_path, name)
+            except CylibError as error:
+                raise ModuleLoadError(f"invalid .cylib {cylib_path}: {error}") from error
     return None
 
 

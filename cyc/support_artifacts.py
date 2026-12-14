@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from cyc.codegen.debug_manifest import CyDebugManifest
 
 __all__: list[str] = [
+    "compile_to_cylib",
     "compile_to_exe",
     "compile_to_object",
     "compile_to_shared_library",
@@ -594,7 +595,50 @@ def _emit_object(
         raise RuntimeError("native LLJIT object emission failed") from exc
 
 
+class _CylibCliFacade(Protocol):
+    """Describe the `.cylib` packaging entry point loaded lazily by the artifact orchestrator."""
+
+    def build_cylib_by_linkage_name(
+        self,
+        filepath: str,
+        output: str | None,
+        *,
+        linkage_name: str,
+        opt_level: int,
+        typeflow_return_gate: str,
+        forced_dynamic: tuple[str, ...] = (),
+    ) -> str:
+        """Package a Cy source module into a `.cylib` artifact."""
+
+        ...
+
+
+def _compile_to_cylib(
+    filepath: str,
+    output: str | None = None,
+    *,
+    linkage: str = "static",
+    opt_level: str | int | None = 0,
+    typeflow_return_gate: str = "off",
+    forced_dynamic_modules: tuple[str, ...] = (),
+) -> str:
+    """Package a Cy module into a `.cylib` (static container or dynamic native image) plus `.cyi`."""
+
+    # Use dynamic import like `_support_facade()` so `support_artifacts` stays
+    # acyclic with `cyc.cylib` (which emits objects via `cyc.support`).
+    cli_facade = cast(_CylibCliFacade, cast(object, import_module("cyc.cylib.cli")))
+    return cli_facade.build_cylib_by_linkage_name(
+        filepath,
+        output,
+        linkage_name=linkage,
+        opt_level=parse_optimization_level(opt_level),
+        typeflow_return_gate=typeflow_return_gate,
+        forced_dynamic=forced_dynamic_modules,
+    )
+
+
 # Public artifact orchestration contract; legacy private functions remain for facade and patch seam compatibility.
+compile_to_cylib = _compile_to_cylib
 compile_to_exe = _compile_to_exe
 compile_to_object = _compile_to_object
 compile_to_shared_library = _compile_to_shared_library

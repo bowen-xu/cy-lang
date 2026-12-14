@@ -9,6 +9,7 @@ from contextlib import AbstractContextManager
 from functools import partial
 from typing import Protocol
 
+from cyc.cylib.loader import template_origin_archive
 from cyc.main_models import DependencySourceArtifacts, LinkInputPaths
 
 __all__: list[str] = [
@@ -19,6 +20,7 @@ __all__: list[str] = [
     "discover_dependency_object_abi_sidecars",
     "discover_direct_import_source_paths",
     "discover_import_source_paths",
+    "prepared_dependency_source_ir",
     "read_ir_inputs",
 ]
 
@@ -105,7 +107,6 @@ def _dependency_source_artifacts(
     if not link_inputs.dependency_source_paths:
         return DependencySourceArtifacts()
 
-    from cyc.compiler import compile_prepared_dependency_ir
     from cyc.support import cy_cache_root, emit_object
 
     object_paths: list[str] = []
@@ -115,20 +116,13 @@ def _dependency_source_artifacts(
         if not os.path.exists(abs_path):
             raise RuntimeError(f"dependency source file not found: {abs_path}")
         module_name = os.path.splitext(os.path.basename(abs_path))[0]
-        preparation = partial(
-            _prepare_dependency_source_for_optimization,
-            source_path=abs_path,
-            module_name=module_name,
-            qualify_public_functions=qualify_public_functions,
-        )
-        dependency_ir = compile_prepared_dependency_ir(
+        dependency_ir = _prepared_dependency_source_ir(
             abs_path,
-            search_paths=[os.path.dirname(abs_path), PROJECT_ROOT],
-            externalize_imported_dependencies=externalize_imports,
             opt_level=opt_level,
-            typeflow_return_gate=typeflow_return_gate,
             profiler=profiler,
-            prepare_ir_for_optimization=preparation,
+            typeflow_return_gate=typeflow_return_gate,
+            externalize_imports=externalize_imports,
+            qualify_public_functions=qualify_public_functions,
         )
         digest = hashlib.sha256()
         digest.update(abs_path.encode("utf-8"))
@@ -148,6 +142,37 @@ def _dependency_source_artifacts(
     return DependencySourceArtifacts(
         object_paths=tuple(object_paths),
         interface_abi_irs=tuple(sidecar_irs),
+    )
+
+
+def _prepared_dependency_source_ir(
+    abs_path: str,
+    *,
+    opt_level: int,
+    profiler: _DependencyProfiler | None,
+    typeflow_return_gate: str,
+    externalize_imports: bool,
+    qualify_public_functions: bool,
+) -> str:
+    """Compile one dependency source into prepared, separately linkable provider IR."""
+
+    from cyc.compiler import compile_prepared_dependency_ir
+
+    module_name = os.path.splitext(os.path.basename(abs_path))[0]
+    preparation = partial(
+        _prepare_dependency_source_for_optimization,
+        source_path=abs_path,
+        module_name=module_name,
+        qualify_public_functions=qualify_public_functions,
+    )
+    return compile_prepared_dependency_ir(
+        abs_path,
+        search_paths=[os.path.dirname(abs_path), PROJECT_ROOT],
+        externalize_imported_dependencies=externalize_imports,
+        opt_level=opt_level,
+        typeflow_return_gate=typeflow_return_gate,
+        profiler=profiler,
+        prepare_ir_for_optimization=preparation,
     )
 
 
@@ -267,6 +292,9 @@ def _discover_import_source_paths(
             module_file = os.path.abspath(module_file)
             if module_file.startswith(builtin_root + os.sep):
                 continue
+            if template_origin_archive(module_file) is not None:
+                # `.cylib` providers ship their own binary payload; never recompile templates.
+                continue
             if module_file in seen:
                 continue
             seen.add(module_file)
@@ -299,6 +327,8 @@ def _discover_direct_import_source_paths(
             raise RuntimeError(f"Import module not found: {imp.module}")
         module_file = os.path.abspath(module_file)
         if module_file.startswith(builtin_root + os.sep):
+            continue
+        if template_origin_archive(module_file) is not None:
             continue
         if module_file in seen:
             continue
@@ -501,6 +531,46 @@ def read_ir_inputs(paths: tuple[str, ...], *, label: str) -> list[str]:
     """Read a list of LLVM IR files for consumption by the CLI link phase."""
 
     return _read_ir_inputs(paths, label=label)
+
+
+def prepared_dependency_source_ir(
+    source_path: str,
+    *,
+    opt_level: int,
+    profiler: _DependencyProfiler | None = None,
+    typeflow_return_gate: str = "off",
+    externalize_imports: bool = True,
+    qualify_public_functions: bool = True,
+) -> str:
+    """Compile a dependency source into prepared provider IR.
+
+    The result keeps the module's public ABI exported under module-qualified
+    symbols, renames lifecycle hooks, and internalizes everything else, so it
+    can be linked next to an importer compiled with externalized imports.
+
+    Args:
+        source_path: Cy source file of the provider module.
+        opt_level: LLVM optimization level.
+        profiler: Optional compilation profiler.
+        typeflow_return_gate: TypeFlow return gate mode.
+        externalize_imports: Whether the provider's own imports are external.
+        qualify_public_functions: Whether public functions get module-qualified symbols.
+
+    Returns:
+        Prepared LLVM IR text.
+    """
+
+    abs_path = os.path.abspath(source_path)
+    if not os.path.exists(abs_path):
+        raise RuntimeError(f"dependency source file not found: {abs_path}")
+    return _prepared_dependency_source_ir(
+        abs_path,
+        opt_level=opt_level,
+        profiler=profiler,
+        typeflow_return_gate=typeflow_return_gate,
+        externalize_imports=externalize_imports,
+        qualify_public_functions=qualify_public_functions,
+    )
 
 
 def dependency_object_abi_irs(link_inputs: LinkInputPaths) -> list[str]:

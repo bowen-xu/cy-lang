@@ -20,6 +20,8 @@ class LinkInputPaths:
     dependency_source_paths: tuple[str, ...] = ()
     discover_dependency_source_imports: bool = False
     interface_abi_ir_paths: tuple[str, ...] = ()
+    # Modules whose `.cylib` the caller forces onto the dynamic rail (`.cyd`).
+    forced_dynamic_modules: tuple[str, ...] = ()
 
 @dataclass(frozen=True)
 class DependencySourceArtifacts:

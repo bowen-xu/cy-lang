@@ -14,6 +14,7 @@ __all__: list[str] = [
 
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.class_layout import ordered_class_field_names
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
     HirClass,
     HirExpression,
@@ -291,6 +292,11 @@ class FunctionModuleOrchestrationMixin:
     ) -> bool:
         if not (self)._externalize_imported_dependencies:
             return False
+        if _is_compile_time_specialization(decl):
+            # Providers only ship template payloads for generic and other compile-time
+            # specializations; the importer owns every concrete instance (static rail),
+            # so declaring it external would reference a symbol no provider defines.
+            return False
         if decl.provenance.imported_dependency:
             return True
         origin_module = decl.provenance.origin_module_name
@@ -381,3 +387,13 @@ class FunctionModuleOrchestrationMixin:
                 continue
             self._external_function_declaration_names.add(mf.name)
             mir.functions.append(mf)
+
+
+def _is_compile_time_specialization(decl: HirNode) -> bool:
+    """Return whether a declaration is a concrete compile-time specialization instance."""
+
+    if isinstance(decl, HirClass):
+        return decl.is_generic_class_instance
+    if isinstance(decl, HirFunction):
+        return any(decl.specialization.is_instance(kind) for kind in FunctionSpecializationKind)
+    return False

@@ -1,0 +1,243 @@
+"""Extract authoritative `.cylib` manifest descriptors from a semantic HIR module."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from cyc.cylib.manifest import (
+    ClassSignature,
+    ExceptionEffect,
+    FieldLayout,
+    FunctionSignature,
+    GlobalSignature,
+    LineSpan,
+)
+from cyc.cylib.source_template import (
+    find_declaration_header,
+    parse_class_header,
+    parse_field_declaration,
+    parse_function_header,
+)
+from cyc.hir.class_layout import ordered_class_field_names
+from cyc.hir.exception_effect_analysis import HirExceptionEffectAnalyzer
+from cyc.hir.function_specialization import FunctionSpecializationKind
+from cyc.hir.nodes import (
+    HirClass,
+    HirExprStmt,
+    HirFunction,
+    HirLiteral,
+    HirModule,
+    HirNode,
+    HirStatement,
+    HirVarDecl,
+)
+from cyc.hir.source_location import SourceSpan
+
+__all__: list[str] = ["ExtractedInterface", "ManifestExtractor"]
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractedInterface:
+    """Interface descriptors plus the template-sealing plan of one module.
+
+    Attributes:
+        sealed_keyword_lines: 0-based ``def`` lines whose bodies the provider
+            sealed with ``@interface`` and which must be hidden in the template.
+    """
+
+    classes: tuple[ClassSignature, ...]
+    functions: tuple[FunctionSignature, ...]
+    globals: tuple[GlobalSignature, ...]
+    sealed_keyword_lines: tuple[int, ...]
+
+
+class ManifestExtractor:
+    """Build manifest descriptors for the declarations a module itself defines.
+
+    Args:
+        module: Semantic HIR of the provider module.
+        source: Exact source text the HIR was built from.
+        exported_symbols: Symbols defined with external linkage by the
+            prepared provider IR; descriptors only claim symbols found here.
+    """
+
+    _module: HirModule
+    _lines: list[str]
+    _exported: frozenset[str]
+    _effects: HirExceptionEffectAnalyzer
+    _sealed: list[int]
+
+    def __init__(self, module: HirModule, source: str, exported_symbols: frozenset[str]) -> None:
+        self._module = module
+        self._lines = source.splitlines()
+        self._exported = exported_symbols
+        self._effects = HirExceptionEffectAnalyzer()
+        self._sealed = []
+
+    def extract(self) -> ExtractedInterface:
+        """Return descriptors in source order."""
+
+        self._sealed = []
+        classes_by_name = {
+            decl.name: decl for decl in self._module.declarations if isinstance(decl, HirClass)
+        }
+        classes: list[ClassSignature] = []
+        functions: list[FunctionSignature] = []
+        global_vars: list[GlobalSignature] = []
+        for decl in self._own_declarations():
+            if isinstance(decl, HirClass) and not decl.name.startswith("_"):
+                classes.append(self._class(decl, classes_by_name))
+            elif isinstance(decl, HirFunction) and _is_public_function(decl):
+                functions.append(self._function(decl, owner=None))
+            elif isinstance(decl, HirVarDecl) and not decl.name.startswith("_"):
+                global_vars.append(self._global(decl))
+        return ExtractedInterface(
+            classes=tuple(classes),
+            functions=tuple(functions),
+            globals=tuple(global_vars),
+            sealed_keyword_lines=tuple(sorted(set(self._sealed))),
+        )
+
+    def _own_declarations(self) -> list[HirNode]:
+        """Return declarations written in this module's own source, in source order."""
+
+        own = [
+            decl
+            for decl in self._module.declarations
+            if decl.provenance.builtin_module is None
+            and decl.provenance.origin_module_name in (None, self._module.name)
+            and _real_span(decl.span) is not None
+        ]
+        return sorted(own, key=lambda decl: _span_start(decl.span))
+
+    def _function(self, decl: HirFunction, *, owner: HirClass | None) -> FunctionSignature:
+        span = _real_span(decl.span)
+        if span is None:
+            raise ValueError(f"function {decl.name} has no source span")
+        header = find_declaration_header(self._lines, span.start.line - 1, "def")
+        parsed = parse_function_header(header.text)
+        if decl.is_interface_abi and not decl.is_ellipsis_body:
+            self._sealed.append(header.keyword_line)
+        symbol_name = (
+            f"{self._module.name}__{owner.name}__{decl.name}"
+            if owner is not None
+            else f"{self._module.name}__{decl.name}"
+        )
+        is_template = bool(parsed.generic_params or (owner and owner.generic_params)) or any(
+            decl.specialization.is_template(kind) for kind in FunctionSpecializationKind
+        )
+        return FunctionSignature(
+            name=parsed.name,
+            qualified_name=f"{owner.name}.{parsed.name}" if owner else parsed.name,
+            symbol=symbol_name if symbol_name in self._exported else None,
+            params=parsed.params,
+            return_type=parsed.return_type,
+            generic_params=parsed.generic_params,
+            decorators=tuple(decl.decorators),
+            is_interface=decl.is_interface_abi,
+            is_template=is_template,
+            exception_effect=self._effect(decl.body),
+            doc=_docstring(decl.body),
+            source_span=_line_span(span, header.keyword_line),
+        )
+
+    def _class(self, decl: HirClass, classes: dict[str, HirClass]) -> ClassSignature:
+        span = _real_span(decl.span)
+        if span is None:
+            raise ValueError(f"class {decl.name} has no source span")
+        header = find_declaration_header(self._lines, span.start.line - 1, "class")
+        parsed = parse_class_header(header.text)
+        fields: list[FieldLayout] = []
+        methods: list[FunctionSignature] = []
+        for member in decl.members:
+            if isinstance(member, HirVarDecl):
+                fields.append(self._field(member, index=len(fields)))
+            elif isinstance(member, HirFunction) and _real_span(member.span) is not None:
+                methods.append(self._function(member, owner=decl))
+        members: list[HirStatement] = [m for m in decl.members if isinstance(m, HirStatement)]
+        return ClassSignature(
+            name=parsed.name,
+            generic_params=parsed.generic_params,
+            bases=parsed.bases,
+            fields=tuple(fields),
+            layout=tuple(ordered_class_field_names(decl, classes)),
+            methods=tuple(methods),
+            doc=_docstring(members),
+            source_span=_line_span(span, header.keyword_line),
+        )
+
+    def _field(self, member: HirVarDecl, *, index: int) -> FieldLayout:
+        name, annotation = member.name, None
+        span = _real_span(member.span)
+        if span is not None and span.start.line == span.end.line:
+            line = self._lines[span.start.line - 1]
+            name, annotation = parse_field_declaration(line[span.start.column : span.end.column])
+        return FieldLayout(name=name, annotation=annotation, index=index)
+
+    def _global(self, decl: HirVarDecl) -> GlobalSignature:
+        span = _real_span(decl.span)
+        annotation: str | None = None
+        if span is not None and span.start.line == span.end.line:
+            line = self._lines[span.start.line - 1]
+            _name, annotation = parse_field_declaration(line[span.start.column : span.end.column])
+        symbol = f"{self._module.name}__{decl.name}"
+        return GlobalSignature(
+            name=decl.name,
+            annotation=annotation,
+            symbol=symbol if symbol in self._exported else None,
+            source_span=LineSpan(span.start.line, span.end.line + 1) if span else None,
+        )
+
+    def _effect(self, body: list[HirStatement]) -> ExceptionEffect:
+        summary = self._effects.analyze_body(body)
+        return ExceptionEffect(
+            may_unwind=summary.may_unwind,
+            thrown_types=tuple(sorted(summary.thrown_types.known)),
+            includes_unknown=summary.thrown_types.includes_unknown,
+            dynamic_call_boundary=summary.dynamic_call_boundary,
+        )
+
+
+def _is_public_function(decl: HirFunction) -> bool:
+    """Return whether a module-level function belongs to the public surface."""
+
+    name = decl.source_name or decl.name
+    return not name.startswith("_") and name != "main" and not decl.is_lambda_function
+
+
+def _real_span(span: SourceSpan | None) -> SourceSpan | None:
+    """Drop synthetic spans."""
+
+    if span is None or span.is_synthetic or span.start.line <= 0:
+        return None
+    return span
+
+
+def _span_start(span: SourceSpan | None) -> tuple[int, int]:
+    """Return a sortable start position for an optional span."""
+
+    if span is None:
+        return (0, 0)
+    return (span.start.line, span.start.column)
+
+
+def _line_span(span: SourceSpan, keyword_line: int) -> LineSpan:
+    """Convert a declaration span to a 1-based line range starting at its keyword."""
+
+    return LineSpan(start=keyword_line + 1, end=max(keyword_line + 2, span.end.line))
+
+
+def _docstring(body: list[HirStatement]) -> str | None:
+    """Return the leading string-literal statement of a body, if any."""
+
+    if not body:
+        return None
+    first = body[0]
+    if (
+        isinstance(first, HirExprStmt)
+        and isinstance(first.expr, HirLiteral)
+        and first.expr.kind == "str"
+        and isinstance(first.expr.value, str)
+    ):
+        return first.expr.value
+    return None

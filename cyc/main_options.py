@@ -8,17 +8,23 @@ JIT, and object emission live in ``cyc.support``. See
 Usage:
     python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR]
         [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply]
-        [--dependency-ir FILE] [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
+        [--dependency-ir FILE] [--dependency-source-imports] [--interface-abi-ir FILE]
+        [--cylib-dynamic MODULE] <file.cy>
     python -m cyc.main build [-O0|-O1|-O2|-O3]
-        [--emit executable|object|static-archive|shared-library]
+        [--emit executable|object|static-archive|shared-library|cylib]
+        [--cylib-linkage static|dynamic]
         [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full]
         [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE]
         [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports]
-        [--interface-abi-ir FILE] <file.cy> [-o output]
+        [--interface-abi-ir FILE] [--cylib-dynamic MODULE] <file.cy> [-o output]
     python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR]
         [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply]
         [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE]
-        [--dependency-source-imports] [--interface-abi-ir FILE] <file.cy>
+        [--dependency-source-imports] [--interface-abi-ir FILE] [--cylib-dynamic MODULE]
+        <file.cy>
+    python -m cyc.main inspect <lib.cylib> [--json]
+    python -m cyc.main inspect --emit-cyi <lib.cylib> [-o out.cyi]
+    python -m cyc.main inspect --check-cyi <stub.cyi> <lib.cylib>
     python -m cyc.main lljit-status [--json] [--enforce-complete] [--producer-plan]
         [--producer-plan-top-files N] [--linker-details]
 """
@@ -54,6 +60,7 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
     dependency_source_paths: list[str] = []
     discover_dependency_source_imports = False
     interface_abi_ir_paths: list[str] = []
+    forced_dynamic_modules: list[str] = []
     typeflow_return_gate: str | None = None
     i = 0
     while i < len(args):
@@ -118,6 +125,13 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
             interface_abi_ir_paths.append(args[i])
         elif arg.startswith("--interface-abi-ir="):
             interface_abi_ir_paths.append(arg.split("=", 1)[1])
+        elif arg == "--cylib-dynamic":
+            i += 1
+            if i >= len(args):
+                _usage_error("--cylib-dynamic expects a module name")
+            forced_dynamic_modules.append(args[i])
+        elif arg.startswith("--cylib-dynamic="):
+            forced_dynamic_modules.append(arg.split("=", 1)[1])
         else:
             remaining.append(arg)
         i += 1
@@ -144,6 +158,7 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
             dependency_source_paths=tuple(dependency_source_paths),
             discover_dependency_source_imports=discover_dependency_source_imports,
             interface_abi_ir_paths=tuple(interface_abi_ir_paths),
+            forced_dynamic_modules=tuple(forced_dynamic_modules),
         ),
         typeflow_return_gate=typeflow_return_gate,
     )
