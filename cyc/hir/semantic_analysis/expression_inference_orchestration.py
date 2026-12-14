@@ -8,6 +8,7 @@ from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.nodes import (
     HirBinOp,
+    HirCall,
     HirClass,
     HirExpression,
     HirFunction,
@@ -56,6 +57,18 @@ class ExpressionInferenceHost(Protocol):
     @expression_inference_current_class.setter
     def expression_inference_current_class(self, value: HirClass | None) -> None:
         """Declare the current class host capability required for expression inference."""
+
+        ...
+
+    @property
+    def expression_inference_classes(self) -> dict[str, HirClass]:
+        """Declare the class table host capability required for expression inference."""
+
+        ...
+
+    @expression_inference_classes.setter
+    def expression_inference_classes(self, value: dict[str, HirClass]) -> None:
+        """Declare the class table host capability required for expression inference."""
 
         ...
 
@@ -270,6 +283,16 @@ class ExpressionInferenceHost(Protocol):
 
         ...
 
+    def expression_inference_monomorphize_class_method_call(
+        self,
+        method: HirFunction,
+        call: HirCall,
+        owner_class: HirClass,
+    ) -> HirFunction:
+        """Declare class method specialization required for expression inference."""
+
+        ...
+
 
 class ExpressionInferenceAnalyzer(ExpressionInferenceMixin):
     """Own the responsibility closure for name, literal, operator, reflection, and slice inference."""
@@ -321,6 +344,15 @@ class ExpressionInferenceAnalyzer(ExpressionInferenceMixin):
     @_current_class.setter
     def _current_class(self, value: HirClass | None) -> None:
         self._host.expression_inference_current_class = value
+
+    @property
+    @override
+    def _classes(self) -> dict[str, HirClass]:
+        return self._host.expression_inference_classes
+
+    @_classes.setter
+    def _classes(self, value: dict[str, HirClass]) -> None:
+        self._host.expression_inference_classes = value
 
     @property
     @override
@@ -476,6 +508,17 @@ class ExpressionInferenceAnalyzer(ExpressionInferenceMixin):
     @override
     def _operator_method_name(self, op: str) -> str | None:
         return self._host.expression_inference_operator_method_name(op)
+
+    @override
+    def _monomorphize_protocol_method_call(
+        self,
+        method: HirFunction,
+        call: HirCall,
+        owner_class: HirClass,
+    ) -> HirFunction:
+        return self._host.expression_inference_monomorphize_class_method_call(
+            method, call, owner_class
+        )
 
     def infer_expr(self, expr: HirExpression) -> None:
         """Infer an expression."""

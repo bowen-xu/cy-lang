@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.codegen.class_codegen_host import ClassCodegenHost
+from cyc.codegen.class_layout_codegen import declare_class_type
 from cyc.hir.class_layout import (
     class_inheritance_chain,
     ordered_class_field_names,
@@ -20,16 +21,7 @@ class ClassTypeCodegenMixin:
 
     def _declare_class_type(self: ClassCodegenHost, cls: HirClass) -> None:
         """Declare LLVM struct type for a class. Also handles inheritance."""
-        field_names = self._ordered_class_field_names(cls)
-        field_types_by_name = ordered_class_field_types(cls, self._hir_class_map)
-        field_types: list[object] = []
-        for field_name in field_names:
-            field_type = field_types_by_name.get(field_name)
-            field_types.append(self._llvm_class_field_type(cls, field_name, field_type))
-
-        if not field_types:
-            field_types = [self._int64]
-        self._class_types[cls.name] = self._struct_type(field_types)
+        declare_class_type(self, cls)
 
     def _llvm_class_field_type(
         self: ClassCodegenHost,

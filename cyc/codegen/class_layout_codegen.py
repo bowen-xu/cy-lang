@@ -8,7 +8,17 @@ from cyc.hir.class_layout import (
     ordered_class_field_names,
     ordered_class_field_types,
 )
-from cyc.hir.nodes import HirClass, HirFuncType, HirTupleType, HirType
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirClass,
+    HirConstType,
+    HirFuncType,
+    HirTupleType,
+    HirType,
+    HirUnionType,
+    HirUnresolvedType,
+    HirVariantType,
+)
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 
@@ -22,19 +32,66 @@ __all__: list[str] = [
 ]
 
 
-def declare_class_type(host: ClassCodegenHost, cls: HirClass) -> None:
+def _embedded_value_class_names(typ: HirType | None) -> list[str]:
+    """Return nominal class names embedded inline by value inside ``typ``."""
+
+    while isinstance(typ, HirConstType):
+        typ = typ.inner
+    if typ is None:
+        return []
+    if isinstance(typ, HirUnresolvedType):
+        return [typ.name]
+    if isinstance(typ, HirArrayType):
+        return _embedded_value_class_names(typ.inner)
+    if isinstance(typ, HirTupleType):
+        names: list[str] = []
+        for elem in typ.elements:
+            names.extend(_embedded_value_class_names(elem))
+        return names
+    if isinstance(typ, (HirVariantType, HirUnionType)):
+        names = []
+        for member in typ.members:
+            names.extend(_embedded_value_class_names(member))
+        return names
+    return []
+
+
+def declare_class_type(
+    host: ClassCodegenHost,
+    cls: HirClass,
+    _visiting: set[str] | None = None,
+) -> None:
     """Declare one LLVM struct layout from the resolved class metadata."""
 
-    field_names = ordered_class_field_names_for_codegen(host, cls)
-    field_types_by_name = ordered_class_field_types(cls, host._hir_class_map)
-    field_types: list[object] = []
-    for field_name in field_names:
-        field_type = field_types_by_name.get(field_name)
-        field_types.append(llvm_class_field_type(host, cls, field_name, field_type))
+    if cls.name in host._class_types:
+        return
+    visiting: set[str] = set() if _visiting is None else _visiting
+    if cls.name in visiting:
+        return
+    visiting.add(cls.name)
+    try:
+        field_names = ordered_class_field_names_for_codegen(host, cls)
+        field_types_by_name = ordered_class_field_types(cls, host._hir_class_map)
+        for field_name in field_names:
+            for dep_name in _embedded_value_class_names(
+                field_types_by_name.get(field_name)
+            ):
+                if dep_name not in host._class_types:
+                    dep_cls = host._hir_class_map.get(dep_name)
+                    if dep_cls is not None:
+                        declare_class_type(host, dep_cls, visiting)
+        field_types: list[object] = []
+        for field_name in field_names:
+            field_type = field_types_by_name.get(field_name)
+            field_types.append(
+                llvm_class_field_type(host, cls, field_name, field_type)
+            )
 
-    if not field_types:
-        field_types = [host._int64]
-    host._class_types[cls.name] = host._struct_type(field_types)
+        if not field_types:
+            field_types = [host._int64]
+        host._class_types[cls.name] = host._struct_type(field_types)
+    finally:
+        visiting.discard(cls.name)
 
 
 def llvm_class_field_type(

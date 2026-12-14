@@ -40,7 +40,7 @@ from cyc.mir.call_ordered_args import (
     scheduled_unpack_temp_ids,
 )
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
-from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.cleanup_contract import ClassCleanupMetadata, CleanupEntry
 from cyc.mir.eh import (
     MirInvokeTerminator,
 )
@@ -68,6 +68,10 @@ if TYPE_CHECKING:
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...
+
+        def _new_cleanup_owner_flag(
+            self, variable_name: str, *, initialized: bool = True
+        ) -> MirVar: ...
 
 else:
 
@@ -195,38 +199,67 @@ class CallExpressionLoweringMixin(
                         slot_var=None,
                     )
                 return struct_var, None
+            ctor_args = self._lower_constructor_arg_exprs(ctor, expr)
             struct_var = self._current_func.new_var(f"{class_name}_ctor")
             struct_var.type = expr.resolved_type
             struct_var.type_hint = class_name
-            self._current_block.instructions.append(
+            entry = self._current_func.entry_block or self._current_block
+            insert_idx = 0
+            while insert_idx < len(entry.instructions):
+                existing_instr = entry.instructions[insert_idx]
+                if (
+                    not isinstance(existing_instr, MirInstr)
+                    or existing_instr.opcode != Opcode.ALLOCA
+                ):
+                    break
+                insert_idx += 1
+            entry.instructions.insert(
+                insert_idx,
                 MirInstr(
                     opcode=Opcode.ALLOCA,
                     dest=struct_var,
-                )
+                ),
             )
             self._emit_constructor_call(
                 class_name=class_name,
                 self_var=struct_var,
                 ctor=ctor,
-                args=self._lower_constructor_arg_exprs(ctor, expr),
+                args=ctor_args,
             )
             if self._current_block.terminator is None:
-                if (
-                    self._dynamic_cleanup_stack is not None
-                    and self._class_has_cleanup_effect(class_name)
-                ):
-                    slot_var = self._dynamic_slot_var_for_alloc(struct_var)
-                    self._emit_dynamic_cleanup_push(
-                        ptr_var=struct_var,
-                        kind="class",
-                        hir_type=expr.resolved_type,
-                        class_name=class_name,
-                        owns_heap=False,
-                        slot_var=slot_var,
+                if self._class_has_cleanup_effect(class_name):
+                    if self._dynamic_cleanup_stack is not None:
+                        slot_var = self._dynamic_slot_var_for_alloc(struct_var)
+                        _ = self._emit_dynamic_cleanup_push(
+                            ptr_var=struct_var,
+                            kind="class",
+                            hir_type=expr.resolved_type,
+                            class_name=class_name,
+                            owns_heap=False,
+                            slot_var=slot_var,
+                        )
+                        self._cleanup_vars.append(
+                            CleanupEntry(
+                                "class",
+                                struct_var.name,
+                                ClassCleanupMetadata(class_name, None),
+                            )
+                        )
+                    else:
+                        flag_var = self._new_cleanup_owner_flag(
+                            struct_var.name, initialized=True
+                        )
+                        self._cleanup_vars.append(
+                            CleanupEntry(
+                                "class",
+                                struct_var.name,
+                                ClassCleanupMetadata(class_name, flag_var),
+                            )
+                        )
+                else:
+                    self._cleanup_vars.append(
+                        CleanupEntry("class", struct_var.name, class_name)
                     )
-                self._cleanup_vars.append(
-                    CleanupEntry("class", struct_var.name, class_name)
-                )
             return struct_var, None
 
         if isinstance(expr.callee, HirNameRef):

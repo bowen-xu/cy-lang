@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+import copy
+from collections.abc import Iterable, Iterator, Mapping
 
+from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirAssign,
@@ -15,10 +17,12 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirDel,
     HirDictLiteral,
+    HirExpression,
     HirExprStmt,
     HirFor,
     HirFunction,
     HirGenericClassConsExpr,
+    HirGenericClassTypeObjectExpr,
     HirHasattr,
     HirIf,
     HirIsinstance,
@@ -26,6 +30,8 @@ from cyc.hir.nodes import (
     HirListLiteral,
     HirMatch,
     HirMatchCase,
+    HirModule,
+    HirNameRef,
     HirNewExpr,
     HirNode,
     HirRaise,
@@ -46,8 +52,15 @@ from cyc.hir.nodes import (
     HirVrefExpr,
     HirWhile,
 )
+from cyc.hir.scope_contract import (
+    CLONE_BOUNDARY_SCOPE_KEY,
+    CloneScopeBoundary,
+    ParentScopeView,
+    scope_is_within,
+)
 
 __all__: list[str] = [
+    "clone_hir_subtree",
     "direct_hir_children",
     "walk_functions",
     "walk_hir",
@@ -186,3 +199,225 @@ def walk_functions(nodes: Iterable[HirNode]) -> Iterator[HirFunction]:
     for node in walk_hir(nodes):
         if isinstance(node, HirFunction):
             yield node
+
+
+def _pin_external_scope_chain(
+    scope: ParentScopeView | None,
+    *,
+    root_scope: ParentScopeView | None,
+    memo: dict[int, object],
+) -> None:
+    if scope is None or scope_is_within(scope, root_scope):
+        return
+    current: ParentScopeView | None = scope
+    while current is not None and id(current) not in memo:
+        memo[id(current)] = current
+        current = current.parent
+
+
+def _pin_external_target(
+    target: HirNode | None,
+    *,
+    internal_funcs: set[int],
+    internal_classes: set[int],
+    root_scope: ParentScopeView | None,
+    memo: dict[int, object],
+) -> None:
+    if target is None:
+        return
+    if isinstance(target, HirFunction) and id(target) not in internal_funcs:
+        memo[id(target)] = target
+        _pin_external_scope_chain(target.scope, root_scope=root_scope, memo=memo)
+    elif isinstance(target, HirClass) and id(target) not in internal_classes:
+        memo[id(target)] = target
+        _pin_external_scope_chain(target.scope, root_scope=root_scope, memo=memo)
+        for member in target.members:
+            if id(member) not in internal_funcs:
+                memo[id(member)] = member
+                if isinstance(member, HirFunction):
+                    _pin_external_scope_chain(
+                        member.scope,
+                        root_scope=root_scope,
+                        memo=memo,
+                    )
+    elif (isinstance(target, HirVarDecl) and target.is_global) or isinstance(
+        target, HirModule
+    ):
+        memo[id(target)] = target
+
+
+def _pin_item_external_references(
+    item: HirNode,
+    *,
+    internal_funcs: set[int],
+    internal_classes: set[int],
+    root_scope: ParentScopeView | None,
+    memo: dict[int, object],
+) -> None:
+    if isinstance(
+        item,
+        (HirNameRef, HirGenericClassConsExpr, HirGenericClassTypeObjectExpr),
+    ):
+        _pin_external_target(
+            item.resolved_def,
+            internal_funcs=internal_funcs,
+            internal_classes=internal_classes,
+            root_scope=root_scope,
+            memo=memo,
+        )
+    elif isinstance(item, HirVarDecl):
+        _pin_external_target(
+            item.redefined_target,
+            internal_funcs=internal_funcs,
+            internal_classes=internal_classes,
+            root_scope=root_scope,
+            memo=memo,
+        )
+    elif isinstance(item, HirClass):
+        _pin_external_target(
+            item.generic_class_template,
+            internal_funcs=internal_funcs,
+            internal_classes=internal_classes,
+            root_scope=root_scope,
+            memo=memo,
+        )
+    elif isinstance(item, HirFunction):
+        _pin_external_target(
+            item.lambda_enclosing_function,
+            internal_funcs=internal_funcs,
+            internal_classes=internal_classes,
+            root_scope=root_scope,
+            memo=memo,
+        )
+        for kind in FunctionSpecializationKind:
+            _pin_external_target(
+                item.specialization.template_for(kind),
+                internal_funcs=internal_funcs,
+                internal_classes=internal_classes,
+                root_scope=root_scope,
+                memo=memo,
+            )
+        if item.specialization.interface_slot is not None:
+            _pin_external_target(
+                item.specialization.interface_slot.template,
+                internal_funcs=internal_funcs,
+                internal_classes=internal_classes,
+                root_scope=root_scope,
+                memo=memo,
+            )
+    elif isinstance(item, HirCall):
+        for call_target in (
+            item.resolved_func,
+            item.resolved_ctor,
+            item.type_alias_constructor_class,
+            item.type_object_constructor_class,
+            item.class_assign_function,
+        ):
+            _pin_external_target(
+                call_target,
+                internal_funcs=internal_funcs,
+                internal_classes=internal_classes,
+                root_scope=root_scope,
+                memo=memo,
+            )
+    elif isinstance(item, HirBinOp):
+        _pin_external_target(
+            item.resolved_operator_function,
+            internal_funcs=internal_funcs,
+            internal_classes=internal_classes,
+            root_scope=root_scope,
+            memo=memo,
+        )
+    elif isinstance(item, HirSubscript):
+        for subscript_target in (
+            item.resolved_setitem,
+            item.resolved_getitem_function,
+        ):
+            _pin_external_target(
+                subscript_target,
+                internal_funcs=internal_funcs,
+                internal_classes=internal_classes,
+                root_scope=root_scope,
+                memo=memo,
+            )
+
+
+def clone_hir_subtree[NodeT: HirNode](
+    root: NodeT,
+    *,
+    module: HirModule | None = None,
+    classes: Mapping[str, HirClass] | None = None,
+) -> NodeT:
+    """Deep-copy an HIR class or function subtree without cloning outer scopes or declarations.
+
+    Args:
+        root: Subtree root (typically ``HirFunction`` or ``HirClass``) to clone.
+        module: Optional enclosing ``HirModule`` whose sibling declarations stay pinned.
+        classes: Optional class table whose external class definitions stay pinned.
+
+    Returns:
+        A freshly cloned ``NodeT`` with internal nodes/scopes duplicated and external
+        declarations and ancestor scopes preserved by identity.
+    """
+
+    memo: dict[int, object] = {}
+    root_scope: ParentScopeView | None = (
+        root.scope
+        if isinstance(root, (HirExpression, HirFunction, HirClass, HirModule))
+        else None
+    )
+    if root_scope is not None:
+        memo[CLONE_BOUNDARY_SCOPE_KEY] = CloneScopeBoundary(root_scope)
+        ancestor = root_scope.parent
+        while ancestor is not None and id(ancestor) not in memo:
+            memo[id(ancestor)] = ancestor
+            ancestor = ancestor.parent
+
+    internal_funcs = {id(fn) for fn in walk_functions([root])}
+    internal_classes = {
+        id(cls) for cls in walk_hir([root]) if isinstance(cls, HirClass)
+    }
+
+    if module is not None:
+        memo[id(module)] = module
+        if module.scope is not None:
+            memo[id(module.scope)] = module.scope
+        for decl in module.declarations:
+            if decl is root:
+                continue
+            _pin_external_target(
+                decl,
+                internal_funcs=internal_funcs,
+                internal_classes=internal_classes,
+                root_scope=root_scope,
+                memo=memo,
+            )
+
+    if classes is not None:
+        for cls in classes.values():
+            if cls is root:
+                continue
+            _pin_external_target(
+                cls,
+                internal_funcs=internal_funcs,
+                internal_classes=internal_classes,
+                root_scope=root_scope,
+                memo=memo,
+            )
+
+    for item in walk_hir([root]):
+        item_scope = (
+            item.scope
+            if isinstance(item, (HirExpression, HirFunction, HirClass, HirModule))
+            else None
+        )
+        _pin_external_scope_chain(item_scope, root_scope=root_scope, memo=memo)
+        _pin_item_external_references(
+            item,
+            internal_funcs=internal_funcs,
+            internal_classes=internal_classes,
+            root_scope=root_scope,
+            memo=memo,
+        )
+
+    return copy.deepcopy(root, memo)

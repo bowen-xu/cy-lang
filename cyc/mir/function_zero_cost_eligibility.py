@@ -415,7 +415,9 @@ class FunctionZeroCostEligibilityMixin:
         module_state = self.capture_function_module_state()
         support_stack = module_state.zero_cost_support_stack
         if id(func) in support_stack:
-            return self._function_is_exception_record_identity_helper(func)
+            # Functions already on the active verification stack have passed header
+            # checks and are co-inductively eligible unless another path fails.
+            return True
         self.apply_function_module_state(
             replace(
                 module_state,

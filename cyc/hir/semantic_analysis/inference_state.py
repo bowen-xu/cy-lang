@@ -185,9 +185,7 @@ class InferenceStateResetMixin:
             self._clear_inference_state(node.target)
         elif isinstance(node, HirCrefLoadExpr):
             self._clear_inference_state(node.source)
-        elif isinstance(node, HirUnsafeCastExpr):
-            self._clear_inference_state(node.value)
-        elif isinstance(node, (HirStarArg, HirKwStarArg)):
+        elif isinstance(node, (HirUnsafeCastExpr, HirStarArg, HirKwStarArg)):
             self._clear_inference_state(node.value)
         elif isinstance(node, HirNewExpr):
             self._clear_inference_state(node.placement)

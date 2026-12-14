@@ -1300,6 +1300,20 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
 
         self._expand_kw_star_call_args(expr)
 
+    def monomorphize_class_method_call(
+        self,
+        method: HirFunction,
+        expr: HirCall,
+        owner_class: HirClass,
+        *,
+        skip_self: bool = True,
+    ) -> HirFunction:
+        """Specialize class-constraint, union, duck, and generic parameters on a class method."""
+
+        return self._monomorphize_class_method_call(
+            method, expr, owner_class, skip_self=skip_self
+        )
+
     def single_constructor_candidate(self, target: HirClass) -> HirFunction | None:
         """Return the unique constructor candidate."""
 

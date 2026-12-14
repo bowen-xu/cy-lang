@@ -26,6 +26,7 @@ from cyc.mir.cleanup_contract import (
     CleanupLoweringContext,
     init_array_elem_guard_flags,
     mir_hir_type,
+    required_class_cleanup_metadata,
     required_current_block,
     required_current_function,
 )
@@ -514,7 +515,13 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _discard_class_cleanup_for_var(
         self: CleanupLoweringContext, variable: MirVar
     ) -> None:
+        had_entry = any(
+            entry.kind == "class" and entry.variable_name == variable.name
+            for entry in self._cleanup_vars  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
+        )
         self._discard_class_cleanup_for_name(variable.name)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
+        if had_entry:
+            variable.mark_cleanup_resource_owned("class")
 
     def _discard_class_cleanup_for_name(
         self: CleanupLoweringContext, variable_name: str
@@ -525,5 +532,13 @@ class CleanupOwnershipRegistrationLoweringMixin:
         for index in range(len(self._cleanup_vars) - 1, -1, -1):  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
             entry = self._cleanup_vars[index]  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
             if entry.kind == "class" and entry.variable_name == variable_name:
+                metadata = required_class_cleanup_metadata(entry)
+                if (
+                    metadata.initialized_flag is not None
+                    and self._current_block.terminator is None  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
+                ):
+                    self._store_class_cleanup_initialized_flag(  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
+                        metadata.initialized_flag, False
+                    )
                 del self._cleanup_vars[index]  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
                 return

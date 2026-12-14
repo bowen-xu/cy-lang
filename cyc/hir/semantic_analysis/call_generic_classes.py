@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import copy
 from collections.abc import Mapping
 from typing import cast, override
 
 from cyc.hir.generic_binding import ResolvedGenericBindings
-from cyc.hir.generic_subscript_fallback import generic_subscript_fallback_index
+from cyc.hir.generic_subscript_fallback import (
+    dotted_name_fallback_expr,
+    generic_subscript_fallback_index,
+)
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
     HirCall,
@@ -34,6 +36,7 @@ from cyc.hir.semantic_analysis.ptr_generic_intrinsics import (
     infer_ptr_generic_cons_expr,
     infer_ptr_generic_type_object_expr,
 )
+from cyc.hir.traversal import clone_hir_subtree
 from cyc.hir.type_identity import semantic_type_key, semantic_type_spelling
 
 __all__: list[str] = ["CallGenericClassResolutionMixin"]
@@ -46,13 +49,21 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
         if infer_ptr_generic_cons_expr(self, expr):
             return
         target = expr.resolved_def
+        if (
+            isinstance(target, HirClass)
+            and target.is_generic_class_instance
+            and target.generic_class_template is not None
+        ):
+            target = target.generic_class_template
+            expr.resolved_def = target
         if not isinstance(target, HirClass):
             scope = expr.scope
             index = self._generic_bracket_subscript_fallback_index(
                 expr.class_name, expr.type_args, scope=scope
             )
-            obj = HirNameRef(name=expr.class_name, resolved_def=target)
-            obj.scope = scope
+            obj = dotted_name_fallback_expr(
+                expr.class_name, scope, resolved_def=target
+            )
             callee = HirSubscript(
                 obj=obj,
                 index=index,
@@ -101,13 +112,21 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
         if infer_ptr_generic_type_object_expr(self, expr):
             return
         target = expr.resolved_def
+        if (
+            isinstance(target, HirClass)
+            and target.is_generic_class_instance
+            and target.generic_class_template is not None
+        ):
+            target = target.generic_class_template
+            expr.resolved_def = target
         if not isinstance(target, HirClass):
             scope = expr.scope
             index = self._generic_bracket_subscript_fallback_index(
                 expr.class_name, expr.type_args, scope=scope
             )
-            obj = HirNameRef(name=expr.class_name, resolved_def=target)
-            obj.scope = scope
+            obj = dotted_name_fallback_expr(
+                expr.class_name, scope, resolved_def=target
+            )
             expr.subscript_fallback = HirSubscript(
                 obj=obj,
                 index=index,
@@ -158,6 +177,12 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
     ) -> HirClass:
         if target is None:
             target = self._classes.get(typ.name)
+        if (
+            isinstance(target, HirClass)
+            and target.is_generic_class_instance
+            and target.generic_class_template is not None
+        ):
+            target = target.generic_class_template
         if not isinstance(target, HirClass):
             raise self._type_error_cls(f"Undefined generic class: {typ.name}")
         if not target.generic_params:
@@ -235,7 +260,9 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
             self._infer_class(existing)
             return existing
 
-        concrete = copy.deepcopy(template)
+        concrete = clone_hir_subtree(
+            template, module=self._module, classes=self._classes
+        )
         type_args = ResolvedGenericBindings(
             type_args, concrete.generic_params
         ).new_session()

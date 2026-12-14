@@ -64,7 +64,7 @@ from cyc.hir.statement_nodes import (
     HirVarDecl,
     HirWhile,
 )
-from cyc.hir.traversal import direct_hir_children
+from cyc.hir.traversal import clone_hir_subtree, direct_hir_children
 from cyc.hir.type_identity import semantic_type_spelling
 from cyc.hir.type_nodes import (
     HirArrayType,
@@ -250,7 +250,7 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
             + "_"
             + "_".join(str(value).replace(" ", "") for value in type_args.values())
         )
-        instance = copy.deepcopy(func)
+        instance = clone_hir_subtree(func, classes=self._classes)
         type_args = ResolvedGenericBindings(
             type_args, instance.generic_params
         ).new_session()

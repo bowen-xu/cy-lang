@@ -24,6 +24,7 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirTernary,
     HirTupleType,
+    HirUnresolvedType,
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import (
@@ -136,6 +137,14 @@ class ExpressionTernaryAndSubscriptLoweringMixin(
             ), expr.resolved_type
         elem_addr = self._lower_subscript_addr(expr)
         if elem_addr is not None:
+            inner_type = self._canonical_type(expr.resolved_type)
+            if (
+                isinstance(inner_type, HirUnresolvedType)
+                and inner_type.name in self._class_fields
+            ):
+                elem_addr.type = inner_type
+                elem_addr.type_hint = inner_type.name
+                return elem_addr, expr.resolved_type
             v = self._current_func.new_var("subscript")
             v.type = expr.resolved_type
             self._copy_callable_storage_abi(v, elem_addr)

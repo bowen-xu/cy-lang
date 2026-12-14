@@ -64,7 +64,10 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.call_expressions import BUILTIN_CALL_NAMES
-from cyc.hir.semantic_analysis.ptr_intrinsic_calls import check_same_ptr_element_types
+from cyc.hir.semantic_analysis.ptr_intrinsic_calls import (
+    check_same_ptr_element_types,
+    is_none_or_void_primitive,
+)
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.expression_host import ExpressionInferenceHost
@@ -97,12 +100,12 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         self._check_name_ref_definite_assignment(expr)
         narrowed_type = self._match_narrowed_expr_type(expr)
         if narrowed_type is not None:
-            # Post-write narrowing on member/subscript writes only overrides result type; MIR still needs the full address-chain type.
+            # Post-write narrowing on member/subscript writes only overrides result type;
+            # MIR still needs the full address-chain type and resolved __getitem__ metadata.
             if isinstance(expr, HirAttr):
                 self._infer_expr(expr.obj)
             elif isinstance(expr, HirSubscript):
-                self._infer_expr(expr.obj)
-                self._infer_expr(expr.index)
+                self._infer_subscript_expr(expr)
             expr.resolved_type = narrowed_type
             return
 
@@ -541,9 +544,9 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             raise self._type_error_cls(
                 f"Raw pointer comparison only supports == and !=, got {left} {op} {right}"
             )
-        if isinstance(left, HirPtrType) and self._is_none_type(right):
+        if isinstance(left, HirPtrType) and is_none_or_void_primitive(right):
             return
-        if isinstance(right, HirPtrType) and self._is_none_type(left):
+        if isinstance(right, HirPtrType) and is_none_or_void_primitive(left):
             return
         if isinstance(left, HirPtrType) and isinstance(right, HirPtrType):
             check_same_ptr_element_types(self, left, right, op)
@@ -601,6 +604,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             prefer_mutable_method=not const_receiver,
             error_type=self._type_error_cls,
         )
+        method = self._monomorphize_protocol_method_call(method, call, cls)
         return_type = (
             self._resolve_type(method.return_type)
             if method.return_type is not None
@@ -611,7 +615,9 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         )
         if len(method.params) >= 2 and method.params[1].type_annotation is not None:
             param_type = self._resolve_type(method.params[1].type_annotation)
-            if not isinstance(param_type, (HirRefType, HirCrefType)):
+            if isinstance(param_type, HirCrefType):
+                expr.left = self._coerce_cref_rvalue(expr.left, param_type)
+            elif not isinstance(param_type, HirRefType):
                 expr.left = self._coerce_storage_value(expr.left, param_type)
         expr.membership_dispatch.contains_argument = expr.left
         return method

@@ -24,6 +24,7 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirType,
     HirTypeObjectType,
+    HirUnionType,
     HirUnresolvedType,
     HirVarDecl,
     HirVariantConsExpr,
@@ -131,8 +132,8 @@ class _PtrGenericIntrinsicSupport(
             return False
         if len(expr.type_args) != 1:
             raise self._type_error_cls("ptr[T] expects exactly 1 type argument")
-        elem_type = self.require_resolved_type(
-            expr.type_args[0], "ptr[T] element type has no resolution"
+        elem_type = PtrBuiltinCallSupport.require_resolved_type(
+            self, expr.type_args[0], "ptr[T] element type has no resolution"
         )
         if (
             isinstance(elem_type, HirUnresolvedType)
@@ -162,8 +163,8 @@ class _PtrGenericIntrinsicSupport(
         for arg in expr.args:
             self._infer_expr(arg)
 
-        elem_type = self.require_resolved_type(
-            expr.type_args[0], f"{name}[T] type argument has no resolution"
+        elem_type = PtrBuiltinCallSupport.require_resolved_type(
+            self, expr.type_args[0], f"{name}[T] type argument has no resolution"
         )
         expr.type_args[0] = elem_type
         if (
@@ -191,8 +192,8 @@ class _PtrGenericIntrinsicSupport(
         if name == "ptr":
             if len(expr.args) == 1:
                 coerced = self._coerce_cref_rvalue(expr.args[0])
-                arg_type = self.require_resolved_type(
-                    coerced.resolved_type, "ptr[T] argument has no inferred type"
+                arg_type = PtrBuiltinCallSupport.require_resolved_type(
+                    self, coerced.resolved_type, "ptr[T] argument has no inferred type"
                 )
                 if not is_none_or_void_primitive(arg_type):
                     raise self._type_error_cls(
@@ -215,7 +216,9 @@ class _PtrGenericIntrinsicSupport(
                 raise self._type_error_cls(
                     "alloc[T] expects exactly one count argument"
                 )
-            expr.args[0] = self.check_int64_arg(expr.args[0], "alloc[T] count")
+            expr.args[0] = PtrBuiltinCallSupport.check_int64_arg(
+                self, expr.args[0], "alloc[T] count"
+            )
             _ = _make_intrinsic_fallback_call(
                 expr,
                 kind="alloc",
@@ -228,12 +231,15 @@ class _PtrGenericIntrinsicSupport(
             if len(expr.args) != 2:
                 raise self._type_error_cls("realloc[T] expects (ptr[T], count)")
             expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
-            ptr_arg_type = self.require_resolved_type(
+            ptr_arg_type = PtrBuiltinCallSupport.require_resolved_type(
+                self,
                 expr.args[0].resolved_type,
                 "realloc[T] pointer has no inferred type",
             )
             self._check_assignable(ptr_type, ptr_arg_type)
-            expr.args[1] = self.check_int64_arg(expr.args[1], "realloc[T] count")
+            expr.args[1] = PtrBuiltinCallSupport.check_int64_arg(
+                self, expr.args[1], "realloc[T] count"
+            )
             _ = _make_intrinsic_fallback_call(
                 expr,
                 kind="realloc",
@@ -248,7 +254,8 @@ class _PtrGenericIntrinsicSupport(
                     "ptr_destroy[T] expects exactly one ptr[T] argument"
                 )
             expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
-            dst_type = self.require_resolved_type(
+            dst_type = PtrBuiltinCallSupport.require_resolved_type(
+                self,
                 expr.args[0].resolved_type,
                 "ptr_destroy[T] destination has no inferred type",
             )
@@ -263,7 +270,9 @@ class _PtrGenericIntrinsicSupport(
             )
             return True
 
-        self._infer_ptr_init(expr, elem_type=elem_type, ptr_type=ptr_type)
+        _PtrGenericIntrinsicSupport._infer_ptr_init(
+            self, expr, elem_type=elem_type, ptr_type=ptr_type
+        )
         return True
 
     def _infer_ptr_init(
@@ -276,7 +285,8 @@ class _PtrGenericIntrinsicSupport(
         if len(expr.args) != 2:
             raise self._type_error_cls("ptr_init[T] expects (dst: ptr[T], value: T)")
         expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
-        dst_type = self.require_resolved_type(
+        dst_type = PtrBuiltinCallSupport.require_resolved_type(
+            self,
             expr.args[0].resolved_type,
             "ptr_init[T] destination has no inferred type",
         )
@@ -285,26 +295,19 @@ class _PtrGenericIntrinsicSupport(
         self._check_assignable(ptr_type, dst_type)
 
         value_expr = expr.args[1]
-        value_type = self.require_resolved_type(
-            value_expr.resolved_type, "ptr_init[T] value has no inferred type"
+        value_expr = self._coerce_cref_rvalue(value_expr, elem_type)
+        expr.args[1] = value_expr
+        value_type = PtrBuiltinCallSupport.require_resolved_type(
+            self, value_expr.resolved_type, "ptr_init[T] value has no inferred type"
         )
+        self._check_assignable(elem_type, value_type)
         if (
-            isinstance(elem_type, HirVariantType)
+            isinstance(elem_type, (HirVariantType, HirUnionType))
             and not isinstance(value_expr, HirVariantConsExpr)
-            and not isinstance(value_type, HirVariantType)
+            and not isinstance(value_type, (HirVariantType, HirUnionType))
         ):
             value_expr = self._box_variant_expr(elem_type, value_expr)
             expr.args[1] = value_expr
-            value_type = self.require_resolved_type(
-                value_expr.resolved_type, "ptr_init[T] variant value has no type"
-            )
-        else:
-            value_expr = self._coerce_cref_rvalue(value_expr, elem_type)
-            expr.args[1] = value_expr
-            value_type = self.require_resolved_type(
-                value_expr.resolved_type, "ptr_init[T] value has no inferred type"
-            )
-        self._check_assignable(elem_type, value_type)
 
         none_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         fallback = _make_intrinsic_fallback_call(
@@ -313,7 +316,9 @@ class _PtrGenericIntrinsicSupport(
             element_type=elem_type,
             resolved_type=none_type,
         )
-        self._resolve_ptr_init_class_assign(fallback, elem_type, expr.args[1])
+        _PtrGenericIntrinsicSupport._resolve_ptr_init_class_assign(
+            self, fallback, elem_type, expr.args[1]
+        )
 
     def _can_bind_cref_directly(self, expr: HirExpression) -> bool:
         candidate = expr
@@ -322,15 +327,17 @@ class _PtrGenericIntrinsicSupport(
             and candidate.subscript_fallback is not None
         ):
             candidate = candidate.subscript_fallback
-        expr_type = self.resolve_optional_type(candidate.resolved_type)
+        expr_type = PtrBuiltinCallSupport.resolve_optional_type(
+            self, candidate.resolved_type
+        )
         if isinstance(expr_type, HirCrefType):
             return True
         if isinstance(candidate, HirSubscript):
             if isinstance(candidate.index, HirSlice):
                 return False
             if isinstance(candidate.resolved_getitem_function, HirFunction):
-                ret = self.resolve_optional_type(
-                    candidate.resolved_getitem_function.return_type
+                ret = PtrBuiltinCallSupport.resolve_optional_type(
+                    self, candidate.resolved_getitem_function.return_type
                 )
                 return isinstance(ret, (HirRefType, HirCrefType))
             return True
@@ -341,7 +348,9 @@ class _PtrGenericIntrinsicSupport(
             and not candidate.args
             and not candidate.kwargs
         ):
-            callee_type = self.resolve_optional_type(candidate.callee.resolved_type)
+            callee_type = PtrBuiltinCallSupport.resolve_optional_type(
+                self, candidate.callee.resolved_type
+            )
             return isinstance(callee_type, HirRefType) or isinstance(
                 expr_type, HirRefType
             )
@@ -363,8 +372,8 @@ class _PtrGenericIntrinsicSupport(
             return
 
         def resolve_non_null(typ: HirType) -> HirType:
-            return self.require_resolved_type(
-                typ, "ptr_init class assignment type has no resolution"
+            return PtrBuiltinCallSupport.require_resolved_type(
+                self, typ, "ptr_init class assignment type has no resolution"
             )
 
         fake_call = HirCall(
@@ -383,13 +392,16 @@ class _PtrGenericIntrinsicSupport(
             error_type=self._type_error_cls,
         )
         if len(assign_func.params) >= 2:
-            param_type = self.resolve_optional_type(
+            param_type = PtrBuiltinCallSupport.resolve_optional_type(
+                self,
                 assign_func.params[1].type_annotation
-                or assign_func.params[1].resolved_type
+                or assign_func.params[1].resolved_type,
             )
             if isinstance(
                 param_type, HirCrefType
-            ) and not self._can_bind_cref_directly(value_expr):
+            ) and not _PtrGenericIntrinsicSupport._can_bind_cref_directly(
+                self, value_expr
+            ):
                 placeholder = HirNameRef(name="__ptr_init_rvalue_src__")
                 placeholder.resolved_type = param_type
                 fake_call.args[0] = placeholder

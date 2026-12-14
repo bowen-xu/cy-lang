@@ -8,6 +8,7 @@ from cyc.hir.declaration_nodes import HirClass, HirFunction
 from cyc.hir.expression_nodes import HirExpression
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
+from cyc.hir.traversal import clone_hir_subtree
 from cyc.hir.type_nodes import HirType, HirUnionType
 
 __all__: list[str] = ["UnionParameterSpecializationMixin"]
@@ -108,7 +109,7 @@ class UnionParameterSpecializationMixin(GenericCallInferenceMixinBase):
             if existing is not None:
                 return existing
 
-        instance = copy.deepcopy(func)
+        instance = clone_hir_subtree(func, classes=self._classes)
         instance.name = key
         instance.is_template = False
         instance.specialization.mark_instance(

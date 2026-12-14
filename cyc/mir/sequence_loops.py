@@ -370,6 +370,14 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             obj_var, getitem_method, [idx_var], result
         )
         if isinstance(raw_type, (HirRefType, HirCrefType)):
+            inner_type = self._canonical_type(value_type or raw_type.inner)
+            if (
+                isinstance(inner_type, HirUnresolvedType)
+                and inner_type.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+            ):
+                result.type = inner_type
+                result.type_hint = inner_type.name
+                return result
             loaded = self._current_func.new_var("seq_item_load")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             loaded.type = value_type or raw_type
             self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract

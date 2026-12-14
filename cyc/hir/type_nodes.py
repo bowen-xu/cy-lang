@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import override
+from typing import Self, override
 
 from cyc.hir.provenance import HirProvenance
-from cyc.hir.scope_contract import SemanticScopeView
+from cyc.hir.scope_contract import (
+    CLONE_BOUNDARY_SCOPE_KEY,
+    CloneScopeBoundary,
+    SemanticScopeView,
+    scope_is_within,
+)
 from cyc.hir.source_location import SourceSpan
 
 __all__: list[str] = [
@@ -100,6 +106,27 @@ class HirType(HirNode):
         compare=False,
     )
 
+    def __deepcopy__(self, memo: dict[int, object]) -> Self:
+        """Clone this type tree without deep-copying ambient external scopes."""
+
+        if self.scope is not None and id(self.scope) not in memo:
+            boundary = memo.get(CLONE_BOUNDARY_SCOPE_KEY)
+            if not (
+                isinstance(boundary, CloneScopeBoundary)
+                and scope_is_within(self.scope, boundary.root_scope)
+            ):
+                memo[id(self.scope)] = self.scope
+        cloned = copy.copy(self)
+        memo[id(self)] = cloned
+        cloned.provenance = copy.deepcopy(self.provenance, memo)
+        cloned.scope = copy.deepcopy(self.scope, memo)
+        cloned.class_field_types = copy.deepcopy(self.class_field_types, memo)
+        cloned._deepcopy_type_fields(memo)
+        return cloned
+
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        del memo
+
 
 @dataclass(slots=True)
 class HirDictViewTypeMetadata:
@@ -140,6 +167,11 @@ class HirUnresolvedType(HirType):
     )
 
     @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.dict_view_metadata = copy.deepcopy(self.dict_view_metadata, memo)
+        self.iterator_metadata = copy.deepcopy(self.iterator_metadata, memo)
+
+    @override
     def __repr__(self) -> str:
         return f"Unresolved({self.name})"
 
@@ -162,6 +194,10 @@ class HirRefType(HirType):
     inner: HirType
 
     @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.inner = copy.deepcopy(self.inner, memo)
+
+    @override
     def __repr__(self) -> str:
         return f"ref[{self.inner}]"
 
@@ -171,6 +207,10 @@ class HirCrefType(HirType):
     """cref[T]"""
 
     inner: HirType
+
+    @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.inner = copy.deepcopy(self.inner, memo)
 
     @override
     def __repr__(self) -> str:
@@ -209,6 +249,10 @@ class HirVrefType(HirType):
     inner: HirType
 
     @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.inner = copy.deepcopy(self.inner, memo)
+
+    @override
     def __repr__(self) -> str:
         return f"vref[{self.inner}]"
 
@@ -218,6 +262,10 @@ class HirConstType(HirType):
     """const[T]"""
 
     inner: HirType
+
+    @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.inner = copy.deepcopy(self.inner, memo)
 
     @override
     def __repr__(self) -> str:
@@ -231,6 +279,10 @@ class HirTypeObjectType(HirType):
     inner: HirType
 
     @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.inner = copy.deepcopy(self.inner, memo)
+
+    @override
     def __repr__(self) -> str:
         return f"type[{self.inner}]"
 
@@ -242,12 +294,21 @@ class HirFuncType(HirType):
     params: list[HirType] = field(default_factory=list)
     return_type: HirType | None = None
 
+    @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.params = copy.deepcopy(self.params, memo)
+        self.return_type = copy.deepcopy(self.return_type, memo)
+
 
 @dataclass
 class HirListType(HirType):
     """Mutable list type."""
 
     inner: HirType
+
+    @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.inner = copy.deepcopy(self.inner, memo)
 
     @override
     def __repr__(self) -> str:
@@ -259,6 +320,10 @@ class HirIListType(HirType):
     """Initializer-list parameter surface; lowered to list[T] at callable boundaries."""
 
     inner: HirType
+
+    @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.inner = copy.deepcopy(self.inner, memo)
 
     @override
     def __repr__(self) -> str:
@@ -273,6 +338,11 @@ class HirDictType(HirType):
     value: HirType
 
     @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.key = copy.deepcopy(self.key, memo)
+        self.value = copy.deepcopy(self.value, memo)
+
+    @override
     def __repr__(self) -> str:
         return f"dict[{self.key}, {self.value}]"
 
@@ -284,6 +354,10 @@ class HirSetType(HirType):
     inner: HirType
 
     @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.inner = copy.deepcopy(self.inner, memo)
+
+    @override
     def __repr__(self) -> str:
         return f"set[{self.inner}]"
 
@@ -293,6 +367,10 @@ class HirTupleType(HirType):
     """Fixed-length heterogeneous tuple type."""
 
     elements: list[HirType] = field(default_factory=list)
+
+    @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.elements = copy.deepcopy(self.elements, memo)
 
     @override
     def __repr__(self) -> str:
@@ -307,6 +385,11 @@ class HirArrayType(HirType):
     size: HirNode | int | str | None = None
 
     @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.inner = copy.deepcopy(self.inner, memo)
+        self.size = copy.deepcopy(self.size, memo)
+
+    @override
     def __repr__(self) -> str:
         return f"array[{self.inner}, {self.size}]"
 
@@ -318,6 +401,10 @@ class HirVariantType(HirType):
     members: list[HirType] = field(default_factory=list)
 
     @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.members = copy.deepcopy(self.members, memo)
+
+    @override
     def __repr__(self) -> str:
         return "variant[" + ", ".join(repr(t) for t in self.members) + "]"
 
@@ -327,6 +414,10 @@ class HirUnionType(HirType):
     """A | B in constraint/type syntax before context-specific lowering."""
 
     members: list[HirType] = field(default_factory=list)
+
+    @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.members = copy.deepcopy(self.members, memo)
 
     @override
     def __repr__(self) -> str:
@@ -353,6 +444,10 @@ class HirConstrainedProtocolType(HirType):
     associated_types: dict[str, HirType] = field(default_factory=dict)
 
     @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.associated_types = copy.deepcopy(self.associated_types, memo)
+
+    @override
     def __repr__(self) -> str:
         bindings = ", ".join(
             f"{name} = {typ}" for name, typ in self.associated_types.items()
@@ -366,6 +461,10 @@ class HirGenericClassType(HirType):
 
     name: str
     type_args: list[HirType] = field(default_factory=list)
+
+    @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.type_args = copy.deepcopy(self.type_args, memo)
 
     @override
     def __repr__(self) -> str:

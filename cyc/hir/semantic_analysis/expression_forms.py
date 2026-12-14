@@ -437,9 +437,6 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
         self._infer_expr(expr.obj)
         self._infer_expr(expr.index)
         narrowed_type = self._match_narrowed_expr_type(expr)
-        if narrowed_type is not None:
-            expr.resolved_type = narrowed_type
-            return
         obj_type = self._resolve_type(expr.obj.resolved_type)
         idx = expr.index
         if isinstance(obj_type, HirCrefType):
@@ -456,13 +453,15 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 HirPrimitiveType(kind=PrimitiveKind.INT64),
                 cast(HirType, idx.resolved_type),
             )
-            expr.resolved_type = self._resolve_type(obj_type.inner)
+            expr.resolved_type = narrowed_type or self._resolve_type(obj_type.inner)
             return
         if isinstance(obj_type, HirRefType):
             getitem = self._resolve_sequence_getitem(obj_type, expr)
             if getitem is not None:
                 expr.resolved_getitem_function = getitem
-                expr.resolved_type = self._sequence_item_type(getitem.return_type)
+                expr.resolved_type = narrowed_type or self._sequence_item_type(
+                    getitem.return_type
+                )
                 if isinstance(self._resolve_type(getitem.return_type), HirCrefType):
                     expr.is_readonly = True
                 return
@@ -470,7 +469,7 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 HirPrimitiveType(kind=PrimitiveKind.INT64),
                 cast(HirType, idx.resolved_type),
             )
-            expr.resolved_type = self._resolve_type(obj_type.inner)
+            expr.resolved_type = narrowed_type or self._resolve_type(obj_type.inner)
             return
         if (
             isinstance(obj_type, HirPrimitiveType)
@@ -482,12 +481,14 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
         if isinstance(idx, HirSlice):
             self._infer_slice(idx)
             if isinstance(obj_type, HirListType):
-                expr.resolved_type = obj_type
+                expr.resolved_type = narrowed_type or obj_type
                 return
             getitem = self._resolve_sequence_getitem(cast(HirType, obj_type), expr)
             if getitem is not None:
                 expr.resolved_getitem_function = getitem
-                expr.resolved_type = self._sequence_item_type(getitem.return_type)
+                expr.resolved_type = narrowed_type or self._sequence_item_type(
+                    getitem.return_type
+                )
                 if isinstance(self._resolve_type(getitem.return_type), HirCrefType):
                     expr.is_readonly = True
                 return
@@ -496,20 +497,27 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             )
         if self._is_slice_type(self._resolve_type(idx.resolved_type)):
             if isinstance(obj_type, HirListType):
-                expr.resolved_type = obj_type
+                expr.resolved_type = narrowed_type or obj_type
                 expr.is_slice_value_subscript = True
                 return
             getitem = self._resolve_sequence_getitem(cast(HirType, obj_type), expr)
             if getitem is not None:
                 expr.resolved_getitem_function = getitem
-                expr.resolved_type = self._sequence_item_type(getitem.return_type)
+                expr.resolved_type = narrowed_type or self._sequence_item_type(
+                    getitem.return_type
+                )
                 if isinstance(self._resolve_type(getitem.return_type), HirCrefType):
                     expr.is_readonly = True
                 return
             raise self._type_error_cls(
                 f"Slice subscript is not supported for {obj_type}"
             )
+        if isinstance(obj_type, HirVariantType) and narrowed_type is not None:
+            expr.resolved_type = narrowed_type
+            return
         self._infer_subscript_container(expr, obj_type, idx)
+        if narrowed_type is not None:
+            expr.resolved_type = narrowed_type
 
     def _infer_subscript_container(
         self,

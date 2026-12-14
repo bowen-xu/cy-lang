@@ -71,7 +71,6 @@ def lower_ptr_intrinsic_call(
     )
 
     mf = host._current_func
-    block = host._current_block
     elem_type = host._canonical_type(expr.ptr_intrinsic_element_type)
     result_type = host._canonical_type(expr.resolved_type)
 
@@ -79,7 +78,7 @@ def lower_ptr_intrinsic_call(
         opcode = Opcode.SIZEOF if kind == "sizeof" else Opcode.ALIGNOF
         dest = mf.new_var(kind)
         dest.type = result_type
-        block.instructions.append(
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=opcode,
                 dest=dest,
@@ -98,7 +97,7 @@ def lower_ptr_intrinsic_call(
         dest = mf.new_var("ptr_alloc")
         dest.type = result_type
         _attach_storage_abi(host, dest, result_type)
-        block.instructions.append(
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.RAW_ALLOC,
                 dest=dest,
@@ -126,7 +125,7 @@ def lower_ptr_intrinsic_call(
 
     if kind == "dealloc":
         ptr_var, _ = host._lower_expr(expr.args[0])
-        block.instructions.append(
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.RAW_DEALLOC,
                 lhs=MirOperand(kind="var", value=ptr_var),
@@ -142,7 +141,7 @@ def lower_ptr_intrinsic_call(
         dest = mf.new_var("ptr_from_uref")
         dest.type = result_type
         _attach_storage_abi(host, dest, result_type)
-        block.instructions.append(
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.BITCAST,
                 dest=dest,
@@ -161,7 +160,7 @@ def lower_ptr_intrinsic_call(
         dest = mf.new_var(f"ptr_{kind}")
         dest.type = result_type
         _attach_storage_abi(host, dest, result_type)
-        block.instructions.append(
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.BITCAST,
                 dest=dest,
@@ -184,7 +183,7 @@ def lower_ptr_intrinsic_call(
         _attach_storage_abi(host, null_ptr, cast(HirType | None, null_ptr.type))
         dest = mf.new_var("ptr_is_null")
         dest.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        block.instructions.append(
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.CMP_EQ,
                 dest=dest,
@@ -200,7 +199,7 @@ def lower_ptr_intrinsic_call(
             elem_type,
             canonical_type=host._canonical_type,
         )
-        block.instructions.append(
+        host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.PTR_DESTROY,
                 lhs=MirOperand(kind="var", value=ptr_var),

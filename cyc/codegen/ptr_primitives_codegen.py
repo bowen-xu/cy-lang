@@ -88,19 +88,23 @@ class _PtrPrimitivesCodegenEmitter(PtrPrimitivesCodegenHost, Protocol):
         """Dispatch a layout or raw-pointer instruction when matched."""
 
         if instr.opcode == Opcode.SIZEOF:
-            self._emit_layout_query(instr, is_alignof=False)
+            _PtrPrimitivesCodegenEmitter._emit_layout_query(
+                self, instr, is_alignof=False
+            )
             return True
         if instr.opcode == Opcode.ALIGNOF:
-            self._emit_layout_query(instr, is_alignof=True)
+            _PtrPrimitivesCodegenEmitter._emit_layout_query(
+                self, instr, is_alignof=True
+            )
             return True
         if instr.opcode == Opcode.RAW_REALLOC:
-            self._emit_raw_realloc(instr)
+            _PtrPrimitivesCodegenEmitter._emit_raw_realloc(self, instr)
             return True
         if instr.opcode == Opcode.PTR_ZERO_SLOT:
-            self._emit_ptr_zero_slot(instr)
+            _PtrPrimitivesCodegenEmitter._emit_ptr_zero_slot(self, instr)
             return True
         if instr.opcode == Opcode.PTR_DESTROY:
-            self._emit_ptr_destroy(instr)
+            _PtrPrimitivesCodegenEmitter._emit_ptr_destroy(self, instr)
             return True
         return False
 

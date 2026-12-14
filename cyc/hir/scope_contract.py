@@ -2,9 +2,55 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Final, Protocol
 
-__all__: list[str] = ["OverloadSetView", "ScopeOverloadView", "SemanticScopeView"]
+__all__: list[str] = [
+    "CLONE_BOUNDARY_SCOPE_KEY",
+    "CloneScopeBoundary",
+    "OverloadSetView",
+    "ParentScopeView",
+    "ScopeOverloadView",
+    "SemanticScopeView",
+    "scope_is_within",
+]
+
+CLONE_BOUNDARY_SCOPE_KEY: Final[int] = -1
+
+
+class ParentScopeView(Protocol):
+    """Minimal parent-chain view used for lexical subtree boundary checks."""
+
+    @property
+    def parent(self) -> ParentScopeView | None:
+        """Return the enclosing lexical scope, if any."""
+
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class CloneScopeBoundary:
+    """Marker stored in ``deepcopy`` memo tables to bound internal scope cloning."""
+
+    root_scope: ParentScopeView
+
+
+def scope_is_within(
+    scope: ParentScopeView | None,
+    boundary_scope: ParentScopeView | None,
+) -> bool:
+    """Report whether ``scope`` is ``boundary_scope`` or nested inside it."""
+
+    if scope is None or boundary_scope is None:
+        return False
+    current: ParentScopeView | None = scope
+    seen: set[int] = set()
+    while current is not None and id(current) not in seen:
+        if current is boundary_scope:
+            return True
+        seen.add(id(current))
+        current = current.parent
+    return False
 
 
 class OverloadSetView[FunctionT](Protocol):

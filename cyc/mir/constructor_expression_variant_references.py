@@ -64,7 +64,11 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
         value_var, _ = self._lower_expr(expr.value)
         variant_var = self._current_func.new_var("variant")
         variant_var.type = expr.resolved_type
-        if self._class_name_from_type(expr.value.resolved_type) is not None:
+        if (
+            self._class_name_from_type(expr.value.resolved_type) is not None
+            and not isinstance(expr.value, HirNameRef)
+            and all(alloc is not value_var for alloc in self._var_map.values())
+        ):
             self._discard_class_cleanup_for_var(value_var)
         self._current_block.instructions.append(
             MirInstr(

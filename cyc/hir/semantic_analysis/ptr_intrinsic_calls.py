@@ -76,7 +76,7 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
     def require_resolved_type(self, typ: HirType | None, message: str) -> HirType:
         """Return a non-null resolved HIR type or raise the semantic error."""
 
-        resolved = self.resolve_optional_type(typ)
+        resolved = PtrBuiltinCallSupport.resolve_optional_type(self, typ)
         if resolved is None:
             raise self._type_error_cls(message)
         return resolved
@@ -85,8 +85,8 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
         """Coerce ``expr`` from ``cref`` and validate ``int64`` assignability."""
 
         coerced = self._coerce_cref_rvalue(expr)
-        arg_type = self.require_resolved_type(
-            coerced.resolved_type, f"{label} has no inferred type"
+        arg_type = PtrBuiltinCallSupport.require_resolved_type(
+            self, coerced.resolved_type, f"{label} has no inferred type"
         )
         self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.INT64), arg_type)
         return coerced
@@ -99,13 +99,13 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
                 f"{name} requires an explicit type argument: {name}[T](...)"
             )
         if name == "alloc":
-            self._infer_alloc_free_call(expr)
+            PtrBuiltinCallSupport._infer_alloc_free_call(self, expr)
             return True
         if name == "realloc":
-            self._infer_realloc_free_call(expr)
+            PtrBuiltinCallSupport._infer_realloc_free_call(self, expr)
             return True
         if name == "dealloc":
-            self._infer_dealloc_free_call(expr)
+            PtrBuiltinCallSupport._infer_dealloc_free_call(self, expr)
             return True
         return False
 
@@ -113,7 +113,9 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
         if expr.kwargs or expr.kw_unpack_args:
             raise self._type_error_cls("alloc does not accept keyword arguments")
         if len(expr.args) == 1:
-            expr.args[0] = self.check_int64_arg(expr.args[0], "alloc byte count")
+            expr.args[0] = PtrBuiltinCallSupport.check_int64_arg(
+                self, expr.args[0], "alloc byte count"
+            )
             expr.ptr_intrinsic_kind = "bytes_alloc"
             expr.ptr_intrinsic_element_type = HirPrimitiveType(
                 kind=PrimitiveKind.UINT8
@@ -124,12 +126,16 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
             raise self._type_error_cls(
                 "alloc expects alloc(Type, count) or alloc(bytes)"
             )
-        type_arg_type = self.resolve_optional_type(expr.args[0].resolved_type)
+        type_arg_type = PtrBuiltinCallSupport.resolve_optional_type(
+            self, expr.args[0].resolved_type
+        )
         if not isinstance(type_arg_type, HirTypeObjectType):
             raise self._type_error_cls("alloc first argument must be a type object")
-        expr.args[1] = self.check_int64_arg(expr.args[1], "alloc count")
-        elem_type = self.require_resolved_type(
-            type_arg_type.inner, "alloc element type has no resolution"
+        expr.args[1] = PtrBuiltinCallSupport.check_int64_arg(
+            self, expr.args[1], "alloc count"
+        )
+        elem_type = PtrBuiltinCallSupport.require_resolved_type(
+            self, type_arg_type.inner, "alloc element type has no resolution"
         )
         expr.alloc_element_type = elem_type
         expr.resolved_type = HirRefType(inner=elem_type)
@@ -140,13 +146,15 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
                 "realloc expects realloc(ptr[T], count) or realloc(uref, bytes)"
             )
         expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
-        ptr_type = self.require_resolved_type(
-            expr.args[0].resolved_type, "realloc pointer has no inferred type"
+        ptr_type = PtrBuiltinCallSupport.require_resolved_type(
+            self, expr.args[0].resolved_type, "realloc pointer has no inferred type"
         )
-        expr.args[1] = self.check_int64_arg(expr.args[1], "realloc count")
+        expr.args[1] = PtrBuiltinCallSupport.check_int64_arg(
+            self, expr.args[1], "realloc count"
+        )
         if isinstance(ptr_type, HirPtrType):
-            elem_type = self.require_resolved_type(
-                ptr_type.inner, "realloc element type has no resolution"
+            elem_type = PtrBuiltinCallSupport.require_resolved_type(
+                self, ptr_type.inner, "realloc element type has no resolution"
             )
             expr.ptr_intrinsic_kind = "realloc"
             expr.ptr_intrinsic_element_type = elem_type
@@ -167,8 +175,8 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
                 "dealloc expects exactly one pointer/ref argument"
             )
         expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
-        arg_type = self.require_resolved_type(
-            expr.args[0].resolved_type, "dealloc argument has no inferred type"
+        arg_type = PtrBuiltinCallSupport.require_resolved_type(
+            self, expr.args[0].resolved_type, "dealloc argument has no inferred type"
         )
         if not isinstance(arg_type, (HirPtrType, HirRefType, HirUrefType)):
             raise self._type_error_cls(
@@ -184,32 +192,43 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
         if not isinstance(expr.callee, HirAttr):
             return False
         callee = expr.callee
-        resolved_obj_type = self.resolve_optional_type(callee.obj.resolved_type)
+        resolved_obj_type = PtrBuiltinCallSupport.resolve_optional_type(
+            self, callee.obj.resolved_type
+        )
 
         if isinstance(resolved_obj_type, HirTypeObjectType) and isinstance(
             resolved_obj_type.inner, HirPtrType
         ):
             ptr_type = HirPtrType(
-                inner=self.require_resolved_type(
+                inner=PtrBuiltinCallSupport.require_resolved_type(
+                    self,
                     resolved_obj_type.inner.inner,
                     "ptr[T] element type has no resolution",
                 )
             )
-            return self._infer_type_object_method(expr, callee.name, ptr_type)
+            return PtrBuiltinCallSupport._infer_type_object_method(
+                self, expr, callee.name, ptr_type
+            )
 
         if isinstance(resolved_obj_type, HirCrefType) and isinstance(
-            self.resolve_optional_type(resolved_obj_type.inner), HirPtrType
+            PtrBuiltinCallSupport.resolve_optional_type(
+                self, resolved_obj_type.inner
+            ),
+            HirPtrType,
         ):
             if callee.name not in _READONLY_PTR_METHODS:
                 raise self._type_error_cls(f"ptr[T] has no method {callee.name}")
             callee.obj = self._coerce_cref_rvalue(callee.obj)
-            resolved_obj_type = self.resolve_optional_type(callee.obj.resolved_type)
+            resolved_obj_type = PtrBuiltinCallSupport.resolve_optional_type(
+                self, callee.obj.resolved_type
+            )
 
         if isinstance(resolved_obj_type, HirPtrType):
-            elem_type = self.require_resolved_type(
-                resolved_obj_type.inner, "ptr[T] element type has no resolution"
+            elem_type = PtrBuiltinCallSupport.require_resolved_type(
+                self, resolved_obj_type.inner, "ptr[T] element type has no resolution"
             )
-            return self._infer_instance_method(
+            return PtrBuiltinCallSupport._infer_instance_method(
+                self,
                 expr,
                 callee.name,
                 HirPtrType(inner=elem_type),
@@ -239,8 +258,10 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
                     "ptr[T].from_uref expects exactly one uref argument"
                 )
             expr.args[0] = self._coerce_cref_rvalue(expr.args[0])
-            raw_type = self.require_resolved_type(
-                expr.args[0].resolved_type, "from_uref argument has no inferred type"
+            raw_type = PtrBuiltinCallSupport.require_resolved_type(
+                self,
+                expr.args[0].resolved_type,
+                "from_uref argument has no inferred type",
             )
             if not (
                 isinstance(raw_type, HirUrefType)
@@ -256,7 +277,9 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
                 raise self._type_error_cls(
                     "ptr[T].alloc expects exactly one count argument"
                 )
-            expr.args[0] = self.check_int64_arg(expr.args[0], "ptr[T].alloc count")
+            expr.args[0] = PtrBuiltinCallSupport.check_int64_arg(
+                self, expr.args[0], "ptr[T].alloc count"
+            )
             expr.ptr_intrinsic_kind = "alloc"
             expr.ptr_intrinsic_element_type = ptr_type.inner
             expr.resolved_type = ptr_type
@@ -306,7 +329,9 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
                 raise self._type_error_cls(
                     "ptr[T].realloc expects exactly one count argument"
                 )
-            expr.args[0] = self.check_int64_arg(expr.args[0], "ptr[T].realloc count")
+            expr.args[0] = PtrBuiltinCallSupport.check_int64_arg(
+                self, expr.args[0], "ptr[T].realloc count"
+            )
             expr.ptr_intrinsic_kind = "realloc"
             expr.ptr_intrinsic_element_type = ptr_type.inner
             expr.resolved_type = ptr_type
@@ -324,8 +349,12 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
         """Ensure two ``ptr[T]`` operands point to identical resolved element types."""
 
         if not semantic_types_equal(
-            self.require_resolved_type(left.inner, "pointer element type unresolved"),
-            self.require_resolved_type(right.inner, "pointer element type unresolved"),
+            PtrBuiltinCallSupport.require_resolved_type(
+                self, left.inner, "pointer element type unresolved"
+            ),
+            PtrBuiltinCallSupport.require_resolved_type(
+                self, right.inner, "pointer element type unresolved"
+            ),
         ):
             raise self._type_error_cls(
                 f"Incompatible raw pointer types for {op}: {left} and {right}"

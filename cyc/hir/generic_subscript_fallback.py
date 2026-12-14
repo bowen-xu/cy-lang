@@ -16,7 +16,36 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.scope_contract import SemanticScopeView
 
-__all__: list[str] = ["generic_subscript_fallback_index"]
+__all__: list[str] = ["dotted_name_fallback_expr", "generic_subscript_fallback_index"]
+
+
+def dotted_name_fallback_expr(
+    qualified_name: str,
+    scope: SemanticScopeView[HirNode, HirNode] | None,
+    *,
+    resolved_def: HirNode | None = None,
+) -> HirExpression:
+    """Build a name or attribute-chain expression for a fallback receiver name."""
+
+    if "." not in qualified_name or resolved_def is not None:
+        resolved = (
+            resolved_def
+            if resolved_def is not None
+            else (scope.lookup(qualified_name) if scope is not None else None)
+        )
+        ref = HirNameRef(name=qualified_name, resolved_def=resolved)
+        ref.scope = scope
+        return ref
+
+    head, *tail = qualified_name.split(".")
+    head_resolved = scope.lookup(head) if scope is not None else None
+    current: HirExpression = HirNameRef(name=head, resolved_def=head_resolved)
+    current.scope = scope
+    for attr_name in tail:
+        attr = HirAttr(obj=current, name=attr_name)
+        attr.scope = scope
+        current = attr
+    return current
 
 
 def generic_subscript_fallback_index(
@@ -39,16 +68,12 @@ def generic_subscript_fallback_index(
         )
         if isinstance(resolved, HirClass):
             return None
-        obj = HirNameRef(name=index.protocol_name, resolved_def=resolved)
-        obj.scope = index_scope
+        obj = dotted_name_fallback_expr(index.protocol_name, index_scope)
         expression = HirAttr(obj=obj, name=index.name)
         expression.scope = index_scope
         return expression
     if isinstance(index, HirUnresolvedType):
-        resolved = index_scope.lookup(index.name) if index_scope is not None else None
-        expression = HirNameRef(name=index.name, resolved_def=resolved)
-        expression.scope = index_scope
-        return expression
+        return dotted_name_fallback_expr(index.name, index_scope)
     if isinstance(index, HirGenericClassType):
         resolved = index_scope.lookup(index.name) if index_scope is not None else None
         expression = HirGenericClassTypeObjectExpr(

@@ -1608,9 +1608,31 @@ class TypeInferrer(
             and self._is_readonly_expr(expr.obj)
             else obj_type
         )
-        return self._protocol_inference_analyzer.resolve_sequence_getitem(
+        method = self._protocol_inference_analyzer.resolve_sequence_getitem(
             effective_type, expr
         )
+        if method is not None:
+            owner_type = self._resolve_type(effective_type)
+            if isinstance(
+                owner_type, (HirRefType, HirCrefType, HirVrefType)
+            ) and not isinstance(owner_type, HirPtrType):
+                owner_type = self._resolve_type(owner_type.inner)
+            cls = (
+                self._classes.get(owner_type.name)
+                if isinstance(owner_type, HirUnresolvedType)
+                else None
+            )
+            if cls is not None:
+                call = HirCall(
+                    callee=HirNameRef(name="__getitem__"),
+                    args=[expr.index],
+                )
+                method = (
+                    self._call_expression_analyzer.monomorphize_class_method_call(
+                        method, call, cls, skip_self=True
+                    )
+                )
+        return method
 
     @override
     def _resolve_sequence_setitem(
@@ -3464,9 +3486,14 @@ class TypeInferrer(
     ) -> HirFunction | None:
         """Compatibility entry point: delegate to the call inference analyzer to resolve a member method."""
 
-        return self._call_inference_analyzer.resolve_method_by_call(
+        method = self._call_inference_analyzer.resolve_method_by_call(
             cls, method_name, call
         )
+        if method is not None:
+            method = self._call_expression_analyzer.monomorphize_class_method_call(
+                method, call, cls, skip_self=True
+            )
+        return method
 
     def _check_call_kwargs(self, func: HirFunction, call: HirCall) -> None:
         """Compatibility entry point: delegate to the call inference analyzer to validate keyword arguments."""
@@ -3769,6 +3796,18 @@ class TypeInferrer(
         self._state.current_class = value
 
     @property
+    def expression_inference_classes(self) -> dict[str, HirClass]:
+        """Return the class table for expression inference."""
+
+        return self._classes
+
+    @expression_inference_classes.setter
+    def expression_inference_classes(self, value: dict[str, HirClass]) -> None:
+        """Update the class table for expression inference."""
+
+        self._classes = value
+
+    @property
     def expression_inference_grounding(self) -> GroundingSpace:
         """Return the grounding for expression inference."""
 
@@ -3988,6 +4027,18 @@ class TypeInferrer(
         """Provide operator method name for the expression inference collaborator."""
 
         return self._operator_method_name(op)
+
+    def expression_inference_monomorphize_class_method_call(
+        self,
+        method: HirFunction,
+        call: HirCall,
+        owner_class: HirClass,
+    ) -> HirFunction:
+        """Specialize a protocol method resolved during expression inference."""
+
+        return self._call_expression_analyzer.monomorphize_class_method_call(
+            method, call, owner_class, skip_self=True
+        )
 
     @override
     def _infer_expr(self, expr: HirExpression) -> None:
