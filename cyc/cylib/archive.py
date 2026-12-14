@@ -28,6 +28,7 @@ __all__: list[str] = [
     "SECTION_OBJECT",
     "SECTION_PROVIDER_IR",
     "SECTION_TEMPLATE",
+    "SOLIDIFIED_IR_SECTION_PREFIX",
     "SOLIDIFIED_SECTION_PREFIX",
     "CylibArchive",
     "write_bytes_atomically",
@@ -38,6 +39,7 @@ SECTION_TEMPLATE: Final[str] = "template"
 SECTION_PROVIDER_IR: Final[str] = "provider_ir"
 SECTION_OBJECT: Final[str] = "object"
 SOLIDIFIED_SECTION_PREFIX: Final[str] = "solidified/"
+SOLIDIFIED_IR_SECTION_PREFIX: Final[str] = "solidified_ir/"
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +65,7 @@ class CylibArchive:
         provider_ir: str,
         native_object: bytes | None = None,
         solidified_objects: Mapping[str, bytes] | None = None,
+        solidified_irs: Mapping[str, str] | None = None,
     ) -> CylibArchive:
         """Assemble a new archive from its parts.
 
@@ -73,6 +76,7 @@ class CylibArchive:
                 the linkable module of a static archive).
             native_object: Native object bytes; required for static linkage.
             solidified_objects: Converged dynamic-cache objects keyed by name.
+            solidified_irs: Converged LLVM IR modules keyed by name (for JIT runs).
 
         Raises:
             CylibFormatError: If a static archive lacks its native object.
@@ -89,6 +93,8 @@ class CylibArchive:
             sections[SECTION_OBJECT] = native_object
         for name, payload in (solidified_objects or {}).items():
             sections[SOLIDIFIED_SECTION_PREFIX + name] = payload
+        for name, ir_text in (solidified_irs or {}).items():
+            sections[SOLIDIFIED_IR_SECTION_PREFIX + name] = ir_text.encode("utf-8")
         container = SectionContainer(
             kind=ContainerKind.CYLIB, abi_version=CYLIB_ABI_VERSION, sections=sections
         )
@@ -131,6 +137,15 @@ class CylibArchive:
             name.removeprefix(SOLIDIFIED_SECTION_PREFIX): payload
             for name, payload in sorted(self.container.sections.items())
             if name.startswith(SOLIDIFIED_SECTION_PREFIX)
+        }
+
+    def solidified_irs(self) -> dict[str, str]:
+        """Return converged dynamic-cache LLVM IR modules keyed by name."""
+
+        return {
+            name.removeprefix(SOLIDIFIED_IR_SECTION_PREFIX): payload.decode("utf-8")
+            for name, payload in sorted(self.container.sections.items())
+            if name.startswith(SOLIDIFIED_IR_SECTION_PREFIX)
         }
 
     def encode_container(self) -> bytes:

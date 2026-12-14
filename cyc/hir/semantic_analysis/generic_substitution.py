@@ -255,6 +255,8 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
             type_args, instance.generic_params
         ).new_session()
         instance.name = key
+        if instance.symbol_identity.abi_name_override is not None:
+            instance.symbol_identity.abi_name_override = key
         instance.generic_params = []
         instance.is_template = False
         instance.return_type = (

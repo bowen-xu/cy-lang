@@ -201,14 +201,15 @@ def run_file(
         cylib_plan = discover_cylib_link_plan(
             filepath, forced_dynamic=link_inputs.forced_dynamic_modules
         )
-        ir_str = _compile_entry_ir(
-            filepath,
-            opt_level=opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-            debug_info=debug_info,
-            externalize_imports=cylib_plan.active,
-        )
+        with cylib_plan.truncation_session():
+            ir_str = _compile_entry_ir(
+                filepath,
+                opt_level=opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+                debug_info=debug_info,
+                externalize_imports=cylib_plan.active,
+            )
         dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
             filepath,
             link_inputs,
@@ -276,14 +277,15 @@ def emit_ir(
         cylib_plan = discover_cylib_link_plan(
             filepath, forced_dynamic=link_inputs.forced_dynamic_modules
         )
-        ir_str = _compile_entry_ir(
-            filepath,
-            opt_level=opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-            debug_info=debug_info,
-            externalize_imports=cylib_plan.active,
-        )
+        with cylib_plan.truncation_session():
+            ir_str = _compile_entry_ir(
+                filepath,
+                opt_level=opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+                debug_info=debug_info,
+                externalize_imports=cylib_plan.active,
+            )
         dependency_irs = [
             *_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
             *cylib_plan.jit_dependency_irs(opt_level=opt_level),
@@ -318,6 +320,8 @@ def emit_ir(
                 opt_level=opt_level,
                 profiler=profiler,
             )
+        if cylib_plan.forced_module_names():
+            _ = cylib_plan.ensure_dynamic_caches(ir_str)
         profiler.finish()
         print(ir_str)
     except (CompileError, RuntimeError, ValueError) as e:
@@ -404,22 +408,23 @@ def build_file(
             bool(dependency_source_import_artifacts.object_paths) or cylib_plan.active
         )
         debug_manifest = None
-        if debug_info:
-            ir_str, debug_manifest = compile_file_with_debug_manifest(
-                filepath,
-                externalize_imported_dependencies=externalize_imports,
-                opt_level=opt_level,
-                typeflow_return_gate=typeflow_return_gate,
-                profiler=profiler,
-            )
-        else:
-            ir_str = compile_file(
-                filepath,
-                externalize_imported_dependencies=externalize_imports,
-                opt_level=opt_level,
-                typeflow_return_gate=typeflow_return_gate,
-                profiler=profiler,
-            )
+        with cylib_plan.truncation_session():
+            if debug_info:
+                ir_str, debug_manifest = compile_file_with_debug_manifest(
+                    filepath,
+                    externalize_imported_dependencies=externalize_imports,
+                    opt_level=opt_level,
+                    typeflow_return_gate=typeflow_return_gate,
+                    profiler=profiler,
+                )
+            else:
+                ir_str = compile_file(
+                    filepath,
+                    externalize_imported_dependencies=externalize_imports,
+                    opt_level=opt_level,
+                    typeflow_return_gate=typeflow_return_gate,
+                    profiler=profiler,
+                )
         dependency_source_artifacts = _dependency_source_artifacts(
             link_inputs,
             opt_level=opt_level,

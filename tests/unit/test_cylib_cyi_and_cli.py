@@ -164,6 +164,83 @@ class CyiExporterTests(unittest.TestCase):
         malformed = verify_cyi("class Vector:\n    ...\n", manifest, fingerprint)
         self.assertEqual(malformed.status, CyiStatus.MALFORMED)
 
+    def test_overload_cyi_spans_track_each_function_and_method_distinctly(self) -> None:
+        cls = ClassSignature(
+            name="SliceView",
+            generic_params=(),
+            bases=(),
+            fields=(FieldLayout(name="length", annotation="int64", index=0),),
+            layout=("length",),
+            methods=(
+                FunctionSignature(
+                    name="__getitem__",
+                    qualified_name="SliceView.__getitem__",
+                    symbol="mod__SliceView____getitem____0",
+                    params=(
+                        ParamSignature(name="self", annotation=None),
+                        ParamSignature(name="index", annotation="int64"),
+                    ),
+                    return_type="int64",
+                    decorators=("overload",),
+                ),
+                FunctionSignature(
+                    name="__getitem__",
+                    qualified_name="SliceView.__getitem__",
+                    symbol="mod__SliceView____getitem____1",
+                    params=(
+                        ParamSignature(name="self", annotation=None),
+                        ParamSignature(name="key", annotation="str"),
+                    ),
+                    return_type="int64",
+                    decorators=("overload",),
+                ),
+            ),
+        )
+        overloads = (
+            FunctionSignature(
+                name="parse",
+                qualified_name="parse",
+                symbol="mod__parse__0",
+                params=(ParamSignature(name="x", annotation="int64"),),
+                return_type="int64",
+                decorators=("overload",),
+            ),
+            FunctionSignature(
+                name="parse",
+                qualified_name="parse",
+                symbol="mod__parse__1",
+                params=(ParamSignature(name="x", annotation="str"),),
+                return_type="int64",
+                decorators=("overload",),
+            ),
+        )
+        manifest = CylibManifest(
+            module_name="mod",
+            linkage=Linkage.STATIC,
+            source_digest="a" * 64,
+            target_triple="arm64-apple-darwin25.0.0",
+            opt_level=0,
+            classes=(cls,),
+            functions=overloads,
+        )
+        lines, spans = layout_cyi_spans(manifest)
+        manifest = manifest.with_cyi_lines(lines, spans)
+        stub_lines = render_cyi(manifest, "b" * 64).text.splitlines()
+
+        fn0 = manifest.cyi_source_span("parse", overload_index=0)
+        fn1 = manifest.cyi_source_span("parse", overload_index=1)
+        assert fn0 is not None and fn1 is not None
+        self.assertLess(fn0.start.line, fn1.start.line)
+        self.assertIn("x: int64", stub_lines[fn0.end.line - 1])
+        self.assertIn("x: str", stub_lines[fn1.end.line - 1])
+
+        m0 = manifest.cyi_source_span("SliceView.__getitem__", overload_index=0)
+        m1 = manifest.cyi_source_span("SliceView.__getitem__", overload_index=1)
+        assert m0 is not None and m1 is not None
+        self.assertLess(m0.start.line, m1.start.line)
+        self.assertIn("index: int64", stub_lines[m0.end.line - 1])
+        self.assertIn("key: str", stub_lines[m1.end.line - 1])
+
 
 class SourceTemplateSealingTests(unittest.TestCase):
     """Verify surface header parsing and `@interface` body sealing."""

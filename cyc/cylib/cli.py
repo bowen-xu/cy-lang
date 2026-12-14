@@ -68,6 +68,7 @@ def build_cylib_file(
         linkage=linkage,
         opt_level=opt_level,
         typeflow_return_gate=typeflow_return_gate,
+        forced_dynamic_modules=forced_dynamic,
         solidified=SolidifiedInterfaces(),
         dynamic_dependency_solidifier=solidifier,
     )

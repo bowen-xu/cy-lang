@@ -38,6 +38,7 @@ from cyc.cylib.cyd_witness import (
     render_witness_generic_shim,
 )
 from cyc.cylib.errors import CydCacheError, CylibError
+from cyc.cylib.forced_truncation import forced_dynamic_session
 from cyc.cylib.json_codec import dump_canonical_json, load_json_object
 from cyc.cylib.loader import cylib_cache_root, open_cylib
 from cyc.cylib.manifest import DynamicInterface, DynamicInterfaceKind, Linkage
@@ -46,6 +47,7 @@ from cyc.cylib.native_link import emit_cymeta_object, link_shared_library_isolat
 
 __all__: list[str] = [
     "CYD_SUFFIX",
+    "ChunkArtifact",
     "ChunkCompiler",
     "CydCache",
     "CydEnsureResult",
@@ -59,8 +61,17 @@ __all__: list[str] = [
 CYD_SUFFIX: Final[str] = ".cyd"
 _SECTION_INDEX: Final[str] = "cyd_index"
 _CHUNK_PREFIX: Final[str] = "chunk/"
+_CHUNK_IR_PREFIX: Final[str] = "chunk_ir/"
 
 type SharedLibraryLinker = Callable[[Sequence[str], str], str]
+
+
+@dataclass(frozen=True, slots=True)
+class ChunkArtifact:
+    """Compiled native object and prepared LLVM IR of one `.cyd` chunk."""
+
+    object_bytes: bytes
+    ir_text: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +83,7 @@ class CydIndex:
     abi_version: int
     entries: tuple[DynamicInterface, ...] = ()
     chunks: dict[str, bytes] = field(default_factory=dict[str, bytes])
+    chunk_irs: dict[str, str] = field(default_factory=dict[str, str])
     # Specialized entry key -> name of the chunk that implements it.
     entry_chunks: dict[str, str] = field(default_factory=dict[str, str])
 
@@ -95,6 +107,9 @@ class CydIndex:
         )
         sections = {_SECTION_INDEX: index}
         sections.update({_CHUNK_PREFIX + name: data for name, data in self.chunks.items()})
+        sections.update(
+            {_CHUNK_IR_PREFIX + name: ir.encode("utf-8") for name, ir in self.chunk_irs.items()}
+        )
         return SectionContainer(
             kind=ContainerKind.CYD, abi_version=self.abi_version, sections=sections
         )
@@ -106,7 +121,13 @@ class CydIndex:
         if container.kind is not ContainerKind.CYD:
             raise CydCacheError("cymeta container is not a .cyd index")
         data = load_json_object(container.section(_SECTION_INDEX), context="cyd_index")
-        chunks = {name: container.section(_CHUNK_PREFIX + name) for name in data.texts("chunks")}
+        chunk_names = data.texts("chunks")
+        chunks = {name: container.section(_CHUNK_PREFIX + name) for name in chunk_names}
+        chunk_irs: dict[str, str] = {}
+        for name in chunk_names:
+            ir_bytes = container.optional_section(_CHUNK_IR_PREFIX + name)
+            if ir_bytes is not None:
+                chunk_irs[name] = ir_bytes.decode("utf-8")
         owners = data.child("entry_chunks")
         entry_chunks = {key: owners.text(key) for key in owners.field_names()}
         if not set(entry_chunks.values()) <= set(chunks):
@@ -117,6 +138,7 @@ class CydIndex:
             abi_version=data.integer("abi_version"),
             entries=tuple(DynamicInterface.from_json(item) for item in data.objects("entries")),
             chunks=chunks,
+            chunk_irs=chunk_irs,
             entry_chunks=entry_chunks,
         )
 
@@ -141,10 +163,12 @@ class CydEnsureResult:
 
 
 class ChunkCompiler(Protocol):
-    """Strategy that compiles a specialization shim into a native object."""
+    """Strategy that compiles a specialization shim into a native object and IR."""
 
-    def compile_chunk(self, shim: SpecializationShim, archive: CylibArchive, workdir: str) -> bytes:
-        """Return native object bytes defining every entry of ``shim``."""
+    def compile_chunk(
+        self, shim: SpecializationShim, archive: CylibArchive, workdir: str
+    ) -> ChunkArtifact:
+        """Return the compiled native object and LLVM IR for ``shim``."""
 
         ...
 
@@ -306,6 +330,7 @@ class CydCache:
         # Step 3: Compile incremental chunks only for newly requested entries.
         compiled_names: list[str] = []
         chunks = dict(index.chunks)
+        chunk_irs = dict(index.chunk_irs)
         entry_chunks = dict(index.entry_chunks)
         new_entries = list(direct)
         if specialized:
@@ -314,7 +339,9 @@ class CydCache:
                 self._archive.manifest, specialized, shim_module=self._shim_module(chunk_name)
             )
             with tempfile.TemporaryDirectory(prefix=".cyd-chunk-") as workdir:
-                chunks[chunk_name] = self._compiler.compile_chunk(shim, self._archive, workdir)
+                artifact = self._compiler.compile_chunk(shim, self._archive, workdir)
+            chunks[chunk_name] = artifact.object_bytes
+            chunk_irs[chunk_name] = artifact.ir_text
             compiled_names.append(chunk_name)
             entry_chunks.update({entry.request.key(): chunk_name for entry in shim.entries})
             new_entries.extend(
@@ -337,7 +364,9 @@ class CydCache:
                 shim_module=self._shim_module(chunk_name),
             )
             with tempfile.TemporaryDirectory(prefix=".cyd-chunk-") as workdir:
-                chunks[chunk_name] = self._compiler.compile_chunk(shim, self._archive, workdir)
+                artifact = self._compiler.compile_chunk(shim, self._archive, workdir)
+            chunks[chunk_name] = artifact.object_bytes
+            chunk_irs[chunk_name] = artifact.ir_text
             compiled_names.append(chunk_name)
             entry_chunks.update({entry.request.key(): chunk_name for entry in shim.entries})
             new_entries.extend(
@@ -358,6 +387,7 @@ class CydCache:
             abi_version=index.abi_version,
             entries=tuple(sorted((*index.entries, *new_entries), key=lambda e: e.key)),
             chunks=chunks,
+            chunk_irs=chunk_irs,
             entry_chunks=entry_chunks,
         )
 
@@ -392,10 +422,11 @@ class CydCache:
         if base_object is None:  # Guarded by __init__; kept for type narrowing.
             raise CydCacheError("base archive has no native object")
         objects = {f"{self._archive.module_name}/base": base_object}
+        ir_modules = {f"{self._archive.module_name}/base": self._archive.provider_ir}
         if index is None:
             if requests:
                 raise CydCacheError("cannot solidify entries that were never ensured")
-            return SolidifiedInterfaces(objects=objects)
+            return SolidifiedInterfaces(objects=objects, ir_modules=ir_modules)
         if requests is None:
             entries = index.entries
         else:
@@ -403,8 +434,11 @@ class CydCache:
         for chunk in sorted(
             {index.entry_chunks[e.key] for e in entries if e.key in index.entry_chunks}
         ):
-            objects[f"{self._archive.module_name}/{chunk}"] = index.chunks[chunk]
-        return SolidifiedInterfaces(objects=objects, interfaces=entries)
+            key = f"{self._archive.module_name}/{chunk}"
+            objects[key] = index.chunks[chunk]
+            if chunk in index.chunk_irs:
+                ir_modules[key] = index.chunk_irs[chunk]
+        return SolidifiedInterfaces(objects=objects, interfaces=entries, ir_modules=ir_modules)
 
     def _direct_entry(self, request: DynamicEntryRequest) -> DynamicInterface:
         signature = self._archive.manifest.find_function(request.template)
@@ -457,8 +491,10 @@ class CydCache:
 class TemplateChunkCompiler:
     """Compile specialization shims against the provider template (static rail)."""
 
-    def compile_chunk(self, shim: SpecializationShim, archive: CylibArchive, workdir: str) -> bytes:
-        """Compile ``shim`` with the provider externalized and return object bytes."""
+    def compile_chunk(
+        self, shim: SpecializationShim, archive: CylibArchive, workdir: str
+    ) -> ChunkArtifact:
+        """Compile ``shim`` with the provider externalized and return object + IR."""
 
         # Local import: the compiler imports `cyc.cylib.loader`;
         # deferring it keeps module import order acyclic.
@@ -478,12 +514,16 @@ class TemplateChunkCompiler:
             _ = _write(rt_stub, WITNESS_RT_STUB_SOURCE.encode("utf-8"))
         _ = _write(shim_path, shim.source.encode("utf-8"))
         try:
-            shim_ir = prepared_dependency_source_ir(
-                shim_path,
-                opt_level=archive.manifest.opt_level,
-                externalize_imports=True,
-                qualify_public_functions=True,
-            )
+            # Always lower the chunk itself on the static rail so every
+            # instantiated specialization of `archive.module_name` is emitted here.
+            with forced_dynamic_session(()):
+                shim_ir = prepared_dependency_source_ir(
+                    shim_path,
+                    opt_level=archive.manifest.opt_level,
+                    externalize_imports=True,
+                    qualify_public_functions=True,
+                    export_symbol_prefix=archive.module_name,
+                )
             if shim.requires_witness_runtime:
                 linker = cast(_IrLinker, cast(object, load_lljit()))
                 shim_ir = linker.link_ir_modules(
@@ -497,7 +537,7 @@ class TemplateChunkCompiler:
         object_path = os.path.join(workdir, f"{shim.module_name}.o")
         emit_object(shim_ir, object_path, opt_level=archive.manifest.opt_level)
         with open(object_path, "rb") as handle:
-            return handle.read()
+            return ChunkArtifact(object_bytes=handle.read(), ir_text=shim_ir)
 
 
 def _unique(requests: Sequence[DynamicEntryRequest]) -> list[DynamicEntryRequest]:

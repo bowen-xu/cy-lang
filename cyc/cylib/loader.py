@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Final
@@ -159,32 +160,52 @@ def remap_hir_provenance_to_cyi(hir_module: HirModule, cylib_path: str) -> None:
     archive = open_cylib(cylib_path)
     stub_path = cyi_path_for(os.path.abspath(cylib_path))
     spans = archive.manifest.cyi_spans
+    fn_ordinals: dict[str, int] = {}
     for decl in hir_module.body:
-        _apply_cyi_provenance(decl, stub_path, archive.fingerprint, spans.get(_decl_key(decl)))
+        span = _resolve_decl_span(decl, spans, fn_ordinals)
+        _apply_cyi_provenance(decl, stub_path, archive.fingerprint, span)
         if isinstance(decl, HirClass):
+            member_ordinals: dict[str, int] = {}
             for member in decl.members:
-                key = _member_key(decl.name, member)
-                _apply_cyi_provenance(
-                    member,
-                    stub_path,
-                    archive.fingerprint,
-                    spans.get(key) if key is not None else None,
-                )
+                member_span = _resolve_member_span(decl.name, member, spans, member_ordinals)
+                _apply_cyi_provenance(member, stub_path, archive.fingerprint, member_span)
 
 
-def _decl_key(node: HirNode) -> str:
+def _resolve_decl_span(
+    node: HirNode,
+    spans: Mapping[str, CyiSpan],
+    ordinals: dict[str, int],
+) -> CyiSpan | None:
     if isinstance(node, HirFunction):
-        return node.source_name or node.name
+        name = node.source_name or node.name
+        if name.startswith("_") or name == "main" or node.is_lambda_function:
+            return None
+        ordinal = ordinals.get(name, 0)
+        ordinals[name] = ordinal + 1
+        return spans.get(f"{name}#{ordinal}") or spans.get(name)
     if isinstance(node, (HirClass, HirVarDecl)):
-        return node.name
-    return ""
+        return spans.get(node.name)
+    return None
 
 
-def _member_key(class_name: str, member: HirNode) -> str | None:
+def _resolve_member_span(
+    class_name: str,
+    member: HirNode,
+    spans: Mapping[str, CyiSpan],
+    ordinals: dict[str, int],
+) -> CyiSpan | None:
     if isinstance(member, HirFunction):
-        return f"{class_name}.{member.source_name or member.name}"
+        source_name = member.source_name or member.name
+        if source_name.startswith("_") and not (
+            len(source_name) > 4 and source_name[:2] == "_" * 2 and source_name[-2:] == "_" * 2
+        ):
+            return None
+        key = f"{class_name}.{source_name}"
+        ordinal = ordinals.get(key, 0)
+        ordinals[key] = ordinal + 1
+        return spans.get(f"{key}#{ordinal}") or spans.get(key)
     if isinstance(member, HirVarDecl):
-        return f"{class_name}.{member.name}"
+        return spans.get(f"{class_name}.{member.name}")
     return None
 
 

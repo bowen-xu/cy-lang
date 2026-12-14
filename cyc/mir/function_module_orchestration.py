@@ -12,6 +12,10 @@ __all__: list[str] = [
     "MirModuleLoweringOrchestrator",
 ]
 
+from cyc.cylib.forced_truncation import (
+    is_forced_dynamic_module,
+    record_forced_specialization,
+)
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.class_layout import ordered_class_field_names
 from cyc.hir.function_specialization import FunctionSpecializationKind
@@ -293,9 +297,16 @@ class FunctionModuleOrchestrationMixin:
         if not (self)._externalize_imported_dependencies:
             return False
         if _is_compile_time_specialization(decl):
-            # Providers only ship template payloads for generic and other compile-time
-            # specializations; the importer owns every concrete instance (static rail),
-            # so declaring it external would reference a symbol no provider defines.
+            origin_module = decl.provenance.origin_module_name
+            if origin_module is not None and is_forced_dynamic_module(origin_module):
+                symbol = (
+                    self._function_abi_symbol_name(decl)
+                    if isinstance(decl, HirFunction)
+                    else None
+                )
+                return record_forced_specialization(decl, self._classes, abi_symbol=symbol)
+            # Static rail: providers only ship template payloads for compile-time
+            # specializations, so the importer lowers concrete instances locally.
             return False
         if decl.provenance.imported_dependency:
             return True

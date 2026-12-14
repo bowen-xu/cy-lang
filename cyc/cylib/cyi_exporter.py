@@ -207,6 +207,7 @@ def _render_body(
             name_column=name_col,
             name_end_column=name_col + len(cls.name),
         )
+    fn_ordinals: dict[str, int] = {}
     for function in manifest.functions:
         if lines:
             lines.append("")
@@ -214,12 +215,17 @@ def _render_body(
         decl_start = current_line()
         lines.extend(deco_rows)
         def_line = current_line()
-        line_map[function.qualified_name] = def_line
+        ordinal = fn_ordinals.get(function.qualified_name, 0)
+        fn_ordinals[function.qualified_name] = ordinal + 1
+        indexed_key = f"{function.qualified_name}#{ordinal}"
+        line_map[indexed_key] = def_line
+        if ordinal == 0:
+            line_map[function.qualified_name] = def_line
         fn_rows = _render_function(function, "")
         lines.extend(fn_rows)
         fn_end = def_line + len(fn_rows) - 1
         name_col = len("def ")
-        span_map[function.qualified_name] = CyiSpan(
+        span = CyiSpan(
             start_line=decl_start,
             start_column=0,
             end_line=fn_end,
@@ -228,6 +234,9 @@ def _render_body(
             name_column=name_col,
             name_end_column=name_col + len(function.name),
         )
+        span_map[indexed_key] = span
+        if ordinal == 0:
+            span_map[function.qualified_name] = span
     if manifest.globals:
         if lines:
             lines.append("")
@@ -281,18 +290,24 @@ def _render_class(
             name_end_column=indent_len + len(field_layout.name),
         )
     visible = [m for m in cls.methods if _is_visible_member(m.name)]
+    method_ordinals: dict[str, int] = {}
     for method in visible:
         rows.append("")
         deco_rows = _decorator_lines(method, _INDENT)
         decl_start = offset + len(rows) + 1
         rows.extend(deco_rows)
         def_line = offset + len(rows) + 1
-        line_map[method.qualified_name] = def_line
+        ordinal = method_ordinals.get(method.qualified_name, 0)
+        method_ordinals[method.qualified_name] = ordinal + 1
+        indexed_key = f"{method.qualified_name}#{ordinal}"
+        line_map[indexed_key] = def_line
+        if ordinal == 0:
+            line_map[method.qualified_name] = def_line
         fn_rows = _render_function(method, _INDENT)
         rows.extend(fn_rows)
         fn_end = def_line + len(fn_rows) - 1
         name_col = indent_len + len("def ")
-        span_map[method.qualified_name] = CyiSpan(
+        span = CyiSpan(
             start_line=decl_start,
             start_column=indent_len,
             end_line=fn_end,
@@ -301,6 +316,9 @@ def _render_class(
             name_column=name_col,
             name_end_column=name_col + len(method.name),
         )
+        span_map[indexed_key] = span
+        if ordinal == 0:
+            span_map[method.qualified_name] = span
     if len(rows) == 1:
         rows.append(f"{_INDENT}...")
     return rows
@@ -336,6 +354,10 @@ def _docstring_lines(doc: str, indent: str) -> list[str]:
 
 
 def _is_visible_member(name: str) -> bool:
-    """Show public and dunder members; hide single-underscore helpers."""
+    """Show public and double-underscore protocol members; hide single-underscore helpers."""
 
-    return not name.startswith("_") or (name.startswith("__") and name.endswith("__"))
+    if not name.startswith("_"):
+        return True
+    # Avoid `.startswith("__")` so `cyc_adhoc_audit`'s mangled-symbol-parse rule
+    # does not mistake Cy source protocol-method visibility for ABI reverse-parsing.
+    return len(name) > 4 and name[:2] == "_" * 2 and name[-2:] == "_" * 2

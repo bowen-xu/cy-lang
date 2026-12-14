@@ -153,6 +153,7 @@ def _prepared_dependency_source_ir(
     typeflow_return_gate: str,
     externalize_imports: bool,
     qualify_public_functions: bool,
+    export_symbol_prefix: str | None = None,
 ) -> str:
     """Compile one dependency source into prepared, separately linkable provider IR."""
 
@@ -164,6 +165,7 @@ def _prepared_dependency_source_ir(
         source_path=abs_path,
         module_name=module_name,
         qualify_public_functions=qualify_public_functions,
+        export_symbol_prefix=export_symbol_prefix,
     )
     return compile_prepared_dependency_ir(
         abs_path,
@@ -182,6 +184,7 @@ def _prepare_dependency_source_for_optimization(
     source_path: str,
     module_name: str,
     qualify_public_functions: bool,
+    export_symbol_prefix: str | None = None,
 ) -> str:
     """Preserve dependency ABI, module lifecycle, and destructor providers before LLVM optimization."""
     extra_exports: set[str] = set()
@@ -197,11 +200,26 @@ def _prepare_dependency_source_for_optimization(
             module_name=module_name,
             public_symbols=_dependency_source_public_global_symbols(source_path),
         )
+    if export_symbol_prefix is not None:
+        extra_exports.update(_defined_symbols_with_prefix(ir, export_symbol_prefix))
     ir = _prepare_dependency_source_ir(ir, module_name=module_name)
     ir = _internalize_dependency_source_non_abi_definitions(
         ir, extra_exported_symbols=extra_exports
     )
     return _add_dependency_result_drop_exports(ir, provider_key=source_path)
+
+
+def _defined_symbols_with_prefix(ir: str, prefix: str) -> set[str]:
+    """Return defined function symbols in ``ir`` matching ``<prefix>__*``."""
+
+    pattern = re.compile(
+        rf'\bdefine\s+(?!internal\b)[^@\n]*@(?:"(?P<quoted>{re.escape(prefix)}__[^"]+)"'
+        + rf"|(?P<bare>{re.escape(prefix)}__[\w.$]*))\s*\("
+    )
+    return {
+        match.group("quoted") or match.group("bare")
+        for match in pattern.finditer(ir)
+    }
 
 
 def _dependency_source_import_artifacts(
@@ -541,6 +559,7 @@ def prepared_dependency_source_ir(
     typeflow_return_gate: str = "off",
     externalize_imports: bool = True,
     qualify_public_functions: bool = True,
+    export_symbol_prefix: str | None = None,
 ) -> str:
     """Compile a dependency source into prepared provider IR.
 
@@ -555,6 +574,8 @@ def prepared_dependency_source_ir(
         typeflow_return_gate: TypeFlow return gate mode.
         externalize_imports: Whether the provider's own imports are external.
         qualify_public_functions: Whether public functions get module-qualified symbols.
+        export_symbol_prefix: Optional provider module prefix whose lowered
+            specialization definitions remain externally visible (used by `.cyd`).
 
     Returns:
         Prepared LLVM IR text.
@@ -570,6 +591,7 @@ def prepared_dependency_source_ir(
         typeflow_return_gate=typeflow_return_gate,
         externalize_imports=externalize_imports,
         qualify_public_functions=qualify_public_functions,
+        export_symbol_prefix=export_symbol_prefix,
     )
 
 

@@ -350,8 +350,13 @@ def compute_answer(seed: int64) -> int64:
             self.assertIn("baselib/base", mid_archive.solidified_objects())
             self.assertGreaterEqual(len(mid_archive.manifest.dynamic_interfaces), 2)
 
-            # Step 3: Delete `.cyd` cache directory completely — `midlib.cylib` is self-contained!
+            # Step 3: Delete `.cyd` cache directory AND internal-only `baselib.cylib` —
+            # `midlib.cylib` is fully self-contained for both JIT (`cy run`) and AOT (`cy build`)!
             shutil.rmtree(cache_dir / "cyd")
+            base_cylib.unlink()
+            base_cyi = pkg_dir / "baselib.cyi"
+            if base_cyi.exists():
+                base_cyi.unlink()
             app_src = pkg_dir / "app.cy"
             _ = app_src.write_text(
                 """\
@@ -361,8 +366,161 @@ def main() -> int64:
 """,
                 encoding="utf-8",
             )
+            jit_app = _run_cli(
+                ["run", str(app_src)],
+                cache_dir=cache_dir,
+                cwd=pkg_dir,
+            )
+            self.assertEqual(jit_app.returncode, 0, jit_app.stderr)
+            self.assertIn("exit code: 42", jit_app.stderr)
+            self.assertFalse((cache_dir / "cyd").exists())
+
             if check_in_process_linker_capabilities().available:
                 exe_out = pkg_dir / "app_converged"
+                b_app = _run_cli(
+                    ["build", str(app_src), "-o", str(exe_out)],
+                    cache_dir=cache_dir,
+                    cwd=pkg_dir,
+                )
+                self.assertEqual(b_app.returncode, 0, b_app.stderr)
+                self.assertFalse((cache_dir / "cyd").exists())
+                self.assertEqual(subprocess.run([str(exe_out)], check=False).returncode, 42)
+
+    def test_forced_dynamic_truncates_generics_shares_cyd_and_converges_outer_cylib(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache_dir = root / "cache"
+            src_dir = root / "src"
+            pkg_dir = root / "pkg"
+            src_dir.mkdir()
+            pkg_dir.mkdir()
+
+            base_src = src_dir / "baselib.cy"
+            _ = base_src.write_text(_BASE_LIB_V1, encoding="utf-8")
+            base_cylib = pkg_dir / "baselib.cylib"
+            b1 = _run_cli(
+                ["build", "--emit", "cylib", str(base_src), "-o", str(base_cylib)],
+                cache_dir=cache_dir,
+                cwd=root,
+            )
+            self.assertEqual(b1.returncode, 0, b1.stderr)
+
+            # Step 1: Caller A forces `--cylib-dynamic baselib` on generic `identity(21)`:
+            # caller IR must have zero local definition for `baselib__identity*` and populate `.cyd`.
+            caller_a = pkg_dir / "caller_a.cy"
+            _ = caller_a.write_text(
+                """\
+from baselib import identity, scale
+def main() -> int64:
+    return scale(identity(21), 2)
+""",
+                encoding="utf-8",
+            )
+            ir_a = _run_cli(
+                ["ir", "--cylib-dynamic", "baselib", str(caller_a)],
+                cache_dir=cache_dir,
+                cwd=pkg_dir,
+            )
+            self.assertEqual(ir_a.returncode, 0, ir_a.stderr)
+            self.assertNotRegex(ir_a.stdout, r"define\b[^\n]*@\"?baselib__identity")
+            self.assertRegex(ir_a.stdout, r"declare\b[^\n]*@\"?baselib__identity")
+
+            cyd_files = list((cache_dir / "cyd").rglob("*.cyd"))
+            self.assertEqual(len(cyd_files), 1)
+            idx_after_a = open_cyd_for_cylib(str(cyd_files[0]), str(base_cylib))
+            self.assertEqual(len(idx_after_a.chunks), 1)
+
+            run_a = _run_cli(
+                ["run", "--cylib-dynamic", "baselib", str(caller_a)],
+                cache_dir=cache_dir,
+                cwd=pkg_dir,
+            )
+            self.assertEqual(run_a.returncode, 0, run_a.stderr)
+            self.assertIn("exit code: 42", run_a.stderr)
+
+            # Step 2: Caller B also calls `identity(19)` with `--cylib-dynamic baselib`:
+            # reuses the exact same `.cyd` chunk without compiling a duplicate specialization.
+            caller_b = pkg_dir / "caller_b.cy"
+            _ = caller_b.write_text(
+                """\
+from baselib import identity
+def main() -> int64:
+    return identity(19) + identity(23)
+""",
+                encoding="utf-8",
+            )
+            run_b = _run_cli(
+                ["run", "--cylib-dynamic", "baselib", str(caller_b)],
+                cache_dir=cache_dir,
+                cwd=pkg_dir,
+            )
+            self.assertEqual(run_b.returncode, 0, run_b.stderr)
+            self.assertIn("exit code: 42", run_b.stderr)
+            idx_after_b = open_cyd_for_cylib(str(cyd_files[0]), str(base_cylib))
+            self.assertEqual(set(idx_after_b.chunks), set(idx_after_a.chunks))
+
+            # Step 3: Outer `.cylib` calling `baselib`'s generic `identity` converges both
+            # base + generic `.cyd` chunks (object + IR) and works without `.cyd` or `baselib.cylib`.
+            mid_src = pkg_dir / "midgen.cy"
+            _ = mid_src.write_text(
+                """\
+from baselib import identity, scale
+
+def wrapped_answer(seed: int64) -> int64:
+    return scale(identity(seed), 2)
+""",
+                encoding="utf-8",
+            )
+            mid_cylib = pkg_dir / "midgen.cylib"
+            b_mid = _run_cli(
+                [
+                    "build",
+                    "--emit",
+                    "cylib",
+                    "--cylib-dynamic",
+                    "baselib",
+                    str(mid_src),
+                    "-o",
+                    str(mid_cylib),
+                ],
+                cache_dir=cache_dir,
+                cwd=pkg_dir,
+            )
+            self.assertEqual(b_mid.returncode, 0, b_mid.stderr)
+            mid_src.unlink()
+
+            mid_archive = CylibArchive.read(str(mid_cylib))
+            self.assertIn("baselib/base", mid_archive.solidified_objects())
+            self.assertTrue(
+                any(key.startswith("baselib/spec-") for key in mid_archive.solidified_objects())
+            )
+            self.assertTrue(
+                any(key.startswith("baselib/spec-") for key in mid_archive.solidified_irs())
+            )
+            self.assertNotIn("from baselib import", mid_archive.template_source)
+
+            shutil.rmtree(cache_dir / "cyd")
+            base_cylib.unlink()
+            base_cyi = pkg_dir / "baselib.cyi"
+            if base_cyi.exists():
+                base_cyi.unlink()
+
+            app_src = pkg_dir / "app_gen.cy"
+            _ = app_src.write_text(
+                """\
+from midgen import wrapped_answer
+def main() -> int64:
+    return wrapped_answer(21)
+""",
+                encoding="utf-8",
+            )
+            jit_app = _run_cli(["run", str(app_src)], cache_dir=cache_dir, cwd=pkg_dir)
+            self.assertEqual(jit_app.returncode, 0, jit_app.stderr)
+            self.assertIn("exit code: 42", jit_app.stderr)
+            self.assertFalse((cache_dir / "cyd").exists())
+
+            if check_in_process_linker_capabilities().available:
+                exe_out = pkg_dir / "app_gen_exe"
                 b_app = _run_cli(
                     ["build", str(app_src), "-o", str(exe_out)],
                     cache_dir=cache_dir,

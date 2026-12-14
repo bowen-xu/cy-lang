@@ -23,7 +23,8 @@ import ctypes
 import os
 import re
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -31,8 +32,13 @@ from cyc.cylib.archive import CylibArchive, write_bytes_atomically
 from cyc.cylib.builder import SolidifiedInterfaces
 from cyc.cylib.cyd_cache import CydCache, DynamicEntryRequest
 from cyc.cylib.errors import CylibError
+from cyc.cylib.forced_truncation import (
+    ForcedSpecialization,
+    ForcedTruncationSession,
+    forced_dynamic_session,
+)
 from cyc.cylib.loader import cylib_cache_root, open_cylib, template_origin_archive
-from cyc.cylib.manifest import CylibManifest, DynamicInterface, Linkage
+from cyc.cylib.manifest import CylibManifest, DynamicInterface, Linkage, TypeDescriptor
 
 __all__: list[str] = [
     "CylibImport",
@@ -83,6 +89,9 @@ class CylibLinkPlan:
     imports: tuple[CylibImport, ...] = ()
     source_import_paths: tuple[str, ...] = ()
     _loaded_images: list[ctypes.CDLL] = field(default_factory=list)
+    _forced_specializations: dict[str, list[ForcedSpecialization]] = field(
+        default_factory=dict[str, list[ForcedSpecialization]]
+    )
 
     @property
     def active(self) -> bool:
@@ -90,10 +99,30 @@ class CylibLinkPlan:
 
         return bool(self.imports)
 
+    def forced_module_names(self) -> tuple[str, ...]:
+        """Return module names forced onto the `.cyd` dynamic rail by the caller."""
+
+        return tuple(item.module_name for item in self.imports if item.forced_dynamic)
+
+    @contextmanager
+    def truncation_session(self) -> Generator[ForcedTruncationSession]:
+        """Scope MIR forced-dynamic generic truncation and capture its requests."""
+
+        with forced_dynamic_session(self.forced_module_names()) as session:
+            yield session
+        for spec in session.specializations:
+            bucket = self._forced_specializations.setdefault(spec.provider_module, [])
+            if spec not in bucket:
+                bucket.append(spec)
+
     def interface_abi_irs(self) -> list[str]:
         """Return provider IR used only for interface ABI materialization."""
 
-        return [item.archive.provider_ir for item in self.imports]
+        irs: list[str] = []
+        for item in self.imports:
+            irs.append(item.archive.provider_ir)
+            irs.extend(item.archive.solidified_irs().values())
+        return irs
 
     def jit_dependency_irs(self, *, opt_level: int) -> list[str]:
         """Return LLVM IR modules linked into the JIT for static providers and sources."""
@@ -102,16 +131,30 @@ class CylibLinkPlan:
         # deferring it keeps module import order acyclic.
         from cyc.main_dependencies import prepared_dependency_source_ir
 
-        modules = [
-            item.archive.provider_ir
-            for item in self.imports
-            if not item.is_dynamic_image and not item.forced_dynamic
-        ]
+        provided = self._solidified_provider_fingerprints()
+        modules: list[str] = []
+        for item in self.imports:
+            if item.is_dynamic_image or item.forced_dynamic:
+                continue
+            if item.archive.fingerprint in provided:
+                continue
+            modules.append(item.archive.provider_ir)
+            modules.extend(item.archive.solidified_irs().values())
         modules.extend(
             prepared_dependency_source_ir(path, opt_level=opt_level)
             for path in self.source_import_paths
         )
         return modules
+
+    def ensure_dynamic_caches(self, importer_ir: str) -> tuple[str, ...]:
+        """Ensure `.cyd` images for forced-dynamic providers without `dlopen`-ing them."""
+
+        paths: list[str] = []
+        for item in self.imports:
+            if item.forced_dynamic and not item.is_dynamic_image:
+                requests = self._requests_for(item, importer_ir)
+                paths.append(CydCache(item.archive).ensure(requests).image_path)
+        return tuple(paths)
 
     def load_dynamic_images(self, importer_ir: str) -> tuple[str, ...]:
         """``dlopen`` dynamic providers (and forced `.cyd` caches) for JIT symbol lookup.
@@ -128,7 +171,7 @@ class CylibLinkPlan:
             if item.is_dynamic_image and item.archive.path is not None:
                 paths.append(item.archive.path)
             elif item.forced_dynamic:
-                requests = requested_dynamic_entries(importer_ir, item.archive.manifest)
+                requests = self._requests_for(item, importer_ir)
                 paths.append(CydCache(item.archive).ensure(requests).image_path)
         for path in paths:
             self._loaded_images.append(ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL))
@@ -180,7 +223,7 @@ class CylibLinkPlan:
                 inputs.append(item.archive.path)
             elif item.forced_dynamic:
                 cache = CydCache(item.archive)
-                requests = requested_dynamic_entries(importer_ir, item.archive.manifest)
+                requests = self._requests_for(item, importer_ir)
                 _ = cache.ensure(requests)
                 inputs.extend(_materialize_objects(item.archive, cache.solidify(requests).objects))
             else:
@@ -189,21 +232,45 @@ class CylibLinkPlan:
                 inputs.extend(_materialize_objects(item.archive, objects))
         return tuple(inputs)
 
-    def solidify_forced(self, importer_ir: str) -> SolidifiedInterfaces:
+    def solidify_forced(
+        self,
+        importer_ir: str,
+        truncation_session: ForcedTruncationSession | None = None,
+    ) -> SolidifiedInterfaces:
         """Converge forced-dynamic providers for packaging an outer `.cylib`."""
 
         objects: dict[str, bytes] = {}
+        ir_modules: dict[str, str] = {}
         interfaces: list[DynamicInterface] = []
         for item in self.imports:
             if not item.forced_dynamic:
                 continue
+            specs = (
+                truncation_session.for_module(item.module_name)
+                if truncation_session is not None
+                else tuple(self._forced_specializations.get(item.module_name, ()))
+            )
             cache = CydCache(item.archive)
-            requests = requested_dynamic_entries(importer_ir, item.archive.manifest)
+            requests = requested_dynamic_entries(
+                importer_ir, item.archive.manifest, specializations=specs
+            )
             _ = cache.ensure(requests)
             solidified = cache.solidify(requests)
             objects.update(solidified.objects)
+            ir_modules.update(solidified.ir_modules)
             interfaces.extend(solidified.interfaces)
-        return SolidifiedInterfaces(objects=objects, interfaces=tuple(interfaces))
+        return SolidifiedInterfaces(
+            objects=objects,
+            interfaces=tuple(interfaces),
+            ir_modules=ir_modules,
+        )
+
+    def _requests_for(self, item: CylibImport, importer_ir: str) -> list[DynamicEntryRequest]:
+        return requested_dynamic_entries(
+            importer_ir,
+            item.archive.manifest,
+            specializations=self._forced_specializations.get(item.module_name, ()),
+        )
 
     def _solidified_provider_fingerprints(self) -> set[str]:
         fingerprints: set[str] = set()
@@ -215,9 +282,12 @@ class CylibLinkPlan:
 
 
 def requested_dynamic_entries(
-    importer_ir: str, manifest: CylibManifest
+    importer_ir: str,
+    manifest: CylibManifest,
+    *,
+    specializations: Sequence[ForcedSpecialization] = (),
 ) -> list[DynamicEntryRequest]:
-    """Derive on-demand dynamic entries from the importer's external declarations."""
+    """Derive on-demand dynamic entries from external declarations and truncated generics."""
 
     declared = {m.group("quoted") or m.group("bare") for m in _DECLARE_RE.finditer(importer_ir)}
     requests: list[DynamicEntryRequest] = []
@@ -228,7 +298,39 @@ def requested_dynamic_entries(
         for method in cls.methods:
             if method.symbol in declared:
                 requests.append(DynamicEntryRequest(method.qualified_name))
+    for spec in specializations:
+        descriptors = tuple(_type_descriptor_for_name(name) for name in spec.type_names)
+        requests.append(
+            DynamicEntryRequest(
+                template=spec.template,
+                type_arguments=descriptors,
+                is_class_template=spec.is_class,
+                target_symbol=spec.primary_symbol,
+            )
+        )
     return requests
+
+
+def _type_descriptor_for_name(type_name: str) -> TypeDescriptor:
+    """Build a canonical descriptor for a surface Cy type name."""
+
+    sizes: dict[str, tuple[int, int]] = {
+        "bool": (1, 1),
+        "int8": (1, 1),
+        "uint8": (1, 1),
+        "int16": (2, 2),
+        "uint16": (2, 2),
+        "int32": (4, 4),
+        "uint32": (4, 4),
+        "float32": (4, 4),
+        "int64": (8, 8),
+        "uint64": (8, 8),
+        "float64": (8, 8),
+        "uref": (8, 8),
+        "str": (16, 8),
+    }
+    size, align = sizes.get(type_name, (0, 8))
+    return TypeDescriptor(name=type_name, size=size, align=align)
 
 
 def discover_cylib_link_plan(

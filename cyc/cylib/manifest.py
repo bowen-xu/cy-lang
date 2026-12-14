@@ -320,6 +320,14 @@ class CylibManifest:
         symbols.update(entry.symbol for entry in self.dynamic_interfaces)
         return tuple(sorted(symbols))
 
+    def find_class(self, name: str) -> ClassSignature | None:
+        """Look up a public class declaration by name."""
+
+        for cls in self.classes:
+            if cls.name == name:
+                return cls
+        return None
+
     def find_function(self, qualified_name: str) -> FunctionSignature | None:
         """Look up a module function or ``Class.method`` by qualified name."""
 
@@ -346,16 +354,22 @@ class CylibManifest:
             cyi_spans=resolved_spans,
         )
 
-    def cyi_source_span(self, qualified_name: str) -> SourceSpan | None:
+    def cyi_source_span(
+        self, qualified_name: str, *, overload_index: int | None = None
+    ) -> SourceSpan | None:
         """Return the HIR ``SourceSpan`` in `.cyi` for ``qualified_name``, if recorded."""
 
-        span = self.cyi_spans.get(qualified_name)
+        key = f"{qualified_name}#{overload_index}" if overload_index is not None else qualified_name
+        span = self.cyi_spans.get(key) or self.cyi_spans.get(qualified_name)
         return span.to_source_span() if span is not None else None
 
-    def cyi_name_span(self, qualified_name: str) -> SourceSpan | None:
+    def cyi_name_span(
+        self, qualified_name: str, *, overload_index: int | None = None
+    ) -> SourceSpan | None:
         """Return the identifier ``SourceSpan`` in `.cyi` for ``qualified_name``, if recorded."""
 
-        span = self.cyi_spans.get(qualified_name)
+        key = f"{qualified_name}#{overload_index}" if overload_index is not None else qualified_name
+        span = self.cyi_spans.get(key) or self.cyi_spans.get(qualified_name)
         return span.to_name_span() if span is not None else None
 
     def with_dynamic_interfaces(self, entries: tuple[DynamicInterface, ...]) -> CylibManifest:

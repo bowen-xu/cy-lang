@@ -32,6 +32,8 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 from cyc.hir.source_location import SourceSpan
+from cyc.hir.type_identity import format_cy_source_type
+from cyc.hir.type_nodes import HirType
 
 __all__: list[str] = ["ExtractedInterface", "ManifestExtractor"]
 
@@ -43,12 +45,16 @@ class ExtractedInterface:
     Attributes:
         sealed_keyword_lines: 0-based ``def`` lines whose bodies the provider
             sealed with ``@interface`` and which must be hidden in the template.
+        non_template_keyword_lines: 0-based ``def`` lines of compiled non-template
+            functions/methods whose bodies may be sealed when converging internal
+            dependencies into an outer `.cylib`.
     """
 
     classes: tuple[ClassSignature, ...]
     functions: tuple[FunctionSignature, ...]
     globals: tuple[GlobalSignature, ...]
     sealed_keyword_lines: tuple[int, ...]
+    non_template_keyword_lines: tuple[int, ...] = ()
 
 
 class ManifestExtractor:
@@ -66,6 +72,7 @@ class ManifestExtractor:
     _exported: frozenset[str]
     _effects: HirExceptionEffectAnalyzer
     _sealed: list[int]
+    _non_template_defs: list[int]
 
     def __init__(self, module: HirModule, source: str, exported_symbols: frozenset[str]) -> None:
         self._module = module
@@ -73,11 +80,13 @@ class ManifestExtractor:
         self._exported = exported_symbols
         self._effects = HirExceptionEffectAnalyzer()
         self._sealed = []
+        self._non_template_defs = []
 
     def extract(self) -> ExtractedInterface:
         """Return descriptors in source order."""
 
         self._sealed = []
+        self._non_template_defs = []
         classes_by_name = {
             decl.name: decl for decl in self._module.declarations if isinstance(decl, HirClass)
         }
@@ -96,6 +105,7 @@ class ManifestExtractor:
             functions=tuple(functions),
             globals=tuple(global_vars),
             sealed_keyword_lines=tuple(sorted(set(self._sealed))),
+            non_template_keyword_lines=tuple(sorted(set(self._non_template_defs))),
         )
 
     def _own_declarations(self) -> list[HirNode]:
@@ -126,10 +136,13 @@ class ManifestExtractor:
         is_template = bool(parsed.generic_params or (owner and owner.generic_params)) or any(
             decl.specialization.is_template(kind) for kind in FunctionSpecializationKind
         )
+        exported_symbol = symbol_name if symbol_name in self._exported else None
+        if not is_template and exported_symbol is not None and not decl.is_ellipsis_body:
+            self._non_template_defs.append(header.keyword_line)
         return FunctionSignature(
             name=parsed.name,
             qualified_name=f"{owner.name}.{parsed.name}" if owner else parsed.name,
-            symbol=symbol_name if symbol_name in self._exported else None,
+            symbol=exported_symbol,
             params=parsed.params,
             return_type=parsed.return_type,
             generic_params=parsed.generic_params,
@@ -151,7 +164,7 @@ class ManifestExtractor:
         methods: list[FunctionSignature] = []
         for member in decl.members:
             if isinstance(member, HirVarDecl):
-                fields.append(self._field(member, index=len(fields)))
+                fields.append(self._field(member, owner=decl, index=len(fields)))
             elif isinstance(member, HirFunction) and _real_span(member.span) is not None:
                 methods.append(self._function(member, owner=decl))
         members: list[HirStatement] = [m for m in decl.members if isinstance(m, HirStatement)]
@@ -166,12 +179,21 @@ class ManifestExtractor:
             source_span=_line_span(span, header.keyword_line),
         )
 
-    def _field(self, member: HirVarDecl, *, index: int) -> FieldLayout:
+    def _field(self, member: HirVarDecl, *, owner: HirClass, index: int) -> FieldLayout:
         name, annotation = member.name, None
         span = _real_span(member.span)
         if span is not None and span.start.line == span.end.line:
             line = self._lines[span.start.line - 1]
             name, annotation = parse_field_declaration(line[span.start.column : span.end.column])
+        if annotation is None:
+            inferred = (
+                owner.declared_field_types.get(member.name)
+                or owner.direct_field_types.get(member.name)
+                or owner.field_types.get(member.name)
+                or member.type_annotation
+                or member.resolved_type
+            )
+            annotation = _format_inferred_type(inferred)
         return FieldLayout(name=name, annotation=annotation, index=index)
 
     def _global(self, decl: HirVarDecl) -> GlobalSignature:
@@ -180,6 +202,8 @@ class ManifestExtractor:
         if span is not None and span.start.line == span.end.line:
             line = self._lines[span.start.line - 1]
             _name, annotation = parse_field_declaration(line[span.start.column : span.end.column])
+        if annotation is None:
+            annotation = _format_inferred_type(decl.type_annotation or decl.resolved_type)
         symbol = f"{self._module.name}__{decl.name}"
         return GlobalSignature(
             name=decl.name,
@@ -241,3 +265,11 @@ def _docstring(body: list[HirStatement]) -> str | None:
     ):
         return first.expr.value
     return None
+
+
+def _format_inferred_type(hir_type: HirType | None) -> str | None:
+    """Format an inferred HIR type for `.cyi` when surface annotation syntax is absent."""
+
+    if hir_type is None:
+        return None
+    return format_cy_source_type(hir_type)

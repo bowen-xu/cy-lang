@@ -25,6 +25,7 @@ __all__: list[str] = [
     "parse_class_header",
     "parse_field_declaration",
     "parse_function_header",
+    "prune_unused_converged_imports",
     "seal_function_bodies",
     "split_top_level",
 ]
@@ -38,6 +39,10 @@ SEALED_BODY_STATEMENT: Final[str] = (
 _OPENERS: Final[str] = "([{"
 _CLOSERS: Final[str] = ")]}"
 _IDENTIFIER: Final[re.Pattern[str]] = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_FROM_IMPORT_RE: Final[re.Pattern[str]] = re.compile(
+    r"^from\s+(?P<module>[A-Za-z_][\w.]*)\s+import\s+(?P<items>.+)$"
+)
+_IMPORT_RE: Final[re.Pattern[str]] = re.compile(r"^import\s+(?P<items>.+)$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -271,6 +276,74 @@ def seal_function_bodies(source: str, keyword_lines: Sequence[int]) -> str:
         replacement = [body_indent + SEALED_BODY_STATEMENT] + [""] * max(0, body_length - 1)
         lines[header.colon_line + 1 : body_end] = replacement
     return "\n".join(lines) + ("\n" if source.endswith("\n") else "")
+
+
+def prune_unused_converged_imports(source: str, converged_modules: frozenset[str]) -> str:
+    """Blank out top-level imports of converged modules unused by the remaining template.
+
+    Line count is preserved so template line numbers stay aligned with the
+    original source.
+    """
+
+    if not converged_modules:
+        return source
+    lines = source.splitlines()
+    candidate_indices: list[tuple[int, tuple[str, ...]]] = []
+    for index, line in enumerate(lines):
+        if line != line.lstrip():
+            continue
+        stripped = line.split("#", 1)[0].strip()
+        bound = _converged_import_bindings(stripped, converged_modules)
+        if bound is not None:
+            candidate_indices.append((index, bound))
+    if not candidate_indices:
+        return source
+    candidate_set = {index for index, _ in candidate_indices}
+    body_text = "\n".join(line for index, line in enumerate(lines) if index not in candidate_set)
+    used_identifiers = set(_IDENTIFIER.findall(body_text))
+    for index, bound_names in candidate_indices:
+        if bound_names and not any(name in used_identifiers for name in bound_names):
+            lines[index] = ""
+    return "\n".join(lines) + ("\n" if source.endswith("\n") else "")
+
+
+def _converged_import_bindings(
+    statement: str, converged_modules: frozenset[str]
+) -> tuple[str, ...] | None:
+    from_match = _FROM_IMPORT_RE.match(statement)
+    if from_match is not None:
+        if from_match.group("module") not in converged_modules:
+            return None
+        items = from_match.group("items").strip().strip("()")
+        names: list[str] = []
+        for raw in split_top_level(items, ","):
+            if raw == "*":
+                return None
+            parts = raw.split()
+            if len(parts) == 3 and parts[1] == "as":
+                names.append(parts[2])
+            elif len(parts) == 1:
+                names.append(parts[0])
+            else:
+                return None
+        return tuple(names)
+    imp_match = _IMPORT_RE.match(statement)
+    if imp_match is not None:
+        bound: list[str] = []
+        for raw in split_top_level(imp_match.group("items"), ","):
+            parts = raw.split()
+            if len(parts) == 3 and parts[1] == "as":
+                if parts[0] not in converged_modules:
+                    return None
+                bound.append(parts[2])
+            elif len(parts) == 1:
+                if parts[0] not in converged_modules:
+                    return None
+                bound.append(parts[0].split(".", 1)[0])
+            else:
+                return None
+        return tuple(bound)
+    return None
 
 
 def _header_colon_column(line: str, header: DeclarationHeader) -> int:

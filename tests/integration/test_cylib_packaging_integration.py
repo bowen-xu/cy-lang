@@ -351,6 +351,105 @@ class CylibPackagingIntegrationTests(unittest.TestCase):
                 else:
                     os.environ["CY_CACHE_DIR"] = old_cache_env
 
+    def test_unannotated_globals_fields_and_overload_cyi_spans_end_to_end(self) -> None:
+        edge_lib = """\
+OFFSET = 10
+
+class Bag:
+    base: int64
+
+    def __init__(self, base: int64):
+        self.base = base
+
+    @overload
+    def pick(self, x: int64) -> int64:
+        return self.base + x
+
+    @overload
+    def pick(self, x: int64, y: int64) -> int64:
+        return self.base + x + y
+
+@overload
+def combine(a: int64) -> int64:
+    return a + OFFSET
+
+@overload
+def combine(a: int64, b: int64) -> int64:
+    return a + b + OFFSET
+"""
+        caller = """\
+from edgelib import Bag, combine, OFFSET
+
+def main() -> int64:
+    bag = Bag(2)
+    return bag.pick(10) + bag.pick(5, 5) + combine(1) + combine(2, 3) - OFFSET
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cache = root / "cache"
+            old_cache_env = os.environ.get("CY_CACHE_DIR")
+            os.environ["CY_CACHE_DIR"] = str(cache)
+            try:
+                lib_src = root / "edgelib.cy"
+                _ = lib_src.write_text(edge_lib, encoding="utf-8")
+                app_dir = root / "app"
+                app_dir.mkdir()
+                cylib_path = app_dir / "edgelib.cylib"
+
+                built = CylibBuilder().build(
+                    CylibBuildRequest(source_path=str(lib_src), output_path=str(cylib_path))
+                )
+                assert built.cyi_path is not None
+                cyi_text = Path(built.cyi_path).read_text(encoding="utf-8")
+                cyi_lines = cyi_text.splitlines()
+
+                # Unannotated global and field must receive inferred HIR types in `.cyi`.
+                self.assertIn("OFFSET: int64", cyi_text)
+                self.assertIn("    base: int64", cyi_text)
+
+                # Imported HIR `@overload` functions and methods must each remap to their own line.
+                main_src = app_dir / "main.cy"
+                _ = main_src.write_text(caller, encoding="utf-8")
+                hir_mod = load_semantic_hir(str(main_src), search_paths=[str(app_dir)])
+                imported_mod = next(
+                    m
+                    for m in hir_mod.module_metadata.resolved_import_modules
+                    if m.name == "edgelib"
+                )
+                combine_fns = [
+                    d
+                    for d in imported_mod.declarations
+                    if isinstance(d, HirFunction) and (d.source_name or d.name) == "combine"
+                ]
+                self.assertEqual(len(combine_fns), 2)
+                combine_lines = [fn.name_span.start.line for fn in combine_fns if fn.name_span]
+                self.assertEqual(len(combine_lines), 2)
+                self.assertLess(combine_lines[0], combine_lines[1])
+                self.assertIn("def combine(a: int64)", cyi_lines[combine_lines[0] - 1])
+                self.assertIn("def combine(a: int64, b: int64)", cyi_lines[combine_lines[1] - 1])
+
+                bag_cls = next(
+                    d
+                    for d in imported_mod.declarations
+                    if isinstance(d, HirClass) and d.name == "Bag"
+                )
+                pick_methods = [
+                    m
+                    for m in bag_cls.members
+                    if isinstance(m, HirFunction) and (m.source_name or m.name) == "pick"
+                ]
+                self.assertEqual(len(pick_methods), 2)
+                pick_lines = [m.name_span.start.line for m in pick_methods if m.name_span]
+                self.assertEqual(len(pick_lines), 2)
+                self.assertLess(pick_lines[0], pick_lines[1])
+                self.assertIn("def pick(self, x: int64)", cyi_lines[pick_lines[0] - 1])
+                self.assertIn("def pick(self, x: int64, y: int64)", cyi_lines[pick_lines[1] - 1])
+            finally:
+                if old_cache_env is None:
+                    _ = os.environ.pop("CY_CACHE_DIR", None)
+                else:
+                    os.environ["CY_CACHE_DIR"] = old_cache_env
+
 
 if __name__ == "__main__":
     _ = unittest.main()

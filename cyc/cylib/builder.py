@@ -15,6 +15,7 @@ from typing import Final, Protocol
 from cyc.cylib.archive import CylibArchive, write_bytes_atomically
 from cyc.cylib.cyi_exporter import cyi_path_for, layout_cyi_spans, render_cyi
 from cyc.cylib.errors import CylibBuildError
+from cyc.cylib.forced_truncation import ForcedTruncationSession, forced_dynamic_session
 from cyc.cylib.loader import template_origin_archive
 from cyc.cylib.manifest import (
     CylibManifest,
@@ -28,7 +29,10 @@ from cyc.cylib.native_link import (
     link_shared_library_isolated,
     native_target_triple,
 )
-from cyc.cylib.source_template import seal_function_bodies
+from cyc.cylib.source_template import (
+    prune_unused_converged_imports,
+    seal_function_bodies,
+)
 from cyc.hir.nodes import HirModule
 
 __all__: list[str] = [
@@ -82,10 +86,12 @@ class SolidifiedInterfaces:
     Attributes:
         objects: Native objects implementing the entrypoints, keyed by name.
         interfaces: Entrypoints the objects provide.
+        ir_modules: Prepared LLVM IR modules paired with ``objects`` for JIT runs.
     """
 
     objects: Mapping[str, bytes] = field(default_factory=dict[str, bytes])
     interfaces: tuple[DynamicInterface, ...] = ()
+    ir_modules: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,10 +105,13 @@ class CylibBuildRequest:
     typeflow_return_gate: str = "off"
     emit_cyi: bool = True
     search_paths: tuple[str, ...] = ()
+    forced_dynamic_modules: tuple[str, ...] = ()
     solidified: SolidifiedInterfaces = SolidifiedInterfaces()
-    # Outer packaging hook: receives the prepared provider IR and returns the
-    # forced-dynamic dependency entries to converge into this `.cylib`.
-    dynamic_dependency_solidifier: Callable[[str], SolidifiedInterfaces] | None = None
+    # Outer packaging hook: receives the prepared provider IR and recorded
+    # forced-dynamic specializations, returning converged payloads.
+    dynamic_dependency_solidifier: (
+        Callable[[str, ForcedTruncationSession], SolidifiedInterfaces] | None
+    ) = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,12 +152,13 @@ class CylibBuilder:
         # declarations whose spans anchor every captured signature.
         hir_module, imports_cylibs = self._load_semantic_hir(source_path, module_name, request)
 
-        # Step 2: Compile the prepared provider IR; it defines the exported ABI
-        # that both linkage modes ship and the importer materializes against.
-        provider_ir = self._provider_ir(source_path, request, externalize=imports_cylibs)
+        # Step 2: Compile the prepared provider IR inside a forced-dynamic session
+        # when outer packaging converges `.cyd` dependencies.
+        with forced_dynamic_session(request.forced_dynamic_modules) as truncation_session:
+            provider_ir = self._provider_ir(source_path, request, externalize=imports_cylibs)
         solidified = request.solidified
         if request.dynamic_dependency_solidifier is not None:
-            solidified = request.dynamic_dependency_solidifier(provider_ir)
+            solidified = request.dynamic_dependency_solidifier(provider_ir, truncation_session)
         request = replace(request, solidified=solidified)
 
         # Step 3: Extract the authoritative manifest and assign `.cyi` lines,
@@ -170,9 +180,22 @@ class CylibBuilder:
         cyi_lines, cyi_spans = layout_cyi_spans(manifest)
         manifest = manifest.with_cyi_lines(cyi_lines, cyi_spans)
 
-        # Step 4: Seal provider-truncated bodies so importers can only reach
-        # them through the binary payload.
-        template = seal_function_bodies(source, list(extracted.sealed_keyword_lines))
+        # Step 4: Seal provider-truncated `@interface` bodies; when outer packaging
+        # converges external dependencies, also seal compiled non-template bodies
+        # and prune internal-only imports of converged providers so the outer
+        # `.cylib` can be distributed without them.
+        converged_modules = frozenset(
+            {
+                *(entry.provider_module for entry in request.solidified.interfaces),
+                *(name.split("/", 1)[0] for name in request.solidified.objects),
+            }
+        )
+        lines_to_seal = list(extracted.sealed_keyword_lines)
+        if converged_modules:
+            lines_to_seal.extend(extracted.non_template_keyword_lines)
+        template = seal_function_bodies(source, lines_to_seal)
+        if converged_modules:
+            template = prune_unused_converged_imports(template, converged_modules)
 
         # Step 5: Produce the native payload and write the artifact.
         archive = self._write_archive(manifest, template, provider_ir, output, request)
@@ -262,6 +285,7 @@ class CylibBuilder:
                     provider_ir=provider_ir,
                     native_object=native_object,
                     solidified_objects=request.solidified.objects,
+                    solidified_irs=request.solidified.ir_modules,
                 )
                 return CylibArchive(
                     manifest=archive.manifest,
