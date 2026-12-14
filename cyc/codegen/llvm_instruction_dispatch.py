@@ -223,10 +223,10 @@ class LLVMInstructionDispatchOrchestrator:
             if target_hir_type is not None and not isinstance(target_hir_type, HirType):
                 raise TypeError("BITCAST target type must be HIR type metadata")
             # dispatch uses an explicit host contract.
-            target_type = host._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
-                target_hir_type,
-                None,
+            llvm_type_fn = (
+                host._llvm_type_for_callable_storage_abi  # pyright: ignore[reportPrivateUsage]
             )
+            target_type = llvm_type_fn(target_hir_type, None)
             # Use an explicit host contract for dispatch.
             result = host._coerce_value_to_type(  # pyright: ignore[reportPrivateUsage]
                 value,

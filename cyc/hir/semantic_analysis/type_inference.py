@@ -3805,7 +3805,7 @@ class TypeInferrer(
     def expression_inference_classes(self, value: dict[str, HirClass]) -> None:
         """Update the class table for expression inference."""
 
-        self._classes = value
+        self._module_session.classes = value
 
     @property
     def expression_inference_grounding(self) -> GroundingSpace:

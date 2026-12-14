@@ -186,8 +186,11 @@ class FunctionDynamicAbiCallAnalysisMixin:
         contains_method = _resolved_function(
             expr.membership_dispatch.contains_function
         )
-        if contains_method is not None and not self._sequence_protocol_method_supports_zero_cost_fast_path(
-            contains_method
+        if (
+            contains_method is not None
+            and not self._sequence_protocol_method_supports_zero_cost_fast_path(
+                contains_method
+            )
         ):
             return True
         len_method = _resolved_function(expr.membership_dispatch.sequence_len_function)

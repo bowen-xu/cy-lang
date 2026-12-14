@@ -588,6 +588,9 @@ if TYPE_CHECKING:
         def _emit_assignment_callable_destructor(
             self, addr: MirVar, storage_type: HirType, callable_type: HirFuncType
         ) -> None: ...
+        def _direct_constructor_call(
+            self, expr: HirExpression | None
+        ) -> HirCall | None: ...
 
 else:
 

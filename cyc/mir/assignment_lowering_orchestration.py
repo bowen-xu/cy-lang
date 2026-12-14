@@ -406,7 +406,9 @@ class AssignmentOrchestrationMixin:
                     self._emit_constructor_self_field_overwrite_cleanup_if_needed(  # pyright: ignore[reportPrivateUsage]
                         stmt
                     )
-                    field_type = self._assignment_storage_type(stmt.target, target_addr)
+                    field_type = self._assignment_storage_type(  # pyright: ignore[reportPrivateUsage]
+                        stmt.target, target_addr
+                    )
                     if field_type is None and isinstance(stmt.target, HirAttr):
                         field_type = self._canonical_type(  # pyright: ignore[reportPrivateUsage]
                             self._class_field_type_for_attr(stmt.target)  # pyright: ignore[reportPrivateUsage]
