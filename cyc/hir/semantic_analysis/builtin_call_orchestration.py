@@ -117,6 +117,12 @@ class BuiltinCallHost(Protocol):
         """Return the method pair for the sequence protocol."""
         ...
 
+    def builtin_len_protocol_method(
+        self, expr: HirExpression, typ: HirType
+    ) -> HirFunction | None:
+        """Resolve a standalone ``__len__`` method on a class/ref/cref/vref receiver."""
+        ...
+
 class BuiltinCallAnalyzer(BuiltinCallInferenceMixin):
     """Own type inference for builtin functions, container methods, and primitive methods."""
 
@@ -222,6 +228,12 @@ class BuiltinCallAnalyzer(BuiltinCallInferenceMixin):
         self, typ: HirType
     ) -> tuple[HirFunction, HirFunction] | None:
         return self._host.builtin_sequence_protocol_methods(typ)
+
+    @override
+    def _len_protocol_method(
+        self, expr: HirExpression, typ: HirType
+    ) -> HirFunction | None:
+        return self._host.builtin_len_protocol_method(expr, typ)
 
     def infer_builtin_name_call(self, expr: HirCall) -> bool:
         """Infer a builtin name call."""

@@ -9,12 +9,17 @@ from cyc.hir.call_resolution import lookup_method_overloads, resolve_call_overlo
 from cyc.hir.class_assignment import clear_resolved_class_assignment
 from cyc.hir.nodes import (
     HirAssign,
+    HirAttr,
     HirCall,
     HirClass,
     HirCrefType,
     HirExpression,
     HirFunction,
+    HirGenericClassConsExpr,
+    HirGenericClassTypeObjectExpr,
     HirNameRef,
+    HirRefType,
+    HirSlice,
     HirSubscript,
     HirType,
     HirUnresolvedType,
@@ -78,6 +83,10 @@ class ClassAssignInferenceAnalyzer:
         cls = self.class_for_assign_target(decl_type)
         if cls is None:
             return
+        if not decl.is_redefinition and self.is_prvalue_call_for_class(
+            decl.initializer, cls
+        ):
+            return
         overloads = lookup_method_overloads(cls, "__assign__", self.host.assign_classes)
         if overloads is None:
             return
@@ -97,7 +106,7 @@ class ClassAssignInferenceAnalyzer:
             skip_self=True,
             error_type=self.host.type_error_cls,
         )
-        self.host.complete_assign_call_args(fake_call, assign_func, skip_self=True)
+        self._complete_assign_args_allowing_rvalue_cref(fake_call, assign_func)
         decl.class_assign_function = assign_func
         decl.class_assign_arguments = fake_call.args
 
@@ -136,7 +145,7 @@ class ClassAssignInferenceAnalyzer:
             skip_self=True,
             error_type=self.host.type_error_cls,
         )
-        self.host.complete_assign_call_args(fake_call, assign_func, skip_self=True)
+        self._complete_assign_args_allowing_rvalue_cref(fake_call, assign_func)
         stmt.class_assign_function = assign_func
         stmt.class_assign_arguments = fake_call.args
 
@@ -186,21 +195,97 @@ class ClassAssignInferenceAnalyzer:
     def is_constructor_initializer(self, expr: HirExpression) -> bool:
         """Return whether an expression is a constructor initialization of the same class."""
 
+        call = self._unwrap_constructor_call(expr)
         return (
-            isinstance(expr, HirCall)
-            and isinstance(expr.callee, HirNameRef)
-            and isinstance(expr.callee.resolved_def, HirClass)
+            call is not None
+            and isinstance(call.callee, HirNameRef)
+            and isinstance(call.callee.resolved_def, HirClass)
         )
 
     def is_constructor_for_class(self, expr: HirExpression, cls: HirClass) -> bool:
         """Return whether an expression constructs the specified class."""
 
+        call = self._unwrap_constructor_call(expr)
         return (
-            self.is_constructor_initializer(expr)
-            and isinstance(expr, HirCall)
-            and isinstance(expr.callee.resolved_def, HirClass)
-            and expr.callee.resolved_def.name == cls.name
+            call is not None
+            and isinstance(call.callee, HirNameRef)
+            and isinstance(call.callee.resolved_def, HirClass)
+            and call.callee.resolved_def.name == cls.name
         )
+
+    def is_prvalue_call_for_class(self, expr: HirExpression, cls: HirClass) -> bool:
+        """Return whether ``expr`` is a non-dereference call returning a fresh ``cls`` by value."""
+
+        call = self._unwrap_constructor_call(expr)
+        if call is None:
+            return False
+        if not call.args and not call.kwargs:
+            callee_type = self.host.resolve_assign_type(call.callee.resolved_type)
+            if isinstance(callee_type, (HirRefType, HirCrefType)):
+                return False
+        expr_type = self.host.resolve_assign_type(expr.resolved_type)
+        return isinstance(expr_type, HirUnresolvedType) and expr_type.name == cls.name
+
+    def _complete_assign_args_allowing_rvalue_cref(
+        self, fake_call: HirCall, assign_func: HirFunction
+    ) -> None:
+        if not fake_call.args or len(assign_func.params) < 2:
+            self.host.complete_assign_call_args(fake_call, assign_func, skip_self=True)
+            return
+        source_param = assign_func.params[1]
+        param_type = self.host.resolve_assign_type(
+            source_param.type_annotation or source_param.resolved_type
+        )
+        source_expr = fake_call.args[0]
+        if not isinstance(param_type, HirCrefType) or self._can_bind_cref_directly(
+            source_expr
+        ):
+            self.host.complete_assign_call_args(fake_call, assign_func, skip_self=True)
+            return
+        placeholder = HirNameRef(name="__assign_rvalue_src__")
+        placeholder.resolved_type = param_type
+        fake_call.args[0] = placeholder
+        self.host.complete_assign_call_args(fake_call, assign_func, skip_self=True)
+        fake_call.args[0] = source_expr
+
+    def _can_bind_cref_directly(self, expr: HirExpression) -> bool:
+        candidate = expr
+        if (
+            isinstance(candidate, HirGenericClassTypeObjectExpr)
+            and candidate.subscript_fallback is not None
+        ):
+            candidate = candidate.subscript_fallback
+        expr_type = self.host.resolve_assign_type(candidate.resolved_type)
+        if isinstance(expr_type, HirCrefType):
+            return True
+        if isinstance(candidate, HirSubscript):
+            if isinstance(candidate.index, HirSlice):
+                return False
+            if isinstance(candidate.resolved_getitem_function, HirFunction):
+                ret = self.host.resolve_assign_type(
+                    candidate.resolved_getitem_function.return_type
+                )
+                return isinstance(ret, (HirRefType, HirCrefType))
+            return True
+        if isinstance(candidate, (HirNameRef, HirAttr)):
+            return True
+        if (
+            isinstance(candidate, HirCall)
+            and not candidate.args
+            and not candidate.kwargs
+        ):
+            callee_type = self.host.resolve_assign_type(candidate.callee.resolved_type)
+            return isinstance(callee_type, HirRefType) or isinstance(
+                expr_type, HirRefType
+            )
+        return False
+
+    @staticmethod
+    def _unwrap_constructor_call(expr: HirExpression) -> HirCall | None:
+        if isinstance(expr, HirGenericClassConsExpr):
+            candidate = expr.call_metadata.fallback or expr.resolved_call
+            return candidate if isinstance(candidate, HirCall) else None
+        return expr if isinstance(expr, HirCall) else None
 
     def class_for_assign_target(self, typ: HirType | None) -> HirClass | None:
         """Resolve the class capable of performing class assignment from the target type."""

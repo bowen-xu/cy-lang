@@ -13,6 +13,7 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirType,
     HirUnionType,
@@ -96,6 +97,11 @@ class StaticTypeNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
             if primitive is not None:
                 return primitive
             return typ
+        if isinstance(typ, HirPtrType):
+            inner = self._static_type_annotation(typ.inner)
+            if inner is None:
+                return None
+            return HirPtrType(inner=inner)
         if isinstance(typ, HirRefType):
             inner = self._static_type_annotation(typ.inner)
             if inner is None:

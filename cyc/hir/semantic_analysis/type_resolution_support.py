@@ -18,6 +18,7 @@ from cyc.hir.nodes import (
     HirIListType,
     HirListType,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirScope,
     HirSetType,
@@ -101,6 +102,9 @@ class TypeResolutionSupportMixin(TypeCheckMixinBase):
         if isinstance(t, HirGenericClassType):
             return self._resolve_generic_class_type(t)
         if isinstance(t, HirRefType):
+            t.inner = self._resolve_type(t.inner)
+            return t
+        if isinstance(t, HirPtrType):
             t.inner = self._resolve_type(t.inner)
             return t
         if isinstance(t, HirCrefType):

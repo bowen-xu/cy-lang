@@ -185,6 +185,29 @@ class CleanupClassDestructorLoweringMixin:
             )
         )
 
+    def _class_needs_owned_value_copy(
+        self: CleanupLoweringContext,
+        class_name: str,
+        visiting: set[str] | None = None,
+    ) -> bool:
+        if self._class_fields_have_cleanup_effect(class_name, visiting):  # pyright: ignore[reportPrivateUsage]  # Narrow class-cleanup host contract
+            return True
+        if self._class_destructor_function_name(class_name) is None:  # pyright: ignore[reportPrivateUsage]  # Narrow class-cleanup host contract
+            return False
+        class_declaration = self._classes.get(class_name)  # pyright: ignore[reportPrivateUsage]  # Narrow class-cleanup host contract
+        if class_declaration is None:
+            return False
+        return any(
+            isinstance(member, HirFunction)
+            and (
+                member.symbol_identity.source_name
+                or member.source_name
+                or member.name
+            )
+            == "__assign__"
+            for member in class_declaration.members
+        )
+
     def _type_cleanup_has_effect(
         self: CleanupLoweringContext,
         value_type: HirType,

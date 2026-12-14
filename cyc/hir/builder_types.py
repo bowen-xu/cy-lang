@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
     HirListType,
     HirNode,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -242,6 +243,8 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
         return HirArrayType(inner=self._visit_type(type_exprs[0]), size=size)
 
     def _visit_type_name(self, name: str) -> HirType:
+        if name == "ptr":
+            raise ValueError("ptr[T] expects exactly one type argument")
         primitive = PRIMITIVE_TYPES.get(name)
         if primitive is not None:
             return HirPrimitiveType(kind=primitive)
@@ -290,6 +293,10 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
             type_args = [type_args]
         if type_args:
             name = text.split("[", 1)[0]
+            if name == "ptr":
+                if len(type_args) != 1:
+                    raise ValueError("ptr[T] expects exactly one type argument")
+                return HirPtrType(inner=self._visit_type(type_args[0]))
             return HirGenericClassType(
                 name=name,
                 type_args=[self._visit_type(type_arg) for type_arg in type_args],

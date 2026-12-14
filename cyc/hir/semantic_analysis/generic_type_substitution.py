@@ -17,6 +17,7 @@ from cyc.hir.type_nodes import (
     HirGenericClassType,
     HirIListType,
     HirListType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -68,6 +69,7 @@ class GenericTypeSubstitutionMixin(GenericCallInferenceMixinBase):
             typ,
             (
                 HirRefType,
+                HirPtrType,
                 HirCrefType,
                 HirVrefType,
                 HirConstType,

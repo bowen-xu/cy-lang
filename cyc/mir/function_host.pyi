@@ -587,6 +587,9 @@ class FunctionLoweringHost(Protocol):
     def _class_fields_have_cleanup_effect(
         self, class_name: str, visiting: set[str] | None = None
     ) -> bool: ...
+    def _class_needs_owned_value_copy(
+        self, class_name: str, visiting: set[str] | None = None
+    ) -> bool: ...
     def _class_nominal_bases_support_zero_cost_storage(
         self, cls: HirClass, seen: set[str] | None = None
     ) -> bool: ...

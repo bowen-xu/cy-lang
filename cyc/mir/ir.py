@@ -34,7 +34,20 @@ PRIMITIVE_METHODS = primitive_methods()
 
 # Compiler intrinsics that are legal to reference without prior definition
 COMPILER_INTRINSICS = (
-    frozenset({"range", "alloc", "dealloc"}) | BUILTIN_EXCEPTIONS | GROUNDED_FUNCTIONS
+    frozenset(
+        {
+            "range",
+            "alloc",
+            "realloc",
+            "dealloc",
+            "sizeof",
+            "alignof",
+            "ptr_init",
+            "ptr_destroy",
+        }
+    )
+    | BUILTIN_EXCEPTIONS
+    | GROUNDED_FUNCTIONS
 )
 
 __all__: list[str] = [
@@ -100,7 +113,12 @@ class Opcode(Enum):
     PTR_DIFF = auto()
     DEREF = auto()
     RAW_ALLOC = auto()
+    RAW_REALLOC = auto()
     RAW_DEALLOC = auto()
+    SIZEOF = auto()
+    ALIGNOF = auto()
+    PTR_ZERO_SLOT = auto()
+    PTR_DESTROY = auto()
     # Control flow
     BR = auto()
     BR_COND = auto()

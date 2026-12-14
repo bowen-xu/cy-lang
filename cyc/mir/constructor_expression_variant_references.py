@@ -9,9 +9,12 @@ from cyc.hir.nodes import (
     HirCall,
     HirCrefExpr,
     HirCrefLoadExpr,
+    HirExpression,
     HirNameRef,
+    HirPtrType,
     HirRefExpr,
     HirRefType,
+    HirSubscript,
     HirType,
     HirUnsafeCastExpr,
     HirVariantConsExpr,
@@ -19,7 +22,9 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ptr_primitives import emit_ptr_null_trap_if_needed
 from cyc.mir.ref_owner_tracking import (
     RefOwnerTrackingHost,
     record_ref_expr_owner,
@@ -33,6 +38,17 @@ else:
         pass
 
 __all__: list[str] = ["ConstructorVariantReferenceMixin"]
+
+
+def _target_comes_from_raw_ptr(
+    host: ConstructorExpressionHost,
+    target: HirExpression,
+) -> bool:
+    if isinstance(target, HirSubscript):
+        return isinstance(host._canonical_type(target.obj.resolved_type), HirPtrType)
+    if isinstance(target, HirCall) and not target.args and not target.kwargs:
+        return isinstance(host._canonical_type(target.callee.resolved_type), HirPtrType)
+    return False
 
 
 class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
@@ -88,6 +104,11 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
             expr.expected_reference_type,
         )
         result = self._ref_like_address_value(adjusted, expr.resolved_type)
+        if _target_comes_from_raw_ptr(self, expr.target):
+            emit_ptr_null_trap_if_needed(
+                cast(FunctionLoweringHost, cast(object, self)),
+                result,
+            )
         record_ref_expr_owner(
             cast(RefOwnerTrackingHost, cast(object, self)),
             expr,
@@ -109,9 +130,13 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
             expr.target.resolved_type,
             expr.expected_reference_type or expr.resolved_type,
         )
-        return self._ref_like_address_value(
-            address, expr.resolved_type
-        ), expr.resolved_type
+        result = self._ref_like_address_value(address, expr.resolved_type)
+        if _target_comes_from_raw_ptr(self, expr.target):
+            emit_ptr_null_trap_if_needed(
+                cast(FunctionLoweringHost, cast(object, self)),
+                result,
+            )
+        return result, expr.resolved_type
 
     @override
     def _lower_cref_load(

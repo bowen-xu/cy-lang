@@ -25,6 +25,7 @@ __all__: list[str] = [
     "HirListType",
     "HirNode",
     "HirPrimitiveType",
+    "HirPtrType",
     "HirRefType",
     "HirSetType",
     "HirTupleType",
@@ -183,6 +184,22 @@ class HirUrefType(HirType):
     @override
     def __repr__(self) -> str:
         return "uref"
+
+
+@dataclass
+class HirPtrType(HirRefType):
+    """Unowned, nullable typed raw pointer: ptr[T].
+
+    ``ptr[T]`` deliberately shares the typed-pointer storage representation of
+    ``ref[T]`` so MIR and codegen reuse one load/store/GEP path.  The subclass
+    relation is a representation detail only: HIR semantics checks
+    ``HirPtrType`` first to keep nullability, explicit ``as_ref``/``as_uref``
+    conversion, and null-tolerant arithmetic distinct from checked references.
+    """
+
+    @override
+    def __repr__(self) -> str:
+        return f"ptr[{self.inner}]"
 
 
 @dataclass

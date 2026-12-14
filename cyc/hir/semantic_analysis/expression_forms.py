@@ -34,6 +34,7 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirParam,
     HirPrimitiveType,
+    HirPtrType,
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
@@ -80,6 +81,8 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
         ) and not self._infer_addressable_subscript_target(expr.target):
             raise self._type_error_cls("ref(...) target must be an addressable lvalue")
         self._infer_expr(expr.target)
+        if expr.target.is_readonly:
+            raise self._type_error_cls("Cannot bind ref(...) to read-only target")
         if isinstance(expr.target, HirSubscript) and isinstance(
             expr.target.resolved_getitem_function, HirFunction
         ):
@@ -117,7 +120,23 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             return False
         obj_type = self._resolve_type(expr.obj.resolved_type)
         if isinstance(obj_type, HirCrefType):
-            return False
+            getitem = self._resolve_sequence_getitem(obj_type, expr)
+            if getitem is None:
+                return False
+            item_type = self._resolve_type(getitem.return_type)
+            if not isinstance(item_type, HirCrefType):
+                return False
+            expr.resolved_getitem_function = getitem
+            expr.resolved_type = self._sequence_item_type(getitem.return_type)
+            expr.is_readonly = True
+            return True
+        if isinstance(obj_type, HirPtrType):
+            self._check_assignable(
+                HirPrimitiveType(kind=PrimitiveKind.INT64),
+                cast(HirType, expr.index.resolved_type),
+            )
+            expr.resolved_type = self._resolve_type(obj_type.inner)
+            return True
         if isinstance(obj_type, HirRefType):
             self._check_assignable(
                 HirPrimitiveType(kind=PrimitiveKind.INT64),
@@ -176,6 +195,8 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
         item_type = self._resolve_type(getitem.return_type)
         if not isinstance(item_type, (HirRefType, HirCrefType)):
             return False
+        if isinstance(item_type, HirCrefType):
+            expr.is_readonly = True
         expr.resolved_getitem_function = getitem
         expr.resolved_type = self._sequence_item_type(getitem.return_type)
         return True
@@ -203,7 +224,9 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             expr.target_type = target_type
             expr.resolved_type = HirVrefType(inner=target_type)
             return
-        if isinstance(source_type, HirRefType):
+        if isinstance(source_type, HirRefType) and not isinstance(
+            source_type, HirPtrType
+        ):
             source_type = source_type.inner
         if source_type is not None:
             if self._is_protocol_type(target_type):
@@ -346,7 +369,9 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 expr.resolved_type = field_type
                 return
         obj_type = self._resolve_type(expr.obj.resolved_type)
-        if isinstance(obj_type, (HirRefType, HirCrefType)):
+        if isinstance(obj_type, (HirRefType, HirCrefType)) and not isinstance(
+            obj_type, HirPtrType
+        ):
             obj_type = self._resolve_type(obj_type.inner)
         slice_field_type = self._slice_field_type(obj_type, expr.name)
         if slice_field_type is not None:
@@ -420,11 +445,26 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
         if isinstance(obj_type, HirCrefType):
             expr.obj = self._coerce_cref_rvalue(expr.obj)
             obj_type = self._resolve_type(expr.obj.resolved_type)
+        if isinstance(obj_type, HirPtrType):
+            if isinstance(idx, HirSlice) or self._is_slice_type(
+                self._resolve_type(idx.resolved_type)
+            ):
+                raise self._type_error_cls(
+                    f"Slice subscript is not supported for {obj_type}"
+                )
+            self._check_assignable(
+                HirPrimitiveType(kind=PrimitiveKind.INT64),
+                cast(HirType, idx.resolved_type),
+            )
+            expr.resolved_type = self._resolve_type(obj_type.inner)
+            return
         if isinstance(obj_type, HirRefType):
             getitem = self._resolve_sequence_getitem(obj_type, expr)
             if getitem is not None:
                 expr.resolved_getitem_function = getitem
                 expr.resolved_type = self._sequence_item_type(getitem.return_type)
+                if isinstance(self._resolve_type(getitem.return_type), HirCrefType):
+                    expr.is_readonly = True
                 return
             self._check_assignable(
                 HirPrimitiveType(kind=PrimitiveKind.INT64),
@@ -448,6 +488,8 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             if getitem is not None:
                 expr.resolved_getitem_function = getitem
                 expr.resolved_type = self._sequence_item_type(getitem.return_type)
+                if isinstance(self._resolve_type(getitem.return_type), HirCrefType):
+                    expr.is_readonly = True
                 return
             raise self._type_error_cls(
                 f"Slice subscript is not supported for {obj_type}"
@@ -461,6 +503,8 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             if getitem is not None:
                 expr.resolved_getitem_function = getitem
                 expr.resolved_type = self._sequence_item_type(getitem.return_type)
+                if isinstance(self._resolve_type(getitem.return_type), HirCrefType):
+                    expr.is_readonly = True
                 return
             raise self._type_error_cls(
                 f"Slice subscript is not supported for {obj_type}"
@@ -547,6 +591,8 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             if getitem is not None:
                 expr.resolved_getitem_function = getitem
                 expr.resolved_type = self._sequence_item_type(getitem.return_type)
+                if isinstance(self._resolve_type(getitem.return_type), HirCrefType):
+                    expr.is_readonly = True
             else:
                 raise self._type_error_cls(
                     f"{obj_type} does not support subscript access"

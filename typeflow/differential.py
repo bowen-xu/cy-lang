@@ -296,6 +296,8 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         return "NoneType" if primitive in {"nonetype", "void"} else primitive
     if kind == "HirUnresolvedType":
         return cast(_NamedHirTypeLike, typ).name
+    if kind == "HirPtrType":
+        return f"ptr[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirRefType":
         return f"ref[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
     if kind == "HirCrefType":

@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirStatement,
     HirSubscript,
     HirTupleLiteral,
+    HirVarDecl,
 )
 from cyc.mir.function_host import FunctionLoweringHost
 
@@ -127,7 +128,7 @@ class FunctionDynamicCallEffectMixin:
         self: FunctionLoweringHost,
         stmt: HirStatement,
     ) -> bool:
-        if not isinstance(stmt, HirAssign):
+        if not isinstance(stmt, (HirAssign, HirVarDecl)):
             return False
         assign_func = resolved_class_assign_function(stmt)
         return self._static_function_uses_unbridgeable_explicit_exception_abi(

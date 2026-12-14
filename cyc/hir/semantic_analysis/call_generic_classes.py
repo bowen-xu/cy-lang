@@ -30,6 +30,10 @@ from cyc.hir.scope_contract import SemanticScopeView
 from cyc.hir.semantic_analysis.call_expression_host import (
     CallExpressionInferenceMixinBase,
 )
+from cyc.hir.semantic_analysis.ptr_generic_intrinsics import (
+    infer_ptr_generic_cons_expr,
+    infer_ptr_generic_type_object_expr,
+)
 from cyc.hir.type_identity import semantic_type_key, semantic_type_spelling
 
 __all__: list[str] = ["CallGenericClassResolutionMixin"]
@@ -39,6 +43,8 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
     """Instantiate a generic class and substitute its HIR types."""
 
     def _infer_generic_class_cons_expr(self, expr: HirGenericClassConsExpr) -> None:
+        if infer_ptr_generic_cons_expr(self, expr):
+            return
         target = expr.resolved_def
         if not isinstance(target, HirClass):
             scope = expr.scope
@@ -92,6 +98,8 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
     def _infer_generic_class_type_object_expr(
         self, expr: HirGenericClassTypeObjectExpr
     ) -> None:
+        if infer_ptr_generic_type_object_expr(self, expr):
+            return
         target = expr.resolved_def
         if not isinstance(target, HirClass):
             scope = expr.scope

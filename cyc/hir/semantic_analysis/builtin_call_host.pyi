@@ -61,6 +61,9 @@ class BuiltinCallInferenceHost(SemanticInferenceHostBase):
     def _iterator_protocol_methods(
         self, typ: HirType
     ) -> tuple[HirFunction, HirFunction] | None: ...
+    def _len_protocol_method(
+        self, expr: HirExpression, typ: HirType
+    ) -> HirFunction | None: ...
     def _list_iterator_type(self, list_type: HirListType) -> HirUnresolvedType: ...
     def _primitive_method_function(
         self,

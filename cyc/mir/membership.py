@@ -139,7 +139,10 @@ class MembershipExpressionLoweringMixin:
         result_type = expr.resolved_type
         if result_type is None:
             raise TypeError("membership expression requires a resolved result type")
-        if expr.membership_dispatch.sequence_len_function is not None:
+        if (
+            expr.membership_dispatch.contains_function is not None
+            or expr.membership_dispatch.sequence_len_function is not None
+        ):
             return lower_seq(expr)
         container_type = host._canonical_type(expr.right.resolved_type)
         if is_dict_view(container_type):

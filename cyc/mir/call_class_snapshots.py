@@ -174,6 +174,13 @@ def initialize_class_snapshot_slot(
 
     if param is not None and resolved_class_assign_function(param) is not None:
         source_ptr = _prepare_assign_source_ptr(host, arg_var, cls_type, cls_name)
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.PTR_ZERO_SLOT,
+                lhs=MirOperand(kind="var", value=snap_slot),
+                rhs=MirOperand(kind="const", value=cls_type),
+            )
+        )
         if host._emit_class_assign_from_vars(param, snap_slot, [source_ptr]):
             return
     elif param is None:
@@ -190,6 +197,13 @@ def initialize_class_snapshot_slot(
             for extra_param in assign_fn.params[2:]:
                 if extra_param.default is not None:
                     assign_args.append(host._lower_expr(extra_param.default)[0])
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.PTR_ZERO_SLOT,
+                    lhs=MirOperand(kind="var", value=snap_slot),
+                    rhs=MirOperand(kind="const", value=cls_type),
+                )
+            )
             _ = host._emit_class_assign_call(assign_fn, assign_args)
             return
 

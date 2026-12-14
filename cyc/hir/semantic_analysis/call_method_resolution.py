@@ -105,6 +105,7 @@ class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
                 resolve_type=lambda typ: self._resolve_type(typ),
                 check_assignable=self._check_explicit_numeric_conversion_assignable,
                 skip_self=True,
+                prefer_mutable_method=not const_receiver,
                 error_type=self._type_error_cls,
             )
         if method is None:

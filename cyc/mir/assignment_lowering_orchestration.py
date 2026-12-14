@@ -402,9 +402,30 @@ class AssignmentOrchestrationMixin:
             )
             # Cross-responsibility host contract.
             if target_addr is not None:
+                if is_constructor_field_initializer:
+                    self._emit_constructor_self_field_overwrite_cleanup_if_needed(  # pyright: ignore[reportPrivateUsage]
+                        stmt
+                    )
+                    field_type = self._assignment_storage_type(stmt.target, target_addr)
+                    if field_type is None and isinstance(stmt.target, HirAttr):
+                        field_type = self._canonical_type(  # pyright: ignore[reportPrivateUsage]
+                            self._class_field_type_for_attr(stmt.target)  # pyright: ignore[reportPrivateUsage]
+                        )
+                    if field_type is not None:
+                        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
+                            MirInstr(
+                                opcode=Opcode.PTR_ZERO_SLOT,
+                                lhs=MirOperand(kind="var", value=target_addr),
+                                rhs=MirOperand(kind="const", value=field_type),
+                            )
+                        )
                 # Cross-responsibility host contract.
                 emit_class_assign = self._emit_class_assign  # pyright: ignore[reportPrivateUsage]
                 if emit_class_assign(stmt, target_addr):
+                    if is_constructor_field_initializer:
+                        self._mark_constructor_self_field_runtime_initialized(  # pyright: ignore[reportPrivateUsage]
+                            stmt
+                        )
                     return
 
         if self._emit_constructor_assignment_to_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract

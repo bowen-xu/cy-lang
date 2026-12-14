@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirExpression,
     HirFunction,
+    HirGenericClassConsExpr,
     HirNameRef,
     HirSubscript,
     HirType,
@@ -146,19 +147,28 @@ class ClassAssignInferenceMixin(_ClassAssignInferenceHostBase):
             param.class_assign_function = assign_func
 
     def _is_constructor_initializer(self, expr: HirExpression) -> bool:
+        call = self._unwrap_constructor_call(expr)
         return (
-            isinstance(expr, HirCall)
-            and isinstance(expr.callee, HirNameRef)
-            and isinstance(expr.callee.resolved_def, HirClass)
+            call is not None
+            and isinstance(call.callee, HirNameRef)
+            and isinstance(call.callee.resolved_def, HirClass)
         )
 
     def _is_constructor_for_class(self, expr: HirExpression, cls: HirClass) -> bool:
+        call = self._unwrap_constructor_call(expr)
         return (
-            isinstance(expr, HirCall)
-            and isinstance(expr.callee, HirNameRef)
-            and isinstance(expr.callee.resolved_def, HirClass)
-            and expr.callee.resolved_def.name == cls.name
+            call is not None
+            and isinstance(call.callee, HirNameRef)
+            and isinstance(call.callee.resolved_def, HirClass)
+            and call.callee.resolved_def.name == cls.name
         )
+
+    @staticmethod
+    def _unwrap_constructor_call(expr: HirExpression) -> HirCall | None:
+        if isinstance(expr, HirGenericClassConsExpr):
+            candidate = expr.call_metadata.fallback or expr.resolved_call
+            return candidate if isinstance(candidate, HirCall) else None
+        return expr if isinstance(expr, HirCall) else None
 
     @override
     def _class_for_assign_target(self, typ: HirType | None) -> HirClass | None:

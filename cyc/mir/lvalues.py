@@ -416,7 +416,13 @@ class LvalueLoweringMixin:
         if resolved_getitem is not None:
             if not isinstance(resolved_getitem, HirFunction):
                 raise TypeError("resolved getitem target must be a function")
-            obj_var, _ = self._lower_expr(expr.obj)
+            obj_hint = self._canonical_type(self._expr_storage_type_hint(expr.obj))
+            if self._is_lowerable_lvalue_expr(expr.obj) and isinstance(
+                obj_hint, HirUnresolvedType
+            ):
+                obj_var = self._lower_lvalue_addr(expr.obj)
+            else:
+                obj_var, _ = self._lower_expr(expr.obj)
             idx_var, _ = self._lower_expr(expr.index)
             return self._emit_sequence_protocol_getitem_addr(
                 obj_var, idx_var, resolved_getitem

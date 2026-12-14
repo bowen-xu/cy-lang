@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirDictType,
     HirFuncType,
     HirListType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -182,7 +183,7 @@ def clean_callable_storage_abi_for_type(
     typ = canonical_type(typ)
     if isinstance(typ, HirFuncType):
         return CallableStorageAbi.callable()
-    if isinstance(typ, (HirRefType, HirCrefType)):
+    if isinstance(typ, (HirPtrType, HirRefType, HirCrefType)):
         child = clean_callable_storage_abi_for_type(
             typ.inner, canonical_type=canonical_type
         )

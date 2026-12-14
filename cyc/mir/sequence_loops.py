@@ -441,6 +441,26 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
                 if param_node is not None
                 else cast(HirType | None, arg_var.type)
             )
+            canonical_expected = self._canonical_type(expected_type)
+            canonical_actual = self._canonical_type(cast(HirType | None, arg_var.type))
+            if (
+                isinstance(canonical_expected, HirCrefType)
+                and not isinstance(canonical_actual, (HirRefType, HirCrefType))
+                and not arg_var.type_hint
+            ):
+                cref_slot = self._current_func.new_var("seq_cref_arg")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+                cref_slot.type = canonical_expected.inner
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+                    MirInstr(opcode=Opcode.ALLOCA, dest=cref_slot)
+                )
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=arg_var),
+                        rhs=MirOperand(kind="var", value=cref_slot),
+                    )
+                )
+                arg_var = cref_slot
             snapped = snapshot_by_value_class_arg(
                 snapshot_host,
                 arg_var,

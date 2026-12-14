@@ -25,6 +25,7 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirNonlocal,
     HirParam,
+    HirPtrType,
     HirRaise,
     HirRefType,
     HirReturn,
@@ -583,7 +584,9 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
     def _infer_del_stmt(self, stmt: HirDel) -> None:
         self._infer_expr(stmt.target)
         target_type = self._resolve_type(stmt.target.resolved_type)
-        if not isinstance(target_type, HirRefType):
+        if not isinstance(target_type, HirRefType) or isinstance(
+            target_type, HirPtrType
+        ):
             raise self._type_error_cls("del target must be ref[T]")
         inner = self._resolve_type(target_type.inner)
         if isinstance(inner, HirArrayType):

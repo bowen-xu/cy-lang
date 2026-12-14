@@ -153,7 +153,7 @@ class ReturnDispatchLoweringOrchestrator:
             return_class_name is not None
             and return_type is not None
             and not value.owns_cleanup_resource("class")
-            and host._class_fields_have_cleanup_effect(return_class_name)
+            and host._class_needs_owned_value_copy(return_class_name)
         ):
             return self._copy_class_return_value(value, return_type, mir_function)
         return value
@@ -279,7 +279,7 @@ class ReturnDispatchLoweringOrchestrator:
             if (
                 return_class_name is not None
                 and canonical_return is not None
-                and self.host._class_fields_have_cleanup_effect(return_class_name)
+                and self.host._class_needs_owned_value_copy(return_class_name)
             ):
                 return self._copy_class_return_value(
                     loaded_value, canonical_return, mir_function

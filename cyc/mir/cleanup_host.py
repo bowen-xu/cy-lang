@@ -207,6 +207,9 @@ if TYPE_CHECKING:
         def _class_fields_have_cleanup_effect(
             self, _class_name: str, _visiting: set[str] | None = None
         ) -> bool: ...
+        def _class_needs_owned_value_copy(
+            self, _class_name: str, _visiting: set[str] | None = None
+        ) -> bool: ...
         def _class_destructor_callee_name(
             self, _destructor: HirFunction, _class_name: str
         ) -> str: ...

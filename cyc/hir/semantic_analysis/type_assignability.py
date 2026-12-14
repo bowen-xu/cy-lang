@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirIListType,
     HirListType,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -94,7 +95,7 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
     ) -> bool | None:
         if self._is_none_type(inferred):
             if self._is_none_type(declared) or isinstance(
-                declared, (HirRefType, HirUrefType, HirVrefType)
+                declared, (HirRefType, HirPtrType, HirUrefType, HirVrefType)
             ):
                 return True
             raise self._type_error_cls(f"Cannot assign None to {declared}")
@@ -119,11 +120,26 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
                 return True
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if isinstance(declared, HirUrefType):
-            if isinstance(inferred, (HirUrefType, HirRefType)):
+            # ptr[T] erases to uref only through the explicit as_uref() boundary.
+            if isinstance(inferred, HirUrefType) or (
+                isinstance(inferred, HirRefType)
+                and not isinstance(inferred, HirPtrType)
+            ):
                 return True
             raise self._type_error_cls(f"Cannot assign {inferred} to uref")
+        if isinstance(declared, HirPtrType):
+            if isinstance(inferred, HirPtrType) and semantic_types_equal(
+                self._resolve_type(declared.inner),
+                self._resolve_type(inferred.inner),
+            ):
+                return True
+            raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
         if isinstance(declared, HirRefType):
-            if isinstance(inferred, HirRefType):
+            # ptr[T] is an unowned raw pointer; converting it to a checked
+            # ref[T] must go through the explicit as_ref() boundary.
+            if isinstance(inferred, HirRefType) and not isinstance(
+                inferred, HirPtrType
+            ):
                 self._check_assignable(declared.inner, inferred.inner)
                 return True
             raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")

@@ -19,6 +19,7 @@ from cyc.hir.type_nodes import (
     HirIListType,
     HirListType,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -91,6 +92,8 @@ def format_cy_source_type(typ: HirType | None) -> str:
         return "None" if name == "nonetype" else name
     if isinstance(typ, HirUnresolvedType):
         return typ.name
+    if isinstance(typ, HirPtrType):
+        return f"ptr[{format_cy_source_type(typ.inner)}]"
     if isinstance(typ, HirRefType):
         return f"ref[{format_cy_source_type(typ.inner)}]"
     if isinstance(typ, HirCrefType):
@@ -152,6 +155,8 @@ def semantic_type_spelling(typ: HirType) -> str:
         return typ.kind.name.lower()
     if isinstance(typ, HirUnresolvedType):
         return f"Unresolved({typ.name})"
+    if isinstance(typ, HirPtrType):
+        return f"ptr[{semantic_type_spelling(typ.inner)}]"
     if isinstance(typ, HirRefType):
         return f"ref[{semantic_type_spelling(typ.inner)}]"
     if isinstance(typ, HirCrefType):
@@ -234,6 +239,8 @@ def _type_key(typ: HirType, *, storage_abi: bool) -> CanonicalTypeKey:
         return CanonicalTypeKey("primitive", (typ.kind.name.lower(),))
     if isinstance(typ, HirUnresolvedType):
         return CanonicalTypeKey("nominal", (typ.name,))
+    if isinstance(typ, HirPtrType):
+        return _unary_key("ptr", typ.inner, storage_abi=storage_abi)
     if isinstance(typ, HirRefType):
         return _unary_key("ref", typ.inner, storage_abi=storage_abi)
     if isinstance(typ, HirCrefType):

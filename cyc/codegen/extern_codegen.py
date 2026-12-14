@@ -97,6 +97,7 @@ def declare_externs(host: ExternDeclCodegenHost) -> None:
 def _declare_memory_externs(host: ExternDeclCodegenHost) -> None:
     i8_ptr = host._ptr_to(host._int8)
     _ = declare_runtime_function(host, "malloc", host._ptr_to(host._int64), [host._int64])
+    _ = declare_runtime_function(host, "realloc", i8_ptr, [i8_ptr, host._int64])
     _ = declare_runtime_function(host, "cy_alloc", i8_ptr, [host._int64, host._int64])
     _ = declare_runtime_function(host, "cy_dealloc", host._void, [i8_ptr])
     _ = declare_runtime_function(

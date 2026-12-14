@@ -8,7 +8,11 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from .declaration_nodes import HirFunction
-from .decorators import decorators_mark_overload, function_decorator_binding_mode
+from .decorators import (
+    decorators_mark_const_method,
+    decorators_mark_overload,
+    function_decorator_binding_mode,
+)
 from .expression_nodes import HirExpression
 from .overload_resolution import match_specificity, matches_function
 from .symbol_identity import set_function_source_name
@@ -276,11 +280,17 @@ class Overloads:
         skip_self: bool = False,
         arg_exprs: list[HirExpression] | None = None,
         kwarg_exprs: dict[str, HirExpression] | None = None,
+        prefer_mutable_method: bool = False,
     ) -> HirFunction | None:
-        """Resolve final candidates by definition order and semantic specificity."""
+        """Resolve final candidates by definition order and semantic specificity.
+
+        When ``prefer_mutable_method`` is set, a non-``@const`` overload beats an
+        equally specific ``@const`` overload so mutable receivers bind the
+        writable accessor regardless of declaration order.
+        """
 
         best_func: HirFunction | None = None
-        best_specificity: int | None = None
+        best_rank: tuple[int, int] | None = None
         for func in reversed(self.funcs):
             if matches_function(
                 func,
@@ -299,11 +309,18 @@ class Overloads:
                     resolve_type=resolve_type,
                     skip_self=skip_self,
                 )
-                if best_specificity is None or specificity > best_specificity:
+                mutable_rank = (
+                    0
+                    if not prefer_mutable_method
+                    or decorators_mark_const_method(func.decorator_calls)
+                    else 1
+                )
+                rank = (specificity, mutable_rank)
+                if best_rank is None or rank > best_rank:
                     best_func = func
-                    best_specificity = specificity
+                    best_rank = rank
                     continue
-                if specificity == best_specificity:
+                if rank == best_rank:
                     return best_func
         return best_func
 

@@ -147,8 +147,12 @@ class CrefTypeSupportMixin(CrefTypeSupportHost):
             return True
         if isinstance(expr, (HirNameRef, HirAttr, HirSubscript)):
             return True
-        if isinstance(expr, HirCall) and not expr.args:
-            return isinstance(expr.resolved_type, HirRefType)
+        if isinstance(expr, HirCall) and not expr.args and not expr.kwargs:
+            self._infer_expr(expr.callee)
+            callee_type = self._resolve_type(expr.callee.resolved_type)
+            if isinstance(callee_type, HirRefType):
+                return True
+            return isinstance(self._resolve_type(expr.resolved_type), HirRefType)
         return False
 
     def _normalize_lvalue_candidate(self, expr: HirExpression) -> HirExpression:

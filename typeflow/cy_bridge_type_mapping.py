@@ -226,6 +226,7 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> HirType:
         HirIListType,
         HirListType,
         HirPrimitiveType,
+        HirPtrType,
         HirRefType,
         HirSetType,
         HirTupleType,
@@ -261,6 +262,16 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> HirType:
             )
         return HirPrimitiveType(kind=kind)
     if typ.kind == TypeKind.CLASS:
+        if (
+            typ.name is not None
+            and typ.name.startswith("ptr[")
+            and typ.name.endswith("]")
+        ):
+            args = split_type_args(typ.name[4:-1])
+            if len(args) == 1:
+                return HirPtrType(
+                    inner=cy_hir_type_from_type_key(parse_type(args[0]))
+                )
         return cy_hir_class_type_from_type_key(
             typ, HirGenericClassType, HirUnresolvedType
         )

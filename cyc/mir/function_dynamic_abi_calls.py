@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirFuncType,
+    HirGenericClassConsExpr,
     HirGenericClassTypeObjectExpr,
     HirListType,
     HirNameRef,
@@ -182,6 +183,13 @@ class FunctionDynamicAbiCallAnalysisMixin:
         self: FunctionLoweringHost,
         expr: HirBinOp,
     ) -> bool:
+        contains_method = _resolved_function(
+            expr.membership_dispatch.contains_function
+        )
+        if contains_method is not None and not self._sequence_protocol_method_supports_zero_cost_fast_path(
+            contains_method
+        ):
+            return True
         len_method = _resolved_function(expr.membership_dispatch.sequence_len_function)
         getitem_method = _resolved_function(
             expr.membership_dispatch.sequence_getitem_function
@@ -357,6 +365,10 @@ class FunctionDynamicAbiCallAnalysisMixin:
                 continue
             seen.add(id(node))
             yield node
+            if isinstance(node, HirGenericClassConsExpr):
+                resolved_cons = node.call_metadata.fallback or node.resolved_call
+                if isinstance(resolved_cons, HirExpression):
+                    stack.append(resolved_cons)
             stack.extend(
                 child
                 for child in direct_hir_children(node)

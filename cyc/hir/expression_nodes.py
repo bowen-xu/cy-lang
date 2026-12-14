@@ -38,6 +38,7 @@ __all__: list[str] = [
     "HirLiteral",
     "HirNameRef",
     "HirNewExpr",
+    "HirPtrIntrinsicKind",
     "HirRefExpr",
     "HirSetLiteral",
     "HirSlice",
@@ -53,6 +54,23 @@ __all__: list[str] = [
 ]
 
 type HirExceptionReflectionKind = Literal["except_exception", "exception_record"]
+type HirPtrIntrinsicKind = Literal[
+    "sizeof",
+    "alignof",
+    "null",
+    "init",
+    "destroy",
+    "alloc",
+    "realloc",
+    "bytes_alloc",
+    "bytes_realloc",
+    "dealloc",
+    "is_null",
+    "from_uref",
+    "as_uref",
+    "as_ref",
+    "as_cref",
+]
 
 
 @dataclass
@@ -145,6 +163,12 @@ class HirGenericClassConsExpr(HirExpression):
     resolved_call: HirExpression | None = None
     source_entries: list[HirCallSourceEntry] = field(
         default_factory=list,
+        repr=False,
+        compare=False,
+    )
+    intrinsic_kind: HirPtrIntrinsicKind | None = field(
+        default=None,
+        init=False,
         repr=False,
         compare=False,
     )
@@ -325,6 +349,30 @@ class HirCall(HirExpression):
     )
     dealloc_reference_type: HirType | None = field(
         default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    ptr_intrinsic_kind: HirPtrIntrinsicKind | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    ptr_intrinsic_element_type: HirType | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    class_assign_function: HirNode | None = field(
+        default=None,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    class_assign_arguments: list[HirExpression] = field(
+        default_factory=list,
         init=False,
         repr=False,
         compare=False,

@@ -211,9 +211,10 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         is_constructor_field_initializer: bool,
         target_type_hint: HirType | None = None,
     ) -> bool:
-        if not isinstance(stmt.value, HirCall):
+        ctor_call = self._direct_constructor_call(stmt.value)
+        if ctor_call is None:
             return False
-        ctor_class = self._constructor_class_for_call(stmt.value)
+        ctor_class = self._constructor_class_for_call(ctor_call)
         if ctor_class is None:
             return False
 
@@ -265,8 +266,8 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
             else None
         )
 
-        ctor = self._resolved_constructor_for_call(stmt.value)
-        ctor_args = self._lower_constructor_arg_exprs(ctor, stmt.value)
+        ctor = self._resolved_constructor_for_call(ctor_call)
+        ctor_args = self._lower_constructor_arg_exprs(ctor, ctor_call)
         target_initialized_flag: MirVar | None = None
         dynamic_slot_var: MirVar | None = None
         guarded_flag_ptr: MirVar | None = None
@@ -647,7 +648,13 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         setitem = resolved_sequence_setitem(target)
         if setitem is None:
             raise TypeError("sequence assignment requires resolved __setitem__ metadata")
-        obj_var, _ = self._lower_expr(target.obj)
+        obj_hint = self._canonical_type(self._expr_storage_type_hint(target.obj))
+        if self._is_lowerable_lvalue_expr(target.obj) and isinstance(
+            obj_hint, HirUnresolvedType
+        ):
+            obj_var = self._lower_lvalue_addr(target.obj)
+        else:
+            obj_var, _ = self._lower_expr(target.obj)
         index_var, _ = self._lower_expr(target.index)
         result = self._current_func.new_var("seq_setitem")
         result.type = setitem.return_type or HirPrimitiveType(

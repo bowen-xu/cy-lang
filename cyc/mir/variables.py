@@ -273,6 +273,15 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 and self._class_has_cleanup_effect(struct_hint)
             ):
                 _destroy_prior_loop_slot_if_active(self, alloc_var)
+            zero_type = self._canonical_type(decl_type or mir_hir_type(alloc_var))
+            if zero_type is not None:
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.PTR_ZERO_SLOT,
+                        lhs=MirOperand(kind="var", value=alloc_var),
+                        rhs=MirOperand(kind="const", value=zero_type),
+                    )
+                )
             if self._emit_class_assign_for_decl(decl, alloc_var):
                 if struct_hint:
                     self._register_initialized_class_cleanup(decl.name, struct_hint)
@@ -389,7 +398,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
         if self._emit_class_assign_for_decl(decl, alloc):
             self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
             return True
-        if isinstance(decl.initializer, HirCall) and (
+        if self._direct_constructor_call(decl.initializer) is not None and (
             self._has_registered_cleanup_owner(decl.name)
             or self._class_name_from_type(mir_hir_type(alloc)) is not None
         ):
@@ -476,7 +485,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
         redefined_class_name = self._class_name_from_type(alloc_type)
         has_owned_class_fields = (
             redefined_class_name is not None
-            and self._class_fields_have_cleanup_effect(redefined_class_name)
+            and self._class_needs_owned_value_copy(redefined_class_name)
         )
         if (
             target_initialized_flag is not None

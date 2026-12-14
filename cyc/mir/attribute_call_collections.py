@@ -10,7 +10,9 @@ from cyc.hir.nodes import (
     HirFunction,
     HirListType,
     HirSetType,
+    HirSubscript,
     HirType,
+    HirUnresolvedType,
 )
 from cyc.hir.symbol_identity import function_owner_symbol_name
 from cyc.hir.type_identity import semantic_types_equal
@@ -196,7 +198,17 @@ class AttributeCallCollectionAndClassLoweringMixin:
         method_name: str,
     ) -> AttributeCallResult:
         receiver_expr = expr.runtime_dispatch.cref_method_receiver or obj
-        obj_var, _ = self._lower_expr(receiver_expr)
+        receiver_type = self._canonical_type(receiver_expr.resolved_type)
+        obj_var: MirVar | None = None
+        if isinstance(receiver_type, HirUnresolvedType) and (
+            receiver_type.name in self._class_fields
+        ):
+            if isinstance(receiver_expr, HirSubscript):
+                obj_var = self._lower_subscript_addr(receiver_expr)
+            elif self._is_lowerable_lvalue_expr(receiver_expr):
+                obj_var = self._lower_lvalue_addr(receiver_expr)
+        if obj_var is None:
+            obj_var, _ = self._lower_expr(receiver_expr)
         resolved_method = resolved_call_function(expr)
         receiver_cls_name = self._class_hint_for_expr(obj)
         if receiver_cls_name is None:

@@ -22,6 +22,7 @@ from cyc.hir.nodes import (
     HirListType,
     HirParam,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -93,6 +94,11 @@ def interface_type_signature_key(
         return ("unresolved", typ.name)
     if isinstance(typ, HirPrimitiveType):
         return ("primitive", typ.kind)
+    if isinstance(typ, HirPtrType):
+        return (
+            "ptr",
+            interface_type_signature_key(typ.inner, resolve_type=resolve_type),
+        )
     if isinstance(typ, HirRefType):
         return (
             "ref",

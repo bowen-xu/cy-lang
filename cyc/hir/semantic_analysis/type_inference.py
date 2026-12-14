@@ -4,7 +4,15 @@ from collections.abc import Mapping, Sequence
 from typing import TypeVar, cast, overload, override
 
 from cyc.grounding.grounding_space import GroundingSpace
+from cyc.hir.call_resolution import (
+    lookup_method_overloads,
+    resolve_call_overload,
+)
 from cyc.hir.candidate_outcomes import CandidateMismatch
+from cyc.hir.decorators import (
+    decorators_mark_const_method,
+    decorators_mark_staticmethod,
+)
 from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.nodes import (
@@ -35,12 +43,15 @@ from cyc.hir.nodes import (
     HirMatch,
     HirMatchCase,
     HirModule,
+    HirNameRef,
     HirNewExpr,
     HirNode,
     HirParam,
     HirProtocol,
+    HirPtrType,
     HirRaise,
     HirRefExpr,
+    HirRefType,
     HirSetLiteral,
     HirSetType,
     HirSlice,
@@ -59,6 +70,7 @@ from cyc.hir.nodes import (
     HirVariantConsExpr,
     HirVariantType,
     HirVrefExpr,
+    HirVrefType,
     HirWhile,
     PrimitiveKind,
 )
@@ -1590,8 +1602,14 @@ class TypeInferrer(
     ) -> HirFunction | None:
         """Compatibility entry point: resolve the sequence getitem method."""
 
+        effective_type = (
+            HirCrefType(inner=obj_type)
+            if not isinstance(obj_type, HirCrefType)
+            and self._is_readonly_expr(expr.obj)
+            else obj_type
+        )
         return self._protocol_inference_analyzer.resolve_sequence_getitem(
-            obj_type, expr
+            effective_type, expr
         )
 
     @override
@@ -1600,8 +1618,14 @@ class TypeInferrer(
     ) -> HirFunction | None:
         """Compatibility entry point: resolve the sequence setitem method."""
 
+        effective_type = (
+            HirCrefType(inner=obj_type)
+            if not isinstance(obj_type, HirCrefType)
+            and self._is_readonly_expr(expr.obj)
+            else obj_type
+        )
         return self._protocol_inference_analyzer.resolve_sequence_setitem(
-            obj_type, expr, value
+            effective_type, expr, value
         )
 
     def _sequence_item_type(self, return_type: HirType | None) -> HirType:
@@ -4874,6 +4898,53 @@ class TypeInferrer(
         """Return the sequence protocol method."""
 
         return self._sequence_protocol_methods(typ)
+
+    def builtin_len_protocol_method(
+        self, expr: HirExpression, typ: HirType
+    ) -> HirFunction | None:
+        """Resolve standalone ``__len__`` on a class/ref/cref/vref receiver."""
+
+        resolved = self._resolve_type(typ)
+        if isinstance(
+            resolved, (HirRefType, HirCrefType, HirVrefType)
+        ) and not isinstance(resolved, HirPtrType):
+            resolved = self._resolve_type(resolved.inner)
+        if not isinstance(resolved, HirUnresolvedType):
+            return None
+        cls = self._classes.get(resolved.name)
+        if cls is None:
+            return None
+        const_receiver = self._is_readonly_expr(expr)
+        overloads = lookup_method_overloads(
+            cls,
+            "__len__",
+            self._classes,
+            predicate=(
+                lambda func: (
+                    decorators_mark_const_method(func.decorator_calls)
+                    or decorators_mark_staticmethod(func.decorator_calls)
+                )
+            )
+            if const_receiver
+            else None,
+        )
+        if overloads is None:
+            if const_receiver and lookup_method_overloads(
+                cls, "__len__", self._classes
+            ):
+                raise self._type_error_cls("Cannot call non-const __len__ through cref")
+            return None
+        call = HirCall(callee=HirNameRef(name="__len__"), args=[])
+        return resolve_call_overload(
+            overloads,
+            f"{cls.name}.__len__",
+            call,
+            resolve_type=self._resolve_type,
+            check_assignable=self._check_assignable,
+            skip_self=True,
+            prefer_mutable_method=not const_receiver,
+            error_type=self._type_error_cls,
+        )
 
     def _infer_builtin_name_call(self, expr: HirCall) -> bool:
         """Compatibility entry point: delegate builtin name call inference."""

@@ -97,6 +97,7 @@ CY_HIR_DIRECT_TYPE_NODES = frozenset(
         "HirIListType",
         "HirListType",
         "HirPrimitiveType",
+        "HirPtrType",
         "HirRefType",
         "HirSetType",
         "HirTupleType",

@@ -23,6 +23,7 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
+    HirPtrType,
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
@@ -77,7 +78,14 @@ def build_typed_direct_init(
         return _build_collection_direct_init(type_ann, args, kwargs, kw_unpack_args)
     if isinstance(
         type_ann,
-        (HirPrimitiveType, HirRefType, HirCrefType, HirVrefType, HirConstType),
+        (
+            HirPrimitiveType,
+            HirPtrType,
+            HirRefType,
+            HirCrefType,
+            HirVrefType,
+            HirConstType,
+        ),
     ):
         return _build_scalar_direct_init(type_ann, args, kwargs, kw_unpack_args)
     if isinstance(type_ann, (HirGenericClassType, HirUnresolvedType)):
@@ -172,13 +180,36 @@ def _build_collection_direct_init(
 
 
 def _build_scalar_direct_init(
-    type_ann: HirPrimitiveType | HirRefType | HirCrefType | HirVrefType | HirConstType,
+    type_ann: (
+        HirPrimitiveType
+        | HirPtrType
+        | HirRefType
+        | HirCrefType
+        | HirVrefType
+        | HirConstType
+    ),
     args: list[HirExpression],
     kwargs: dict[str, HirExpression],
     kw_unpack_args: list[HirKwStarArg],
 ) -> HirExpression:
     """Constructs direct-initialization expressions for primitive, reference, and const declarations."""
 
+    if isinstance(type_ann, HirPtrType):
+        if kw_unpack_args:
+            raise ValueError(
+                "ptr direct initialization does not accept ** keyword unpacking"
+            )
+        if kwargs:
+            raise ValueError(
+                "ptr direct initialization does not accept keyword arguments"
+            )
+        if len(args) > 1:
+            raise ValueError("ptr direct initialization expects zero or one argument")
+        return HirGenericClassConsExpr(
+            class_name="ptr",
+            type_args=[type_ann.inner],
+            args=args,
+        )
     if isinstance(type_ann, HirPrimitiveType):
         if kw_unpack_args:
             raise ValueError(

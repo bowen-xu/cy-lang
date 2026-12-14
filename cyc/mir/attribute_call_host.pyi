@@ -12,6 +12,7 @@ from cyc.hir.nodes import (
     HirListType,
     HirParam,
     HirSetType,
+    HirSubscript,
     HirType,
 )
 from cyc.mir.attribute_call_contract import AttributeCallResult
@@ -59,6 +60,8 @@ class AttributeCallLoweringContext(Protocol):
         allow_clean_callable: bool,
     ) -> AttributeCallResult: ...
     def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar: ...
+    def _lower_subscript_addr(self, _expr: HirSubscript) -> MirVar | None: ...
+    def _is_lowerable_lvalue_expr(self, expression: HirExpression) -> bool: ...
     def _complete_call_args(
         self,
         func: HirFunction,

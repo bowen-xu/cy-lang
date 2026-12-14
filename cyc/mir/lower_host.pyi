@@ -146,6 +146,9 @@ class LoweringHost(Protocol):
     def _class_fields_have_cleanup_effect(
         self, class_name: str, visiting: set[str] | None = None
     ) -> bool: ...
+    def _class_needs_owned_value_copy(
+        self, class_name: str, visiting: set[str] | None = None
+    ) -> bool: ...
     def _register_owned_iterator(
         self, name: str, value_type: HirType | None
     ) -> None: ...

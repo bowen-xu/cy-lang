@@ -21,7 +21,12 @@ GLOBAL_BUILTIN_FUNCTIONS = frozenset(
         "hasattr",
         "len",
         "alloc",
+        "realloc",
         "dealloc",
+        "sizeof",
+        "alignof",
+        "ptr_init",
+        "ptr_destroy",
     }
 )
 
@@ -53,6 +58,7 @@ GLOBAL_BUILTIN_TYPES = frozenset(
         "set",
         "tuple",
         "variant",
+        "ptr",
         "NoneType",
     }
 )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TypeAlias
 
-from cyc.hir.nodes import HirAssign, HirFunction, HirParam, HirVarDecl
+from cyc.hir.nodes import HirAssign, HirCall, HirFunction, HirParam, HirVarDecl
 
 __all__: list[str] = [
     "ClassAssignmentOwner",
@@ -13,7 +13,7 @@ __all__: list[str] = [
 ]
 
 
-ClassAssignmentOwner: TypeAlias = HirAssign | HirParam | HirVarDecl
+ClassAssignmentOwner: TypeAlias = HirAssign | HirCall | HirParam | HirVarDecl
 
 
 def clear_resolved_class_assignment(owner: ClassAssignmentOwner) -> None:

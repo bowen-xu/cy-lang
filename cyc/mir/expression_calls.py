@@ -45,7 +45,9 @@ from cyc.mir.eh import (
     MirInvokeTerminator,
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult, mir_hir_type
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ptr_primitives import lower_ptr_intrinsic_call
 
 __all__: list[str] = ["CallExpressionLoweringMixin"]
 
@@ -116,6 +118,13 @@ class CallExpressionLoweringMixin(
             return self._zero_value(
                 self._current_func, expr.resolved_type
             ), expr.resolved_type
+
+        ptr_intrinsic = lower_ptr_intrinsic_call(
+            cast(FunctionLoweringHost, cast(object, self)),
+            expr,
+        )
+        if ptr_intrinsic is not None:
+            return ptr_intrinsic
 
         deref_call = self._lower_explicit_deref_call(expr)
         if deref_call is not None:

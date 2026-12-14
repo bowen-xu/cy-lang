@@ -93,6 +93,7 @@ class ExternDeclCodegenMixin:
         _ = self._declare_runtime_function(
             "malloc", self._ptr_to(self._int64), [self._int64]
         )
+        _ = self._declare_runtime_function("realloc", i8_ptr, [i8_ptr, self._int64])
         _ = self._declare_runtime_function("cy_alloc", i8_ptr, [self._int64, self._int64])
         _ = self._declare_runtime_function("cy_dealloc", self._void, [i8_ptr])
         _ = self._declare_runtime_function(

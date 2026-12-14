@@ -24,6 +24,7 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirTupleType,
     HirType,
@@ -196,12 +197,18 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
-        pointer = self._get_operand(required_lhs(instruction))
+        lhs_operand = required_lhs(instruction)
+        lhs_var = mir_var_from_operand(lhs_operand)
+        is_raw_ptr = isinstance(
+            lhs_var.type if lhs_var is not None else None, HirPtrType
+        ) or isinstance(destination.type, HirPtrType)
+        pointer = self._get_operand(lhs_operand)
         offset = self._get_operand(required_rhs(instruction))
         pointer_type = ir_value_type(pointer)
         offset_type = ir_value_type(offset)
         if self._is_int_type(pointer_type):
-            self._trap_if_null(pointer, "null_ref_ptradd")
+            if not is_raw_ptr:
+                self._trap_if_null(pointer, "null_ref_ptradd")
             target_type = self._llvm_type_for_mir_var(destination)
             pointer_type = (
                 target_type
@@ -210,7 +217,7 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
             )
             pointer = self._inttoptr(pointer, pointer_type)
             pointer_type = ir_value_type(pointer)
-        elif self._is_nullable_ref_value(pointer):
+        elif not is_raw_ptr and self._is_nullable_ref_value(pointer):
             self._trap_if_null(pointer, "null_ref_ptradd")
         if not self._is_pointer_type(pointer_type):
             raise TypeError(f"PTR_ADD requires pointer, got {pointer_type}")
@@ -227,8 +234,12 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
-        left = self._get_operand(required_lhs(instruction))
-        right = self._get_operand(required_rhs(instruction))
+        lhs_operand = required_lhs(instruction)
+        rhs_operand = required_rhs(instruction)
+        lhs_var = mir_var_from_operand(lhs_operand)
+        rhs_var = mir_var_from_operand(rhs_operand)
+        left = self._get_operand(lhs_operand)
+        right = self._get_operand(rhs_operand)
         left_type = ir_value_type(left)
         right_type = ir_value_type(right)
         if not self._is_pointer_type(left_type) or not self._is_pointer_type(
@@ -237,8 +248,10 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
             raise TypeError(
                 f"PTR_DIFF requires pointers, got {left_type} and {right_type}"
             )
-        self._trap_if_null(left, "null_ref_ptrdiff_left")
-        self._trap_if_null(right, "null_ref_ptrdiff_right")
+        if not isinstance(lhs_var.type if lhs_var is not None else None, HirPtrType):
+            self._trap_if_null(left, "null_ref_ptrdiff_left")
+        if not isinstance(rhs_var.type if rhs_var is not None else None, HirPtrType):
+            self._trap_if_null(right, "null_ref_ptrdiff_right")
         value_name = destination.name.strip("%")
         left_address = self._ptrtoint(
             left,
@@ -306,13 +319,22 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         self,
         instruction: MirInstr,
     ) -> None:
-        pointer = self._get_operand(required_lhs(instruction))
+        lhs_operand = required_lhs(instruction)
+        lhs_var = mir_var_from_operand(lhs_operand)
+        dealloc_hir_type = (
+            instruction.rhs.value
+            if instruction.rhs is not None
+            else (lhs_var.type if lhs_var is not None else None)
+        )
+        allow_null = isinstance(dealloc_hir_type, (HirPtrType, HirUrefType))
+        pointer = self._get_operand(lhs_operand)
         pointer_type = ir_value_type(pointer)
         if self._is_int_type(pointer_type):
-            self._trap_if_null(pointer, "null_dealloc")
+            if not allow_null:
+                self._trap_if_null(pointer, "null_dealloc")
             pointer = self._inttoptr(pointer, self._ptr_to(self._int8))
             pointer_type = ir_value_type(pointer)
-        elif self._is_nullable_ref_value(pointer):
+        elif not allow_null and self._is_nullable_ref_value(pointer):
             self._trap_if_null(pointer, "null_dealloc")
         if not self._is_pointer_type(pointer_type):
             raise TypeError(f"dealloc requires pointer, got {pointer_type}")

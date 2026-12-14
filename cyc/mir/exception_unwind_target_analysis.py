@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFor,
     HirFunction,
+    HirGenericClassConsExpr,
     HirListType,
     HirNameRef,
     HirRaise,
@@ -23,6 +24,7 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirTry,
     HirTupleType,
+    HirVarDecl,
     HirWhile,
 )
 from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
@@ -66,6 +68,7 @@ class ExceptionUnwindTargetAnalysisMixin:
             if isinstance(resolved, HirFunction):
                 targets.append(resolved)
             for function in (
+                expression.membership_dispatch.contains_function,
                 expression.membership_dispatch.sequence_len_function,
                 expression.membership_dispatch.sequence_getitem_function,
             ):
@@ -75,6 +78,22 @@ class ExceptionUnwindTargetAnalysisMixin:
             resolved = expression.resolved_getitem_function
             if isinstance(resolved, HirFunction):
                 targets.append(resolved)
+        elif isinstance(expression, HirCall):
+            if isinstance(expression.class_assign_function, HirFunction):
+                targets.append(expression.class_assign_function)
+            if isinstance(expression.resolved_func, HirFunction):
+                for param in expression.resolved_func.params:
+                    if isinstance(param.class_assign_function, HirFunction):
+                        targets.append(param.class_assign_function)
+        elif isinstance(expression, HirGenericClassConsExpr):
+            resolved_cons = (
+                expression.call_metadata.fallback or expression.resolved_call
+            )
+            if isinstance(resolved_cons, HirCall):
+                if isinstance(resolved_cons.resolved_func, HirFunction):
+                    targets.append(resolved_cons.resolved_func)
+                if isinstance(resolved_cons.class_assign_function, HirFunction):
+                    targets.append(resolved_cons.class_assign_function)
         return _unique_metadata_targets(targets)
 
     def _metadata_stmt_target_functions(
@@ -84,16 +103,17 @@ class ExceptionUnwindTargetAnalysisMixin:
         """Return function targets directly referenced by statement metadata."""
 
         targets: list[HirFunction] = []
-        if isinstance(statement, HirAssign):
+        if isinstance(statement, (HirAssign, HirVarDecl)):
             assign_function = resolved_class_assign_function(statement)
             if isinstance(assign_function, HirFunction):
                 targets.append(assign_function)
-            for target in self._assignment_targets_with_resolved_setitem(
-                statement.target
-            ):
-                setitem = target.resolved_setitem
-                if isinstance(setitem, HirFunction):
-                    targets.append(setitem)
+            if isinstance(statement, HirAssign):
+                for target in self._assignment_targets_with_resolved_setitem(
+                    statement.target
+                ):
+                    setitem = target.resolved_setitem
+                    if isinstance(setitem, HirFunction):
+                        targets.append(setitem)
         elif isinstance(statement, HirFor):
             for function in (
                 statement.loop_dispatch.iterator_iter_function,
@@ -110,6 +130,8 @@ class ExceptionUnwindTargetAnalysisMixin:
     ) -> bool:
         """Check whether a call is a container runtime method known to MIR not to unwind."""
 
+        if call.ptr_intrinsic_kind is not None:
+            return call.class_assign_function is None
         callee = call.callee
         if not isinstance(callee, HirAttr):
             return False
@@ -130,10 +152,12 @@ class ExceptionUnwindTargetAnalysisMixin:
     ) -> bool:
         """Check whether a call is a builtin statically proven not to unwind."""
 
+        if call.ptr_intrinsic_kind is not None:
+            return call.class_assign_function is None
         callee = call.callee
         if not isinstance(callee, HirNameRef):
             return False
-        if callee.name == "len" and call.resolved_func is None:
+        if callee.name in {"len", "alloc", "dealloc"} and call.resolved_func is None:
             return True
         if (
             callee.name in {"iter", "enumerate"}

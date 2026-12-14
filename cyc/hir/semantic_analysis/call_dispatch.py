@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirStarArg,
     HirSubscript,
@@ -147,6 +148,10 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
                 raise self._type_error_cls(
                     f"{self._call_type_display(receiver_type)} has no method {expr.callee.name}"
                 )
+            if isinstance(receiver_type, HirPtrType):
+                raise self._type_error_cls(
+                    f"{self._call_type_display(receiver_type)} has no method {expr.callee.name}"
+                )
             if isinstance(receiver_type, HirRefType):
                 receiver_type = self._resolve_type(receiver_type.inner)
             if isinstance(receiver_type, HirUnresolvedType):
@@ -193,6 +198,8 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
     def _call_type_display(self, typ: HirType | None) -> str:
         if isinstance(typ, HirUnresolvedType):
             return typ.name
+        if isinstance(typ, HirPtrType):
+            return f"ptr[{self._call_type_display(typ.inner)}]"
         if isinstance(typ, HirRefType):
             return f"ref[{self._call_type_display(typ.inner)}]"
         if isinstance(typ, HirCrefType):

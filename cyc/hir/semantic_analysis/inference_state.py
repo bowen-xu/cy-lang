@@ -11,12 +11,16 @@ from cyc.hir.nodes import (
     HirAttr,
     HirBinOp,
     HirCall,
+    HirCrefExpr,
+    HirCrefLoadExpr,
     HirDel,
     HirDictLiteral,
     HirExpression,
     HirExprStmt,
     HirFor,
     HirFunction,
+    HirGenericClassConsExpr,
+    HirGenericClassTypeObjectExpr,
     HirHasattr,
     HirIf,
     HirIsinstance,
@@ -28,6 +32,7 @@ from cyc.hir.nodes import (
     HirNode,
     HirParam,
     HirRaise,
+    HirRefExpr,
     HirReturn,
     HirSetLiteral,
     HirSlice,
@@ -40,8 +45,10 @@ from cyc.hir.nodes import (
     HirTypeAlias,
     HirTypeExpr,
     HirUnaryOp,
+    HirUnsafeCastExpr,
     HirVarDecl,
     HirVariantConsExpr,
+    HirVrefExpr,
     HirWhile,
 )
 from cyc.hir.traversal import direct_hir_children
@@ -59,10 +66,17 @@ class InferenceStateResetMixin:
             return
         if isinstance(node, HirExpression):
             node.resolved_type = None
+            node.is_readonly = False
+            node.call_metadata.fallback = None
         if isinstance(node, HirCall):
+            clear_resolved_class_assignment(node)
             node.resolved_func = None
             node.concrete_types = None
             node.is_type_object_zero_call = False
+            node.alloc_element_type = None
+            node.dealloc_reference_type = None
+            node.ptr_intrinsic_kind = None
+            node.ptr_intrinsic_element_type = None
             self._clear_inference_state(node.callee)
             self._clear_inference_state(node.args)
             self._clear_inference_state(list(node.kwargs.values()))
@@ -125,6 +139,11 @@ class InferenceStateResetMixin:
         elif isinstance(node, HirBinOp):
             node.resolved_operator_function = None
             node.operator_arguments.clear()
+            node.membership_dispatch.contains_function = None
+            node.membership_dispatch.contains_argument = None
+            node.membership_dispatch.sequence_len_function = None
+            node.membership_dispatch.sequence_getitem_function = None
+            node.membership_dispatch.cref_receiver = None
             self._clear_inference_state(node.left)
             self._clear_inference_state(node.right)
         elif isinstance(node, HirUnaryOp):
@@ -152,6 +171,21 @@ class InferenceStateResetMixin:
             self._clear_inference_state(node.elements)
         elif isinstance(node, HirVariantConsExpr):
             node.selected_index = None
+            self._clear_inference_state(node.value)
+        elif isinstance(node, HirGenericClassConsExpr):
+            node.resolved_call = None
+            node.intrinsic_kind = None
+            self._clear_inference_state(node.args)
+            self._clear_inference_state(list(node.kwargs.values()))
+            self._clear_inference_state(node.kw_unpack_args)
+        elif isinstance(node, HirGenericClassTypeObjectExpr):
+            node.resolved_class = None
+            node.subscript_fallback = None
+        elif isinstance(node, (HirRefExpr, HirCrefExpr, HirVrefExpr)):
+            self._clear_inference_state(node.target)
+        elif isinstance(node, HirCrefLoadExpr):
+            self._clear_inference_state(node.source)
+        elif isinstance(node, HirUnsafeCastExpr):
             self._clear_inference_state(node.value)
         elif isinstance(node, (HirStarArg, HirKwStarArg)):
             self._clear_inference_state(node.value)

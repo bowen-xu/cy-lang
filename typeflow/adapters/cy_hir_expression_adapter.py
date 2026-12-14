@@ -324,6 +324,8 @@ class CyHIRExpressionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
             return primitive_name(node.kind)
         if isinstance(node, cy.HirUnresolvedType):
             return self._resolve_local_type_name(node.name)
+        if isinstance(node, cy.HirPtrType):
+            return f"ptr[{self._adapt_type_name(node.inner)}]"
         if isinstance(node, cy.HirRefType):
             return f"ref[{self._adapt_type_name(node.inner)}]"
         if isinstance(node, cy.HirCrefType):
@@ -479,7 +481,8 @@ class CyHIRExpressionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
         ):
             raise UnsupportedHIRNode(target)
         if not isinstance(
-            optional_attribute(target.callee, "resolved_type", None), cy.HirRefType
+            optional_attribute(target.callee, "resolved_type", None),
+            (cy.HirRefType, cy.HirPtrType),
         ):
             raise UnsupportedHIRNode(target)
         return self.adapt_expr(target.callee)

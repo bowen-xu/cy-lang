@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirListType,
     HirModule,
     HirProtocol,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -99,6 +100,7 @@ def contains_ilist_type(typ: HirType | None) -> bool:
     if isinstance(
         typ,
         (
+            HirPtrType,
             HirRefType,
             HirCrefType,
             HirVrefType,

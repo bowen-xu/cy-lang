@@ -111,8 +111,10 @@ class HirMembershipDispatchMetadata[
     FunctionT: HirNode,
     ExpressionT: HirNode,
 ]:
-    """Sequence protocol dispatch result resolved for a membership operation during the semantic phase."""
+    """Protocol dispatch result resolved for a membership operation during the semantic phase."""
 
+    contains_function: FunctionT | None = None
+    contains_argument: ExpressionT | None = None
     sequence_len_function: FunctionT | None = None
     sequence_getitem_function: FunctionT | None = None
     cref_receiver: ExpressionT | None = None

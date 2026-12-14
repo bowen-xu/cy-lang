@@ -252,14 +252,22 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
         if resolved_type is not None:
             return isinstance(
                 resolved_type,
-                (cy.HirRefType, cy.HirCrefType, cy.HirVrefType, cy.HirUrefType),
+                (
+                    cy.HirPtrType,
+                    cy.HirRefType,
+                    cy.HirCrefType,
+                    cy.HirVrefType,
+                    cy.HirUrefType,
+                ),
             )
         # Bootstrap runs before expression inference; use only explicit types after name binding.
         declaration = optional_attribute(node.callee, "resolved_def")
         if not isinstance(declaration, (cy.HirVarDecl, cy.HirParam)):
             return False
         declaration_type = declaration.resolved_type or declaration.type_annotation
-        return isinstance(declaration_type, (cy.HirRefType, cy.HirCrefType))
+        return isinstance(
+            declaration_type, (cy.HirPtrType, cy.HirRefType, cy.HirCrefType)
+        )
 
     @override
     def _is_callable_value_name(self: _CyHIRAdapterHost, node: object) -> bool:

@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirListType,
     HirLiteral,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirTypeExpr,
     HirTypeObjectType,
@@ -120,6 +121,23 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
                     dest=v,
                     lhs=MirOperand(kind="var", value=lv),
                     rhs=MirOperand(kind="var", value=rv),
+                )
+            )
+            return v, expr.resolved_type
+
+        if (
+            isinstance(expr.left.resolved_type, HirPrimitiveType)
+            and isinstance(expr.right.resolved_type, HirPtrType)
+            and expr.op == "+"
+        ):
+            v = mf.new_var("ptradd")
+            v.type = expr.resolved_type
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.PTR_ADD,
+                    dest=v,
+                    lhs=MirOperand(kind="var", value=rv),
+                    rhs=MirOperand(kind="var", value=lv),
                 )
             )
             return v, expr.resolved_type

@@ -23,6 +23,7 @@ from cyc.hir.nodes import (
     HirParam,
     HirPrimitiveType,
     HirProtocolMethod,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -127,6 +128,7 @@ class ProtocolAssociatedTypeMixin(ProtocolInferenceMixinBase):
         if isinstance(
             typ,
             (
+                HirPtrType,
                 HirRefType,
                 HirCrefType,
                 HirVrefType,
@@ -174,6 +176,7 @@ class ProtocolAssociatedTypeMixin(ProtocolInferenceMixinBase):
         if isinstance(
             typ,
             (
+                HirPtrType,
                 HirRefType,
                 HirCrefType,
                 HirVrefType,
@@ -227,6 +230,7 @@ class ProtocolAssociatedTypeMixin(ProtocolInferenceMixinBase):
         if isinstance(
             typ,
             (
+                HirPtrType,
                 HirRefType,
                 HirCrefType,
                 HirVrefType,
@@ -273,6 +277,9 @@ class ProtocolAssociatedTypeMixin(ProtocolInferenceMixinBase):
             return leaf_mapper(typ)
         typ = leaf_mapper(typ)
         if isinstance(typ, (HirAssociatedTypeRef, HirUnresolvedType, HirPrimitiveType)):
+            return typ
+        if isinstance(typ, HirPtrType):
+            typ.inner = self._map_type(typ.inner, leaf_mapper)
             return typ
         if isinstance(typ, HirRefType):
             typ.inner = self._map_type(typ.inner, leaf_mapper)

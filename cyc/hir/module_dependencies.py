@@ -7,6 +7,8 @@ from collections.abc import Iterable, Iterator
 
 from cyc.hir.nodes import (
     HirArrayType,
+    HirAssign,
+    HirBinOp,
     HirCall,
     HirClass,
     HirConstrainedProtocolType,
@@ -15,6 +17,7 @@ from cyc.hir.nodes import (
     HirDictType,
     HirFunction,
     HirFuncType,
+    HirGenericClassConsExpr,
     HirGenericClassType,
     HirIListType,
     HirImport,
@@ -22,8 +25,11 @@ from cyc.hir.nodes import (
     HirModule,
     HirNameRef,
     HirNode,
+    HirParam,
+    HirPtrType,
     HirRefType,
     HirSetType,
+    HirSubscript,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -302,6 +308,7 @@ def _type_class_refs(
     if isinstance(
         typ,
         (
+            HirPtrType,
             HirRefType,
             HirCrefType,
             HirVrefType,
@@ -398,8 +405,40 @@ def walk_resolved_calls(nodes: Iterable[HirNode]) -> Iterator[HirFunction]:
     """Iterate over all static function targets already resolved for call nodes."""
 
     for node in walk_hir(nodes):
+        if isinstance(node, HirGenericClassConsExpr):
+            resolved_cons = node.call_metadata.fallback or node.resolved_call
+            if isinstance(resolved_cons, HirCall):
+                if isinstance(resolved_cons.resolved_func, HirFunction):
+                    yield resolved_cons.resolved_func
+                if isinstance(resolved_cons.class_assign_function, HirFunction):
+                    yield resolved_cons.class_assign_function
+            continue
+        if isinstance(node, HirBinOp):
+            for candidate in (
+                node.resolved_operator_function,
+                node.membership_dispatch.contains_function,
+                node.membership_dispatch.sequence_len_function,
+                node.membership_dispatch.sequence_getitem_function,
+            ):
+                if isinstance(candidate, HirFunction):
+                    yield candidate
+            continue
+        if isinstance(node, HirSubscript):
+            for candidate in (
+                node.resolved_getitem_function,
+                node.resolved_setitem,
+            ):
+                if isinstance(candidate, HirFunction):
+                    yield candidate
+            continue
+        if isinstance(node, (HirVarDecl, HirAssign, HirParam)):
+            if isinstance(node.class_assign_function, HirFunction):
+                yield node.class_assign_function
+            continue
         if not isinstance(node, HirCall):
             continue
+        if isinstance(node.class_assign_function, HirFunction):
+            yield node.class_assign_function
         if isinstance(node.resolved_func, HirFunction):
             yield node.resolved_func
         for case in node.runtime_dispatch.variant_method_cases:
@@ -429,6 +468,18 @@ def walk_resolved_classes(
             for ref in _type_class_refs(node.target_type, None, modules_by_name):
                 if isinstance(ref.resolved_def, HirClass):
                     yield ref.resolved_def
+        if isinstance(node, HirGenericClassConsExpr):
+            for type_arg in node.type_args:
+                for ref in _type_class_refs(type_arg, None, modules_by_name):
+                    if isinstance(ref.resolved_def, HirClass):
+                        yield ref.resolved_def
+            resolved_cons = node.call_metadata.fallback or node.resolved_call
+            if (
+                isinstance(resolved_cons, HirCall)
+                and isinstance(resolved_cons.callee, HirNameRef)
+                and isinstance(resolved_cons.callee.resolved_def, HirClass)
+            ):
+                yield resolved_cons.callee.resolved_def
         if isinstance(node, HirCall):
             for (
                 actual_type,

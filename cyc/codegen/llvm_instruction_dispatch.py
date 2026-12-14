@@ -14,6 +14,10 @@ from cyc.codegen.list_container_host import ListContainerHost
 from cyc.codegen.memory_host import MemoryCodegenMixinBase
 from cyc.codegen.numeric_codegen_host import NumericCodegenHost
 from cyc.codegen.object_codegen_host import ObjectLifecycleCodegenHost
+from cyc.codegen.ptr_primitives_codegen import (
+    PtrPrimitivesCodegenHost,
+    emit_ptr_primitive_instr,
+)
 from cyc.codegen.value_codegen_host import ValueCodegenHost
 from cyc.codegen.variant_codegen_host import VariantCodegenHost
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
@@ -35,6 +39,11 @@ class LLVMInstructionDispatchHost(Protocol):
     def _unreachable(self) -> object: ...
     def _get_operand(self, operand: object) -> object: ...
     def _llvm_type(self, hir_type: HirType | None) -> object: ...
+    def _llvm_type_for_callable_storage_abi(
+        self,
+        hir_type: HirType | None,
+        callable_storage_abi: None,
+    ) -> object: ...
     def _coerce_value_to_type(
         self,
         value: object,
@@ -83,6 +92,10 @@ class LLVMInstructionDispatchOrchestrator:
 
         if (
             cast(MemoryCodegenMixinBase, cast(object, host))._emit_memory_instr(instr)
+            or emit_ptr_primitive_instr(
+                cast(PtrPrimitivesCodegenHost, cast(object, host)),
+                instr,
+            )
             or cast(NumericCodegenHost, cast(object, host))._emit_numeric_instr(instr)
         ):
             pass
@@ -210,8 +223,9 @@ class LLVMInstructionDispatchOrchestrator:
             if target_hir_type is not None and not isinstance(target_hir_type, HirType):
                 raise TypeError("BITCAST target type must be HIR type metadata")
             # dispatch uses an explicit host contract.
-            target_type = host._llvm_type(  # pyright: ignore[reportPrivateUsage]
-                target_hir_type
+            target_type = host._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                target_hir_type,
+                None,
             )
             # Use an explicit host contract for dispatch.
             result = host._coerce_value_to_type(  # pyright: ignore[reportPrivateUsage]

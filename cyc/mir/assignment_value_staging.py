@@ -68,6 +68,9 @@ class OwnedAssignmentStagingHost(Protocol):
     def _class_fields_have_cleanup_effect(
         self, class_name: str, visiting: set[str] | None = None
     ) -> bool: ...
+    def _class_needs_owned_value_copy(
+        self, class_name: str, visiting: set[str] | None = None
+    ) -> bool: ...
     def _register_initialized_class_cleanup(
         self,
         variable_name: str,
@@ -160,7 +163,7 @@ def throwing_owned_replacement_kind(
         kind = "iterator"
     else:
         class_name = host._class_name_from_type(target_type)  # pyright: ignore[reportPrivateUsage]  # narrow assignment host
-        if class_name is None or not host._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # narrow assignment host
+        if class_name is None or not host._class_needs_owned_value_copy(class_name):  # pyright: ignore[reportPrivateUsage]  # narrow assignment host
             return None
         kind = "class"
     if not host._owned_cleanup_has_user_destructor(target_type):  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
@@ -361,7 +364,7 @@ def staged_owned_assignment(
     class_name = host._class_name_from_type(value_type)  # pyright: ignore[reportPrivateUsage]  # narrow assignment host contract
     is_owned_class = (
         class_name is not None
-        and host._class_fields_have_cleanup_effect(class_name)  # pyright: ignore[reportPrivateUsage]  # narrow assignment host contract
+        and host._class_needs_owned_value_copy(class_name)  # pyright: ignore[reportPrivateUsage]  # narrow assignment host contract
     )
     is_heap_iterator = _is_heap_iterator_type(value_type)
     supported = (

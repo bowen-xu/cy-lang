@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
+import copy
+from collections.abc import Generator, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from typing import TYPE_CHECKING, Protocol, override
 
 from cyc.hir.class_assignment import (
@@ -20,7 +22,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.function_host import FunctionLoweringHost
-from cyc.mir.ir import MirOperand, MirVar
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = [
     "ClassAssignLoweringHost",
@@ -30,6 +32,7 @@ __all__: list[str] = [
     "emit_class_assign_call",
     "emit_class_assign_for_decl",
     "emit_class_assign_from_vars",
+    "materialize_class_assign_source_args",
 ]
 
 if TYPE_CHECKING:
@@ -97,6 +100,94 @@ def emit_class_assign_for_decl(
     return emit_class_assign(host, decl, target)
 
 
+def _insert_entry_alloca(host: ClassAssignLoweringHost, allocation: MirVar) -> None:
+    """Allocate a temporary rvalue staging slot in the function entry block."""
+
+    entry = host._current_func.entry_block or host._current_block
+    insert_at = 0
+    while insert_at < len(entry.instructions):
+        instr = entry.instructions[insert_at]
+        if not isinstance(instr, MirInstr) or instr.opcode != Opcode.ALLOCA:
+            break
+        insert_at += 1
+    entry.instructions.insert(
+        insert_at,
+        MirInstr(opcode=Opcode.ALLOCA, dest=allocation),
+    )
+
+
+@contextmanager
+def materialize_class_assign_source_args(
+    host: ClassAssignLoweringHost,
+    assign_func: HirFunction,
+    raw_args: Sequence[MirVar],
+) -> Generator[list[MirVar]]:
+    """Stage a non-lvalue ``cref`` source argument on stack and destroy it after ``__assign__``."""
+
+    if not raw_args or len(assign_func.params) < 2:
+        yield list(raw_args)
+        return
+    source_param = assign_func.params[1]
+    param_type = host._canonical_type(
+        source_param.type_annotation or source_param.resolved_type
+    )
+    if not isinstance(param_type, HirCrefType):
+        yield list(raw_args)
+        return
+    src = raw_args[0]
+    src_type = host._canonical_type(mir_hir_type(src))
+    if (
+        isinstance(src_type, (HirCrefType, HirRefType))
+        or src.is_address_value
+        or src.type_hint is not None
+    ):
+        yield list(raw_args)
+        return
+    inner_type = host._canonical_type(param_type.inner)
+    if inner_type is None:
+        yield list(raw_args)
+        return
+
+    rval_slot = host._current_func.new_var("assign_rval_slot")
+    rval_slot.type = inner_type
+    cls_name = host._class_name_from_type(inner_type)
+    rval_slot.type_hint = cls_name
+    _insert_entry_alloca(host, rval_slot)
+    host._current_block.instructions.append(
+        MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=src),
+            rhs=MirOperand(kind="var", value=rval_slot),
+        )
+    )
+    cref_view = copy.copy(rval_slot)
+    cref_view.type = HirCrefType(inner=inner_type)
+    coerced_args = [cref_view, *raw_args[1:]]
+
+    if not host._type_needs_cleanup(inner_type):
+        yield coerced_args
+        return
+
+    cleanup_start = len(host._cleanup_vars)
+    if cls_name is not None:
+        host._register_initialized_class_cleanup(rval_slot.name, cls_name)
+    else:
+        host._register_owned_container(rval_slot.name, inner_type)
+        host._register_owned_array(rval_slot.name, inner_type)
+        host._register_owned_tuple(rval_slot.name, inner_type)
+        host._register_owned_variant(rval_slot.name, inner_type)
+        host._register_owned_callable(rval_slot.name, inner_type)
+    try:
+        yield coerced_args
+    finally:
+        if host._current_block.terminator is None:
+            host._emit_dynamic_cleanup_deactivate_for_alloc(rval_slot)
+        while len(host._cleanup_vars) > cleanup_start:
+            _ = host._cleanup_vars.pop()
+    if host._current_block.terminator is None:
+        host._emit_destructor_for_address(rval_slot, inner_type)
+
+
 def emit_class_assign(
     host: ClassAssignLoweringHost,
     owner: ClassAssignmentOwner,
@@ -107,10 +198,13 @@ def emit_class_assign(
     assign_func = resolved_class_assign_function(owner)
     if assign_func is None:
         return False
-    args: list[MirVar] = [target]
-    for arg in owner.class_assign_arguments:
-        args.append(host._lower_expr(arg)[0])
-    return emit_class_assign_call(host, assign_func, args)
+    raw_args: list[MirVar] = [
+        host._lower_expr(arg)[0] for arg in owner.class_assign_arguments
+    ]
+    with materialize_class_assign_source_args(
+        host, assign_func, raw_args
+    ) as coerced_args:
+        return emit_class_assign_call(host, assign_func, [target, *coerced_args])
 
 
 def emit_class_assign_from_vars(

@@ -25,6 +25,7 @@ from cyc.hir.nodes import (
     HirDictType,
     HirFuncType,
     HirListType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -420,7 +421,7 @@ def bind_storage_value_metadata_from_meta(
     if isinstance(value_type, HirFuncType):
         var.callable_storage_abi = _storage_abi(projected)
         var.callable_abi = _text(projected, "callable_abi")
-    elif isinstance(value_type, (HirRefType, HirCrefType)):
+    elif isinstance(value_type, (HirPtrType, HirRefType, HirCrefType)):
         var.callable_storage_abi = _storage_abi(projected)
         _bind_ref_inner_callable_metadata(
             var,
@@ -549,7 +550,9 @@ def _bind_ref_inner_callable_metadata(
 ) -> None:
     """Bind the clean ABI flag for ref[callable]."""
 
-    if not isinstance(value_type, (HirRefType, HirCrefType)) or not isinstance(
+    if not isinstance(
+        value_type, (HirPtrType, HirRefType, HirCrefType)
+    ) or not isinstance(
         value_type.inner,
         HirFuncType,
     ):

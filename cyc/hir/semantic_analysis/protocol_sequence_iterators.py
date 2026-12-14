@@ -4,6 +4,11 @@ from __future__ import annotations
 
 from typing import override
 
+from cyc.hir.call_resolution import lookup_method_overloads, resolve_call_overload
+from cyc.hir.decorators import (
+    decorators_mark_const_method,
+    decorators_mark_staticmethod,
+)
 from cyc.hir.nodes import (
     HirCall,
     HirCrefType,
@@ -12,6 +17,7 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirSubscript,
     HirType,
@@ -73,6 +79,10 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
     def _resolve_sequence_getitem(
         self, obj_type: HirType, expr: HirSubscript
     ) -> HirFunction | None:
+        const_receiver = (
+            isinstance(self._resolve_type(obj_type), HirCrefType)
+            or expr.obj.is_readonly
+        )
         owner_type = self._protocol_owner_type(obj_type)
         cls = (
             self._classes.get(owner_type.name)
@@ -82,7 +92,45 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
         if cls is None:
             return None
         call = HirCall(callee=HirNameRef(name="__getitem__"), args=[expr.index])
-        return self._resolve_method_by_call(cls, "__getitem__", call)
+        overloads = lookup_method_overloads(
+            cls,
+            "__getitem__",
+            self._classes,
+            predicate=(
+                lambda func: (
+                    decorators_mark_const_method(func.decorator_calls)
+                    or decorators_mark_staticmethod(func.decorator_calls)
+                )
+            )
+            if const_receiver
+            else None,
+        )
+        if overloads is not None:
+            return resolve_call_overload(
+                overloads,
+                f"{cls.name}.__getitem__",
+                call,
+                resolve_type=self._resolve_type,
+                check_assignable=self._check_assignable,
+                skip_self=True,
+                prefer_mutable_method=not const_receiver,
+                error_type=self._type_error_cls,
+            )
+        if const_receiver and lookup_method_overloads(
+            cls, "__getitem__", self._classes
+        ):
+            raise self._type_error_cls("Cannot call non-const __getitem__ through cref")
+        method = cls.method_definitions.get("__getitem__")
+        if (
+            method is not None
+            and const_receiver
+            and not (
+                decorators_mark_const_method(method.decorator_calls)
+                or decorators_mark_staticmethod(method.decorator_calls)
+            )
+        ):
+            raise self._type_error_cls("Cannot call non-const __getitem__ through cref")
+        return method
 
     @override
     def _resolve_sequence_setitem(
@@ -91,6 +139,10 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
         expr: HirSubscript,
         value: HirExpression,
     ) -> HirFunction | None:
+        const_receiver = (
+            isinstance(self._resolve_type(obj_type), HirCrefType)
+            or expr.obj.is_readonly
+        )
         owner_type = self._protocol_owner_type(obj_type)
         cls = (
             self._classes.get(owner_type.name)
@@ -98,6 +150,13 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
             else None
         )
         if cls is None:
+            return None
+        if const_receiver:
+            if (
+                lookup_method_overloads(cls, "__setitem__", self._classes) is not None
+                or "__setitem__" in cls.method_definitions
+            ):
+                raise self._type_error_cls("Cannot assign through cref")
             return None
         call = HirCall(callee=HirNameRef(name="__setitem__"), args=[expr.index, value])
         return self._resolve_method_by_call(cls, "__setitem__", call)
@@ -136,6 +195,8 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
     @override
     def _protocol_owner_type(self, typ: HirType) -> HirType | None:
         typ = self._resolve_type(typ)
+        if isinstance(typ, HirPtrType):
+            return None
         if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
             typ = self._resolve_type(typ.inner)
         if isinstance(typ, HirUnresolvedType) and typ.name in self._classes:

@@ -21,6 +21,7 @@ from cyc.hir.nodes import (
     HirFuncType,
     HirListType,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -78,6 +79,11 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
                 return self._str_type
             if kind == PrimitiveKind.NONETYPE:
                 return self._void
+        if isinstance(hir_type, HirPtrType):
+            inner = self._llvm_type_for_callable_storage_abi(hir_type.inner, None)
+            if self._is_void_type(inner):
+                inner = self._int8
+            return self._ptr_to(inner)
         if isinstance(hir_type, (HirRefType, HirCrefType)):
             inner = self._llvm_type(hir_type.inner)
             if self._is_void_type(inner):

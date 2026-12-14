@@ -15,5 +15,10 @@ BUILTIN_CALL_NAMES: set[str] = {
     "enumerate",
     "iter",
     "alloc",
+    "realloc",
     "dealloc",
+    "sizeof",
+    "alignof",
+    "ptr_init",
+    "ptr_destroy",
 }

@@ -85,7 +85,8 @@ def constructor_class_for_call(
     # When HIR resolves to primitive/type-object zero-value construction, the callee's lexical name
     # may shadow a dynamic class type-object variable in the caller; do not re-infer it as a class.
     if (
-        call.is_type_object_zero_call
+        call.ptr_intrinsic_kind is not None
+        or call.is_type_object_zero_call
         or call.runtime_dispatch.interface_type_object_constructor_cases
         or call.runtime_dispatch.variant_type_object_constructor_cases
     ):

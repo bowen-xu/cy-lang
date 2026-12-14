@@ -39,6 +39,7 @@ def resolve_call_overload(
     resolve_type: TypeResolver,
     check_assignable: AssignableChecker,
     skip_self: bool = False,
+    prefer_mutable_method: bool = False,
     error_type: type[Exception] = ValueError,
 ) -> HirFunction:
     """Resolve call arguments and select the uniquely matching overload function."""
@@ -52,6 +53,7 @@ def resolve_call_overload(
         skip_self=skip_self,
         arg_exprs=expr.args,
         kwarg_exprs=expr.kwargs,
+        prefer_mutable_method=prefer_mutable_method,
     )
     if selected is None:
         raise error_type(f"No overload of {display_name} matches call")

@@ -43,6 +43,14 @@ if TYPE_CHECKING:
         def _emit_sequence_protocol_len(
             self, _obj: MirVar, _method: HirFunction
         ) -> MirVar: ...
+        @override
+        def _emit_sequence_protocol_method_call(
+            self,
+            obj_var: MirVar,
+            method: HirFunction,
+            args: list[MirVar],
+            result: MirVar,
+        ) -> None: ...
 
         def _load_int64(self, _slot: MirVar, _prefix: str) -> MirVar: ...
         def _sequence_protocol_item_type(self, _method: HirFunction) -> HirType: ...
@@ -65,6 +73,22 @@ def lower_sequence_protocol_membership(
     """Lower ``value in obj`` for ``__len__``/``__getitem__`` sequence objects."""
 
     host = cast(_SequenceMembershipContract, host)
+    contains_method = expr.membership_dispatch.contains_function
+    if isinstance(contains_method, HirFunction):
+        mf = host._current_func
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        receiver_expr = expr.membership_dispatch.cref_receiver or expr.right
+        arg_expr = expr.membership_dispatch.contains_argument or expr.left
+        obj_var, _ = host._lower_expr(receiver_expr)
+        needle_var, _ = host._lower_expr(arg_expr)
+        result = mf.new_var("class_contains")
+        result.type = expr.resolved_type or bool_type
+        emit_method = (
+            host._emit_sequence_protocol_method_call  # pyright: ignore[reportPrivateUsage]  # Cross-concern access
+        )
+        emit_method(obj_var, contains_method, [needle_var], result)
+        return result
+
     len_method = expr.membership_dispatch.sequence_len_function
     getitem_method = expr.membership_dispatch.sequence_getitem_function
     if not isinstance(len_method, HirFunction) or not isinstance(

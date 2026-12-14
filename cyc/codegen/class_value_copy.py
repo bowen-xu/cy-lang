@@ -69,24 +69,33 @@ def _callable_custom_assign_function(
 ) -> ContainerIRFunctionLike | None:
     """Return the LLVM function if the class defines an ``__assign__`` directly callable as ``(dst, src)``."""
 
-    assign_method = _direct_custom_assign(declaration)
-    if assign_method is None or len(assign_method.params) != 2:
-        return None
-    source_param = assign_method.params[1]
-    source_type = _unwrap_const(source_param.type_annotation or source_param.resolved_type)
-    if not isinstance(source_type, (HirCrefType, HirRefType)):
-        return None
-    candidates = (
-        function_abi_symbol_name(assign_method),
-        f"{declaration.name}____assign__",
-    )
-    for symbol in candidates:
-        existing = host._func_cache.get(symbol)
-        if existing is None:
+    for member in (*declaration.members, *declaration.method_definitions.values()):
+        if (
+            not isinstance(member, HirFunction)
+            or member.symbol_identity.source_name != "__assign__"
+            or len(member.params) != 2
+        ):
             continue
-        function = cast(ContainerIRFunctionLike, existing)
-        if len(host._function_arg_types(function)) == 2:
-            return function
+        source_param = member.params[1]
+        source_type = _unwrap_const(
+            source_param.type_annotation or source_param.resolved_type
+        )
+        if not isinstance(source_type, (HirCrefType, HirRefType)):
+            continue
+        inner = _unwrap_const(source_type.inner)
+        if isinstance(inner, HirUnresolvedType) and inner.name != declaration.name:
+            continue
+        candidates = (
+            function_abi_symbol_name(member),
+            f"{declaration.name}____assign__",
+        )
+        for symbol in candidates:
+            existing = host._func_cache.get(symbol)
+            if existing is None:
+                continue
+            function = cast(ContainerIRFunctionLike, existing)
+            if len(host._function_arg_types(function)) == 2:
+                return function
     return None
 
 

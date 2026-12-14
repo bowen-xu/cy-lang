@@ -23,6 +23,10 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
+from cyc.hir.semantic_analysis.ptr_intrinsic_calls import (
+    infer_ptr_attr_call,
+    infer_ptr_free_call,
+)
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.builtin_call_host import BuiltinCallInferenceHost
@@ -53,11 +57,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         if name == "range":
             self._infer_range_call(expr)
             return True
-        if name == "alloc":
-            self._infer_alloc_call(expr)
-            return True
-        if name == "dealloc":
-            self._infer_dealloc_call(expr)
+        if infer_ptr_free_call(self, expr, name):
             return True
         grounded_type = self._grounded_call_type(name)
         if grounded_type:
@@ -66,6 +66,8 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         return False
 
     def _infer_builtin_attr_call(self, expr: HirCall) -> bool:
+        if infer_ptr_attr_call(self, expr):
+            return True
         callee = cast(HirAttr, expr.callee)
         obj_type = callee.obj.resolved_type
         resolved_obj_type = self._resolve_type(obj_type)
@@ -151,9 +153,12 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         ) or self._is_dict_view_type(arg_type):
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
             return
-        sequence_methods = self._sequence_protocol_methods(arg_type)
-        if sequence_methods:
-            len_method, _ = sequence_methods
+        len_method = self._len_protocol_method(original_arg, arg_type)
+        if len_method is None:
+            sequence_methods = self._sequence_protocol_methods(arg_type)
+            if sequence_methods is not None:
+                len_method, _ = sequence_methods
+        if len_method is not None:
             if len_method.return_type is None:
                 raise self._type_error_cls("sequence __len__ has no return type")
             self._check_assignable(

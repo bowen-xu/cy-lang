@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirNode,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirSubscript,
     HirType,
@@ -302,7 +303,9 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
             )
             return
 
-        if isinstance(obj_type, (HirUnresolvedType, HirVrefType, HirRefType)):
+        if isinstance(
+            obj_type, (HirUnresolvedType, HirVrefType, HirRefType)
+        ) and not isinstance(obj_type, HirPtrType):
             self._infer_class_method_call(expr, obj_type)
             if expr.resolved_type is not None:
                 return

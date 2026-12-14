@@ -7,6 +7,11 @@ from typing import TYPE_CHECKING, ClassVar, override
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.features.exceptions import is_exception_record_type
 from cyc.grounding.grounded import GroundedFunction
+from cyc.hir.call_resolution import lookup_method_overloads, resolve_call_overload
+from cyc.hir.decorators import (
+    decorators_mark_const_method,
+    decorators_mark_staticmethod,
+)
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
@@ -35,6 +40,7 @@ from cyc.hir.nodes import (
     HirNewExpr,
     HirPrimitiveType,
     HirProtocol,
+    HirPtrType,
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
@@ -58,6 +64,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.call_expressions import BUILTIN_CALL_NAMES
+from cyc.hir.semantic_analysis.ptr_intrinsic_calls import check_same_ptr_element_types
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.expression_host import ExpressionInferenceHost
@@ -374,8 +381,33 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
     def _pointer_binop_type(
         self, expr: HirBinOp, left_type: HirType, right_type: HirType
     ) -> HirType | None:
-        """Resolve ref/cref/vref binary operations and isolate pointer error boundaries."""
+        """Resolve ptr/ref/cref/vref binary operations and isolate pointer error boundaries."""
 
+        if isinstance(left_type, HirPtrType) or isinstance(right_type, HirPtrType):
+            if (
+                isinstance(left_type, HirPtrType)
+                and isinstance(right_type, HirPrimitiveType)
+                and right_type.kind in self._INTEGER_PRIMITIVE_WIDTHS
+                and expr.op in ("+", "-")
+            ):
+                return left_type
+            if (
+                isinstance(right_type, HirPtrType)
+                and isinstance(left_type, HirPrimitiveType)
+                and left_type.kind in self._INTEGER_PRIMITIVE_WIDTHS
+                and expr.op == "+"
+            ):
+                return right_type
+            if (
+                isinstance(left_type, HirPtrType)
+                and isinstance(right_type, HirPtrType)
+                and expr.op == "-"
+            ):
+                check_same_ptr_element_types(self, left_type, right_type, "-")
+                return HirPrimitiveType(kind=PrimitiveKind.INT64)
+            raise self._type_error_cls(
+                f"Unsupported raw pointer operator {left_type} {expr.op} {right_type}"
+            )
         if isinstance(left_type, HirRefType) or isinstance(right_type, HirRefType):
             if (
                 isinstance(left_type, HirRefType)
@@ -455,16 +487,30 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
                     item_type = HirTupleType(elements=[metadata.key, metadata.value])
                     self._check_assignable(item_type, left_type)
             else:
-                sequence_methods = self._sequence_protocol_methods(container)
-                if sequence_methods is None:
-                    raise self._type_error_cls(
-                        f"Membership is not supported for {right_type}"
-                    )
-                len_method, getitem = sequence_methods
-                item_type = self._sequence_item_type(getitem.return_type)
-                self._check_assignable(item_type, left_type)
-                expr.membership_dispatch.sequence_len_function = len_method
-                expr.membership_dispatch.sequence_getitem_function = getitem
+                contains_method = self._resolve_class_contains_method(
+                    expr, container
+                )
+                if contains_method is not None:
+                    expr.membership_dispatch.contains_function = contains_method
+                else:
+                    sequence_methods = self._sequence_protocol_methods(container)
+                    if sequence_methods is None:
+                        raise self._type_error_cls(
+                            f"Membership is not supported for {right_type}"
+                        )
+                    len_method, getitem = sequence_methods
+                    item_type = self._sequence_item_type(getitem.return_type)
+                    self._check_assignable(item_type, left_type)
+                    expr.membership_dispatch.sequence_len_function = len_method
+                    expr.membership_dispatch.sequence_getitem_function = getitem
+        elif isinstance(self._resolve_type(left_type), HirPtrType) or isinstance(
+            self._resolve_type(right_type), HirPtrType
+        ):
+            self._check_ptr_comparable(
+                expr.op,
+                self._resolve_type(left_type),
+                self._resolve_type(right_type),
+            )
         elif isinstance(self._resolve_type(left_type), HirTupleType) or isinstance(
             self._resolve_type(right_type), HirTupleType
         ):
@@ -487,6 +533,88 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
                     f"Unsupported primitive operator {left_kind} {expr.op} {right_kind}"
                 )
         return HirPrimitiveType(kind=PrimitiveKind.BOOL)
+
+    def _check_ptr_comparable(
+        self, op: str, left: HirType, right: HirType
+    ) -> None:
+        if op not in ("==", "!="):
+            raise self._type_error_cls(
+                f"Raw pointer comparison only supports == and !=, got {left} {op} {right}"
+            )
+        if isinstance(left, HirPtrType) and self._is_none_type(right):
+            return
+        if isinstance(right, HirPtrType) and self._is_none_type(left):
+            return
+        if isinstance(left, HirPtrType) and isinstance(right, HirPtrType):
+            check_same_ptr_element_types(self, left, right, op)
+            return
+        raise self._type_error_cls(
+            f"Cannot compare raw pointer with {right if isinstance(left, HirPtrType) else left}"
+        )
+
+    def _resolve_class_contains_method(
+        self, expr: HirBinOp, container: HirType
+    ) -> HirFunction | None:
+        owner = container
+        if isinstance(owner, (HirRefType, HirCrefType, HirVrefType)) and not isinstance(
+            owner, HirPtrType
+        ):
+            owner = self._resolve_type(owner.inner)
+        if not isinstance(owner, HirUnresolvedType):
+            return None
+        cls = self._classes.get(owner.name)
+        if cls is None:
+            return None
+        const_receiver = (
+            expr.membership_dispatch.cref_receiver is not None
+            or expr.right.is_readonly
+        )
+        overloads = lookup_method_overloads(
+            cls,
+            "__contains__",
+            self._classes,
+            predicate=(
+                lambda func: (
+                    decorators_mark_const_method(func.decorator_calls)
+                    or decorators_mark_staticmethod(func.decorator_calls)
+                )
+            )
+            if const_receiver
+            else None,
+        )
+        if overloads is None:
+            if const_receiver and lookup_method_overloads(
+                cls, "__contains__", self._classes
+            ):
+                raise self._type_error_cls(
+                    "Cannot call non-const __contains__ through cref"
+                )
+            return None
+        call = HirCall(callee=HirNameRef(name="__contains__"), args=[expr.left])
+        method = resolve_call_overload(
+            overloads,
+            f"{cls.name}.__contains__",
+            call,
+            resolve_type=self._resolve_type,
+            check_assignable=self._check_assignable,
+            skip_self=True,
+            prefer_mutable_method=not const_receiver,
+            error_type=self._type_error_cls,
+        )
+        return_type = (
+            self._resolve_type(method.return_type)
+            if method.return_type is not None
+            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        )
+        self._check_assignable(
+            HirPrimitiveType(kind=PrimitiveKind.BOOL), return_type
+        )
+        if len(method.params) >= 2 and method.params[1].type_annotation is not None:
+            param_type = self._resolve_type(method.params[1].type_annotation)
+            if not isinstance(param_type, (HirRefType, HirCrefType)):
+                expr.left = self._coerce_storage_value(expr.left, param_type)
+        expr.membership_dispatch.contains_argument = expr.left
+        return method
 
     def _is_exception_record_type(self, typ: HirType | None) -> bool:
         return is_exception_record_type(typ)

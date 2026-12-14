@@ -32,6 +32,7 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirNewExpr,
     HirNode,
+    HirPtrType,
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
@@ -246,7 +247,15 @@ class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
             for type_arg in typ.type_args:
                 self._resolve_type_exprs(type_arg)
         if isinstance(
-            typ, (HirRefType, HirCrefType, HirVrefType, HirConstType, HirTypeObjectType)
+            typ,
+            (
+                HirPtrType,
+                HirRefType,
+                HirCrefType,
+                HirVrefType,
+                HirConstType,
+                HirTypeObjectType,
+            ),
         ):
             self._resolve_type_exprs(typ.inner)
         elif isinstance(typ, HirAssociatedTypeRef):
