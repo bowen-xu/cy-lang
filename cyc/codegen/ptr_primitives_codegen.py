@@ -53,18 +53,10 @@ class PtrPrimitivesCodegenHost(Protocol):
         callable_storage_abi: CallableStorageAbi | None,
     ) -> object: ...
     def _function_arg_types(self, function: object) -> list[object]: ...
-    def _gep(
-        self, pointer: object, indices: Iterable[object], *, name: str = ""
-    ) -> object: ...
-    def _ptrtoint(
-        self, value: object, target_type: object, *, name: str = ""
-    ) -> object: ...
-    def _inttoptr(
-        self, value: object, target_type: object, *, name: str = ""
-    ) -> IRValueLike: ...
-    def _bitcast(
-        self, value: object, target_type: object, *, name: str = ""
-    ) -> IRValueLike: ...
+    def _gep(self, pointer: object, indices: Iterable[object], *, name: str = "") -> object: ...
+    def _ptrtoint(self, value: object, target_type: object, *, name: str = "") -> object: ...
+    def _inttoptr(self, value: object, target_type: object, *, name: str = "") -> IRValueLike: ...
+    def _bitcast(self, value: object, target_type: object, *, name: str = "") -> IRValueLike: ...
     def _coerce_value_to_type(
         self,
         value: object,
@@ -72,13 +64,9 @@ class PtrPrimitivesCodegenHost(Protocol):
         *,
         target_unsigned: bool = False,
     ) -> IRValueLike: ...
-    def _mul(
-        self, left: object, right: object, *, name: str = ""
-    ) -> IRValueLike: ...
+    def _mul(self, left: object, right: object, *, name: str = "") -> IRValueLike: ...
     def _store(self, value: object, pointer: object) -> object: ...
-    def _call(
-        self, function: object, args: Iterable[object], *, name: str = ""
-    ) -> IRValueLike: ...
+    def _call(self, function: object, args: Iterable[object], *, name: str = "") -> IRValueLike: ...
 
 
 class _PtrPrimitivesCodegenEmitter(PtrPrimitivesCodegenHost, Protocol):
@@ -88,14 +76,10 @@ class _PtrPrimitivesCodegenEmitter(PtrPrimitivesCodegenHost, Protocol):
         """Dispatch a layout or raw-pointer instruction when matched."""
 
         if instr.opcode == Opcode.SIZEOF:
-            _PtrPrimitivesCodegenEmitter._emit_layout_query(
-                self, instr, is_alignof=False
-            )
+            _PtrPrimitivesCodegenEmitter._emit_layout_query(self, instr, is_alignof=False)
             return True
         if instr.opcode == Opcode.ALIGNOF:
-            _PtrPrimitivesCodegenEmitter._emit_layout_query(
-                self, instr, is_alignof=True
-            )
+            _PtrPrimitivesCodegenEmitter._emit_layout_query(self, instr, is_alignof=True)
             return True
         if instr.opcode == Opcode.RAW_REALLOC:
             _PtrPrimitivesCodegenEmitter._emit_raw_realloc(self, instr)
@@ -114,9 +98,7 @@ class _PtrPrimitivesCodegenEmitter(PtrPrimitivesCodegenHost, Protocol):
         target_hir = raw_target if isinstance(raw_target, HirType) else None
         llvm_target = self._llvm_type_for_callable_storage_abi(target_hir, None)
         if self._is_void_type(llvm_target):
-            result: ContainerIRValueLike | IRValueLike = self._const_i64(
-                1 if is_alignof else 0
-            )
+            result: ContainerIRValueLike | IRValueLike = self._const_i64(1 if is_alignof else 0)
         elif is_alignof:
             result = target_storage_align(self, llvm_target)
         else:
@@ -222,9 +204,7 @@ class _PtrPrimitivesCodegenEmitter(PtrPrimitivesCodegenHost, Protocol):
         raw_abi = payload_map.get("callable_storage_abi")
         storage_abi = raw_abi if isinstance(raw_abi, CallableStorageAbi) else None
         callable_abi = (
-            "clean"
-            if storage_abi is not None and storage_abi.kind == "callable"
-            else None
+            "clean" if storage_abi is not None and storage_abi.kind == "callable" else None
         )
 
         cleanup_host = cast(ContainerCleanupHost, cast(object, self))

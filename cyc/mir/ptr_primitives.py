@@ -176,9 +176,7 @@ def lower_ptr_intrinsic_call(
         ptr_var, _ = host._lower_expr(expr.callee.obj)
         null_ptr = host._zero_value(
             mf,
-            HirPtrType(
-                inner=elem_type or HirPrimitiveType(kind=PrimitiveKind.INT8)
-            ),
+            HirPtrType(inner=elem_type or HirPrimitiveType(kind=PrimitiveKind.INT8)),
         )
         _attach_storage_abi(host, null_ptr, cast(HirType | None, null_ptr.type))
         dest = mf.new_var("ptr_is_null")
@@ -372,9 +370,7 @@ def _lower_ptr_init(
 
     # 1. Direct constructor call into uninitialized slot: zero slot first, then invoke __init__.
     ctor_call = host._direct_constructor_call(expr.args[1])
-    ctor_class = (
-        host._constructor_class_for_call(ctor_call) if ctor_call is not None else None
-    )
+    ctor_class = host._constructor_class_for_call(ctor_call) if ctor_call is not None else None
     if (
         ctor_call is not None
         and ctor_class is not None

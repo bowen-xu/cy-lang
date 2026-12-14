@@ -14,6 +14,7 @@ __all__: list[str] = ["CustomGenericContainerIntegrationTests"]
 def _compose_cy(*sections: str) -> str:
     return "\n\n".join(textwrap.dedent(section).strip() for section in sections) + "\n"
 
+
 _TRACKED_RESOURCE_PREAMBLE: str = """
 live_resources: int64 = 0
 destroy_order_hash: int64 = 0
