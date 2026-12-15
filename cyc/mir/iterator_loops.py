@@ -191,6 +191,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         self: _IteratorLoopHost, stmt: HirFor, _iterable_type: HirType
     ) -> None:
         iter_method, next_method = self._resolved_iterator_methods(stmt)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         iter_obj = self._lower_iterator_object(stmt.iterable, iter_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         value_type = self._iterator_next_value_type(next_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         self._lower_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
@@ -203,6 +204,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                 "for over iterator protocol expects one target or tuple-arity targets",
             ),
         )
+        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
 
     def _lower_for_enumerate_iterator_protocol(
         self: _IteratorLoopHost, stmt: HirFor, _source_type: HirType
@@ -212,6 +214,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
             raise TypeError("enumerate(iterator protocol) requires a call source")
         iter_method, next_method = self._resolved_iterator_methods(stmt)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         iter_obj = self._lower_iterator_object(stmt.iterable.args[0], iter_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         value_type = self._iterator_next_value_type(next_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -224,6 +227,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                 (stmt.targets[1], value_type, "value"),
             ],
         )
+        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
 
     def _resolved_iterator_methods(
         self: _IteratorLoopHost,
@@ -250,6 +254,30 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         self._emit_iterator_method_call(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             obj_var, iter_method, [], result, check_after=True
         )
+        ret_type = self._canonical_type(iter_method.return_type)
+        if (
+            isinstance(ret_type, HirUnresolvedType)
+            and ret_type.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            and result.type_hint is None
+        ):
+            iter_slot = self._current_func.new_var("iter_obj_slot")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            iter_slot.type = ret_type
+            iter_slot.type_hint = ret_type.name
+            entry = self._current_func.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=iter_slot))
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=result),
+                    rhs=MirOperand(kind="var", value=iter_slot),
+                )
+            )
+            if (
+                self._current_block.terminator is None  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+                and self._class_has_cleanup_effect(ret_type.name)
+            ):
+                self._register_initialized_class_cleanup(iter_slot.name, ret_type.name)
+            return iter_slot
         return result
 
     def _lower_iterator_receiver(

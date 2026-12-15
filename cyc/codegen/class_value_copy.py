@@ -85,9 +85,20 @@ def _callable_custom_assign_function(
         inner = _unwrap_const(source_type.inner)
         if isinstance(inner, HirUnresolvedType) and inner.name != declaration.name:
             continue
-        candidates = (
-            function_abi_symbol_name(member),
-            f"{declaration.name}____assign__",
+        origin = (
+            host._external_dependency_value_type_origins.get(declaration.name)
+            or member.provenance.origin_module_name
+            or declaration.provenance.origin_module_name
+        )
+        candidates: list[str] = []
+        if origin:
+            candidates.append(f"{origin}__{declaration.name}__{member.name}")
+            candidates.append(f"{origin}__{function_abi_symbol_name(member)}")
+        candidates.extend(
+            (
+                function_abi_symbol_name(member),
+                f"{declaration.name}____assign__",
+            )
         )
         for symbol in candidates:
             existing = host._func_cache.get(symbol)

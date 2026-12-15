@@ -264,6 +264,7 @@ class CylibBuilder:
                 externalize_imports=externalize,
                 qualify_public_functions=True,
                 load_std_prelude=request.load_std_prelude,
+                search_paths=request.search_paths,
             )
         except (RuntimeError, ValueError) as error:
             raise CylibBuildError(f"failed to compile {source_path}: {error}") from error

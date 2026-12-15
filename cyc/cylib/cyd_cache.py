@@ -260,6 +260,7 @@ class CydCache:
     _path: str
     _compiler: ChunkCompiler
     _linker: SharedLibraryLinker
+    _dependency_link_inputs: tuple[str, ...]
 
     def __init__(
         self,
@@ -268,6 +269,7 @@ class CydCache:
         cache_dir: str | None = None,
         compiler: ChunkCompiler | None = None,
         linker: SharedLibraryLinker | None = None,
+        dependency_link_inputs: Sequence[str] = (),
     ) -> None:
         if archive.manifest.linkage is not Linkage.STATIC or archive.native_object is None:
             raise CydCacheError(
@@ -281,6 +283,7 @@ class CydCache:
         self._path = os.path.join(os.path.abspath(directory), archive.module_name + CYD_SUFFIX)
         self._compiler = compiler or TemplateChunkCompiler()
         self._linker = linker or link_shared_library_isolated
+        self._dependency_link_inputs = tuple(dependency_link_inputs)
 
     @property
     def path(self) -> str:
@@ -469,10 +472,13 @@ class CydCache:
         os.makedirs(directory, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".cyd-link-", dir=directory) as workdir:
             objects = [_write(os.path.join(workdir, "base.o"), base_object)]
+            for idx, (_name, data) in enumerate(sorted(self._archive.solidified_objects().items())):
+                objects.append(_write(os.path.join(workdir, f"solidified-{idx:04d}.o"), data))
             objects.extend(
                 _write(os.path.join(workdir, f"{name}.o"), data)
                 for name, data in sorted(index.chunks.items())
             )
+            objects.extend(self._dependency_link_inputs)
             container = index.to_container()
             objects.append(
                 emit_cymeta_object(
@@ -516,6 +522,10 @@ class TemplateChunkCompiler:
         try:
             # Always lower the chunk itself on the static rail so every
             # instantiated specialization of `archive.module_name` is emitted here.
+            chunk_search_paths: list[str] = []
+            if archive.path:
+                chunk_search_paths.append(os.path.dirname(os.path.abspath(archive.path)))
+            chunk_search_paths.append(os.getcwd())
             with forced_dynamic_session(()):
                 shim_ir = prepared_dependency_source_ir(
                     shim_path,
@@ -523,6 +533,7 @@ class TemplateChunkCompiler:
                     externalize_imports=True,
                     qualify_public_functions=True,
                     export_symbol_prefix=archive.module_name,
+                    search_paths=chunk_search_paths,
                 )
             if shim.requires_witness_runtime:
                 linker = cast(_IrLinker, cast(object, load_lljit()))

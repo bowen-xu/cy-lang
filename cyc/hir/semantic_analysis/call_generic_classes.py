@@ -247,7 +247,9 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
         )
         instances = self._generic_class_instances
         if key in instances:
-            return instances[key]
+            cached = instances[key]
+            _ = self._classes.setdefault(cached.name, cached)
+            return cached
 
         suffix = "_".join(
             self._generic_class_type_key(type_args[param.name])

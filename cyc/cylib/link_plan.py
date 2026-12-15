@@ -150,10 +150,16 @@ class CylibLinkPlan:
         """Ensure `.cyd` images for forced-dynamic providers without `dlopen`-ing them."""
 
         paths: list[str] = []
-        for item in self.imports:
+        resolved_cyds: dict[str, str] = {}
+        for item in reversed(self.imports):
             if item.forced_dynamic and not item.is_dynamic_image:
                 requests = self._requests_for(item, importer_ir)
-                paths.append(CydCache(item.archive).ensure(requests).image_path)
+                dep_inputs = self._cyd_dependency_link_inputs(item, resolved_cyds)
+                image_path = CydCache(
+                    item.archive, dependency_link_inputs=dep_inputs
+                ).ensure(requests).image_path
+                resolved_cyds[item.module_name] = image_path
+                paths.append(image_path)
         return tuple(paths)
 
     def load_dynamic_images(self, importer_ir: str) -> tuple[str, ...]:
@@ -167,12 +173,18 @@ class CylibLinkPlan:
         """
 
         paths: list[str] = []
-        for item in self.imports:
+        resolved_cyds: dict[str, str] = {}
+        for item in reversed(self.imports):
             if item.is_dynamic_image and item.archive.path is not None:
                 paths.append(item.archive.path)
             elif item.forced_dynamic:
                 requests = self._requests_for(item, importer_ir)
-                paths.append(CydCache(item.archive).ensure(requests).image_path)
+                dep_inputs = self._cyd_dependency_link_inputs(item, resolved_cyds)
+                image_path = CydCache(
+                    item.archive, dependency_link_inputs=dep_inputs
+                ).ensure(requests).image_path
+                resolved_cyds[item.module_name] = image_path
+                paths.append(image_path)
         for path in paths:
             self._loaded_images.append(ctypes.CDLL(path, mode=ctypes.RTLD_GLOBAL))
         return tuple(paths)
@@ -222,7 +234,8 @@ class CylibLinkPlan:
             if item.is_dynamic_image and item.archive.path is not None:
                 inputs.append(item.archive.path)
             elif item.forced_dynamic:
-                cache = CydCache(item.archive)
+                dep_inputs = self._cyd_dependency_link_inputs(item, {})
+                cache = CydCache(item.archive, dependency_link_inputs=dep_inputs)
                 requests = self._requests_for(item, importer_ir)
                 _ = cache.ensure(requests)
                 inputs.extend(_materialize_objects(item.archive, cache.solidify(requests).objects))
@@ -250,7 +263,8 @@ class CylibLinkPlan:
                 if truncation_session is not None
                 else tuple(self._forced_specializations.get(item.module_name, ()))
             )
-            cache = CydCache(item.archive)
+            dep_inputs = self._cyd_dependency_link_inputs(item, {})
+            cache = CydCache(item.archive, dependency_link_inputs=dep_inputs)
             requests = requested_dynamic_entries(
                 importer_ir, item.archive.manifest, specializations=specs
             )
@@ -264,6 +278,34 @@ class CylibLinkPlan:
             interfaces=tuple(interfaces),
             ir_modules=ir_modules,
         )
+
+    def _cyd_dependency_link_inputs(
+        self,
+        target: CylibImport,
+        resolved_cyds: Mapping[str, str],
+    ) -> tuple[str, ...]:
+        """Collect native link inputs of sibling `.cylib` providers for linking ``target``'s `.cyd`."""
+
+        provided = self._solidified_provider_fingerprints()
+        dep_inputs: list[str] = []
+        for dep in reversed(self.imports):
+            if dep.module_name == target.module_name:
+                continue
+            if dep.module_name in resolved_cyds:
+                dep_inputs.append(resolved_cyds[dep.module_name])
+                continue
+            if dep.is_dynamic_image and dep.archive.path is not None:
+                dep_inputs.append(dep.archive.path)
+                continue
+            if dep.archive.fingerprint in provided:
+                continue
+            objects: dict[str, bytes] = {}
+            if dep.archive.native_object:
+                objects[f"{dep.module_name}/base"] = dep.archive.native_object
+            objects.update(dep.archive.solidified_objects())
+            if objects:
+                dep_inputs.extend(_materialize_objects(dep.archive, objects))
+        return tuple(dep_inputs)
 
     def _requests_for(self, item: CylibImport, importer_ir: str) -> list[DynamicEntryRequest]:
         return requested_dynamic_entries(

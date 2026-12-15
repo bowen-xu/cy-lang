@@ -58,7 +58,7 @@ class ProtocolRuntimeSurfaceMixin(ProtocolInferenceMixinBase):
 
     @override
     def _cache_class_interface_runtime_classes(self) -> None:
-        for cls in self._classes.values():
+        for cls in list(self._classes.values()):
             class_type = HirUnresolvedType(name=cls.name)
             result = [
                 class_name

@@ -176,10 +176,7 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
         iter_method = self._resolve_method_by_call(
             cls, "__iter__", HirCall(callee=HirNameRef(name="__iter__"), args=[])
         )
-        next_method = self._resolve_method_by_call(
-            cls, "__next__", HirCall(callee=HirNameRef(name="__next__"), args=[])
-        )
-        if iter_method is None or next_method is None:
+        if iter_method is None:
             return None
         iter_return = (
             self._resolve_type(iter_method.return_type)
@@ -190,6 +187,19 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
             raise self._type_error_cls(
                 f"{cls.name}.__iter__ must return an iterator value"
             )
+        iter_owner = self._protocol_owner_type(iter_return)
+        iter_cls = (
+            self._classes.get(iter_owner.name)
+            if isinstance(iter_owner, HirUnresolvedType)
+            else None
+        )
+        if iter_cls is None:
+            return None
+        next_method = self._resolve_method_by_call(
+            iter_cls, "__next__", HirCall(callee=HirNameRef(name="__next__"), args=[])
+        )
+        if next_method is None:
+            return None
         return iter_method, next_method
 
     @override

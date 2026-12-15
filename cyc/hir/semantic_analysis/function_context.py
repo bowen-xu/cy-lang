@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, cast, override
 
 from cyc.grounding.grounding_space import grounding_for_module
@@ -22,6 +24,9 @@ from cyc.hir.symbol_identity import FunctionCapability
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.function_context_host import FunctionInferenceHost
+    from cyc.hir.semantic_analysis.type_inference_session import (
+        TypeInferenceModuleSession,
+    )
 
     _FunctionInferenceHostBase = FunctionInferenceHost
 else:
@@ -29,7 +34,87 @@ else:
     class _FunctionInferenceHostBase:
         pass
 
-__all__: list[str] = ["FunctionInferenceMixin"]
+__all__: list[str] = ["FunctionInferenceMixin", "origin_module_type_bindings_scope"]
+
+
+def _collect_reachable_hir_modules(root: HirModule) -> list[HirModule]:
+    """Collect all HIR modules transitively reachable from ``root`` via imports."""
+
+    modules: list[HirModule] = []
+    seen: set[int] = set()
+    queue: list[HirModule] = []
+
+    def add(module: HirModule) -> None:
+        if id(module) in seen:
+            return
+        seen.add(id(module))
+        modules.append(module)
+        queue.append(module)
+
+    add(root)
+    idx = 0
+    while idx < len(queue):
+        current = queue[idx]
+        idx += 1
+        for imported in current.module_metadata.resolved_import_modules:
+            add(imported)
+        for decl in [*current.body, *current.declarations]:
+            if isinstance(decl, HirModule):
+                add(decl)
+            if not isinstance(decl, HirImport):
+                continue
+            for namespace in decl.import_metadata.resolved_modules:
+                add(namespace)
+            for import_info in decl.import_metadata.resolved_imports:
+                add(import_info.imported_module)
+    return modules
+
+
+@contextmanager
+def origin_module_type_bindings_scope(
+    module_session: TypeInferenceModuleSession,
+    root_module: HirModule | None,
+    origin_name: str | None,
+) -> Generator[None]:
+    """Temporarily merge an imported declaration's origin-module type bindings.
+
+    Newly instantiated generic classes are preserved into the enclosing class map
+    upon exit so downstream field, method, and MIR lookups always see them.
+    """
+
+    origin_module: HirModule | None = None
+    if origin_name is not None and root_module is not None:
+        for candidate in _collect_reachable_hir_modules(root_module):
+            if candidate.name == origin_name:
+                origin_module = candidate
+                break
+
+    if origin_module is None or origin_module is root_module:
+        yield
+        return
+
+    prev_classes = module_session.classes
+    prev_protocols = module_session.protocols
+    prev_type_aliases = module_session.type_aliases
+    module_session.classes = dict(prev_classes)
+    module_session.protocols = dict(prev_protocols)
+    module_session.type_aliases = dict(prev_type_aliases)
+    for decl in origin_module.declarations:
+        if isinstance(decl, HirClass):
+            _ = module_session.classes.setdefault(decl.name, decl)
+        elif isinstance(decl, HirProtocol):
+            _ = module_session.protocols.setdefault(decl.name, decl)
+        elif isinstance(decl, HirTypeAlias):
+            _ = module_session.type_aliases.setdefault(decl.name, decl.target_type)
+    try:
+        yield
+    finally:
+        for cls_name, cls_decl in module_session.classes.items():
+            if cls_decl.is_generic_class_instance:
+                _ = prev_classes.setdefault(cls_name, cls_decl)
+        module_session.classes = prev_classes
+        module_session.protocols = prev_protocols
+        module_session.type_aliases = prev_type_aliases
 
 
 class FunctionInferenceMixin(_FunctionInferenceHostBase):
@@ -163,6 +248,10 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
                 prev_destructor_local_receivers
             )
             state.destructor_self_ref_receivers = prev_destructor_self_ref_receivers
+            if module_session.classes is not prev_classes:
+                for cls_name, cls_decl in module_session.classes.items():
+                    if cls_decl.is_generic_class_instance:
+                        _ = prev_classes.setdefault(cls_name, cls_decl)
             module_session.classes = prev_classes
             module_session.protocols = prev_protocols
             module_session.type_aliases = prev_type_aliases
@@ -325,27 +414,7 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
         return None
 
     def _reachable_hir_modules(self, root: HirModule) -> list[HirModule]:
-        modules: list[HirModule] = []
-        seen: set[int] = set()
-
-        def add(module: HirModule) -> None:
-            if id(module) in seen:
-                return
-            seen.add(id(module))
-            modules.append(module)
-
-        add(root)
-        root_declarations = [*root.body, *root.declarations]
-        for decl in root_declarations:
-            if isinstance(decl, HirModule):
-                add(decl)
-            if not isinstance(decl, HirImport):
-                continue
-            for namespace in decl.import_metadata.resolved_modules:
-                add(namespace)
-            for import_info in decl.import_metadata.resolved_imports:
-                add(import_info.imported_module)
-        return modules
+        return _collect_reachable_hir_modules(root)
 
     def _should_skip_self_for_template_detection(self, func: HirFunction) -> bool:
         if not (func.params and func.params[0].name == "self"):

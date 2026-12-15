@@ -26,6 +26,7 @@ from cyc.hir.type_nodes import (
     HirGenericClassType,
     HirIListType,
     HirListType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -156,6 +157,11 @@ def _record_generic_function(
     _unify(template.return_type, decl.return_type, name_set, bindings, classes)
     if not all(name in bindings for name in generic_names):
         return False
+    if not all(
+        _type_is_visible_to_provider(bindings[name], origin, classes)
+        for name in generic_names
+    ):
+        return False
     type_names = tuple(_format_surface_type(bindings[name], classes) for name in generic_names)
     session.add(
         ForcedSpecialization(
@@ -204,6 +210,11 @@ def _record_generic_class(
             _unify(t_method.return_type, member.return_type, name_set, bindings, classes)
     if not all(name in bindings for name in generic_names):
         return False
+    if not all(
+        _type_is_visible_to_provider(bindings[name], origin, classes)
+        for name in generic_names
+    ):
+        return False
     type_names = tuple(_format_surface_type(bindings[name], classes) for name in generic_names)
     first_method = next(
         (m.name for m in decl.members if isinstance(m, HirFunction)),
@@ -236,6 +247,7 @@ def _unify(
     single_inner_types = (
         HirRefType,
         HirCrefType,
+        HirPtrType,
         HirVrefType,
         HirConstType,
         HirTypeObjectType,
@@ -279,6 +291,86 @@ def _unify(
     ):
         for p_arg, c_arg in zip(pattern.type_args, concrete.type_args, strict=False):
             _unify(p_arg, c_arg, generic_names, bindings, classes)
+
+
+def _type_is_visible_to_provider(
+    typ: HirType,
+    provider_module: str,
+    classes: Mapping[str, HirClass],
+) -> bool:
+    """Return whether ``typ`` is visible inside a standalone `.cyd` chunk for ``provider_module``."""
+
+    single_inner_types = (
+        HirRefType,
+        HirCrefType,
+        HirPtrType,
+        HirVrefType,
+        HirConstType,
+        HirTypeObjectType,
+        HirListType,
+        HirIListType,
+        HirSetType,
+        HirArrayType,
+    )
+    if isinstance(typ, single_inner_types):
+        return _type_is_visible_to_provider(typ.inner, provider_module, classes)
+    if isinstance(typ, HirDictType):
+        return _type_is_visible_to_provider(
+            typ.key, provider_module, classes
+        ) and _type_is_visible_to_provider(typ.value, provider_module, classes)
+    if isinstance(typ, HirTupleType):
+        return all(
+            _type_is_visible_to_provider(elem, provider_module, classes)
+            for elem in typ.elements
+        )
+    if isinstance(typ, (HirVariantType, HirUnionType)):
+        return all(
+            _type_is_visible_to_provider(member, provider_module, classes)
+            for member in typ.members
+        )
+    if isinstance(typ, HirFuncType):
+        return all(
+            _type_is_visible_to_provider(param, provider_module, classes)
+            for param in typ.params
+        ) and (
+            typ.return_type is None
+            or _type_is_visible_to_provider(typ.return_type, provider_module, classes)
+        )
+    if isinstance(typ, HirGenericClassType):
+        cls = classes.get(typ.name)
+        if cls is not None and cls.provenance.origin_module_name != provider_module:
+            return False
+        return all(
+            _type_is_visible_to_provider(arg, provider_module, classes)
+            for arg in typ.type_args
+        )
+    if isinstance(typ, HirUnresolvedType):
+        cls = classes.get(typ.name)
+        if cls is None:
+            return True
+        if cls.provenance.builtin_module is not None:
+            return True
+        origin = cls.provenance.origin_module_name
+        if origin is None and cls.generic_class_template is not None:
+            origin = cls.generic_class_template.provenance.origin_module_name
+        if origin != provider_module:
+            return False
+        if cls.is_generic_class_instance and cls.generic_class_template is not None:
+            tpl = cls.generic_class_template
+            names = tuple(p.name for p in tpl.generic_params)
+            bindings: dict[str, HirType] = {}
+            for member in tpl.members:
+                if isinstance(member, HirVarDecl):
+                    concrete = cls.field_types.get(member.name) or cls.direct_field_types.get(
+                        member.name
+                    )
+                    _unify(member.type_annotation, concrete, frozenset(names), bindings, classes)
+            return all(
+                name in bindings
+                and _type_is_visible_to_provider(bindings[name], provider_module, classes)
+                for name in names
+            )
+    return True
 
 
 def _format_surface_type(typ: HirType, classes: Mapping[str, HirClass]) -> str:

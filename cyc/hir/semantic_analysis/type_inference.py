@@ -105,6 +105,9 @@ from cyc.hir.semantic_analysis.flow_inference_orchestration import (
     FlowInferenceAnalyzer,
     FlowInferenceHost,
 )
+from cyc.hir.semantic_analysis.function_context import (
+    origin_module_type_bindings_scope,
+)
 from cyc.hir.semantic_analysis.function_inference_orchestration import (
     FunctionInferenceAnalyzer,
     FunctionInferenceHost,
@@ -761,7 +764,13 @@ class TypeInferrer(
     def _infer_class(self, cls: HirClass) -> None:
         """Compatibility entry point: delegate to the class inference analyzer."""
 
-        self._class_inference_analyzer.infer_class(cls)
+        origin_name = cls.provenance.origin_module_name
+        if origin_name is None and cls.generic_class_template is not None:
+            origin_name = cls.generic_class_template.provenance.origin_module_name
+        with origin_module_type_bindings_scope(
+            self._module_session, self._module, origin_name
+        ):
+            self._class_inference_analyzer.infer_class(cls)
 
     def _close_concrete_class_method_associated_types(
         self, cls: HirClass, bindings: dict[str, HirType]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from functools import partial
 from typing import Protocol
@@ -155,6 +156,7 @@ def _prepared_dependency_source_ir(
     qualify_public_functions: bool,
     export_symbol_prefix: str | None = None,
     load_std_prelude: bool = True,
+    search_paths: Sequence[str] = (),
 ) -> str:
     """Compile one dependency source into prepared, separately linkable provider IR."""
 
@@ -168,9 +170,10 @@ def _prepared_dependency_source_ir(
         qualify_public_functions=qualify_public_functions,
         export_symbol_prefix=export_symbol_prefix,
     )
+    resolved_search_paths = [os.path.dirname(abs_path), *search_paths, PROJECT_ROOT]
     return compile_prepared_dependency_ir(
         abs_path,
-        search_paths=[os.path.dirname(abs_path), PROJECT_ROOT],
+        search_paths=resolved_search_paths,
         externalize_imported_dependencies=externalize_imports,
         opt_level=opt_level,
         typeflow_return_gate=typeflow_return_gate,
@@ -563,6 +566,7 @@ def prepared_dependency_source_ir(
     qualify_public_functions: bool = True,
     export_symbol_prefix: str | None = None,
     load_std_prelude: bool = True,
+    search_paths: Sequence[str] = (),
 ) -> str:
     """Compile a dependency source into prepared provider IR.
 
@@ -579,6 +583,7 @@ def prepared_dependency_source_ir(
         qualify_public_functions: Whether public functions get module-qualified symbols.
         export_symbol_prefix: Optional provider module prefix whose lowered
             specialization definitions remain externally visible (used by `.cyd`).
+        search_paths: Optional additional import search directories.
 
     Returns:
         Prepared LLVM IR text.
@@ -596,6 +601,7 @@ def prepared_dependency_source_ir(
         qualify_public_functions=qualify_public_functions,
         export_symbol_prefix=export_symbol_prefix,
         load_std_prelude=load_std_prelude,
+        search_paths=search_paths,
     )
 
 
