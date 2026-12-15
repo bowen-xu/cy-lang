@@ -513,6 +513,9 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
         obj_type = self._resolve_type(target.obj.resolved_type)
         setitem = self._resolve_sequence_setitem(cast(HirType, obj_type), target, value)
         if setitem is not None:
+            if len(setitem.params) >= 3 and setitem.params[2].type_annotation is not None:
+                expected_val_type = self._resolve_type(setitem.params[2].type_annotation)
+                value = self._coerce_storage_value(value, expected_val_type)
             target.resolved_setitem = setitem
             target.resolved_type = value.resolved_type
             return value

@@ -80,11 +80,13 @@ class CallCodegenDispatchAndStringBuiltinsMixin:
         raise NameError(f"Unknown function during LLVM codegen: {func_name}")
 
     def _emit_print_call(self: CallCodegenHost, args_raw: list[CallArgument]) -> None:
-        """Emit a print support call for a single string argument."""
+        """Emit a print support call passing ``str`` as ``{ ptr, i64 }`` by value."""
 
         if len(args_raw) != 1 or not isinstance(args_raw[0], MirVar):
             raise TypeError("_print expects exactly one str value")
         str_val = self._get_operand(MirOperand(kind="var", value=args_raw[0]))
         fn = self._get_global("_print")
         if fn:
+            if self._str_llvm_type is not None:
+                str_val = self._coerce_value_to_type(str_val, self._str_llvm_type)
             _ = self._call(fn, [str_val])

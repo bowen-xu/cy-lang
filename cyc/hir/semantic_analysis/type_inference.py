@@ -4956,10 +4956,18 @@ class TypeInferrer(
         """Resolve standalone ``__len__`` on a class/ref/cref/vref receiver."""
 
         resolved = self._resolve_type(typ)
+        is_vref = isinstance(resolved, HirVrefType)
         if isinstance(
             resolved, (HirRefType, HirCrefType, HirVrefType)
         ) and not isinstance(resolved, HirPtrType):
             resolved = self._resolve_type(resolved.inner)
+        if is_vref and self._is_protocol_type(resolved):
+            for method in self._protocol_interface_methods(resolved):
+                if (method.source_name or method.name) == "__len__" and len(
+                    method.params
+                ) == 1:
+                    return method
+            return None
         if not isinstance(resolved, HirUnresolvedType):
             return None
         cls = self._classes.get(resolved.name)
@@ -4979,11 +4987,9 @@ class TypeInferrer(
             if const_receiver
             else None,
         )
+        if overloads is None and const_receiver:
+            overloads = lookup_method_overloads(cls, "__len__", self._classes)
         if overloads is None:
-            if const_receiver and lookup_method_overloads(
-                cls, "__len__", self._classes
-            ):
-                raise self._type_error_cls("Cannot call non-const __len__ through cref")
             return None
         call = HirCall(callee=HirNameRef(name="__len__"), args=[])
         return resolve_call_overload(

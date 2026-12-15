@@ -116,6 +116,8 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
             module_session.grounding = grounding_for_module(
                 func.provenance.builtin_module
             )
+        elif func.provenance.origin_module_name == "std":
+            module_session.grounding = grounding_for_module("std")
         elif func.symbol_identity.has(FunctionCapability.VARIADIC_PRINT):
             module_session.grounding = grounding_for_module(
                 func.name,

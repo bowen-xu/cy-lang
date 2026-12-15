@@ -82,6 +82,27 @@ MODULE_FUNCTIONS: dict[str, dict[str, GroundedFunction]] = {
             support_source="support/_time.cpp",
         ),
     },
+    "std": {
+        "_std_trap": GroundedFunction(
+            "_std_trap",
+            (),
+            "NoneType",
+            c_symbol="cy_panic_null_ref",
+            support_source="support/vref.cpp",
+        ),
+        "_std_memcpy": GroundedFunction(
+            "_std_memcpy",
+            ("uref", "uref", "int64"),
+            "uref",
+            c_symbol="memcpy",
+        ),
+        "_std_memcmp": GroundedFunction(
+            "_std_memcmp",
+            ("uref", "uref", "int64"),
+            "int32",
+            c_symbol="memcmp",
+        ),
+    },
 }
 
 _BASE_SUPPORT_SOURCES = {

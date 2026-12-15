@@ -264,11 +264,16 @@ class CallExpressionLoweringMixin(
 
         if isinstance(expr.callee, HirNameRef):
             callee_name = expr.callee.name
-            if self._grounding.is_function(callee_name):
+            grounded = self._grounding.function(callee_name)
+            if grounded is not None:
                 ensure_remaining_call_unpack_temps(
                     cast(OrderedCallLoweringHost, cast(object, self)), expr
                 )
-                return self._emit_grounded_call(callee_name, expr.args), None
+                target_name = grounded.c_symbol or callee_name
+                dest = self._emit_grounded_call(target_name, expr.args)
+                if expr.resolved_type is not None:
+                    dest.type = expr.resolved_type
+                return dest, expr.resolved_type
             builtin_call = self._lower_builtin_call_expr(expr, callee_name)
             if builtin_call is not None:
                 return builtin_call

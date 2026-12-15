@@ -21,6 +21,7 @@ from cyc.hir.nodes import (
     HirType,
     HirTypeObjectType,
     HirUnresolvedType,
+    HirUrefType,
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.ptr_intrinsic_calls import (
@@ -389,7 +390,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
 
     @override
-    def _grounded_call_type(self, name: str) -> HirPrimitiveType | None:
+    def _grounded_call_type(self, name: str) -> HirType | None:
         grounded = self._grounding.function(name)
         if grounded is None:
             return None
@@ -427,7 +428,9 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         )
 
     @override
-    def _grounded_return_type(self, name: str) -> HirPrimitiveType | None:
+    def _grounded_return_type(self, name: str) -> HirType | None:
+        if name == "uref":
+            return HirUrefType()
         primitive = {
             "int8": PrimitiveKind.INT8,
             "int16": PrimitiveKind.INT16,

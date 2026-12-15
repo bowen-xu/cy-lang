@@ -456,6 +456,8 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             expr.resolved_type = narrowed_type or self._resolve_type(obj_type.inner)
             return
         if isinstance(obj_type, HirRefType):
+            if isinstance(idx, HirSlice):
+                self._infer_slice(idx)
             getitem = self._resolve_sequence_getitem(obj_type, expr)
             if getitem is not None:
                 expr.resolved_getitem_function = getitem
@@ -465,6 +467,12 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 if isinstance(self._resolve_type(getitem.return_type), HirCrefType):
                     expr.is_readonly = True
                 return
+            if isinstance(idx, HirSlice) or self._is_slice_type(
+                self._resolve_type(idx.resolved_type)
+            ):
+                raise self._type_error_cls(
+                    f"Slice subscript is not supported for {obj_type}"
+                )
             self._check_assignable(
                 HirPrimitiveType(kind=PrimitiveKind.INT64),
                 cast(HirType, idx.resolved_type),

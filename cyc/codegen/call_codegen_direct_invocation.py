@@ -57,9 +57,19 @@ class CallCodegenDirectInvocationMixin:
             if is_supported_inline_primitive(grounded)
             else self._get_global(grounded.c_symbol or grounded.name)
         )
+        arg_types = self._function_arg_types(function)
+        coerced_arguments = [
+            self._coerce_value_to_type(arg, arg_types[idx])
+            if idx < len(arg_types)
+            else arg
+            for idx, arg in enumerate(llvm_arguments)
+        ]
+        if self._is_void_type(self._function_return_type(function)):
+            _ = self._call(function, coerced_arguments)
+            return
         result = self._call(
             function,
-            llvm_arguments,
+            coerced_arguments,
             name=destination.name.strip("%"),
         )
         _ = self._bind_mir_var(destination, result)

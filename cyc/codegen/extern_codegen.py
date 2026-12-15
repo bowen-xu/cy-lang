@@ -67,6 +67,7 @@ def llvm_type_name(host: ExternDeclCodegenHost, name: str) -> object:
         "float64": host._double,
         "bool": host._int1,
         "str": host._str_type,
+        "uref": host._ptr_to(host._int8),
         "None": host._void,
         "NoneType": host._void,
     }
@@ -77,12 +78,15 @@ def declare_externs(host: ExternDeclCodegenHost) -> None:
     """Declare all runtime symbols consumed by generated LLVM IR."""
 
     host._set_str_llvm_type(host._struct_type([host._ptr_to(host._int8), host._int64]))
+    declared_symbols: set[str] = set()
     for grounded in all_grounded_functions():
         if is_supported_inline_primitive(grounded):
             continue
+        symbol = grounded.c_symbol or grounded.name
+        declared_symbols.add(symbol)
         _ = declare_runtime_function(
             host,
-            grounded.c_symbol or grounded.name,
+            symbol,
             llvm_type_name(host, grounded.return_type),
             [llvm_type_name(host, t) for t in grounded.params],
         )
@@ -91,7 +95,8 @@ def declare_externs(host: ExternDeclCodegenHost) -> None:
     _declare_dict_externs(host)
     _declare_set_externs(host)
     _declare_eh_externs(host)
-    _ = declare_runtime_function(host, "cy_panic_null_ref", host._void)
+    if "cy_panic_null_ref" not in declared_symbols:
+        _ = declare_runtime_function(host, "cy_panic_null_ref", host._void)
 
 
 def _declare_memory_externs(host: ExternDeclCodegenHost) -> None:

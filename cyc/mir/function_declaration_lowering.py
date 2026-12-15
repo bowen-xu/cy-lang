@@ -304,6 +304,11 @@ class FunctionDeclarationLoweringMixin:
     ) -> MirFunction:
         """Lower a class method body and return the corresponding MIR function."""
         saved_state = self.capture_function_execution_state()
+        method_grounding = saved_state.grounding
+        if func.provenance.builtin_module:
+            method_grounding = grounding_for_module(func.provenance.builtin_module)
+        elif func.provenance.origin_module_name == "std":
+            method_grounding = grounding_for_module("std")
         return_type = self._function_effective_return_type(func)
         mf = MirFunction(
             name=symbol_name,
@@ -338,6 +343,7 @@ class FunctionDeclarationLoweringMixin:
                 capture_parameter_modes=FunctionCaptureParameterModes(),
                 current_origin_module=func.provenance.origin_module_name,
                 current_hir_function=func,
+                grounding=method_grounding,
                 match_narrowing_stack=[],
                 zero_cost_regions=[],
                 dynamic_cleanup_stack=None,
@@ -538,7 +544,11 @@ class FunctionDeclarationLoweringMixin:
     def _lower_function(self: FunctionLoweringHost, func: HirFunction) -> MirFunction:
         saved_state = self.capture_function_execution_state()
         function_grounding = saved_state.grounding
-        if func.symbol_identity.has(FunctionCapability.VARIADIC_PRINT):
+        if func.provenance.builtin_module:
+            function_grounding = grounding_for_module(func.provenance.builtin_module)
+        elif func.provenance.origin_module_name == "std":
+            function_grounding = grounding_for_module("std")
+        elif func.symbol_identity.has(FunctionCapability.VARIADIC_PRINT):
             function_grounding = grounding_for_module(
                 func.name,
                 visible_builtin_module=func.symbol_identity.grounding_module,

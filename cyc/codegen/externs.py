@@ -63,6 +63,7 @@ class ExternDeclCodegenMixin:
             "float64": self._double,
             "bool": self._int1,
             "str": self._str_type,
+            "uref": self._ptr_to(self._int8),
             "None": self._void,
             "NoneType": self._void,
         }
@@ -73,11 +74,14 @@ class ExternDeclCodegenMixin:
             [self._ptr_to(self._int8), self._int64]
         )
         self._str_llvm_type = str_type
+        declared_symbols: set[str] = set()
         for grounded in all_grounded_functions():
             if is_supported_inline_primitive(grounded):
                 continue
+            symbol = grounded.c_symbol or grounded.name
+            declared_symbols.add(symbol)
             _ = self._declare_runtime_function(
-                grounded.c_symbol or grounded.name,
+                symbol,
                 self._llvm_type_name(grounded.return_type),
                 [self._llvm_type_name(t) for t in grounded.params],
             )
@@ -86,7 +90,8 @@ class ExternDeclCodegenMixin:
         self._declare_dict_externs()
         self._declare_set_externs()
         self._declare_eh_externs()
-        _ = self._declare_runtime_function("cy_panic_null_ref", self._void)
+        if "cy_panic_null_ref" not in declared_symbols:
+            _ = self._declare_runtime_function("cy_panic_null_ref", self._void)
 
     def _declare_memory_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)
