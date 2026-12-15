@@ -17,6 +17,13 @@ from cyc.codegen.memory_contracts import (
     required_rhs,
 )
 from cyc.codegen.target_layout import target_storage_align, target_storage_size
+from cyc.codegen.type_descriptor_codegen import (
+    TypeDescriptorCodegenHost,
+    emit_type_descriptor_pointer,
+    ensure_libc_mem_function,
+    ensure_type_desc_invoke_helper,
+)
+from cyc.eh_abi import EH_IS_ACTIVE_UNWIND_SYMBOL
 from cyc.hir.nodes import HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -65,6 +72,14 @@ class PtrPrimitivesCodegenHost(Protocol):
         target_unsigned: bool = False,
     ) -> IRValueLike: ...
     def _mul(self, left: object, right: object, *, name: str = "") -> IRValueLike: ...
+    def _icmp_signed(
+        self, operator: str, left: object, right: object, *, name: str = ""
+    ) -> IRValueLike: ...
+    def _current_function(self) -> object: ...
+    def _append_basic_block(self, function: object, name: str) -> object: ...
+    def _position_at_end(self, block: object) -> None: ...
+    def _branch(self, block: object) -> object: ...
+    def _cbranch(self, condition: object, true_block: object, false_block: object) -> object: ...
     def _store(self, value: object, pointer: object) -> object: ...
     def _call(self, function: object, args: Iterable[object], *, name: str = "") -> IRValueLike: ...
 
@@ -80,6 +95,21 @@ class _PtrPrimitivesCodegenEmitter(PtrPrimitivesCodegenHost, Protocol):
             return True
         if instr.opcode == Opcode.ALIGNOF:
             _PtrPrimitivesCodegenEmitter._emit_layout_query(self, instr, is_alignof=True)
+            return True
+        if instr.opcode == Opcode.TYPE_DESC:
+            _PtrPrimitivesCodegenEmitter._emit_type_desc(self, instr)
+            return True
+        if instr.opcode == Opcode.TYPE_DESC_ENSURE_HELPER:
+            _PtrPrimitivesCodegenEmitter._emit_type_desc_ensure_helper(self, instr)
+            return True
+        if instr.opcode == Opcode.PTR_MEMCPY:
+            _PtrPrimitivesCodegenEmitter._emit_ptr_mem_copy(self, instr, fn_name="memcpy")
+            return True
+        if instr.opcode == Opcode.PTR_MEMMOVE:
+            _PtrPrimitivesCodegenEmitter._emit_ptr_mem_copy(self, instr, fn_name="memmove")
+            return True
+        if instr.opcode == Opcode.EH_IS_ACTIVE_UNWIND:
+            _PtrPrimitivesCodegenEmitter._emit_eh_is_active_unwind(self, instr)
             return True
         if instr.opcode == Opcode.RAW_REALLOC:
             _PtrPrimitivesCodegenEmitter._emit_raw_realloc(self, instr)
@@ -104,6 +134,83 @@ class _PtrPrimitivesCodegenEmitter(PtrPrimitivesCodegenHost, Protocol):
         else:
             result = target_storage_size(self, llvm_target)
         _ = self._bind_mir_var(destination, result)
+
+    def _emit_type_desc(self, instr: MirInstr) -> None:
+        destination = required_dest(instr)
+        payload = required_rhs(instr).value
+        if not isinstance(payload, Mapping):
+            raise TypeError("TYPE_DESC requires metadata mapping")
+        payload_map = cast(Mapping[str, object], payload)
+        raw_elem = payload_map.get("elem_type")
+        elem_type = raw_elem if isinstance(raw_elem, HirType) else None
+        raw_abi = payload_map.get("callable_storage_abi")
+        storage_abi = raw_abi if isinstance(raw_abi, CallableStorageAbi) else None
+        desc_host = cast(TypeDescriptorCodegenHost, cast(object, self))
+        pointer = emit_type_descriptor_pointer(
+            desc_host,
+            elem_type,
+            callable_storage_abi=storage_abi,
+        )
+        _ = self._bind_mir_var(destination, pointer)
+
+    def _emit_type_desc_ensure_helper(self, instr: MirInstr) -> None:
+        helper_key = required_rhs(instr).value
+        if not isinstance(helper_key, str):
+            raise TypeError("TYPE_DESC_ENSURE_HELPER requires string helper key")
+        desc_host = cast(TypeDescriptorCodegenHost, cast(object, self))
+        _ = ensure_type_desc_invoke_helper(desc_host, helper_key)
+
+    def _emit_ptr_mem_copy(self, instr: MirInstr, *, fn_name: str) -> None:
+        dst_val = self._get_operand(required_lhs(instr))
+        rhs_val = required_rhs(instr).value
+        if not isinstance(rhs_val, tuple):
+            raise TypeError(f"{fn_name} expects (src_var, len_var) metadata tuple")
+        rhs_items = cast(tuple[object, ...], rhs_val)
+        if (
+            len(rhs_items) != 2
+            or not isinstance(rhs_items[0], MirVar)
+            or not isinstance(rhs_items[1], MirVar)
+        ):
+            raise TypeError(f"{fn_name} expects (src_var, len_var) metadata tuple")
+        src_var, len_var = rhs_items[0], rhs_items[1]
+        src_val = self._get_operand(MirOperand(kind="var", value=src_var))
+        byte_len = self._get_operand(MirOperand(kind="var", value=len_var))
+        if ir_integer_width(ir_value_type(byte_len)) != ir_integer_width(self._int64):
+            byte_len = self._coerce_value_to_type(byte_len, self._int64)
+
+        i8_ptr = self._ptr_to(self._int8)
+        dst_raw = (
+            self._inttoptr(dst_val, i8_ptr)
+            if self._is_int_type(ir_value_type(dst_val))
+            else self._bitcast(dst_val, i8_ptr, name=f"{fn_name}_dst")
+        )
+        src_raw = (
+            self._inttoptr(src_val, i8_ptr)
+            if self._is_int_type(ir_value_type(src_val))
+            else self._bitcast(src_val, i8_ptr, name=f"{fn_name}_src")
+        )
+        func = self._current_function()
+        copy_blk = self._append_basic_block(func, f"{fn_name}_run")
+        done_blk = self._append_basic_block(func, f"{fn_name}_done")
+        positive = self._icmp_signed(">", byte_len, self._const_i64(0), name=f"{fn_name}_pos")
+        _ = self._cbranch(positive, copy_blk, done_blk)
+
+        self._position_at_end(copy_blk)
+        desc_host = cast(TypeDescriptorCodegenHost, cast(object, self))
+        mem_fn = ensure_libc_mem_function(desc_host, fn_name)
+        _ = self._call(mem_fn, [dst_raw, src_raw, byte_len])
+        _ = self._branch(done_blk)
+        self._position_at_end(done_blk)
+
+    def _emit_eh_is_active_unwind(self, instr: MirInstr) -> None:
+        destination = required_dest(instr)
+        flag = self._call(
+            self._get_global(EH_IS_ACTIVE_UNWIND_SYMBOL),
+            [],
+            name="eh_unwind_raw",
+        )
+        active = self._icmp_signed("!=", flag, self._const_i64(0), name="eh_unwind_active")
+        _ = self._bind_mir_var(destination, active)
 
     def _emit_raw_realloc(self, instr: MirInstr) -> None:
         destination = required_dest(instr)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from typing import cast
 
+from cyc.eh_abi import EH_TERMINATE_SYMBOL
 from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.hir.nodes import (
     HirAttr,
@@ -14,6 +15,7 @@ from cyc.hir.nodes import (
     HirPtrType,
     HirType,
     HirUnresolvedType,
+    HirUrefType,
     PrimitiveKind,
 )
 from cyc.mir.call_ordered_args import (
@@ -85,6 +87,85 @@ def lower_ptr_intrinsic_call(
                 rhs=MirOperand(kind="const", value=elem_type),
             )
         )
+        return dest, expr.resolved_type
+
+    if kind == "type_desc":
+        dest = mf.new_var("type_desc")
+        dest.type = result_type
+        abi = clean_callable_storage_abi_for_type(
+            elem_type,
+            canonical_type=host._canonical_type,
+        )
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.TYPE_DESC,
+                dest=dest,
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "elem_type": elem_type,
+                        "callable_storage_abi": abi,
+                    },
+                ),
+            )
+        )
+        return dest, expr.resolved_type
+
+    if kind in {
+        "type_desc_copy_init",
+        "type_desc_drop",
+        "type_desc_hash",
+        "type_desc_eq",
+    }:
+        return _lower_type_desc_dispatch(host, expr, kind, result_type)
+
+    if kind in {"ptr_memcpy", "ptr_memmove"}:
+        dst_var, _ = host._lower_expr(expr.args[0])
+        src_var, _ = host._lower_expr(expr.args[1])
+        len_var, _ = host._lower_expr(expr.args[2])
+        opcode = Opcode.PTR_MEMCPY if kind == "ptr_memcpy" else Opcode.PTR_MEMMOVE
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=opcode,
+                lhs=MirOperand(kind="var", value=dst_var),
+                rhs=MirOperand(kind="const", value=(src_var, len_var)),
+            )
+        )
+        dest = mf.new_var(kind)
+        dest.type = result_type
+        return dest, expr.resolved_type
+
+    if kind == "eh_is_active_unwind":
+        dest = mf.new_var("eh_is_active_unwind")
+        dest.type = result_type
+        host._current_block.instructions.append(
+            MirInstr(opcode=Opcode.EH_IS_ACTIVE_UNWIND, dest=dest)
+        )
+        return dest, expr.resolved_type
+
+    if kind == "ptr_trap":
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CALL,
+                lhs=MirOperand(kind="const", value="cy_panic_null_ref"),
+                rhs=MirOperand(kind="const", value=[]),
+            )
+        )
+        dest = mf.new_var("ptr_trap")
+        dest.type = result_type
+        return dest, expr.resolved_type
+
+    if kind == "eh_terminate":
+        null_exc = host._zero_value(mf, HirUrefType())
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CALL,
+                lhs=MirOperand(kind="const", value=EH_TERMINATE_SYMBOL),
+                rhs=MirOperand(kind="const", value=[null_exc]),
+            )
+        )
+        dest = mf.new_var("eh_terminate")
+        dest.type = result_type
         return dest, expr.resolved_type
 
     if kind == "null":
@@ -218,6 +299,46 @@ def lower_ptr_intrinsic_call(
         return _lower_ptr_init(host, expr, elem_type)
 
     raise TypeError(f"Unsupported pointer intrinsic kind: {kind}")
+
+
+_TYPE_DESC_HELPER_SYMBOLS: dict[str, tuple[str, str]] = {
+    "type_desc_copy_init": ("copy_init", "__std_td_invoke_copy_init"),
+    "type_desc_drop": ("drop", "__std_td_invoke_drop"),
+    "type_desc_hash": ("hash", "__std_td_invoke_hash"),
+    "type_desc_eq": ("eq", "__std_td_invoke_eq"),
+}
+
+
+def _lower_type_desc_dispatch(
+    host: FunctionLoweringHost,
+    expr: HirCall,
+    kind: str,
+    result_type: HirType | None,
+) -> ExpressionLoweringResult:
+    mf = host._current_func
+    helper_key, helper_symbol = _TYPE_DESC_HELPER_SYMBOLS[kind]
+    lowered_args: list[MirVar] = [host._lower_expr(arg)[0] for arg in expr.args]
+    host._current_block.instructions.append(
+        MirInstr(
+            opcode=Opcode.TYPE_DESC_ENSURE_HELPER,
+            rhs=MirOperand(kind="const", value=helper_key),
+        )
+    )
+    returns_void = kind in {"type_desc_copy_init", "type_desc_drop"}
+    dest = None if returns_void else mf.new_var(kind)
+    if dest is not None:
+        dest.type = result_type
+    _ = host._emit_call_or_invoke(
+        callee=MirOperand(kind="const", value=helper_symbol),
+        args=lowered_args,
+        dest=dest,
+        return_type=result_type,
+        may_unwind_for_cleanup=True,
+    )
+    if dest is None:
+        dest = mf.new_var(kind)
+        dest.type = result_type
+    return dest, expr.resolved_type
 
 
 def _lower_realloc_with_zero_guard(

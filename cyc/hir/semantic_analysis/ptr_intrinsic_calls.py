@@ -31,7 +31,7 @@ __all__: list[str] = [
 ]
 
 _TYPE_ARG_REQUIRED_INTRINSICS: frozenset[str] = frozenset(
-    {"sizeof", "alignof", "ptr_init", "ptr_destroy"}
+    {"sizeof", "alignof", "type_desc", "ptr_init", "ptr_destroy"}
 )
 
 _READONLY_PTR_METHODS: frozenset[str] = frozenset(
@@ -92,7 +92,7 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
         return coerced
 
     def infer_free_call(self, expr: HirCall, name: str) -> bool:
-        """Infer ``alloc``, ``realloc``, ``dealloc``, and bare intrinsic diagnostics."""
+        """Infer ``alloc``, ``realloc``, ``dealloc``, descriptor helpers, and diagnostics."""
 
         if name in _TYPE_ARG_REQUIRED_INTRINSICS:
             raise self._type_error_cls(f"{name} requires an explicit type argument: {name}[T](...)")
@@ -105,7 +105,108 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
         if name == "dealloc":
             PtrBuiltinCallSupport._infer_dealloc_free_call(self, expr)
             return True
+        if name in {
+            "type_desc_copy_init",
+            "type_desc_drop",
+            "type_desc_hash",
+            "type_desc_eq",
+            "ptr_memcpy",
+            "ptr_memmove",
+            "ptr_trap",
+            "eh_is_active_unwind",
+            "eh_terminate",
+        }:
+            PtrBuiltinCallSupport._infer_runtime_witness_free_call(self, expr, name)
+            return True
         return False
+
+    def _check_uref_arg(self, expr: HirExpression, label: str) -> HirExpression:
+        coerced = self._coerce_cref_rvalue(expr)
+        arg_type = PtrBuiltinCallSupport.require_resolved_type(
+            self, coerced.resolved_type, f"{label} has no inferred type"
+        )
+        if not (isinstance(arg_type, HirUrefType) or is_none_or_void_primitive(arg_type)):
+            self._check_assignable(HirUrefType(), arg_type)
+        return coerced
+
+    def _check_bool_arg(self, expr: HirExpression, label: str) -> HirExpression:
+        coerced = self._coerce_cref_rvalue(expr)
+        arg_type = PtrBuiltinCallSupport.require_resolved_type(
+            self, coerced.resolved_type, f"{label} has no inferred type"
+        )
+        self._check_assignable(HirPrimitiveType(kind=PrimitiveKind.BOOL), arg_type)
+        return coerced
+
+    def _infer_runtime_witness_free_call(self, expr: HirCall, name: str) -> None:
+        if expr.kwargs or expr.kw_unpack_args:
+            raise self._type_error_cls(f"{name} does not accept keyword arguments")
+        none_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        if name == "type_desc_copy_init":
+            if len(expr.args) != 3:
+                raise self._type_error_cls(
+                    "type_desc_copy_init expects (desc: uref, dst: uref, src: uref)"
+                )
+            expr.args[0] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[0], "desc")
+            expr.args[1] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[1], "dst")
+            expr.args[2] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[2], "src")
+            expr.ptr_intrinsic_kind = "type_desc_copy_init"
+            expr.resolved_type = none_type
+            return
+        if name == "type_desc_drop":
+            if len(expr.args) != 3:
+                raise self._type_error_cls(
+                    "type_desc_drop expects (desc: uref, slot: uref, active_unwind: bool)"
+                )
+            expr.args[0] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[0], "desc")
+            expr.args[1] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[1], "slot")
+            expr.args[2] = PtrBuiltinCallSupport._check_bool_arg(
+                self, expr.args[2], "active_unwind"
+            )
+            expr.ptr_intrinsic_kind = "type_desc_drop"
+            expr.resolved_type = none_type
+            return
+        if name == "type_desc_hash":
+            if len(expr.args) != 2:
+                raise self._type_error_cls("type_desc_hash expects (desc: uref, slot: uref)")
+            expr.args[0] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[0], "desc")
+            expr.args[1] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[1], "slot")
+            expr.ptr_intrinsic_kind = "type_desc_hash"
+            expr.resolved_type = int64_type
+            return
+        if name == "type_desc_eq":
+            if len(expr.args) != 3:
+                raise self._type_error_cls(
+                    "type_desc_eq expects (desc: uref, lhs: uref, rhs: uref)"
+                )
+            expr.args[0] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[0], "desc")
+            expr.args[1] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[1], "lhs")
+            expr.args[2] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[2], "rhs")
+            expr.ptr_intrinsic_kind = "type_desc_eq"
+            expr.resolved_type = bool_type
+            return
+        if name in {"ptr_memcpy", "ptr_memmove"}:
+            if len(expr.args) != 3:
+                raise self._type_error_cls(
+                    f"{name} expects (dst: uref, src: uref, byte_len: int64)"
+                )
+            expr.args[0] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[0], "dst")
+            expr.args[1] = PtrBuiltinCallSupport._check_uref_arg(self, expr.args[1], "src")
+            expr.args[2] = PtrBuiltinCallSupport.check_int64_arg(self, expr.args[2], "byte_len")
+            expr.ptr_intrinsic_kind = "ptr_memcpy" if name == "ptr_memcpy" else "ptr_memmove"
+            expr.resolved_type = none_type
+            return
+        if name == "eh_is_active_unwind":
+            if expr.args:
+                raise self._type_error_cls("eh_is_active_unwind() expects no arguments")
+            expr.ptr_intrinsic_kind = "eh_is_active_unwind"
+            expr.resolved_type = bool_type
+            return
+        if expr.args:
+            raise self._type_error_cls(f"{name}() expects no arguments")
+        expr.ptr_intrinsic_kind = "ptr_trap" if name == "ptr_trap" else "eh_terminate"
+        expr.resolved_type = none_type
 
     def _infer_alloc_free_call(self, expr: HirCall) -> None:
         if expr.kwargs or expr.kw_unpack_args:

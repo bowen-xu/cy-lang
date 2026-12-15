@@ -7,6 +7,7 @@ from typing import Protocol, cast
 from cyc.hir.call_resolution import lookup_method_overloads, resolve_call_overload
 from cyc.hir.expression_nodes import HirPtrIntrinsicKind
 from cyc.hir.nodes import (
+    HirArrayType,
     HirAttr,
     HirCall,
     HirClass,
@@ -22,10 +23,12 @@ from cyc.hir.nodes import (
     HirRefType,
     HirSlice,
     HirSubscript,
+    HirTupleType,
     HirType,
     HirTypeObjectType,
     HirUnionType,
     HirUnresolvedType,
+    HirUrefType,
     HirVarDecl,
     HirVariantConsExpr,
     HirVariantType,
@@ -47,6 +50,7 @@ _GENERIC_INTRINSIC_NAMES: frozenset[str] = frozenset(
     {
         "sizeof",
         "alignof",
+        "type_desc",
         "ptr",
         "ptr_init",
         "ptr_destroy",
@@ -160,12 +164,22 @@ class _PtrGenericIntrinsicSupport(PtrBuiltinCallSupport, PtrGenericIntrinsicHost
             self, expr.type_args[0], f"{name}[T] type argument has no resolution"
         )
         expr.type_args[0] = elem_type
-        if isinstance(elem_type, HirUnresolvedType) and elem_type.name in self._classes:
-            self._infer_class(self._classes[elem_type.name])
+        _PtrGenericIntrinsicSupport._infer_nested_class_types(self, elem_type, set())
 
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         none_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         ptr_type = HirPtrType(inner=elem_type)
+
+        if name == "type_desc":
+            if expr.args:
+                raise self._type_error_cls("type_desc[T]() expects no arguments")
+            _ = _make_intrinsic_fallback_call(
+                expr,
+                kind="type_desc",
+                element_type=elem_type,
+                resolved_type=HirUrefType(),
+            )
+            return True
 
         if name in {"sizeof", "alignof"}:
             if expr.args:
@@ -260,6 +274,23 @@ class _PtrGenericIntrinsicSupport(PtrBuiltinCallSupport, PtrGenericIntrinsicHost
             self, expr, elem_type=elem_type, ptr_type=ptr_type
         )
         return True
+
+    def _infer_nested_class_types(self, typ: HirType, visited: set[str]) -> None:
+        if isinstance(typ, HirUnresolvedType):
+            if typ.name in self._classes and typ.name not in visited:
+                visited.add(typ.name)
+                self._infer_class(self._classes[typ.name])
+            return
+        if isinstance(typ, (HirPtrType, HirRefType, HirCrefType, HirArrayType)):
+            _PtrGenericIntrinsicSupport._infer_nested_class_types(self, typ.inner, visited)
+            return
+        if isinstance(typ, HirTupleType):
+            for elem in typ.elements:
+                _PtrGenericIntrinsicSupport._infer_nested_class_types(self, elem, visited)
+            return
+        if isinstance(typ, (HirVariantType, HirUnionType)):
+            for member in typ.members:
+                _PtrGenericIntrinsicSupport._infer_nested_class_types(self, member, visited)
 
     def _infer_ptr_init(
         self,

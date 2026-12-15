@@ -42,8 +42,18 @@ COMPILER_INTRINSICS = (
             "dealloc",
             "sizeof",
             "alignof",
+            "type_desc",
+            "type_desc_copy_init",
+            "type_desc_drop",
+            "type_desc_hash",
+            "type_desc_eq",
             "ptr_init",
             "ptr_destroy",
+            "ptr_memcpy",
+            "ptr_memmove",
+            "ptr_trap",
+            "eh_is_active_unwind",
+            "eh_terminate",
         }
     )
     | BUILTIN_EXCEPTIONS
@@ -117,6 +127,11 @@ class Opcode(Enum):
     RAW_DEALLOC = auto()
     SIZEOF = auto()
     ALIGNOF = auto()
+    TYPE_DESC = auto()
+    TYPE_DESC_ENSURE_HELPER = auto()
+    PTR_MEMCPY = auto()
+    PTR_MEMMOVE = auto()
+    EH_IS_ACTIVE_UNWIND = auto()
     PTR_ZERO_SLOT = auto()
     PTR_DESTROY = auto()
     # Control flow
