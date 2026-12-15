@@ -302,11 +302,12 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
         target_decls[0].resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         if iterator_methods:
             iter_method, next_method = iterator_methods
-            stmt.loop_dispatch.iterator_iter_function = iter_method
-            stmt.loop_dispatch.iterator_next_function = next_method
-            stmt.loop_dispatch.iterator_next_opt_function = (
-                self._iterator_protocol_next_opt_method(iter_method, next_method)
+            effective_iter, next_opt = self._iterator_protocol_for_dispatch(
+                source_type, iter_method, next_method
             )
+            stmt.loop_dispatch.iterator_iter_function = effective_iter
+            stmt.loop_dispatch.iterator_next_function = next_method
+            stmt.loop_dispatch.iterator_next_opt_function = next_opt
             target_decls[1].resolved_type = (
                 self._resolve_type(next_method.return_type)
                 if next_method.return_type
@@ -430,11 +431,17 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
         iterator_methods: tuple[HirFunction, HirFunction],
     ) -> None:
         iter_method, next_method = iterator_methods
-        stmt.loop_dispatch.iterator_iter_function = iter_method
-        stmt.loop_dispatch.iterator_next_function = next_method
-        stmt.loop_dispatch.iterator_next_opt_function = (
-            self._iterator_protocol_next_opt_method(iter_method, next_method)
+        iterable_type = (
+            self._resolve_type(stmt.iterable.resolved_type)
+            if stmt.iterable.resolved_type is not None
+            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
+        effective_iter, next_opt = self._iterator_protocol_for_dispatch(
+            iterable_type, iter_method, next_method
+        )
+        stmt.loop_dispatch.iterator_iter_function = effective_iter
+        stmt.loop_dispatch.iterator_next_function = next_method
+        stmt.loop_dispatch.iterator_next_opt_function = next_opt
         value_type = (
             self._resolve_type(next_method.return_type)
             if next_method.return_type

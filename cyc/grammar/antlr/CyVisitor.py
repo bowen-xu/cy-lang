@@ -454,11 +454,6 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by CyParser#EmptySetConsExpr.
-    def visitEmptySetConsExpr(self, ctx:CyParser.EmptySetConsExprContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by CyParser#ArrayConsExpr.
     def visitArrayConsExpr(self, ctx:CyParser.ArrayConsExprContext):
         return self.visitChildren(ctx)

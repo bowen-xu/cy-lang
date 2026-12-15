@@ -425,7 +425,6 @@ atom
     | 'vref' LBRACK type_expr RBRACK LPAREN expr RPAREN  # VrefExpr
     | 'ref' LBRACK type_expr RBRACK '.' 'unsafe_cast' LPAREN expr RPAREN  # UnsafeCastExpr
     | 'new' (LPAREN expr RPAREN)? type_expr LPAREN arglist? RPAREN  # NewExpr
-    | 'set' LBRACK type_expr RBRACK LPAREN RPAREN     # EmptySetConsExpr
     | 'array' LBRACK type_expr (',' (expr | '...'))? RBRACK LPAREN arglist? RPAREN  # ArrayConsExpr
     | 'variant' LBRACK type_expr (',' type_expr)* RBRACK LPAREN expr RPAREN      # VariantConsExpr
     ;
@@ -523,9 +522,6 @@ type_alias_type_term
     | 'cref' LBRACK type_expr RBRACK
     | 'uref'
     | 'vref' LBRACK type_expr RBRACK
-    | 'list' LBRACK type_expr RBRACK
-    | 'dict' LBRACK type_expr ',' type_expr RBRACK
-    | 'set' LBRACK type_expr RBRACK
     | 'tuple' LBRACK type_expr (',' type_expr)* RBRACK
     | 'array' LBRACK type_expr (',' (expr | '...'))? RBRACK
     | 'variant' LBRACK type_expr (',' type_expr)* RBRACK
@@ -554,10 +550,7 @@ type_term
     | 'cref' LBRACK type_expr RBRACK
     | 'uref'
     | 'vref' LBRACK type_expr RBRACK
-    | 'list' LBRACK type_expr RBRACK
     | 'ilist' LBRACK type_expr RBRACK
-    | 'dict' LBRACK type_expr ',' type_expr RBRACK
-    | 'set' LBRACK type_expr RBRACK
     | 'tuple' LBRACK type_expr (',' type_expr)* RBRACK
     | 'array' LBRACK type_expr (',' (expr | '...'))? RBRACK
     | 'variant' LBRACK type_expr (',' type_expr)* RBRACK

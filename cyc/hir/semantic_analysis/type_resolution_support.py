@@ -140,6 +140,13 @@ class TypeResolutionSupportMixin(TypeCheckMixinBase):
             return t
         if isinstance(t, HirListType):
             t.inner = self._resolve_type(t.inner)
+            if (
+                "list" in self._classes
+                and not (isinstance(t.inner, HirUnresolvedType) and t.inner.name == "?")
+            ):
+                return self._resolve_generic_class_type(
+                    HirGenericClassType(name="list", type_args=[t.inner])
+                )
             return t
         if isinstance(t, HirIListType):
             t.inner = self._resolve_type(t.inner)
@@ -147,9 +154,24 @@ class TypeResolutionSupportMixin(TypeCheckMixinBase):
         if isinstance(t, HirDictType):
             t.key = self._resolve_type(t.key)
             t.value = self._resolve_type(t.value)
+            if (
+                "dict" in self._classes
+                and not (isinstance(t.key, HirUnresolvedType) and t.key.name == "?")
+                and not (isinstance(t.value, HirUnresolvedType) and t.value.name == "?")
+            ):
+                return self._resolve_generic_class_type(
+                    HirGenericClassType(name="dict", type_args=[t.key, t.value])
+                )
             return t
         if isinstance(t, HirSetType):
             t.inner = self._resolve_type(t.inner)
+            if (
+                "set" in self._classes
+                and not (isinstance(t.inner, HirUnresolvedType) and t.inner.name == "?")
+            ):
+                return self._resolve_generic_class_type(
+                    HirGenericClassType(name="set", type_args=[t.inner])
+                )
             return t
         if isinstance(t, HirTupleType):
             t.elements = [self._resolve_type(e) for e in t.elements]

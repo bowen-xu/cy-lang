@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from hashlib import sha256
+from typing import TYPE_CHECKING
 
 from cyc.hir.expression_nodes import HirLiteral, HirNameRef
 from cyc.hir.type_nodes import (
@@ -33,13 +35,21 @@ from cyc.hir.type_nodes import (
     PrimitiveKind,
 )
 
+if TYPE_CHECKING:
+    from cyc.hir.declaration_nodes import HirClass
+
 __all__: list[str] = [
     "CanonicalTypeKey",
     "format_cy_source_type",
+    "format_cy_source_type_with_classes",
+    "is_std_prelude_class",
     "is_str_hir_type",
     "semantic_type_key",
     "semantic_type_spelling",
     "semantic_types_equal",
+    "std_class_template_name",
+    "std_container_legacy_type_view",
+    "std_container_type_args",
     "storage_abi_type_key",
     "storage_abi_types_equal",
 ]
@@ -53,6 +63,65 @@ def is_str_hir_type(typ: object) -> bool:
     if isinstance(typ, HirUnresolvedType):
         return typ.name == "str"
     return False
+
+
+def is_std_prelude_class(cls: HirClass) -> bool:
+    """Return whether ``cls`` originates from the standard library prelude."""
+
+    return (
+        cls.provenance.is_std_prelude
+        or cls.provenance.origin_module_name == "std"
+    )
+
+
+def std_class_template_name(cls: HirClass) -> str | None:
+    """Return the source template/class name when ``cls`` is a stdlib prelude class."""
+
+    if not is_std_prelude_class(cls):
+        return None
+    if cls.is_generic_class_instance and cls.generic_class_template is not None:
+        return cls.generic_class_template.name
+    return cls.name
+
+
+def std_container_type_args(
+    typ: HirType | None,
+    classes: Mapping[str, HirClass],
+    template_name: str,
+) -> tuple[HirType, ...] | None:
+    """Return generic type arguments when ``typ`` is an instantiated stdlib container class."""
+
+    if not isinstance(typ, HirUnresolvedType):
+        return None
+    cls = classes.get(typ.name)
+    if cls is None or not cls.is_generic_class_instance:
+        return None
+    if std_class_template_name(cls) != template_name:
+        return None
+    if not cls.generic_type_args:
+        return None
+    return tuple(cls.generic_type_args)
+
+
+def std_container_legacy_type_view(
+    typ: HirType | None,
+    classes: Mapping[str, HirClass] | None,
+) -> HirType | None:
+    """Project an instantiated stdlib container class onto its legacy HIR container shape."""
+
+    if classes is None or not isinstance(typ, HirUnresolvedType):
+        return typ
+    cls = classes.get(typ.name)
+    if cls is None or not cls.is_generic_class_instance or not cls.generic_type_args:
+        return typ
+    template_name = std_class_template_name(cls)
+    if template_name == "list" and len(cls.generic_type_args) == 1:
+        return HirListType(inner=cls.generic_type_args[0])
+    if template_name == "dict" and len(cls.generic_type_args) == 2:
+        return HirDictType(key=cls.generic_type_args[0], value=cls.generic_type_args[1])
+    if template_name == "set" and len(cls.generic_type_args) == 1:
+        return HirSetType(inner=cls.generic_type_args[0])
+    return typ
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +225,97 @@ def format_cy_source_type(typ: HirType | None) -> str:
         return f"{typ.name}[{bindings}]"
     if isinstance(typ, HirGenericClassType):
         args = ", ".join(format_cy_source_type(arg) for arg in typ.type_args)
+        return f"{typ.name}[{args}]"
+    return semantic_type_spelling(typ)
+
+
+def format_cy_source_type_with_classes(
+    typ: HirType | None,
+    classes: Mapping[str, HirClass],
+) -> str:
+    """Format an HIR type using source generic syntax for instantiated generic classes."""
+
+    if typ is None:
+        return "None"
+    if isinstance(typ, HirPrimitiveType):
+        name = typ.kind.name.lower()
+        return "None" if name == "nonetype" else name
+    if isinstance(typ, HirUnresolvedType):
+        cls = classes.get(typ.name)
+        if (
+            cls is not None
+            and cls.is_generic_class_instance
+            and cls.generic_class_template is not None
+            and cls.generic_type_args
+        ):
+            args = ", ".join(
+                format_cy_source_type_with_classes(arg, classes)
+                for arg in cls.generic_type_args
+            )
+            return f"{cls.generic_class_template.name}[{args}]"
+        return typ.name
+    if isinstance(typ, HirPtrType):
+        return f"ptr[{format_cy_source_type_with_classes(typ.inner, classes)}]"
+    if isinstance(typ, HirRefType):
+        return f"ref[{format_cy_source_type_with_classes(typ.inner, classes)}]"
+    if isinstance(typ, HirCrefType):
+        return f"cref[{format_cy_source_type_with_classes(typ.inner, classes)}]"
+    if isinstance(typ, HirUrefType):
+        return "uref"
+    if isinstance(typ, HirVrefType):
+        return f"vref[{format_cy_source_type_with_classes(typ.inner, classes)}]"
+    if isinstance(typ, HirConstType):
+        return f"const[{format_cy_source_type_with_classes(typ.inner, classes)}]"
+    if isinstance(typ, HirTypeObjectType):
+        return f"type[{format_cy_source_type_with_classes(typ.inner, classes)}]"
+    if isinstance(typ, HirFuncType):
+        params = ", ".join(
+            format_cy_source_type_with_classes(param, classes) for param in typ.params
+        )
+        return_type = format_cy_source_type_with_classes(typ.return_type, classes)
+        return f"callable[[{params}], {return_type}]"
+    if isinstance(typ, HirListType):
+        return f"list[{format_cy_source_type_with_classes(typ.inner, classes)}]"
+    if isinstance(typ, HirIListType):
+        return f"ilist[{format_cy_source_type_with_classes(typ.inner, classes)}]"
+    if isinstance(typ, HirDictType):
+        return (
+            f"dict[{format_cy_source_type_with_classes(typ.key, classes)}, "
+            f"{format_cy_source_type_with_classes(typ.value, classes)}]"
+        )
+    if isinstance(typ, HirSetType):
+        return f"set[{format_cy_source_type_with_classes(typ.inner, classes)}]"
+    if isinstance(typ, HirTupleType):
+        elements = ", ".join(
+            format_cy_source_type_with_classes(item, classes) for item in typ.elements
+        )
+        return f"tuple[{elements}]"
+    if isinstance(typ, HirArrayType):
+        return (
+            f"array[{format_cy_source_type_with_classes(typ.inner, classes)}, "
+            f"{_array_size_spelling(typ.size)}]"
+        )
+    if isinstance(typ, HirVariantType):
+        members = ", ".join(
+            format_cy_source_type_with_classes(item, classes) for item in typ.members
+        )
+        return f"variant[{members}]"
+    if isinstance(typ, HirUnionType):
+        return " | ".join(
+            format_cy_source_type_with_classes(item, classes) for item in typ.members
+        )
+    if isinstance(typ, HirAssociatedTypeRef):
+        return f"{typ.protocol_name}.{typ.name}"
+    if isinstance(typ, HirConstrainedProtocolType):
+        bindings = ", ".join(
+            f"{name} = {format_cy_source_type_with_classes(value, classes)}"
+            for name, value in typ.associated_types.items()
+        )
+        return f"{typ.name}[{bindings}]"
+    if isinstance(typ, HirGenericClassType):
+        args = ", ".join(
+            format_cy_source_type_with_classes(arg, classes) for arg in typ.type_args
+        )
         return f"{typ.name}[{args}]"
     return semantic_type_spelling(typ)
 

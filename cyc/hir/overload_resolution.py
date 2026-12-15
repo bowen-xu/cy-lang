@@ -136,7 +136,7 @@ def match_specificity(
                 and isinstance(resolve_type(annotation), HirIListType)
                 and isinstance(arg_expr, HirListLiteral)
             ):
-                score += 1
+                score += 11
         positional_count = len(arg_exprs)
     elif arg_types is not None:
         for param, arg_type in zip(positional_params, arg_types):
@@ -169,7 +169,7 @@ def match_specificity(
             and isinstance(resolve_type(annotation), HirIListType)
             and isinstance(arg_expr, HirListLiteral)
         ):
-            score += 1
+            score += 11
     return score
 
 

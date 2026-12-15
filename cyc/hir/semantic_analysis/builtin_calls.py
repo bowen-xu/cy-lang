@@ -189,10 +189,10 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         if self._is_supported_for_iterable_type(arg_type):
             expr.resolved_type = HirUnresolvedType(name="enumerate")
             return
-        if self._sequence_protocol_methods(arg_type):
+        if self._iterator_protocol_methods(arg_type):
             expr.resolved_type = HirUnresolvedType(name="enumerate")
             return
-        if self._iterator_protocol_methods(arg_type):
+        if self._sequence_protocol_methods(arg_type):
             expr.resolved_type = HirUnresolvedType(name="enumerate")
             return
         raise self._type_error_cls(

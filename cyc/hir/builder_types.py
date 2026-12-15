@@ -12,16 +12,13 @@ from cyc.hir.nodes import (
     HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
     HirGenericClassType,
     HirIListType,
-    HirListType,
     HirNode,
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -181,17 +178,8 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
             return HirUrefType()
         if text.startswith("vref["):
             return HirVrefType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
-        if text.startswith("list["):
-            return HirListType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text.startswith("ilist["):
             return HirIListType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
-        if text.startswith("dict["):
-            return HirDictType(
-                key=self._visit_type(self._type_expr_at(type_exprs, 0)),
-                value=self._visit_type(self._type_expr_at(type_exprs, 1)),
-            )
-        if text.startswith("set["):
-            return HirSetType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text.startswith("tuple["):
             return HirTupleType(elements=[self._visit_type(t) for t in type_exprs])
         if text.startswith("array["):

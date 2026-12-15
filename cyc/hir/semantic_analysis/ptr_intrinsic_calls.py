@@ -348,6 +348,28 @@ class PtrBuiltinCallSupport(PtrBuiltinCallHost, Protocol):
             expr.ptr_intrinsic_element_type = ptr_type.inner
             expr.resolved_type = ptr_type
             return True
+        if method_name == "from_cref":
+            if len(expr.args) != 1:
+                raise self._type_error_cls("ptr[T].from_cref expects exactly one cref[T] argument")
+            arg_type = PtrBuiltinCallSupport.require_resolved_type(
+                self,
+                expr.args[0].resolved_type,
+                "from_cref argument has no inferred type",
+            )
+            if not isinstance(arg_type, HirCrefType):
+                raise self._type_error_cls(
+                    f"ptr[{ptr_type.inner}].from_cref argument must be cref[{ptr_type.inner}]"
+                )
+            PtrBuiltinCallSupport.check_same_element_types(
+                self,
+                ptr_type,
+                HirPtrType(inner=arg_type.inner),
+                "from_cref",
+            )
+            expr.ptr_intrinsic_kind = "from_cref"
+            expr.ptr_intrinsic_element_type = ptr_type.inner
+            expr.resolved_type = ptr_type
+            return True
         if method_name == "alloc":
             if len(expr.args) != 1:
                 raise self._type_error_cls("ptr[T].alloc expects exactly one count argument")

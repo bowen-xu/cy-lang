@@ -1086,12 +1086,12 @@ class TypeInferrer(
 
         return self._iterator_protocol_methods(typ)
 
-    def loop_inference_iterator_protocol_next_opt_method(
-        self, iter_method: HirFunction, next_method: HirFunction
-    ) -> HirFunction | None:
-        """Return the optional zero-EH fast cursor method for loop inference."""
+    def loop_inference_iterator_protocol_for_dispatch(
+        self, typ: HirType, iter_method: HirFunction, next_method: HirFunction
+    ) -> tuple[HirFunction, HirFunction | None]:
+        """Return effective (iter_fn, next_opt_fn) for zero-EH for-loop lowering."""
 
-        return self._iterator_protocol_next_opt_method(iter_method, next_method)
+        return self._iterator_protocol_for_dispatch(typ, iter_method, next_method)
 
     def loop_inference_sequence_item_type(self, return_type: HirType | None) -> HirType:
         """Return the sequence item type for loop inference."""
@@ -1580,13 +1580,13 @@ class TypeInferrer(
 
         return self._protocol_inference_analyzer.iterator_protocol_methods(typ)
 
-    def _iterator_protocol_next_opt_method(
-        self, iter_method: HirFunction, next_method: HirFunction
-    ) -> HirFunction | None:
-        """Compatibility entry point: return the optional zero-EH fast cursor method."""
+    def _iterator_protocol_for_dispatch(
+        self, typ: HirType, iter_method: HirFunction, next_method: HirFunction
+    ) -> tuple[HirFunction, HirFunction | None]:
+        """Compatibility entry point: return effective (iter_fn, next_opt_fn) for loops."""
 
-        return self._protocol_inference_analyzer.iterator_protocol_next_opt_method(
-            iter_method, next_method
+        return self._protocol_inference_analyzer.iterator_protocol_for_dispatch(
+            typ, iter_method, next_method
         )
 
     @override

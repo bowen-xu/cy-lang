@@ -33,7 +33,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
-from cyc.hir.type_identity import semantic_types_equal
+from cyc.hir.type_identity import semantic_types_equal, std_container_type_args
 from cyc.hir.typed_direct_init import (
     build_typed_direct_init,
     direct_init_args_from_call,
@@ -91,7 +91,15 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
         if initializer is None:
             return
 
-        self._infer_expr(initializer)
+        if (
+            isinstance(target, HirVarDecl)
+            and target.resolved_type is not None
+            and isinstance(initializer, (HirListLiteral, HirDictLiteral, HirSetLiteral))
+        ):
+            initializer = self._infer_storage_expr(initializer, target.resolved_type)
+            decl.initializer = initializer
+        else:
+            self._infer_expr(initializer)
         if isinstance(target, HirVarDecl) and target.resolved_type:
             if target.is_const or decl.is_const:
                 raise self._type_error_cls(
@@ -161,9 +169,12 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
 
         decl_type = None
         if decl.type_annotation:
+            if decl.resolved_type is None:
+                decl.resolved_type = decl.type_annotation
             decl_type = self._storage_type_context(decl.type_annotation)
             if not semantic_types_equal(decl_type, decl.type_annotation):
                 decl.type_annotation = decl_type
+            decl.resolved_type = decl_type
             initializer = self._rewrite_type_alias_direct_initializer(decl, decl_type)
             decl.initializer = initializer
         if decl_type and isinstance(
@@ -424,6 +435,25 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
             return
         resolved_decl = decl_type
         if isinstance(resolved_decl, (HirListType, HirDictType, HirSetType)):
+            decl.initializer.resolved_type = resolved_decl
+            return
+        if (
+            (
+                isinstance(decl.initializer, HirListLiteral)
+                and std_container_type_args(resolved_decl, self._classes, "list")
+                is not None
+            )
+            or (
+                isinstance(decl.initializer, HirDictLiteral)
+                and std_container_type_args(resolved_decl, self._classes, "dict")
+                is not None
+            )
+            or (
+                isinstance(decl.initializer, HirSetLiteral)
+                and std_container_type_args(resolved_decl, self._classes, "set")
+                is not None
+            )
+        ):
             decl.initializer.resolved_type = resolved_decl
 
     def _rewrite_type_alias_direct_initializer(

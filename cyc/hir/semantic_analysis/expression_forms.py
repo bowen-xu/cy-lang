@@ -54,7 +54,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
-from cyc.hir.type_identity import is_str_hir_type
+from cyc.hir.type_identity import is_str_hir_type, std_container_type_args
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.expression_form_host import (
@@ -127,6 +127,15 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             item_type = self._resolve_type(getitem.return_type)
             if not isinstance(item_type, HirCrefType):
                 return False
+            if (
+                not isinstance(expr.index, HirSlice)
+                and len(getitem.params) >= 2
+                and getitem.params[1].type_annotation is not None
+            ):
+                expr.index = self._coerce_storage_value(
+                    expr.index,
+                    self._resolve_type(getitem.params[1].type_annotation),
+                )
             expr.resolved_getitem_function = getitem
             expr.resolved_type = self._sequence_item_type(getitem.return_type)
             expr.is_readonly = True
@@ -196,11 +205,36 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
         item_type = self._resolve_type(getitem.return_type)
         if not isinstance(item_type, (HirRefType, HirCrefType)):
             return False
+        expr.index = self._coerce_getitem_index(getitem, expr.index)
         if isinstance(item_type, HirCrefType):
             expr.is_readonly = True
         expr.resolved_getitem_function = getitem
         expr.resolved_type = self._sequence_item_type(getitem.return_type)
         return True
+
+    def _coerce_getitem_index(
+        self, getitem: HirFunction, idx: HirExpression
+    ) -> HirExpression:
+        if (
+            isinstance(idx, HirSlice)
+            or len(getitem.params) < 2
+            or getitem.params[1].type_annotation is None
+        ):
+            return idx
+        expected_idx_type = self._resolve_type(getitem.params[1].type_annotation)
+        allow_rvalue_cref = (
+            getitem.provenance.is_std_prelude
+            or getitem.provenance.origin_module_name == "std"
+        )
+        idx_is_lvalue = self._is_lvalue_expr(self._normalize_lvalue_candidate(idx))
+        if (
+            allow_rvalue_cref
+            and isinstance(expected_idx_type, HirCrefType)
+            and not isinstance(self._resolve_type(idx.resolved_type), HirCrefType)
+            and not idx_is_lvalue
+        ):
+            return self._coerce_storage_value(idx, expected_idx_type.inner)
+        return self._coerce_storage_value(idx, expected_idx_type)
 
     def _infer_cref_load_expr(self, expr: HirCrefLoadExpr) -> None:
         self._infer_expr(expr.source)
@@ -461,6 +495,7 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 self._infer_slice(idx)
             getitem = self._resolve_sequence_getitem(obj_type, expr)
             if getitem is not None:
+                expr.index = self._coerce_getitem_index(getitem, idx)
                 expr.resolved_getitem_function = getitem
                 expr.resolved_type = narrowed_type or self._sequence_item_type(
                     getitem.return_type
@@ -547,7 +582,10 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                     raise self._type_error_cls(
                         f"Array index {idx.value} out of bounds for {obj_type}"
                     )
-        elif isinstance(obj_type, HirSetType):
+        elif (
+            isinstance(obj_type, HirSetType)
+            or std_container_type_args(obj_type, self._classes, "set") is not None
+        ):
             raise self._type_error_cls(
                 "set[T] does not support subscript access; use 'value in set' "
                 + "or set.contains(value)"
@@ -603,6 +641,29 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
         else:
             getitem = self._resolve_sequence_getitem(cast(HirType, obj_type), expr)
             if getitem is not None:
+                expr.index = self._coerce_getitem_index(getitem, idx)
+                if std_container_type_args(obj_type, self._classes, "dict") is not None:
+                    resolved_definition = (
+                        expr.obj.resolved_def
+                        if isinstance(expr.obj, HirNameRef)
+                        else None
+                    )
+                    param_decl = (
+                        resolved_definition.parameter_declaration
+                        if isinstance(resolved_definition, HirVarDecl)
+                        else None
+                    )
+                    if (
+                        isinstance(param_decl, HirParam)
+                        and param_decl.is_kwargs
+                        and (
+                            not isinstance(expr.index, HirLiteral)
+                            or expr.index.kind != "str"
+                        )
+                    ):
+                        raise self._type_error_cls(
+                            "**kwargs currently supports only string literal key access"
+                        )
                 expr.resolved_getitem_function = getitem
                 expr.resolved_type = self._sequence_item_type(getitem.return_type)
                 if isinstance(self._resolve_type(getitem.return_type), HirCrefType):
@@ -660,7 +721,15 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             elem_type = elem_type or element.resolved_type
             if elem_type and element.resolved_type:
                 self._check_assignable(elem_type, element.resolved_type)
-        expr.resolved_type = HirListType(inner=elem_type or HirUnresolvedType(name="?"))
+        if elem_type is not None:
+            resolved_elem = self._resolve_type(elem_type)
+            expr.elements = [
+                self._coerce_storage_value(element, resolved_elem)
+                for element in expr.elements
+            ]
+            expr.resolved_type = self._resolve_type(HirListType(inner=resolved_elem))
+            return
+        expr.resolved_type = HirListType(inner=HirUnresolvedType(name="?"))
 
     def _infer_tuple_literal(self, expr: HirTupleLiteral) -> None:
         element_types: list[HirType] = []
@@ -681,6 +750,21 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 self._check_assignable(key_type, key.resolved_type)
             if value_type and value.resolved_type:
                 self._check_assignable(value_type, value.resolved_type)
+        if key_type is not None and value_type is not None:
+            resolved_key = self._resolve_type(key_type)
+            resolved_value = self._resolve_type(value_type)
+            self._check_hashable_runtime_type(resolved_key, "dict key")
+            expr.entries = [
+                (
+                    self._coerce_storage_value(key, resolved_key),
+                    self._coerce_storage_value(value, resolved_value),
+                )
+                for key, value in expr.entries
+            ]
+            expr.resolved_type = self._resolve_type(
+                HirDictType(key=resolved_key, value=resolved_value)
+            )
+            return
         expr.resolved_type = HirDictType(
             key=key_type or HirUnresolvedType(name="?"),
             value=value_type or HirUnresolvedType(name="?"),
@@ -694,5 +778,14 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             elem_type = elem_type or element.resolved_type
             if elem_type and element.resolved_type:
                 self._check_assignable(elem_type, element.resolved_type)
-        expr.resolved_type = HirSetType(inner=elem_type or HirUnresolvedType(name="?"))
+        if elem_type is not None:
+            resolved_elem = self._resolve_type(elem_type)
+            self._check_hashable_runtime_type(resolved_elem, "set element")
+            expr.elements = [
+                self._coerce_storage_value(element, resolved_elem)
+                for element in expr.elements
+            ]
+            expr.resolved_type = self._resolve_type(HirSetType(inner=resolved_elem))
+            return
+        expr.resolved_type = HirSetType(inner=HirUnresolvedType(name="?"))
         self._check_hashable_runtime_type(expr.resolved_type.inner, "set element")

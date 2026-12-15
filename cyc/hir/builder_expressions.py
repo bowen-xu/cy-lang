@@ -28,7 +28,6 @@ from cyc.hir.nodes import (
     HirParam,
     HirReturn,
     HirSetLiteral,
-    HirSetType,
     HirSlice,
     HirStarArg,
     HirStatement,
@@ -347,16 +346,6 @@ class ExpressionBuilderMixin(
             ]
             return HirSetLiteral(elements=elements)
         return HirSetLiteral(elements=[])
-
-    def visitEmptySetConsExpr(
-        self,
-        ctx: CyParser.EmptySetConsExprContext,
-    ) -> HirSetLiteral:
-        """Construct an empty set with an explicit element type."""
-
-        expr = HirSetLiteral(elements=[])
-        expr.resolved_type = HirSetType(inner=self._visit_type(ctx.type_expr()))
-        return expr
 
     def visitLambdaExpr(self, ctx: CyParser.LambdaExprContext) -> HirNameRef:
         """Construct a lambda and return its synthetic function name reference."""

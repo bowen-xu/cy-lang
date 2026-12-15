@@ -11,6 +11,7 @@ from cyc.hir.decorators import decorators_mark_const_method
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
     HirClass,
+    HirCrefType,
     HirFunction,
     HirIListType,
     HirImport,
@@ -19,6 +20,7 @@ from cyc.hir.nodes import (
     HirProtocol,
     HirType,
     HirTypeAlias,
+    HirUnresolvedType,
 )
 from cyc.hir.symbol_identity import FunctionCapability
 
@@ -286,6 +288,10 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
             FunctionSpecializationKind.KWARGS
         ) and self._function_has_kwargs(func, skip_self=skip_self):
             return mark_template(FunctionSpecializationKind.KWARGS)
+        if func.generic_params and not func.specialization.is_instance(
+            FunctionSpecializationKind.GENERIC
+        ):
+            return mark_template(FunctionSpecializationKind.GENERIC)
         if not func.specialization.is_instance(
             FunctionSpecializationKind.UNION_PARAMETER
         ) and self._function_has_union_params(func):
@@ -313,10 +319,6 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
             and self._function_has_duck_params(func, skip_self=skip_self)
         ):
             return mark_template(FunctionSpecializationKind.DUCK_PARAMETER)
-        if func.generic_params and not func.specialization.is_instance(
-            FunctionSpecializationKind.GENERIC
-        ):
-            return mark_template(FunctionSpecializationKind.GENERIC)
         return False
 
     def _prepare_function_inputs(self, func: HirFunction) -> None:
@@ -328,7 +330,13 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
                 original_param_type = self._resolve_type(param.type_annotation)
                 param.surface_type_annotation = original_param_type
                 if isinstance(original_param_type, HirIListType):
-                    original_param_type = HirListType(inner=original_param_type.inner)
+                    list_storage = self._resolve_type(
+                        HirListType(inner=original_param_type.inner)
+                    )
+                    if isinstance(list_storage, HirUnresolvedType):
+                        original_param_type = HirCrefType(inner=list_storage)
+                    else:
+                        original_param_type = list_storage
                 param.protocol_annotation = (
                     original_param_type
                     if self._is_protocol_type(original_param_type)

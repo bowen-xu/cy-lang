@@ -311,8 +311,8 @@ class _PtrGenericIntrinsicSupport(PtrBuiltinCallSupport, PtrGenericIntrinsicHost
             raise self._type_error_cls("ptr_init[T] destination cannot be None")
         self._check_assignable(ptr_type, dst_type)
 
-        value_expr = expr.args[1]
-        value_expr = self._coerce_cref_rvalue(value_expr, elem_type)
+        raw_value_expr = expr.args[1]
+        value_expr = self._coerce_cref_rvalue(raw_value_expr, elem_type)
         expr.args[1] = value_expr
         value_type = PtrBuiltinCallSupport.require_resolved_type(
             self, value_expr.resolved_type, "ptr_init[T] value has no inferred type"
@@ -333,8 +333,16 @@ class _PtrGenericIntrinsicSupport(PtrBuiltinCallSupport, PtrGenericIntrinsicHost
             element_type=elem_type,
             resolved_type=none_type,
         )
+        raw_value_type = PtrBuiltinCallSupport.resolve_optional_type(
+            self, raw_value_expr.resolved_type
+        )
+        assign_source_expr = (
+            raw_value_expr
+            if isinstance(raw_value_type, HirCrefType)
+            else expr.args[1]
+        )
         _PtrGenericIntrinsicSupport._resolve_ptr_init_class_assign(
-            self, fallback, elem_type, expr.args[1]
+            self, fallback, elem_type, assign_source_expr
         )
 
     def _can_bind_cref_directly(self, expr: HirExpression) -> bool:

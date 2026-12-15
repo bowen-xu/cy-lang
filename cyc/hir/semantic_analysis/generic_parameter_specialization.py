@@ -9,6 +9,7 @@ from cyc.hir.expression_nodes import HirExpression
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
 from cyc.hir.traversal import clone_hir_subtree
+from cyc.hir.type_identity import is_std_prelude_class
 from cyc.hir.type_nodes import HirType, HirUnresolvedType
 
 __all__: list[str] = ["ParameterSpecializationMixin"]
@@ -132,6 +133,11 @@ class ParameterSpecializationMixin(GenericCallInferenceMixinBase):
     ) -> bool:
         if func.is_interface_abi:
             return False
+        if (
+            func.provenance.is_std_prelude
+            or func.provenance.origin_module_name == "std"
+        ):
+            return False
         params = (
             func.params[1:]
             if skip_self and func.params and func.params[0].name == "self"
@@ -143,13 +149,7 @@ class ParameterSpecializationMixin(GenericCallInferenceMixinBase):
             annotation = self._resolve_type(param.type_annotation)
             if isinstance(annotation, HirUnresolvedType) and annotation.name in self._classes:
                 target_cls = self._classes[annotation.name]
-                if (
-                    target_cls.provenance.is_std_prelude
-                    or target_cls.provenance.origin_module_name == "std"
-                ) and target_cls.name in {
-                    "str",
-                    "slice",
-                }:
+                if is_std_prelude_class(target_cls):
                     continue
                 return True
             if self._class_interface_target_has_surface(annotation):

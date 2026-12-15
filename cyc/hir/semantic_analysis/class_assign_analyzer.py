@@ -13,12 +13,15 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirCrefType,
+    HirDictLiteral,
     HirExpression,
     HirFunction,
     HirGenericClassConsExpr,
     HirGenericClassTypeObjectExpr,
+    HirListLiteral,
     HirNameRef,
     HirRefType,
+    HirSetLiteral,
     HirSlice,
     HirSubscript,
     HirType,
@@ -214,8 +217,11 @@ class ClassAssignInferenceAnalyzer:
         )
 
     def is_prvalue_call_for_class(self, expr: HirExpression, cls: HirClass) -> bool:
-        """Return whether ``expr`` is a non-dereference call returning a fresh ``cls`` by value."""
+        """Return whether ``expr`` is a non-dereference call or container literal returning a fresh ``cls`` by value."""
 
+        if isinstance(expr, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+            expr_type = self.host.resolve_assign_type(expr.resolved_type)
+            return isinstance(expr_type, HirUnresolvedType) and expr_type.name == cls.name
         call = self._unwrap_constructor_call(expr)
         if call is None:
             return False

@@ -21,11 +21,13 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirFuncType,
+    HirGenericClassType,
     HirIListType,
     HirListLiteral,
     HirListType,
     HirNameRef,
     HirPrimitiveType,
+    HirPtrType,
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
@@ -41,6 +43,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.type_identity import std_container_type_args
 from cyc.hir.type_normalization import normalize_variant_type
 
 __all__: list[str] = [
@@ -190,11 +193,16 @@ class VariantTargetAnalyzer:
             raise self.host.type_error_cls(
                 "ilist[T] is only valid as a callable parameter type"
             )
-        typ = self._normalize_type(typ)
-        if isinstance(typ, HirIListType):
-            raise self.host.type_error_cls(
-                "ilist[T] is only valid as a callable parameter type"
-            )
+        if isinstance(typ, HirUnresolvedType):
+            resolved = self._normalize_type(typ)
+            if resolved is not typ:
+                return self.storage_type_context(resolved)
+            return resolved
+        if isinstance(typ, HirGenericClassType):
+            typ.type_args = [
+                self.storage_type_context(arg) for arg in typ.type_args
+            ]
+            return self._normalize_type(typ)
         if isinstance(typ, HirUnionType):
             return normalize_variant_type(
                 HirVariantType(
@@ -207,30 +215,45 @@ class VariantTargetAnalyzer:
             return normalize_variant_type(typ, self._normalize_type)
         if isinstance(typ, HirListType):
             typ.inner = self.storage_type_context(typ.inner)
-            return typ
+            return self._normalize_type(typ)
         if isinstance(typ, HirDictType):
             typ.key = self.storage_type_context(typ.key)
             typ.value = self.storage_type_context(typ.value)
-            return typ
+            return self._normalize_type(typ)
         if isinstance(typ, HirSetType):
             typ.inner = self.storage_type_context(typ.inner)
-            return typ
+            return self._normalize_type(typ)
         if isinstance(typ, HirTupleType):
             typ.elements = [self.storage_type_context(element) for element in typ.elements]
-            return typ
+            return self._normalize_type(typ)
         if isinstance(typ, HirArrayType):
             typ.inner = self.storage_type_context(typ.inner)
-            return typ
-        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType, HirConstType)):
+            return self._normalize_type(typ)
+        if isinstance(
+            typ,
+            (
+                HirPtrType,
+                HirRefType,
+                HirCrefType,
+                HirVrefType,
+                HirConstType,
+                HirTypeObjectType,
+            ),
+        ):
             typ.inner = self.storage_type_context(typ.inner)
-            return typ
+            return self._normalize_type(typ)
         if isinstance(typ, HirFuncType):
             typ.return_type = (
                 self.storage_type_context(typ.return_type)
                 if typ.return_type is not None
                 else None
             )
-            return typ
+            return self._normalize_type(typ)
+        typ = self._normalize_type(typ)
+        if isinstance(typ, HirIListType):
+            raise self.host.type_error_cls(
+                "ilist[T] is only valid as a callable parameter type"
+            )
         return typ
 
     def coerce_storage_value(
@@ -239,38 +262,90 @@ class VariantTargetAnalyzer:
         """Recursively rewrite container, reference, and array expressions for the storage target."""
 
         expected_type = self._normalize_type(expected_type)
-        if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirListType):
-            expr.elements = [
-                self.coerce_storage_value(element, expected_type.inner)
-                for element in expr.elements
-            ]
-            expr.resolved_type = expected_type
-            return expr
-        if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirIListType):
-            list_type = HirListType(inner=expected_type.inner)
-            expr.elements = [
-                self.coerce_storage_value(element, list_type.inner)
-                for element in expr.elements
-            ]
-            expr.resolved_type = list_type
-            return expr
-        if isinstance(expr, HirDictLiteral) and isinstance(expected_type, HirDictType):
-            expr.entries = [
-                (
-                    self.coerce_storage_value(key, expected_type.key),
-                    self.coerce_storage_value(value, expected_type.value),
+        classes = self.host.variant_classes
+        if isinstance(expr, HirListLiteral):
+            if isinstance(expected_type, HirListType):
+                expr.elements = [
+                    self.coerce_storage_value(element, expected_type.inner)
+                    for element in expr.elements
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            if isinstance(expected_type, HirIListType):
+                list_type = self._normalize_type(HirListType(inner=expected_type.inner))
+                expr.elements = [
+                    self.coerce_storage_value(element, expected_type.inner)
+                    for element in expr.elements
+                ]
+                expr.resolved_type = list_type
+                return expr
+            list_args = std_container_type_args(expected_type, classes, "list")
+            if list_args is not None:
+                expr.elements = [
+                    self.coerce_storage_value(element, list_args[0])
+                    for element in expr.elements
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            if isinstance(expected_type, HirCrefType):
+                inner_list_args = std_container_type_args(
+                    expected_type.inner, classes, "list"
                 )
-                for key, value in expr.entries
-            ]
-            expr.resolved_type = expected_type
-            return expr
-        if isinstance(expr, HirSetLiteral) and isinstance(expected_type, HirSetType):
-            expr.elements = [
-                self.coerce_storage_value(element, expected_type.inner)
-                for element in expr.elements
-            ]
-            expr.resolved_type = expected_type
-            return expr
+                if inner_list_args is not None:
+                    expr = self.coerce_storage_value(expr, expected_type.inner)
+                    return self.host.coerce_variant_argument_expr(expr, expected_type)
+        if isinstance(expr, HirDictLiteral):
+            if isinstance(expected_type, HirDictType):
+                expr.entries = [
+                    (
+                        self.coerce_storage_value(key, expected_type.key),
+                        self.coerce_storage_value(value, expected_type.value),
+                    )
+                    for key, value in expr.entries
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            dict_args = std_container_type_args(expected_type, classes, "dict")
+            if dict_args is not None:
+                expr.entries = [
+                    (
+                        self.coerce_storage_value(key, dict_args[0]),
+                        self.coerce_storage_value(value, dict_args[1]),
+                    )
+                    for key, value in expr.entries
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            if isinstance(expected_type, HirCrefType):
+                inner_dict_args = std_container_type_args(
+                    expected_type.inner, classes, "dict"
+                )
+                if inner_dict_args is not None:
+                    expr = self.coerce_storage_value(expr, expected_type.inner)
+                    return self.host.coerce_variant_argument_expr(expr, expected_type)
+        if isinstance(expr, HirSetLiteral):
+            if isinstance(expected_type, HirSetType):
+                expr.elements = [
+                    self.coerce_storage_value(element, expected_type.inner)
+                    for element in expr.elements
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            set_args = std_container_type_args(expected_type, classes, "set")
+            if set_args is not None:
+                expr.elements = [
+                    self.coerce_storage_value(element, set_args[0])
+                    for element in expr.elements
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            if isinstance(expected_type, HirCrefType):
+                inner_set_args = std_container_type_args(
+                    expected_type.inner, classes, "set"
+                )
+                if inner_set_args is not None:
+                    expr = self.coerce_storage_value(expr, expected_type.inner)
+                    return self.host.coerce_variant_argument_expr(expr, expected_type)
         if isinstance(expr, HirTupleLiteral) and isinstance(expected_type, HirTupleType):
             if len(expr.elements) == len(expected_type.elements):
                 expr.elements = [
@@ -311,42 +386,99 @@ class VariantTargetAnalyzer:
         """Infer and then recursively coerce a storage expression."""
 
         expected_type = self._normalize_type(expected_type)
-        if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirListType):
-            expr.elements = [
-                self.infer_and_coerce_storage_child(element, expected_type.inner)
-                for element in expr.elements
-            ]
-            expr.resolved_type = expected_type
-            return expr
-        if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirIListType):
-            list_type = HirListType(inner=expected_type.inner)
-            expr.elements = [
-                self.infer_and_coerce_storage_child(element, list_type.inner)
-                for element in expr.elements
-            ]
-            expr.resolved_type = list_type
-            return expr
-        if isinstance(expr, HirDictLiteral) and isinstance(expected_type, HirDictType):
-            self.host.check_variant_hashable_runtime_type(expected_type.key, "dict key")
-            expr.entries = [
-                (
-                    self.infer_and_coerce_storage_child(key, expected_type.key),
-                    self.infer_and_coerce_storage_child(value, expected_type.value),
+        classes = self.host.variant_classes
+        if isinstance(expr, HirListLiteral):
+            if isinstance(expected_type, HirListType):
+                expr.elements = [
+                    self.infer_and_coerce_storage_child(element, expected_type.inner)
+                    for element in expr.elements
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            if isinstance(expected_type, HirIListType):
+                list_type = self._normalize_type(HirListType(inner=expected_type.inner))
+                expr.elements = [
+                    self.infer_and_coerce_storage_child(element, expected_type.inner)
+                    for element in expr.elements
+                ]
+                expr.resolved_type = list_type
+                return expr
+            list_args = std_container_type_args(expected_type, classes, "list")
+            if list_args is not None:
+                expr.elements = [
+                    self.infer_and_coerce_storage_child(element, list_args[0])
+                    for element in expr.elements
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            if isinstance(expected_type, HirCrefType):
+                inner_list_args = std_container_type_args(
+                    expected_type.inner, classes, "list"
                 )
-                for key, value in expr.entries
-            ]
-            expr.resolved_type = expected_type
-            return expr
-        if isinstance(expr, HirSetLiteral) and isinstance(expected_type, HirSetType):
-            self.host.check_variant_hashable_runtime_type(
-                expected_type.inner, "set element"
-            )
-            expr.elements = [
-                self.infer_and_coerce_storage_child(element, expected_type.inner)
-                for element in expr.elements
-            ]
-            expr.resolved_type = expected_type
-            return expr
+                if inner_list_args is not None:
+                    return self.infer_storage_expr(expr, expected_type.inner)
+        if isinstance(expr, HirDictLiteral):
+            if isinstance(expected_type, HirDictType):
+                self.host.check_variant_hashable_runtime_type(
+                    expected_type.key, "dict key"
+                )
+                expr.entries = [
+                    (
+                        self.infer_and_coerce_storage_child(key, expected_type.key),
+                        self.infer_and_coerce_storage_child(
+                            value, expected_type.value
+                        ),
+                    )
+                    for key, value in expr.entries
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            dict_args = std_container_type_args(expected_type, classes, "dict")
+            if dict_args is not None:
+                self.host.check_variant_hashable_runtime_type(dict_args[0], "dict key")
+                expr.entries = [
+                    (
+                        self.infer_and_coerce_storage_child(key, dict_args[0]),
+                        self.infer_and_coerce_storage_child(value, dict_args[1]),
+                    )
+                    for key, value in expr.entries
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            if isinstance(expected_type, HirCrefType):
+                inner_dict_args = std_container_type_args(
+                    expected_type.inner, classes, "dict"
+                )
+                if inner_dict_args is not None:
+                    return self.infer_storage_expr(expr, expected_type.inner)
+        if isinstance(expr, HirSetLiteral):
+            if isinstance(expected_type, HirSetType):
+                self.host.check_variant_hashable_runtime_type(
+                    expected_type.inner, "set element"
+                )
+                expr.elements = [
+                    self.infer_and_coerce_storage_child(element, expected_type.inner)
+                    for element in expr.elements
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            set_args = std_container_type_args(expected_type, classes, "set")
+            if set_args is not None:
+                self.host.check_variant_hashable_runtime_type(
+                    set_args[0], "set element"
+                )
+                expr.elements = [
+                    self.infer_and_coerce_storage_child(element, set_args[0])
+                    for element in expr.elements
+                ]
+                expr.resolved_type = expected_type
+                return expr
+            if isinstance(expected_type, HirCrefType):
+                inner_set_args = std_container_type_args(
+                    expected_type.inner, classes, "set"
+                )
+                if inner_set_args is not None:
+                    return self.infer_storage_expr(expr, expected_type.inner)
         self.host.infer_variant_expr(expr)
         return self.coerce_storage_value(expr, expected_type)
 
@@ -386,6 +518,14 @@ class VariantTargetAnalyzer:
             value=value,
         )
         self.host.infer_variant_expr(boxed)
+        if (
+            boxed.selected_index is not None
+            and isinstance(
+                boxed.value, (HirListLiteral, HirDictLiteral, HirSetLiteral)
+            )
+        ):
+            selected_member = boxed.variant_type.members[boxed.selected_index]
+            boxed.value = self.coerce_storage_value(boxed.value, selected_member)
         self.coerce_selected_ref_like_variant_member(boxed)
         return boxed
 

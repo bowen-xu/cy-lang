@@ -47,6 +47,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     HirWhile,
 )
+from cyc.hir.type_identity import std_container_type_args
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.statement_host import StatementInferenceHost
@@ -345,6 +346,8 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                 )
             if self._is_protocol_type(target.resolved_type):
                 target.resolved_type = self._protocol_storage_type(target.resolved_type)
+            if isinstance(value, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+                value = self._infer_storage_expr(value, target.resolved_type)
             value = self._coerce_protocol_value(
                 target.protocol_annotation or target.resolved_type,
                 value,
@@ -430,7 +433,10 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                 target_type = self._resolve_type(target.resolved_type)
         if isinstance(target_type, HirUnresolvedType) and target_type.name == "?":
             return value
-        value = self._coerce_storage_value(value, cast(HirType, target_type))
+        if isinstance(value, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+            value = self._infer_storage_expr(value, cast(HirType, target_type))
+        else:
+            value = self._coerce_storage_value(value, cast(HirType, target_type))
         self._check_assignable(
             cast(HirType, target_type), cast(HirType, value.resolved_type)
         )
@@ -511,11 +517,106 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
         if isinstance(target.index, HirSlice):
             self._infer_slice(target.index)
         obj_type = self._resolve_type(target.obj.resolved_type)
+        if isinstance(value, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+            expected_subscript_val = self._expected_container_subscript_value_type(
+                obj_type, target
+            )
+            if expected_subscript_val is not None:
+                value = self._infer_storage_expr(value, expected_subscript_val)
         setitem = self._resolve_sequence_setitem(cast(HirType, obj_type), target, value)
         if setitem is not None:
+            allow_rvalue_cref = (
+                setitem.provenance.is_std_prelude
+                or setitem.provenance.origin_module_name == "std"
+            )
+            if (
+                not isinstance(target.index, HirSlice)
+                and len(setitem.params) >= 2
+                and setitem.params[1].type_annotation is not None
+            ):
+                expected_idx_type = self._resolve_type(setitem.params[1].type_annotation)
+                norm_idx = self._normalize_lvalue_candidate(target.index)
+                idx_is_lvalue = (
+                    (
+                        isinstance(norm_idx, HirNameRef)
+                        and isinstance(norm_idx.resolved_def, HirVarDecl)
+                    )
+                    or isinstance(norm_idx, HirAttr)
+                    or (
+                        isinstance(norm_idx, HirSubscript)
+                        and not isinstance(norm_idx.index, HirSlice)
+                        and not self._is_slice_type(
+                            self._resolve_type(norm_idx.index.resolved_type)
+                        )
+                    )
+                )
+                if (
+                    allow_rvalue_cref
+                    and isinstance(expected_idx_type, HirCrefType)
+                    and not isinstance(
+                        self._resolve_type(target.index.resolved_type), HirCrefType
+                    )
+                    and not idx_is_lvalue
+                ):
+                    target.index = self._coerce_storage_value(
+                        target.index, expected_idx_type.inner
+                    )
+                else:
+                    target.index = self._coerce_storage_value(
+                        target.index, expected_idx_type
+                    )
+                idx_check_type = (
+                    self._resolve_type(expected_idx_type.inner)
+                    if isinstance(expected_idx_type, HirCrefType)
+                    else expected_idx_type
+                )
+                actual_idx_type = self._resolve_type(target.index.resolved_type)
+                if isinstance(actual_idx_type, HirCrefType):
+                    actual_idx_type = self._resolve_type(actual_idx_type.inner)
+                self._check_assignable(
+                    idx_check_type,
+                    cast(HirType, actual_idx_type),
+                )
             if len(setitem.params) >= 3 and setitem.params[2].type_annotation is not None:
                 expected_val_type = self._resolve_type(setitem.params[2].type_annotation)
-                value = self._coerce_storage_value(value, expected_val_type)
+                norm_val = self._normalize_lvalue_candidate(value)
+                val_is_lvalue = (
+                    (
+                        isinstance(norm_val, HirNameRef)
+                        and isinstance(norm_val.resolved_def, HirVarDecl)
+                    )
+                    or isinstance(norm_val, HirAttr)
+                    or (
+                        isinstance(norm_val, HirSubscript)
+                        and not isinstance(norm_val.index, HirSlice)
+                        and not self._is_slice_type(
+                            self._resolve_type(norm_val.index.resolved_type)
+                        )
+                    )
+                )
+                if (
+                    allow_rvalue_cref
+                    and isinstance(expected_val_type, HirCrefType)
+                    and not isinstance(
+                        self._resolve_type(value.resolved_type), HirCrefType
+                    )
+                    and not val_is_lvalue
+                ):
+                    value = self._coerce_storage_value(value, expected_val_type.inner)
+                else:
+                    value = self._coerce_storage_value(value, expected_val_type)
+                val_check_type = (
+                    self._resolve_type(expected_val_type.inner)
+                    if isinstance(expected_val_type, HirCrefType)
+                    else expected_val_type
+                )
+                actual_val_type = self._resolve_type(value.resolved_type)
+                if isinstance(actual_val_type, HirCrefType):
+                    actual_val_type = self._resolve_type(actual_val_type.inner)
+                self._check_assignable(
+                    val_check_type,
+                    cast(HirType, actual_val_type),
+                )
             target.resolved_setitem = setitem
             target.resolved_type = value.resolved_type
             return value
@@ -600,3 +701,33 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                 "del currently supports only ref[class] and ref[array[T, N]]"
             )
         self._mark_deleted_ref_name(stmt.target)
+
+    def _expected_container_subscript_value_type(
+        self,
+        obj_type: HirType | None,
+        target: HirSubscript,
+    ) -> HirType | None:
+        if obj_type is None:
+            return None
+        owner_type = obj_type
+        if isinstance(owner_type, HirRefType) and not isinstance(owner_type, HirPtrType):
+            owner_type = self._resolve_type(owner_type.inner)
+        if isinstance(owner_type, HirArrayType):
+            return owner_type.inner
+        list_args = std_container_type_args(owner_type, self._classes, "list")
+        if list_args is not None:
+            is_slice = isinstance(target.index, HirSlice) or self._is_slice_type(
+                self._resolve_type(target.index.resolved_type)
+            )
+            return owner_type if is_slice else list_args[0]
+        dict_args = std_container_type_args(owner_type, self._classes, "dict")
+        if dict_args is not None:
+            return dict_args[1]
+        if isinstance(owner_type, HirListType):
+            is_slice = isinstance(target.index, HirSlice) or self._is_slice_type(
+                self._resolve_type(target.index.resolved_type)
+            )
+            return owner_type if is_slice else owner_type.inner
+        if isinstance(owner_type, HirDictType):
+            return owner_type.value
+        return None

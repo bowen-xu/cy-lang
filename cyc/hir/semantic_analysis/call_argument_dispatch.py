@@ -34,7 +34,7 @@ from cyc.hir.scope_contract import OverloadSetView
 from cyc.hir.semantic_analysis.call_expression_host import (
     CallExpressionInferenceMixinBase,
 )
-from cyc.hir.type_identity import is_str_hir_type
+from cyc.hir.type_identity import is_str_hir_type, std_container_type_args
 
 __all__: list[str] = ["CallArgumentDispatchMixin"]
 
@@ -103,17 +103,25 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
                 literal_replacements[id(source)] = literal_entries
                 continue
             source_type = self._resolve_type(source.resolved_type)
-            key_type = (
-                self._resolve_type(source_type.key)
-                if isinstance(source_type, HirDictType)
-                else None
-            )
-            if not (isinstance(source_type, HirDictType) and is_str_hir_type(key_type)):
+            key_type: HirType | None = None
+            val_type: HirType | None = None
+            if isinstance(source_type, HirDictType):
+                key_type = self._resolve_type(source_type.key)
+                val_type = self._resolve_type(source_type.value)
+            else:
+                std_dict_args = std_container_type_args(
+                    source_type, self._classes, "dict"
+                )
+                if std_dict_args is not None and len(std_dict_args) == 2:
+                    key_type = self._resolve_type(std_dict_args[0])
+                    val_type = self._resolve_type(std_dict_args[1])
+            if not (key_type is not None and val_type is not None and is_str_hir_type(key_type)):
                 raise self._type_error_cls(
                     "call keyword unpacking with ** currently requires a dict literal "
                     + "or a dict[str, T] value for a statically known callee"
                 )
             # Snapshot runtime **dict sources once into a temporary slot at the call site to avoid repeated evaluation or re-reading initializers.
+            assert source_type is not None
             dict_temp = self._make_call_unpack_temp(source, source_type)
             expr.unpack_temporaries.append(dict_temp)
             temp_by_source_id[id(source)] = dict_temp
@@ -126,7 +134,7 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
                         f"**{kwarg_template.name} requires a value type annotation"
                     )
                 value_type = self._resolve_type(kwarg_template.type_annotation)
-                self._check_assignable(value_type, source_type.value)
+                self._check_assignable(value_type, val_type)
                 runtime_sources = expr.runtime_kwarg_sources
                 if runtime_sources:
                     raise self._type_error_cls(
@@ -165,7 +173,7 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
                     if param_type is not None:
                         try:
                             self._check_explicit_numeric_conversion_assignable(
-                                param_type, source_type.value
+                                param_type, val_type
                             )
                         except self._type_error_cls:
                             is_compatible = False

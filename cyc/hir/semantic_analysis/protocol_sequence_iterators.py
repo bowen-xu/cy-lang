@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import override
 
 from cyc.hir.call_resolution import lookup_method_overloads, resolve_call_overload
@@ -11,6 +12,7 @@ from cyc.hir.decorators import (
 )
 from cyc.hir.nodes import (
     HirCall,
+    HirClass,
     HirCrefType,
     HirExpression,
     HirFunction,
@@ -19,6 +21,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
+    HirSlice,
     HirSubscript,
     HirType,
     HirUnresolvedType,
@@ -26,9 +29,31 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.protocol_host import ProtocolInferenceMixinBase
-from cyc.hir.type_identity import semantic_types_equal
+from cyc.hir.type_identity import (
+    is_std_prelude_class,
+    semantic_types_equal,
+    std_class_template_name,
+)
 
 __all__: list[str] = ["ProtocolSequenceIteratorMixin"]
+
+
+def _is_slice_hir_type(
+    typ: HirType | None,
+    classes: Mapping[str, HirClass],
+) -> bool:
+    """Return whether ``typ`` denotes a stdlib ``slice`` value."""
+
+    if isinstance(typ, HirCrefType):
+        return _is_slice_hir_type(typ.inner, classes)
+    if isinstance(typ, HirUnresolvedType):
+        cls = classes.get(typ.name)
+        return (
+            cls is not None
+            and is_std_prelude_class(cls)
+            and std_class_template_name(cls) == "slice"
+        )
+    return False
 
 
 class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
@@ -159,6 +184,27 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
             ):
                 raise self._type_error_cls("Cannot assign through cref")
             return None
+        overloads = lookup_method_overloads(cls, "__setitem__", self._classes)
+        resolved_index_type = (
+            self._resolve_type(expr.index.resolved_type)
+            if expr.index.resolved_type is not None
+            else None
+        )
+        index_is_slice = isinstance(expr.index, HirSlice) or _is_slice_hir_type(
+            resolved_index_type, self._classes
+        )
+        if not index_is_slice and overloads is not None and overloads.funcs:
+            all_slice_only = all(
+                len(candidate.params) >= 2
+                and candidate.params[1].type_annotation is not None
+                and _is_slice_hir_type(
+                    self._resolve_type(candidate.params[1].type_annotation),
+                    self._classes,
+                )
+                for candidate in overloads.funcs
+            )
+            if all_slice_only:
+                return None
         call = HirCall(callee=HirNameRef(name="__setitem__"), args=[expr.index, value])
         return self._resolve_method_by_call(cls, "__setitem__", call)
 
@@ -204,10 +250,41 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
         return iter_method, next_method
 
     @override
-    def _iterator_protocol_next_opt_method(
+    def _iterator_protocol_for_dispatch(
         self,
+        typ: HirType,
         iter_method: HirFunction,
         next_method: HirFunction,
+    ) -> tuple[HirFunction, HirFunction | None]:
+        elem_type = (
+            self._resolve_type(next_method.return_type)
+            if next_method.return_type
+            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        )
+        owner_type = self._protocol_owner_type(typ)
+        owner_cls = (
+            self._classes.get(owner_type.name)
+            if isinstance(owner_type, HirUnresolvedType)
+            else None
+        )
+        if owner_cls is not None:
+            for_iter_method = self._resolve_method_by_call(
+                owner_cls,
+                "__for_iter__",
+                HirCall(callee=HirNameRef(name="__for_iter__"), args=[]),
+            )
+            if for_iter_method is not None:
+                cursor_next_opt = self._resolve_next_opt_on_return(
+                    for_iter_method, elem_type
+                )
+                if cursor_next_opt is not None:
+                    return for_iter_method, cursor_next_opt
+        return iter_method, self._resolve_next_opt_on_return(iter_method, elem_type)
+
+    def _resolve_next_opt_on_return(
+        self,
+        iter_method: HirFunction,
+        elem_type: HirType,
     ) -> HirFunction | None:
         iter_return = (
             self._resolve_type(iter_method.return_type)
@@ -224,11 +301,6 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
         )
         if iter_cls is None:
             return None
-        elem_type = (
-            self._resolve_type(next_method.return_type)
-            if next_method.return_type
-            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        )
         probe_arg = HirLiteral(value=None, kind="none")
         probe_arg.resolved_type = HirPtrType(inner=elem_type)
         probe_call = HirCall(

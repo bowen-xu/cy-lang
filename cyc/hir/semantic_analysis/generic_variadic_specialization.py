@@ -365,9 +365,11 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
                 "runtime **kwargs parameter requires a value type"
             )
         value_type = self._resolve_type(value_annotation)
-        dict_type = HirDictType(
-            key=HirPrimitiveType(kind=PrimitiveKind.STR),
-            value=copy.deepcopy(value_type),
+        dict_type = self._resolve_type(
+            HirDictType(
+                key=HirPrimitiveType(kind=PrimitiveKind.STR),
+                value=copy.deepcopy(value_type),
+            )
         )
         param = HirParam(
             name=allocator.allocate(f"_{kwarg_template.name}_runtime_dict"),

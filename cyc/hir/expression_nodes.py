@@ -12,7 +12,6 @@ from cyc.hir.metadata import (
 )
 from cyc.hir.scope_contract import SemanticScopeView
 from cyc.hir.type_nodes import (
-    HirDictType,
     HirNode,
     HirType,
     HirVariantType,
@@ -77,6 +76,7 @@ type HirPtrIntrinsicKind = Literal[
     "dealloc",
     "is_null",
     "from_uref",
+    "from_cref",
     "as_uref",
     "as_ref",
     "as_cref",
@@ -323,7 +323,7 @@ class HirCall(HirExpression):
         repr=False,
         compare=False,
     )
-    runtime_kw_unpack_dicts: list[tuple[HirNode, HirDictType]] = field(
+    runtime_kw_unpack_dicts: list[tuple[HirNode, HirType]] = field(
         default_factory=list,
         init=False,
         repr=False,
@@ -619,7 +619,7 @@ class HirNewExpr(HirExpression):
         repr=False,
         compare=False,
     )
-    runtime_kw_unpack_dicts: list[tuple[HirNode, HirDictType]] = field(
+    runtime_kw_unpack_dicts: list[tuple[HirNode, HirType]] = field(
         default_factory=list,
         init=False,
         repr=False,

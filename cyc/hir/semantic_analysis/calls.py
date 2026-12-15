@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirCrefType,
+    HirDictLiteral,
     HirExpression,
     HirFunction,
     HirGenericParam,
@@ -26,6 +27,9 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirRefExpr,
     HirRefType,
+    HirSetLiteral,
+    HirSlice,
+    HirSubscript,
     HirType,
     HirUnresolvedType,
     HirVariantConsExpr,
@@ -34,6 +38,7 @@ from cyc.hir.nodes import (
 from cyc.hir.overloader import Overloads
 from cyc.hir.semantic_analysis.generic_calls import GenericCallInferenceMixin
 from cyc.hir.semantic_analysis.inference_state import InferenceStateResetMixin
+from cyc.hir.type_identity import std_container_type_args
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.call_host import CallInferenceHost
@@ -353,16 +358,38 @@ class CallInferenceMixin(
             if protocol_type is not None:
                 arg = self._coerce_protocol_value(protocol_type, arg)
                 param_type = self._resolve_type(param.type_annotation)
-            arg = self._coerce_argument_expr(arg, param_type)
+            allow_rvalue_cref = (
+                param.provenance.is_std_prelude
+                or param.provenance.origin_module_name == "std"
+            )
+            is_addressable_lvalue = isinstance(arg, (HirNameRef, HirAttr)) or (
+                isinstance(arg, HirSubscript)
+                and not isinstance(arg.index, HirSlice)
+                and not (
+                    isinstance(self._resolve_type(arg.index.resolved_type), HirUnresolvedType)
+                    and cast(HirUnresolvedType, self._resolve_type(arg.index.resolved_type)).name == "slice"
+                )
+            )
+            if (
+                allow_rvalue_cref
+                and isinstance(param_type, HirCrefType)
+                and not isinstance(self._resolve_type(arg.resolved_type), HirCrefType)
+                and not is_addressable_lvalue
+            ):
+                arg = self._coerce_argument_expr(arg, param_type.inner)
+                check_param_type: HirType = param_type.inner
+            else:
+                arg = self._coerce_argument_expr(arg, param_type)
+                check_param_type = param_type
             self._check_function_value_runtime_escape(
-                param_type, arg, context="argument"
+                check_param_type, arg, context="argument"
             )
             if arg.resolved_type is None:
                 raise self._type_error_cls(
                     f"Argument for {param.name} has no resolved type"
                 )
             self._check_explicit_numeric_conversion_assignable(
-                param_type, arg.resolved_type
+                check_param_type, arg.resolved_type
             )
         return arg
 
@@ -372,13 +399,42 @@ class CallInferenceMixin(
     ) -> HirExpression:
         expected_type = self._resolve_type(expected_type)
         if isinstance(expected_type, HirIListType):
-            list_type = HirListType(inner=expected_type.inner)
+            list_type = self._resolve_type(HirListType(inner=expected_type.inner))
             if isinstance(expr, HirListLiteral):
                 return self._infer_storage_expr(expr, list_type)
             raise self._type_error_cls("ilist[T] parameter expects a list literal")
+        if (
+            isinstance(expr, HirListLiteral)
+            and std_container_type_args(expected_type, self._classes, "list") is not None
+        ):
+            return self._infer_storage_expr(expr, expected_type)
+        if (
+            isinstance(expr, HirDictLiteral)
+            and std_container_type_args(expected_type, self._classes, "dict") is not None
+        ):
+            return self._infer_storage_expr(expr, expected_type)
+        if (
+            isinstance(expr, HirSetLiteral)
+            and std_container_type_args(expected_type, self._classes, "set") is not None
+        ):
+            return self._infer_storage_expr(expr, expected_type)
         if self._is_protocol_type(expected_type):
             return self._coerce_protocol_value(expected_type, expr)
         if isinstance(expected_type, HirCrefType):
+            if (
+                isinstance(expr, HirListLiteral)
+                and std_container_type_args(expected_type.inner, self._classes, "list")
+                is not None
+            ) or (
+                isinstance(expr, HirDictLiteral)
+                and std_container_type_args(expected_type.inner, self._classes, "dict")
+                is not None
+            ) or (
+                isinstance(expr, HirSetLiteral)
+                and std_container_type_args(expected_type.inner, self._classes, "set")
+                is not None
+            ):
+                expr = self._infer_storage_expr(expr, expected_type.inner)
             return self._bind_cref_argument(expr, expected_type)
         expr = self._coerce_type_object_value(expr, expected_type)
         expr = self._coerce_cref_rvalue(expr, expected_type)

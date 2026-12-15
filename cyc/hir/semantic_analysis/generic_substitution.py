@@ -65,13 +65,16 @@ from cyc.hir.statement_nodes import (
     HirWhile,
 )
 from cyc.hir.traversal import clone_hir_subtree, direct_hir_children
-from cyc.hir.type_identity import semantic_type_spelling
+from cyc.hir.type_identity import semantic_type_spelling, std_container_type_args
 from cyc.hir.type_nodes import (
     HirArrayType,
     HirCrefType,
     HirDictType,
+    HirGenericClassType,
+    HirIListType,
     HirListType,
     HirNode,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -189,7 +192,6 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
         generic_names: set[str],
         type_args: dict[str, HirType],
     ) -> None:
-        annotation = self._resolve_type(annotation)
         actual = self._resolve_type(actual)
         if (
             isinstance(annotation, HirUnresolvedType)
@@ -201,6 +203,96 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
                 self._check_assignable(actual, existing)
             else:
                 type_args[annotation.name] = actual
+            return
+        if isinstance(annotation, HirGenericClassType):
+            if isinstance(actual, HirGenericClassType) and actual.name == annotation.name:
+                for ann_arg, actual_arg in zip(annotation.type_args, actual.type_args):
+                    self._bind_generic_arg_types(
+                        ann_arg, actual_arg, generic_names, type_args
+                    )
+                return
+            if isinstance(actual, HirUnresolvedType):
+                actual_cls = self._classes.get(actual.name)
+                if (
+                    actual_cls is not None
+                    and actual_cls.is_generic_class_instance
+                    and actual_cls.generic_class_template is not None
+                    and actual_cls.generic_class_template.name == annotation.name
+                    and len(actual_cls.generic_type_args) == len(annotation.type_args)
+                ):
+                    for ann_arg, actual_arg in zip(
+                        annotation.type_args, actual_cls.generic_type_args
+                    ):
+                        self._bind_generic_arg_types(
+                            ann_arg, actual_arg, generic_names, type_args
+                        )
+                    return
+            if (
+                annotation.name == "list"
+                and len(annotation.type_args) == 1
+                and isinstance(actual, HirListType)
+            ):
+                self._bind_generic_arg_types(
+                    annotation.type_args[0], actual.inner, generic_names, type_args
+                )
+                return
+            if (
+                annotation.name == "set"
+                and len(annotation.type_args) == 1
+                and isinstance(actual, HirSetType)
+            ):
+                self._bind_generic_arg_types(
+                    annotation.type_args[0], actual.inner, generic_names, type_args
+                )
+                return
+            if (
+                annotation.name == "dict"
+                and len(annotation.type_args) == 2
+                and isinstance(actual, HirDictType)
+            ):
+                self._bind_generic_arg_types(
+                    annotation.type_args[0], actual.key, generic_names, type_args
+                )
+                self._bind_generic_arg_types(
+                    annotation.type_args[1], actual.value, generic_names, type_args
+                )
+                return
+            return
+        if isinstance(annotation, HirIListType):
+            std_list_args = std_container_type_args(actual, self._classes, "list")
+            if std_list_args is not None:
+                self._bind_generic_arg_types(
+                    annotation.inner, std_list_args[0], generic_names, type_args
+                )
+                return
+            if isinstance(actual, HirListType):
+                self._bind_generic_arg_types(
+                    annotation.inner, actual.inner, generic_names, type_args
+                )
+                return
+            return
+        if isinstance(
+            annotation, (HirPtrType, HirRefType, HirCrefType, HirVrefType)
+        ) and isinstance(actual, type(annotation)):
+            self._bind_generic_arg_types(
+                annotation.inner, actual.inner, generic_names, type_args
+            )
+            return
+        if isinstance(annotation, HirCrefType):
+            self._bind_generic_arg_types(
+                annotation.inner, actual, generic_names, type_args
+            )
+            return
+        if isinstance(annotation, HirTupleType) and isinstance(actual, HirTupleType):
+            for ann_elem, actual_elem in zip(annotation.elements, actual.elements):
+                self._bind_generic_arg_types(
+                    ann_elem, actual_elem, generic_names, type_args
+                )
+            return
+        if isinstance(annotation, HirArrayType) and isinstance(actual, HirArrayType):
+            self._bind_generic_arg_types(
+                annotation.inner, actual.inner, generic_names, type_args
+            )
             return
         if isinstance(annotation, HirListType) and isinstance(actual, HirListType):
             self._bind_generic_arg_types(
@@ -220,24 +312,11 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
                 annotation.value, actual.value, generic_names, type_args
             )
             return
-        if isinstance(annotation, HirTupleType) and isinstance(actual, HirTupleType):
-            for ann_elem, actual_elem in zip(annotation.elements, actual.elements):
-                self._bind_generic_arg_types(
-                    ann_elem, actual_elem, generic_names, type_args
-                )
-            return
-        if isinstance(annotation, HirArrayType) and isinstance(actual, HirArrayType):
+        resolved_annotation = self._resolve_type(annotation)
+        if resolved_annotation is not annotation:
             self._bind_generic_arg_types(
-                annotation.inner, actual.inner, generic_names, type_args
+                resolved_annotation, actual, generic_names, type_args
             )
-            return
-        if isinstance(
-            annotation, (HirRefType, HirCrefType, HirVrefType)
-        ) and isinstance(actual, type(annotation)):
-            self._bind_generic_arg_types(
-                annotation.inner, actual.inner, generic_names, type_args
-            )
-            return
 
     def _monomorphize(
         self,

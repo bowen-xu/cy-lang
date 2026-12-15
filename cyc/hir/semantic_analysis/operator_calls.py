@@ -182,10 +182,7 @@ class OperatorInferenceMixin(_OperatorInferenceHostBase):
             if (
                 target_cls.provenance.is_std_prelude
                 or target_cls.provenance.origin_module_name == "std"
-            ) and target_cls.name in {
-                "str",
-                "slice",
-            }:
+            ):
                 continue
             if arg.resolved_type is None:
                 self._infer_expr(arg)
