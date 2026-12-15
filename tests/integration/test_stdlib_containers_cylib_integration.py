@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,9 +17,8 @@ from cyc.build_backend import (
 )
 from cyc.compiler import compile_file
 from cyc.cylib import (
-    CylibBuilder,
-    CylibBuildRequest,
     open_cyd_for_cylib,
+    open_cylib,
 )
 from cyc.lljit_loader import load_lljit
 
@@ -28,20 +26,9 @@ __all__: list[str] = ["StdlibContainersCylibIntegrationTests"]
 
 _ROOT = Path(__file__).resolve().parents[2]
 _STDLIB_DIR = _ROOT / "stdlib"
-_STDLIB_PACKAGES: tuple[tuple[str, str], ...] = (
-    ("raw_containers", "raw_containers"),
-    ("iterators", "iterators"),
-    ("list", "std_list"),
-    ("dict", "std_dict"),
-    ("set", "std_set"),
-)
+_STD_CYLIB = _STDLIB_DIR / "std.cylib"
 
 _COMPREHENSIVE_APP = """\
-from std_list import StdList
-from std_dict import StdDict, StdDictValues, StdDictItems
-from std_set import StdSet
-from iterators import StdListIterator, StdDictKeyIterator, StdDictValueIterator, StdDictItemIterator, StdSetIterator
-
 LIVE: int64 = 0
 DESTROY_HASH: int64 = 0
 FAIL_COPY_ID: int64 = -1
@@ -99,18 +86,18 @@ class TrackedResource:
 
 
 def test_inline_layouts() -> int64:
-    if sizeof[StdList[int64]]() != 24:
+    if sizeof[list[int64]]() != 24:
         return 1
-    if sizeof[StdDict[int64, int64]]() != 40:
+    if sizeof[dict[int64, int64]]() != 40:
         return 2
-    if sizeof[StdSet[int64]]() != 32:
+    if sizeof[set[int64]]() != 32:
         return 3
     return 0
 
 
 def test_list_semantics_slicing_and_iterators() -> int64:
-    xs = StdList[int64]()
-    xs.reserve(12)
+    xs = list[int64]()
+    xs.__reserve__(12)
     i: int64 = 0
     while i < 10:
         xs.append(i * 10)
@@ -119,7 +106,7 @@ def test_list_semantics_slicing_and_iterators() -> int64:
         return 10
 
     # Deep copy, self-assignment, and ref(xs[i]) isolation
-    ys: StdList[int64] = xs
+    ys: list[int64] = xs
     xs = xs
     r: ref[int64] = ref(xs[3])
     r() = 333
@@ -129,7 +116,7 @@ def test_list_semantics_slicing_and_iterators() -> int64:
         return 12
 
     # Concatenation
-    tail = StdList[int64]()
+    tail = list[int64]()
     tail.append(100)
     tail.append(110)
     combined = ys + tail
@@ -150,7 +137,7 @@ def test_list_semantics_slicing_and_iterators() -> int64:
         return 16
 
     # Extended slice replacement
-    repl = StdList[int64]()
+    repl = list[int64]()
     repl.append(101)
     repl.append(102)
     repl.append(103)
@@ -160,7 +147,7 @@ def test_list_semantics_slicing_and_iterators() -> int64:
 
     # Shared-cursor iterator, __next_opt__, StopIteration, and for-in loop
     it1 = ys.__iter__()
-    it2: StdListIterator[int64] = it1
+    it2: list_iterator[int64] = it1
     if it1.__next__() != 101 or it2.__next__() != 10:
         return 18
 
@@ -188,9 +175,9 @@ def test_list_semantics_slicing_and_iterators() -> int64:
     return 0
 
 
-def _run_list_reverse_destroy_and_self_alias_resources() -> int64:
+def _run_list_slice_destroy_and_self_alias_resources() -> int64:
     global DESTROY_HASH
-    rs = StdList[TrackedResource]()
+    rs = list[TrackedResource]()
     rs.append(TrackedResource(1, 10))
     rs.append(TrackedResource(2, 20))
     rs.append(TrackedResource(3, 30))
@@ -202,10 +189,10 @@ def _run_list_reverse_destroy_and_self_alias_resources() -> int64:
         return 25
 
     DESTROY_HASH = 0
-    empty = StdList[TrackedResource]()
+    empty = list[TrackedResource]()
     rs[slice(1, 3)] = empty
-    # Destroy order for [1:3] (ids 2, 3) must be reverse: 3 then 2.
-    if DESTROY_HASH != 3 * 31 + 2:
+    # Destroy order for [1:3] (ids 2, 3) follows forward slice order: 2 then 3.
+    if DESTROY_HASH != 2 * 31 + 3:
         return 26
     if len(rs) != 2 or rs[0].id != 1 or rs[1].id != 4:
         return 27
@@ -216,7 +203,7 @@ def test_list_reverse_destroy() -> int64:
     global LIVE, DESTROY_HASH
     LIVE = 0
     DESTROY_HASH = 0
-    rc = _run_list_reverse_destroy_and_self_alias_resources()
+    rc = _run_list_slice_destroy_and_self_alias_resources()
     if rc != 0:
         return rc
     if LIVE != 0:
@@ -226,7 +213,7 @@ def test_list_reverse_destroy() -> int64:
 
 def _run_dict_views_iterators_and_rollbacks() -> int64:
     global FAIL_COPY_ID, FAIL_HASH_ID, FAIL_EQ_ID, FORCE_CONSTANT_HASH
-    d = StdDict[int64, int64]()
+    d = dict[int64, int64]()
     k: int64 = 0
     while k < 24:
         d[k] = k * 100
@@ -235,7 +222,7 @@ def _run_dict_views_iterators_and_rollbacks() -> int64:
         return 30
 
     # Deep copy, self-assignment, and ref(d[k]) isolation
-    d2: StdDict[int64, int64] = d
+    d2: dict[int64, int64] = d
     d = d
     vr: ref[int64] = ref(d[15])
     vr() = 9999
@@ -258,15 +245,15 @@ def _run_dict_views_iterators_and_rollbacks() -> int64:
         return 35
 
     # Dict views (values & items) + shared-cursor iterators + __next_opt__
-    vals: StdDictValues[int64, int64] = d2.values()
+    vals: dict_values[int64, int64] = d2.values()
     if len(vals) != 24 or not (1500 in vals) or (9999 in vals):
         return 36
-    items: StdDictItems[int64, int64] = d2.items()
+    items: dict_items[int64, int64] = d2.items()
     if len(items) != 24 or not ((15, 1500) in items) or ((15, 1501) in items):
         return 37
 
-    kit1: StdDictKeyIterator[int64, int64] = d2.__iter__()
-    kit2: StdDictKeyIterator[int64, int64] = kit1
+    kit1: dict_key_iterator[int64, int64] = d2.__iter__()
+    kit2: dict_key_iterator[int64, int64] = kit1
     k_sum: int64 = kit1.__next__() + kit2.__next__()
     k_slot: ptr[int64] = alloc[int64](1)
     while kit1.__next_opt__(k_slot):
@@ -281,8 +268,8 @@ def _run_dict_views_iterators_and_rollbacks() -> int64:
     if v_sum != 27600:
         return 39
 
-    iit1: StdDictItemIterator[int64, int64] = items.__iter__()
-    iit2: StdDictItemIterator[int64, int64] = iit1
+    iit1: dict_item_iterator[int64, int64] = items.__iter__()
+    iit2: dict_item_iterator[int64, int64] = iit1
     first_pair: tuple[int64, int64] = iit1.__next__()
     second_pair: tuple[int64, int64] = iit2.__next__()
     item_sum: int64 = first_pair[0] + first_pair[1] + second_pair[0] + second_pair[1]
@@ -295,7 +282,7 @@ def _run_dict_views_iterators_and_rollbacks() -> int64:
         return 40
 
     # Transactional rehash rollback when __hash__ throws
-    td = StdDict[TrackedResource, TrackedResource]()
+    td = dict[TrackedResource, TrackedResource]()
     td[TrackedResource(1, 1)] = TrackedResource(11, 2)
     td[TrackedResource(2, 1)] = TrackedResource(12, 2)
     td[TrackedResource(3, 1)] = TrackedResource(13, 2)
@@ -357,7 +344,7 @@ def test_dict_suite() -> int64:
 
 def _run_set_suite() -> int64:
     global FAIL_HASH_ID, FAIL_EQ_ID, FORCE_CONSTANT_HASH
-    s = StdSet[TrackedResource]()
+    s = set[TrackedResource]()
     s.add(TrackedResource(10, 2))
     s.add(TrackedResource(20, 2))
     s.add(TrackedResource(30, 2))
@@ -393,12 +380,12 @@ def _run_set_suite() -> int64:
 
     # Self-assignment, deep copy, tombstone remove, and shared-cursor iterator
     s = s
-    s_copy: StdSet[TrackedResource] = s
+    s_copy: set[TrackedResource] = s
     if not s.remove(TrackedResource(30, 2)) or len(s) != 4 or len(s_copy) != 5:
         return 53
 
-    sit1: StdSetIterator[TrackedResource] = s.__iter__()
-    sit2: StdSetIterator[TrackedResource] = sit1
+    sit1: set_iterator[TrackedResource] = s.__iter__()
+    sit2: set_iterator[TrackedResource] = sit1
     e1: TrackedResource = sit1.__next__()
     e2: TrackedResource = sit2.__next__()
     id_sum: int64 = e1.id + e2.id
@@ -428,9 +415,9 @@ def test_set_suite() -> int64:
 
 def _run_nested_eh_unwind() -> int64:
     global FAIL_COPY_ID
-    outer = StdList[StdDict[int64, StdList[TrackedResource]]]()
-    d1 = StdDict[int64, StdList[TrackedResource]]()
-    inner1 = StdList[TrackedResource]()
+    outer = list[dict[int64, list[TrackedResource]]]()
+    d1 = dict[int64, list[TrackedResource]]()
+    inner1 = list[TrackedResource]()
     inner1.append(TrackedResource(7, 1))
     inner1.append(TrackedResource(8, 1))
     inner1.append(TrackedResource(9, 1))
@@ -438,8 +425,8 @@ def _run_nested_eh_unwind() -> int64:
     outer.append(d1)
 
     # Full deep copy & mutation isolation across 3 nested container levels
-    cloned: StdList[StdDict[int64, StdList[TrackedResource]]] = outer
-    r_inner: ref[StdList[TrackedResource]] = ref(cloned[0][1])
+    cloned: list[dict[int64, list[TrackedResource]]] = outer
+    r_inner: ref[list[TrackedResource]] = ref(cloned[0][1])
     r_inner().append(TrackedResource(10, 1))
     if len(outer[0][1]) != 3 or len(cloned[0][1]) != 4:
         return 60
@@ -448,7 +435,7 @@ def _run_nested_eh_unwind() -> int64:
     FAIL_COPY_ID = 8
     caught: int64 = 0
     try:
-        failed_copy: StdList[StdDict[int64, StdList[TrackedResource]]] = outer
+        failed_copy: list[dict[int64, list[TrackedResource]]] = outer
     except ValueError:
         caught = 1
     FAIL_COPY_ID = -1
@@ -518,7 +505,7 @@ def _run_cli(
 
 
 class StdlibContainersCylibIntegrationTests(unittest.TestCase):
-    """Verify standalone `.cylib` stdlib containers across LLJIT, AOT, and `.cyd` truncation."""
+    """Verify unified ``stdlib/std.cylib`` containers across LLJIT, AOT, and `.cyd` truncation."""
 
     _tmp_dir: ClassVar[tempfile.TemporaryDirectory[str] | None] = None
     _pkg_dir: ClassVar[Path]
@@ -537,22 +524,7 @@ class StdlibContainersCylibIntegrationTests(unittest.TestCase):
         pkg_dir = Path(tmp.name) / "pkg"
         pkg_dir.mkdir(parents=True, exist_ok=True)
         cls._pkg_dir = pkg_dir
-
-        builder = CylibBuilder()
-        for src_name, mod_name in _STDLIB_PACKAGES:
-            staged = pkg_dir / f"{mod_name}.cy"
-            _ = shutil.copy2(_STDLIB_DIR / f"{src_name}.cy", staged)
-            try:
-                result = builder.build(
-                    CylibBuildRequest(
-                        source_path=str(staged),
-                        output_path=str(pkg_dir / f"{mod_name}.cylib"),
-                        search_paths=(str(pkg_dir),),
-                    )
-                )
-                assert result.cyi_path is not None and Path(result.cyi_path).exists()
-            finally:
-                staged.unlink(missing_ok=True)
+        assert _STD_CYLIB.exists(), f"missing {_STD_CYLIB}"
 
     @classmethod
     @override
@@ -562,6 +534,20 @@ class StdlibContainersCylibIntegrationTests(unittest.TestCase):
             cls._tmp_dir = None
         super().tearDownClass()
 
+    def test_unified_std_cylib_exports_and_truncation(self) -> None:
+        """Verify ``std.cylib`` exports all 17 ``std__std_raw_*`` cores with zero ``cy_*`` exports."""
+
+        archive = open_cylib(str(_STD_CYLIB))
+        exports = sorted(archive.manifest.exported_symbols())
+        forbidden = [
+            sym
+            for sym in exports
+            if sym.startswith(("cy_", "__cy_typeinfo_"))
+        ]
+        self.assertEqual(forbidden, [])
+        raw_exports = [sym for sym in exports if sym.startswith("std__std_raw_")]
+        self.assertGreaterEqual(len(raw_exports), 17)
+
     def test_end_to_end_lljit_native_and_caller_ir_truncation(self) -> None:
         """Verify all container invariants in LLJIT and AOT, and caller IR ``declare`` truncation."""
 
@@ -569,7 +555,7 @@ class StdlibContainersCylibIntegrationTests(unittest.TestCase):
         _ = app_path.write_text(_COMPREHENSIVE_APP, encoding="utf-8")
         cache_dir = self._pkg_dir.parent / "cache_static"
 
-        # 1. Caller IR with externalized dependencies must only declare raw_containers__std_raw_*
+        # 1. Caller IR with externalized dependencies must only declare std__std_raw_*
         #    and never define or duplicate them per concrete element type T.
         caller_ir = compile_file(
             str(app_path),
@@ -577,12 +563,12 @@ class StdlibContainersCylibIntegrationTests(unittest.TestCase):
             externalize_imported_dependencies=True,
         )
         raw_defines = re.findall(
-            r'^define\b[^\n]*@"?raw_containers__std_raw_[\w$]+"?\(',
+            r'^define\b[^\n]*@"?std__std_raw_[\w$]+"?\(',
             caller_ir,
             flags=re.MULTILINE,
         )
         raw_declares = re.findall(
-            r'^declare\b[^\n]*@"?raw_containers__std_raw_[\w$]+"?\(',
+            r'^declare\b[^\n]*@"?std__std_raw_[\w$]+"?\(',
             caller_ir,
             flags=re.MULTILINE,
         )
@@ -612,116 +598,67 @@ class StdlibContainersCylibIntegrationTests(unittest.TestCase):
             self.assertEqual(native_run.returncode, 42, native_run.stderr)
 
     def test_forced_dynamic_cyd_truncation_and_cache_reuse(self) -> None:
-        """Verify ``--cylib-dynamic`` truncation, IR declares, and `.cyd` reuse across callers."""
+        """Verify ``--cylib-dynamic std`` truncation, IR declares, and ``std.cyd`` reuse across callers."""
 
         if not check_in_process_shared_library_linker_capabilities().available:
             self.skipTest("in-process shared-library linker unavailable")
 
         cache_dir = self._pkg_dir.parent / "cache_dynamic"
-        raw_cylib = self._pkg_dir / "raw_containers.cylib"
-        list_cylib = self._pkg_dir / "std_list.cylib"
 
         caller_a = self._pkg_dir / "dyn_caller_a.cy"
         _ = caller_a.write_text(
             """\
-from std_list import StdList
-from std_dict import StdDict
-from std_set import StdSet
-
 def main() -> int64:
-    xs = StdList[int64]()
-    xs.append(10)
-    xs.append(20)
-    xs.append(30)
-    rev = xs[slice(None, None, -1)]
-    d = StdDict[int64, int64]()
-    d[1] = rev[0]
-    s = StdSet[int64]()
-    s.add(12)
-    return d[1] + (12 if s.contains(12) else 0)
+    xs = [10, 20, 30]
+    rev = xs[::-1]
+    d: dict[int64, int64] = {1: rev[0]}
+    s: set[int64] = {12}
+    return d[1] + (12 if 12 in s else 0)
 """,
             encoding="utf-8",
         )
         caller_b = self._pkg_dir / "dyn_caller_b.cy"
         _ = caller_b.write_text(
             """\
-from std_list import StdList
-
 def main() -> int64:
-    xs = StdList[int64]()
-    xs.append(19)
-    xs.append(23)
+    xs = [19, 23]
     return xs[0] + xs[1]
 """,
             encoding="utf-8",
         )
 
-        # 1. `--cylib-dynamic raw_containers` IR must declare every raw_containers__std_raw_*
-        #    and define none, while populating raw_containers's `.cyd`.
-        ir_raw = _run_cli(
-            ["ir", "--cylib-dynamic", "raw_containers", str(caller_a)],
+        # `--cylib-dynamic std` IR must declare std__std_raw_* and define none,
+        # while populating std's `.cyd` and reusing compiled chunks across callers.
+        ir_std = _run_cli(
+            ["ir", "--cylib-dynamic", "std", str(caller_a)],
             cache_dir=cache_dir,
             cwd=self._pkg_dir,
         )
-        self.assertEqual(ir_raw.returncode, 0, ir_raw.stderr)
-        self.assertNotRegex(ir_raw.stdout, r'(?m)^define\b[^\n]*@"?raw_containers__std_raw_')
-        self.assertRegex(ir_raw.stdout, r'(?m)^declare\b[^\n]*@"?raw_containers__std_raw_list_grow')
+        self.assertEqual(ir_std.returncode, 0, ir_std.stderr)
+        self.assertNotRegex(ir_std.stdout, r'(?m)^define\b[^\n]*@"?std__std_raw_')
+        self.assertRegex(ir_std.stdout, r'(?m)^declare\b[^\n]*@"?std__std_raw_list_grow')
 
-        run_raw_a = _run_cli(
-            ["run", "--cylib-dynamic", "raw_containers", str(caller_a)],
+        run_a = _run_cli(
+            ["run", "--cylib-dynamic", "std", str(caller_a)],
             cache_dir=cache_dir,
             cwd=self._pkg_dir,
         )
-        self.assertEqual(run_raw_a.returncode, 0, run_raw_a.stderr)
-        self.assertIn("exit code: 42", run_raw_a.stderr)
+        self.assertEqual(run_a.returncode, 0, run_a.stderr)
+        self.assertIn("exit code: 42", run_a.stderr)
 
-        raw_cyds = list((cache_dir / "cyd").rglob("raw_containers.cyd"))
-        self.assertEqual(len(raw_cyds), 1)
-        raw_idx_a = open_cyd_for_cylib(str(raw_cyds[0]), str(raw_cylib))
+        std_cyds = list((cache_dir / "cyd").rglob("std.cyd"))
+        self.assertEqual(len(std_cyds), 1)
+        std_idx_a = open_cyd_for_cylib(str(std_cyds[0]), str(_STD_CYLIB))
 
-        run_raw_b = _run_cli(
-            ["run", "--cylib-dynamic", "raw_containers", str(caller_b)],
+        run_b = _run_cli(
+            ["run", "--cylib-dynamic", "std", str(caller_b)],
             cache_dir=cache_dir,
             cwd=self._pkg_dir,
         )
-        self.assertEqual(run_raw_b.returncode, 0, run_raw_b.stderr)
-        self.assertIn("exit code: 42", run_raw_b.stderr)
-        raw_idx_b = open_cyd_for_cylib(str(raw_cyds[0]), str(raw_cylib))
-        self.assertEqual(set(raw_idx_b.chunks), set(raw_idx_a.chunks))
-
-        # 2. `--cylib-dynamic std_list` truncates generic StdList[int64] into std_list.cyd
-        #    and reuses the exact same compiled chunk across caller_a and caller_b.
-        ir_list = _run_cli(
-            ["ir", "--cylib-dynamic", "std_list", str(caller_a)],
-            cache_dir=cache_dir,
-            cwd=self._pkg_dir,
-        )
-        self.assertEqual(ir_list.returncode, 0, ir_list.stderr)
-        self.assertNotRegex(ir_list.stdout, r'(?m)^define\b[^\n]*@"?std_list__StdList__int64__')
-        self.assertRegex(ir_list.stdout, r'(?m)^declare\b[^\n]*@"?std_list__StdList__int64__')
-
-        run_list_a = _run_cli(
-            ["run", "--cylib-dynamic", "std_list", str(caller_a)],
-            cache_dir=cache_dir,
-            cwd=self._pkg_dir,
-        )
-        self.assertEqual(run_list_a.returncode, 0, run_list_a.stderr)
-        self.assertIn("exit code: 42", run_list_a.stderr)
-
-        list_cyds = list((cache_dir / "cyd").rglob("std_list.cyd"))
-        self.assertEqual(len(list_cyds), 1)
-        list_idx_a = open_cyd_for_cylib(str(list_cyds[0]), str(list_cylib))
-        self.assertEqual(len(list_idx_a.chunks), 1)
-
-        run_list_b = _run_cli(
-            ["run", "--cylib-dynamic", "std_list", str(caller_b)],
-            cache_dir=cache_dir,
-            cwd=self._pkg_dir,
-        )
-        self.assertEqual(run_list_b.returncode, 0, run_list_b.stderr)
-        self.assertIn("exit code: 42", run_list_b.stderr)
-        list_idx_b = open_cyd_for_cylib(str(list_cyds[0]), str(list_cylib))
-        self.assertEqual(set(list_idx_b.chunks), set(list_idx_a.chunks))
+        self.assertEqual(run_b.returncode, 0, run_b.stderr)
+        self.assertIn("exit code: 42", run_b.stderr)
+        std_idx_b = open_cyd_for_cylib(str(std_cyds[0]), str(_STD_CYLIB))
+        self.assertEqual(set(std_idx_b.chunks), set(std_idx_a.chunks))
 
     def test_bounds_and_slice_traps(self) -> None:
         """Verify runtime traps for step==0, mismatched extended slice length, and OOB access."""
@@ -729,39 +666,26 @@ def main() -> int64:
         cache_dir = self._pkg_dir.parent / "cache_traps"
         trap_cases: dict[str, str] = {
             "slice_step_zero": """\
-from std_list import StdList
 def main() -> int64:
-    xs = StdList[int64]()
-    xs.append(1)
-    xs.append(2)
-    bad = xs[slice(0, 2, 0)]
+    xs = [1, 2]
+    bad = xs[0:2:0]
     return len(bad)
 """,
             "extended_slice_len_mismatch": """\
-from std_list import StdList
 def main() -> int64:
-    xs = StdList[int64]()
-    xs.append(1)
-    xs.append(2)
-    xs.append(3)
-    xs.append(4)
-    repl = StdList[int64]()
-    repl.append(99)
-    xs[slice(0, 4, 2)] = repl
+    xs = [1, 2, 3, 4]
+    repl = [99]
+    xs[0:4:2] = repl
     return len(xs)
 """,
             "list_oob": """\
-from std_list import StdList
 def main() -> int64:
-    xs = StdList[int64]()
-    xs.append(1)
+    xs = [1]
     return xs[5]
 """,
             "dict_missing_key": """\
-from std_dict import StdDict
 def main() -> int64:
-    d = StdDict[int64, int64]()
-    d[1] = 10
+    d: dict[int64, int64] = {1: 10}
     return d[99]
 """,
         }

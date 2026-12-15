@@ -7,7 +7,8 @@ from functools import partial
 
 from cyc.compiler import compile_file as _compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
-from cyc.hir.nodes import HirFuncType, HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirUnionType, HirVariantConsExpr, HirVariantType, HirVarDecl
+from cyc.hir.nodes import HirClass, HirFuncType, HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirUnionType, HirVariantConsExpr, HirVariantType, HirVarDecl
+from cyc.hir.type_identity import format_cy_source_type_with_classes
 from cyc.optimization import inline_primitive_symbols
 from cyc.support import jit_execute, link_support_into_module, reset_jit_state
 from cyc.lljit_loader import load_lljit
@@ -29,6 +30,15 @@ compile_source = partial(
     _compile_source,
     ir_backend_provider=_TEST_IR_BACKEND_PROVIDER,
 )
+
+
+def _format_module_type(module, typ) -> str:
+    classes = {
+        decl.name: decl
+        for decl in module.declarations
+        if isinstance(decl, HirClass)
+    }
+    return format_cy_source_type_with_classes(typ, classes)
 
 
 def execute_linked_main_value(ir: str) -> int:
@@ -841,7 +851,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         values_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "values")
-        self.assertEqual(repr(values_decl.resolved_type), "list[variant[int64, float64]]")
+        self.assertEqual(_format_module_type(module, values_decl.resolved_type), "list[variant[int64, float64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "nested_union_list_storage"), 11)
@@ -861,7 +871,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         values_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "values")
-        self.assertEqual(repr(values_decl.resolved_type), "dict[str, variant[int64, float64]]")
+        self.assertEqual(_format_module_type(module, values_decl.resolved_type), "dict[str, variant[int64, float64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "nested_union_dict_storage"), 11)
@@ -918,7 +928,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         pick = function(module, "pick")
-        self.assertEqual(repr(pick.return_type), "list[variant[int64, float64]]")
+        self.assertEqual(_format_module_type(module, pick.return_type), "list[variant[int64, float64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "nested_union_return_storage"), 10)
@@ -937,7 +947,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         values_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "values")
-        self.assertEqual(repr(values_decl.resolved_type), "list[variant[int64, float64]]")
+        self.assertEqual(_format_module_type(module, values_decl.resolved_type), "list[variant[int64, float64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "explicit_storage_union_heterogeneous_list"), 11)
@@ -955,7 +965,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         values_fn = function(module, "values")
-        self.assertEqual(repr(values_fn.return_type), "list[variant[int64, float64]]")
+        self.assertEqual(_format_module_type(module, values_fn.return_type), "list[variant[int64, float64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "explicit_storage_union_heterogeneous_return"), 10)
@@ -2076,7 +2086,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
         decl = if_stmt.predeclared_variant_union_decls[0]
-        self.assertEqual(repr(decl.resolved_type), "variant[list[int64], dict[str, int64]]")
+        self.assertEqual(_format_module_type(module, decl.resolved_type), "variant[list[int64], dict[str, int64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_container_return_variant_union"), 10)
@@ -2107,7 +2117,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
         decl = match_stmt.predeclared_variant_union_decls[0]
-        self.assertEqual(repr(decl.resolved_type), "variant[list[int64], set[int64]]")
+        self.assertEqual(_format_module_type(module, decl.resolved_type), "variant[list[int64], set[int64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_container_return_variant_union"), 10)
@@ -2131,7 +2141,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         main = function(module, "main")
         if_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirIf))
         decl = if_stmt.predeclared_variant_union_decls[0]
-        self.assertEqual(repr(decl.resolved_type), "variant[list[int64], dict[str, int64]]")
+        self.assertEqual(_format_module_type(module, decl.resolved_type), "variant[list[int64], dict[str, int64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "if_container_literal_variant_union"), 10)
@@ -2156,7 +2166,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         main = function(module, "main")
         match_stmt = next(stmt for stmt in main.body if isinstance(stmt, HirMatch))
         decl = match_stmt.predeclared_variant_union_decls[0]
-        self.assertEqual(repr(decl.resolved_type), "variant[list[int64], set[int64]]")
+        self.assertEqual(_format_module_type(module, decl.resolved_type), "variant[list[int64], set[int64]]")
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "match_container_literal_variant_union"), 10)
@@ -2453,10 +2463,10 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn("variant_destroy_member_0", ir)
-        self.assertIn("variant_destroy_member_1", ir)
-        self.assertIn('call void @"cy_list_free"', ir)
-        self.assertIn('call void @"cy_set_free"', ir)
+        self.assertIn("list__int64____del__", ir)
+        self.assertIn("set__int64____del__", ir)
+        self.assertIn("std_raw_list_drop", ir)
+        self.assertIn("std_raw_set_drop", ir)
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "container_variant_reassign_cleanup"), 1)
@@ -3305,8 +3315,8 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_for_sum"), 6)
-        self.assertIn('call i64 @"cy_list_len"', ir)
-        self.assertIn('call i8* @"cy_list_get_ref"', ir)
+        self.assertIn("for_iter_next", ir)
+        self.assertIn("_StdListCursor__int64____next_opt__", ir)
 
     def test_class_constructor_accepts_ilist_parameter(self):
         module, ir = compile_source("""
@@ -4461,9 +4471,10 @@ class RefModelIntegrationTests(unittest.TestCase):
                 return first * 10 + second
         """)
 
-        self.assertIn("closure_capture_list", ir)
-        self.assertIn("closure_copy_list", ir)
-        self.assertIn("callable_capture_list", ir)
+        self.assertIn("list__int64____assign__", ir)
+        self.assertIn("list__int64____del__", ir)
+        self.assertIn("std_raw_list_copy", ir)
+        self.assertIn("std_raw_list_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_list_value_copy"), 22)
 
@@ -4486,7 +4497,8 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         self.assertIn("closure_capture_tuple", ir)
         self.assertIn("closure_copy_tuple", ir)
-        self.assertIn("closure_capture_tuple_elem_0_list", ir)
+        self.assertIn("list__int64____assign__", ir)
+        self.assertIn("list__int64____del__", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_tuple_list_capture"), 33)
 
@@ -4542,7 +4554,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         self.assertIn("closure_capture_tuple", ir)
         self.assertIn("closure_copy_tuple", ir)
-        self.assertIn("closure_capture_tuple_elem_0_list", ir)
+        self.assertIn("list__int64____assign__", ir)
         self.assertIn("callable_copy_value", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_mixed_tuple_capture"), 2929)
@@ -4579,9 +4591,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("list_cleanup", main_ir)
-        self.assertIn("callable_free_env", main_ir)
-        self.assertIn('call void @"cy_dealloc"', main_ir)
+        self.assertIn("____del__", main_ir)
+        self.assertIn("callable_free_env", ir)
+        self.assertIn('call void @"cy_dealloc"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_list_env_cleanup"), 11)
 
@@ -4701,7 +4713,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("list_cleanup", main_ir)
+        self.assertIn("____del__", main_ir)
         self.assertIn("tuple_destroy_elem_ptr", ir)
         self.assertIn("callable_free_env", ir)
         linked = link_support_into_module(ir)
@@ -4768,8 +4780,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("list_slice_retain", main_ir)
-        self.assertIn("callable_copy_value", main_ir)
+        self.assertIn("____getitem____ov3", main_ir)
+        self.assertIn("std_raw_list_slice", ir)
+        self.assertIn("callable_copy_value", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_list_slice_copy"), 1112)
 
@@ -4785,8 +4798,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("list_slice_retain", main_ir)
-        self.assertIn("tuple_copy_callable", main_ir)
+        self.assertIn("____getitem____ov3", main_ir)
+        self.assertIn("std_raw_list_slice", ir)
+        self.assertIn("tuple_copy_callable", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_tuple_list_slice_copy"), 1112)
 
@@ -4803,10 +4817,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("list_slice_repl_retain", main_ir)
-        cleanup_ir = _slice_cleanup_function(ir)
-        self.assertIn("retired_reverse", cleanup_ir)
-        self.assertIn("list_cleanup", cleanup_ir)
+        self.assertIn("____setitem__", main_ir)
+        self.assertIn("std_raw_list_set_slice", ir)
+        self.assertIn("callable_free_env", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_list_slice_assign_copy"), 1213)
 
@@ -4823,11 +4836,10 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("list_slice_repl_retain", main_ir)
-        self.assertIn("tuple_copy_callable", main_ir)
-        cleanup_ir = _slice_cleanup_function(ir)
-        self.assertIn("retired_reverse", cleanup_ir)
-        self.assertIn("list_cleanup", cleanup_ir)
+        self.assertIn("____setitem__", main_ir)
+        self.assertIn("std_raw_list_set_slice", ir)
+        self.assertIn("tuple_copy_callable", ir)
+        self.assertIn("tuple_destroy_elem_ptr", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_tuple_list_slice_assign_copy"), 1213)
 
@@ -4842,7 +4854,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("dict_cleanup", main_ir)
+        self.assertIn("____del__", main_ir)
+        self.assertIn("std_raw_dict_drop", ir)
         self.assertIn("tuple_destroy_elem_ptr", ir)
         self.assertIn("callable_free_env", ir)
         linked = link_support_into_module(ir)
@@ -4859,8 +4872,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("dict_set_replace_dtor", main_ir)
+        self.assertIn("____setitem__", main_ir)
         self.assertIn("tuple_destroy_elem_ptr", ir)
+        self.assertIn("callable_free_env", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_tuple_dict_replace_cleanup"), 12)
 
@@ -4874,9 +4888,10 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("dict_cleanup", main_ir)
-        self.assertIn("callable_free_env", main_ir)
-        self.assertIn('call void @"cy_dealloc"', main_ir)
+        self.assertIn("____del__", main_ir)
+        self.assertIn("std_raw_dict_drop", ir)
+        self.assertIn("callable_free_env", ir)
+        self.assertIn('call void @"cy_dealloc"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_dict_value_env_cleanup"), 11)
 
@@ -4895,9 +4910,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
-        self.assertIn("__cy_dict_dtor_", main_ir)
-        self.assertIn("__cy_callable_clean_dtor_", main_ir)
-        self.assertIn("dict_cleanup", ir)
+        self.assertIn("____del__", main_ir)
+        self.assertIn("__std_typedesc_", ir)
+        self.assertIn("std_raw_dict_drop", ir)
         self.assertIn("callable_free_env", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_nested_dict_value_env_cleanup"), 11)

@@ -1339,7 +1339,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("for_list_iter_cond", ir)
+        self.assertIn("for_iter_next", ir)
+        self.assertIn("list_iterator__int64____next_opt__", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_iterator_saved"), 6)
 
@@ -1356,8 +1357,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("iterator_free", ir)
-        self.assertIn('call void @"cy_list_free"', ir)
+        self.assertIn("list_iterator__int64____del__", ir)
+        self.assertIn("std_raw_list_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_iterator_owns_returned_temporary"), 6)
 
@@ -1372,7 +1373,8 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("for_list_iter_cond", ir)
+        self.assertIn("for_iter_next", ir)
+        self.assertIn("list_iterator__int64____next_opt__", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_iterator_enumerate"), 10)
 

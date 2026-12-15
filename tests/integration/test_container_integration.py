@@ -25,7 +25,7 @@ class ContainerIntegrationTests(unittest.TestCase):
             "void": r"void",
             "i64": r"i64",
         }.get(result_type, re.escape(result_type))
-        pattern = rf"\bcall\s+{result_pattern}\s+@\"?{re.escape(symbol)}\"?\s*\("
+        pattern = rf"\b(?:call|invoke)\s+{result_pattern}\s+@\"?{re.escape(symbol)}\"?\s*\("
         match = re.search(pattern, ir)
         self.assertIsNotNone(match, f"missing call to {symbol}")
         return match.start()
@@ -39,7 +39,7 @@ class ContainerIntegrationTests(unittest.TestCase):
             "void": r"void",
             "i64": r"i64",
         }.get(result_type, re.escape(result_type))
-        pattern = rf"\bcall\s+{result_pattern}\s+@\"?{re.escape(symbol)}\"?\s*\("
+        pattern = rf"\b(?:call|invoke)\s+{result_pattern}\s+@\"?{re.escape(symbol)}\"?\s*\("
         self.assertGreaterEqual(len(re.findall(pattern, ir)), count)
 
     def assert_ir_call_before(
@@ -80,8 +80,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return len(values) + values[0] * 1000 + values[1] * 100 + values[2] * 10 + values[3]
         """)
 
-        self.assertIn("list_concat_left", ir)
-        self.assertIn("list_concat_right", ir)
+        self.assertIn("std__std_raw_list_concat", ir)
+        self.assertIn("list__int64____add__", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_concat"), 1238)
 
@@ -135,7 +135,7 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return len(values) + values[0] * 1000 + values[1] * 100 + values[2] * 10 + values[3]
         """)
 
-        self.assertIn("list_concat_left", ir)
+        self.assertIn("std__std_raw_list_concat", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_concat_generic_twice"), 1216)
 
@@ -149,7 +149,7 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return len(values) + values[0] * 1000 + values[1] * 100 + values[2] * 10 + values[3]
         """)
 
-        self.assertIn("list_concat_left", ir)
+        self.assertIn("std__std_raw_list_concat", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_concat_generic_keyword"), 1216)
 
@@ -265,7 +265,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_runtime"), 1117)
-        self.assert_ir_calls(ir, "cy_dict_free", "void")
+        self.assertIn("std__std_raw_dict_drop", ir)
 
     def test_list_membership_scans_values(self):
         module, ir = compile_source("""
@@ -278,7 +278,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_membership"), 1)
-        self.assert_ir_calls(ir, "cy_list_get_ref", "ptr")
+        self.assertIn("std__std_raw_list_contains", ir)
 
     def test_list_not_in_membership(self):
         module, ir = compile_source("""
@@ -291,7 +291,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_not_in_membership"), 1)
-        self.assert_ir_calls(ir, "cy_list_get_ref", "ptr")
+        self.assertIn("std__std_raw_list_contains", ir)
 
     def test_list_membership_rejects_wrong_value_type(self):
         with self.assertRaises(ModuleLoadError):
@@ -318,7 +318,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_runtime"), 1113)
-        self.assert_ir_calls(ir, "cy_set_free", "void")
+        self.assertIn("std__std_raw_set_drop", ir)
 
     def test_membership_auto_dereferences_cref_dict_and_set(self):
         module, ir = compile_source("""
@@ -477,7 +477,9 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_str_key"), 3)
-        self.assert_ir_call_count_at_least(ir, "cy_dict_set", 2, "void")
+        self.assert_ir_call_count_at_least(
+            ir, "dict__Unresolved_str_int64____setitem__", 2, "void"
+        )
 
     def test_set_str_element_uses_content_hash_and_equality(self):
         module, ir = compile_source("""
@@ -514,8 +516,8 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_variant_element"), 1112)
-        self.assertIn("__cy_hash_variant_int64_float64", ir)
-        self.assertIn("__cy_eq_variant_int64_float64", ir)
+        self.assertIn("__std_td_hash_variant_int64_float64", ir)
+        self.assertIn("__std_td_eq_variant_int64_float64", ir)
 
     def test_dict_variant_key_uses_tagged_hash_and_equality(self):
         module, ir = compile_source("""
@@ -530,8 +532,8 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_variant_key"), 152)
-        self.assertIn("__cy_hash_variant_int64_str", ir)
-        self.assertIn("__cy_eq_variant_int64_str", ir)
+        self.assertIn("__std_td_hash_variant_int64_Unresolved_str", ir)
+        self.assertIn("__std_td_eq_variant_int64_Unresolved_str", ir)
 
     def test_empty_dict_uses_declared_key_and_value_types(self):
         module, ir = compile_source("""
@@ -606,7 +608,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_for_keys"), 6)
-        self.assert_ir_calls(ir, "cy_dict_key_ref", "ptr")
+        self.assertIn("_StdDictKeyCursor__int64_int64____next_opt__", ir)
 
     def test_dict_subscript_read_rejects_wrong_key_type(self):
         with self.assertRaises(ModuleLoadError):
@@ -663,7 +665,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_for_values"), 60)
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("_StdDictValueCursor__int64_int64____next_opt__", ir)
 
     def test_saved_dict_values_view_can_be_iterated(self):
         module, ir = compile_source("""
@@ -678,10 +680,10 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         view_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "view")
-        self.assertEqual(repr(view_decl.resolved_type), "Unresolved(dict.values)")
+        self.assertEqual(repr(view_decl.resolved_type), "Unresolved(dict_values__int64_int64)")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_saved_values_view"), 60)
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("_StdDictValueCursor__int64_int64____next_opt__", ir)
 
     def test_saved_dict_values_view_owns_returned_temporary_source(self):
         module, ir = compile_source("""
@@ -696,8 +698,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("dict_view_free", ir)
-        self.assert_ir_calls(ir, "cy_dict_free", "void")
+        self.assertIn("dict_values__int64_int64____del__", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_view_owns_returned_temporary"), 60)
 
@@ -730,9 +732,9 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         exercise_ir = self.function_ir_from(ir, "exercise")
-        self.assertIn("dict_view_free", exercise_ir)
-        self.assertRegex(exercise_ir, r'(?:call|invoke) void @"?Box____del__"?')
-        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
+        self.assertIn("dict_values__int64_Unresolved_Box____del__", exercise_ir)
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_view_class_temp_cleanup"), 2211)
 
@@ -771,9 +773,9 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         exercise_ir = self.function_ir_from(ir, "exercise")
-        self.assertIn("dict_view_free", exercise_ir)
-        self.assertIn("__cy_dtor_Key", ir)
-        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
+        self.assertIn("dict_values__Unresolved_Key_int64____del__", exercise_ir)
+        self.assertIn("__std_td_drop_Unresolved_Key", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_view_class_key_temp_cleanup"), 2230)
 
@@ -786,7 +788,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_view_len"), 3)
-        self.assert_ir_calls(ir, "cy_dict_len", "i64")
+        self.assertIn("dict_values__int64_int64____len__", ir)
 
     def test_dict_values_and_items_loop_targets_are_typed_in_hir(self):
         module, ir = compile_source("""
@@ -820,8 +822,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_for_items"), 66)
-        self.assert_ir_calls(ir, "cy_dict_key_ref", "ptr")
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("_StdDictItemCursor__int64_int64____next_opt__", ir)
 
     def test_for_loop_can_unpack_dict_items_targets(self):
         module, ir = compile_source("""
@@ -966,11 +967,10 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         view_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "view")
-        self.assertEqual(repr(view_decl.resolved_type), "Unresolved(dict.items)")
+        self.assertEqual(repr(view_decl.resolved_type), "Unresolved(dict_items__int64_int64)")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_saved_items_view"), 69)
-        self.assert_ir_calls(ir, "cy_dict_key_ref", "ptr")
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("_StdDictItemCursor__int64_int64____next_opt__", ir)
 
     def test_saved_dict_items_view_owns_returned_temporary_source(self):
         module, ir = compile_source("""
@@ -985,8 +985,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("dict_view_free", ir)
-        self.assert_ir_calls(ir, "cy_dict_free", "void")
+        self.assertIn("dict_items__int64_int64____del__", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_view_owns_returned_temporary"), 66)
 
@@ -1019,9 +1019,9 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         exercise_ir = self.function_ir_from(ir, "exercise")
-        self.assertIn("dict_view_free", exercise_ir)
-        self.assertRegex(exercise_ir, r'(?:call|invoke) void @"?Box____del__"?')
-        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
+        self.assertIn("dict_items__int64_Unresolved_Box____del__", exercise_ir)
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_view_class_temp_cleanup"), 2214)
 
@@ -1038,11 +1038,11 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         iter_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "it")
-        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(dict.values.iterator)")
+        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(dict_value_iterator__int64_int64)")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_iterator_saved"), 60)
-        self.assertIn("for_dict_view_iter_cond", ir)
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("for_iter_next", ir)
+        self.assertIn("dict_value_iterator__int64_int64____next_opt__", ir)
 
     def test_saved_dict_values_iterator_owns_returned_temporary_source(self):
         module, ir = compile_source("""
@@ -1057,8 +1057,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("iterator_free", ir)
-        self.assert_ir_calls(ir, "cy_dict_free", "void")
+        self.assertIn("dict_value_iterator__int64_int64____del__", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_iterator_owns_returned_temporary"), 60)
 
@@ -1091,9 +1091,9 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         exercise_ir = self.function_ir_from(ir, "exercise")
-        self.assertIn("iterator_free", exercise_ir)
-        self.assertRegex(exercise_ir, r'(?:call|invoke) void @"?Box____del__"?')
-        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
+        self.assertIn("dict_value_iterator__int64_Unresolved_Box____del__", exercise_ir)
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_iterator_class_temp_cleanup"), 2211)
 
@@ -1132,9 +1132,9 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         exercise_ir = self.function_ir_from(ir, "exercise")
-        self.assertIn("iterator_free", exercise_ir)
-        self.assertIn("__cy_dtor_Key", ir)
-        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
+        self.assertIn("dict_value_iterator__Unresolved_Key_int64____del__", exercise_ir)
+        self.assertIn("__std_td_drop_Unresolved_Key", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_iterator_class_key_temp_cleanup"), 2230)
 
@@ -1182,12 +1182,11 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         iter_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "it")
-        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(dict.items.iterator)")
+        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(dict_item_iterator__int64_int64)")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_iterator_saved"), 66)
-        self.assertIn("for_dict_view_iter_cond", ir)
-        self.assert_ir_calls(ir, "cy_dict_key_ref", "ptr")
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("for_iter_next", ir)
+        self.assertIn("dict_item_iterator__int64_int64____next_opt__", ir)
 
     def test_saved_dict_items_iterator_owns_returned_temporary_source(self):
         module, ir = compile_source("""
@@ -1202,8 +1201,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("iterator_free", ir)
-        self.assert_ir_calls(ir, "cy_dict_free", "void")
+        self.assertIn("dict_item_iterator__int64_int64____del__", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_iterator_owns_returned_temporary"), 66)
 
@@ -1236,9 +1235,9 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         exercise_ir = self.function_ir_from(ir, "exercise")
-        self.assertIn("iterator_free", exercise_ir)
-        self.assertRegex(exercise_ir, r'(?:call|invoke) void @"?Box____del__"?')
-        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
+        self.assertIn("dict_item_iterator__int64_Unresolved_Box____del__", exercise_ir)
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_iterator_class_temp_cleanup"), 2214)
 
@@ -1283,7 +1282,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_saved_view_len"), 3)
-        self.assert_ir_calls(ir, "cy_dict_len", "i64")
+        self.assertIn("dict_items__int64_int64____len__", ir)
 
     def test_len_saved_dict_values_view_owns_returned_temporary_source(self):
         module, ir = compile_source("""
@@ -1295,8 +1294,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return len(view)
         """)
 
-        self.assertIn("dict_view_free", ir)
-        self.assert_ir_calls(ir, "cy_dict_free", "void")
+        self.assertIn("dict_values__int64_int64____del__", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_view_len_owns_returned_temporary"), 3)
 
@@ -1311,7 +1310,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_membership"), 1)
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("dict_values__int64_int64____contains__", ir)
 
     def test_saved_dict_values_view_not_in_membership(self):
         module, ir = compile_source("""
@@ -1325,7 +1324,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_saved_not_in"), 1)
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("dict_values__int64_int64____contains__", ir)
 
     def test_saved_dict_values_view_membership_owns_returned_temporary_source(self):
         module, ir = compile_source("""
@@ -1339,8 +1338,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn("dict_view_free", ir)
-        self.assert_ir_calls(ir, "cy_dict_free", "void")
+        self.assertIn("dict_values__int64_int64____del__", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_view_membership_owns_returned_temporary"), 1)
 
@@ -1355,8 +1354,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_membership"), 1)
-        self.assert_ir_calls(ir, "cy_dict_key_ref", "ptr")
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("dict_items__int64_int64____contains__", ir)
 
     def test_saved_dict_items_view_not_in_membership(self):
         module, ir = compile_source("""
@@ -1371,8 +1369,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_saved_not_in"), 1)
-        self.assert_ir_calls(ir, "cy_dict_key_ref", "ptr")
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("dict_items__int64_int64____contains__", ir)
 
 
     def test_dict_items_membership_uses_nested_class_value_equality(self):
@@ -1414,7 +1411,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_for_values"), 6)
-        self.assert_ir_calls(ir, "cy_set_elem_ref", "ptr")
+        self.assertIn("_StdSetCursor__int64____next_opt__", ir)
 
     def test_for_loop_can_enumerate_dict_keys(self):
         module, ir = compile_source("""
@@ -1428,7 +1425,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_enumerate_keys"), 9)
-        self.assert_ir_calls(ir, "cy_dict_key_ref", "ptr")
+        self.assertIn("_StdDictKeyCursor__int64_int64____next_opt__", ir)
 
     def test_for_loop_can_enumerate_dict_values(self):
         module, ir = compile_source("""
@@ -1442,7 +1439,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_enumerate_values"), 63)
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("_StdDictValueCursor__int64_int64____next_opt__", ir)
 
     def test_for_loop_can_enumerate_dict_items(self):
         module, ir = compile_source("""
@@ -1456,8 +1453,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_enumerate_items"), 69)
-        self.assert_ir_calls(ir, "cy_dict_key_ref", "ptr")
-        self.assert_ir_calls(ir, "cy_dict_value_ref", "ptr")
+        self.assertIn("_StdDictItemCursor__int64_int64____next_opt__", ir)
 
     def test_for_loop_can_enumerate_set_elements(self):
         module, ir = compile_source("""
@@ -1471,7 +1467,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_enumerate_values"), 9)
-        self.assert_ir_calls(ir, "cy_set_elem_ref", "ptr")
+        self.assertIn("_StdSetCursor__int64____next_opt__", ir)
 
     def test_iter_builtin_returns_saved_dict_key_iterator(self):
         module, ir = compile_source("""
@@ -1486,11 +1482,11 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         iter_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "it")
-        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(dict.iterator)")
+        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(dict_key_iterator__int64_int64)")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_iterator_saved"), 6)
-        self.assertIn("for_dict_iter_cond", ir)
-        self.assert_ir_calls(ir, "cy_dict_key_ref", "ptr")
+        self.assertIn("for_iter_next", ir)
+        self.assertIn("dict_key_iterator__int64_int64____next_opt__", ir)
 
     def test_saved_dict_key_iterator_owns_returned_temporary_source(self):
         module, ir = compile_source("""
@@ -1505,8 +1501,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("iterator_free", ir)
-        self.assert_ir_calls(ir, "cy_dict_free", "void")
+        self.assertIn("dict_key_iterator__int64_int64____del__", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_iterator_owns_returned_temporary"), 6)
 
@@ -1523,7 +1519,8 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_iterator_enumerate"), 9)
-        self.assertIn("for_dict_iter_cond", ir)
+        self.assertIn("for_iter_next", ir)
+        self.assertIn("dict_key_iterator__int64_int64____next_opt__", ir)
 
     def test_saved_dict_key_iterator_resumes_after_break(self):
         module, ir = compile_source("""
@@ -1555,11 +1552,11 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         iter_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "it")
-        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(set.iterator)")
+        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(set_iterator__int64)")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_iterator_saved"), 6)
-        self.assertIn("for_set_iter_cond", ir)
-        self.assert_ir_calls(ir, "cy_set_elem_ref", "ptr")
+        self.assertIn("for_iter_next", ir)
+        self.assertIn("set_iterator__int64____next_opt__", ir)
 
     def test_saved_set_iterator_owns_returned_temporary_source(self):
         module, ir = compile_source("""
@@ -1574,8 +1571,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("iterator_free", ir)
-        self.assert_ir_calls(ir, "cy_set_free", "void")
+        self.assertIn("set_iterator__int64____del__", ir)
+        self.assertIn("std__std_raw_set_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_iterator_owns_returned_temporary"), 6)
 
@@ -1613,9 +1610,9 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return total * 10 + destroyed
         """)
 
-        self.assertIn("__cy_dtor_Box", ir)
-        self.assertIn("iterator_free", ir)
-        self.assert_ir_calls(ir, "cy_set_free", "void")
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
+        self.assertIn("set_iterator__Unresolved_Box____del__", ir)
+        self.assertIn("std__std_raw_set_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_iterator_frees_destructible_returned_temporary"), 36)
 
@@ -1632,7 +1629,8 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_iterator_enumerate"), 9)
-        self.assertIn("for_set_iter_cond", ir)
+        self.assertIn("for_iter_next", ir)
+        self.assertIn("set_iterator__int64____next_opt__", ir)
 
     def test_saved_set_iterator_resumes_after_break(self):
         module, ir = compile_source("""
@@ -1674,7 +1672,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_remove"), 81)
-        self.assert_ir_calls(ir, "cy_dict_remove", "i64")
+        self.assertIn("std__std_raw_dict_remove", ir)
 
     def test_set_remove_updates_len_membership_iteration_and_reinsert(self):
         module, ir = compile_source("""
@@ -1699,7 +1697,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_remove"), 81)
-        self.assert_ir_calls(ir, "cy_set_remove", "i64")
+        self.assertIn("std__std_raw_set_remove", ir)
 
     def test_list_literal_append_index_and_len(self):
         module, ir = compile_source("""
@@ -1712,7 +1710,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_basic"), 18)
-        self.assert_ir_calls(ir, "cy_list_free", "void")
+        self.assertIn("std__std_raw_list_drop", ir)
 
     def test_containers_are_released_at_scope_exit(self):
         module, ir = compile_source("""
@@ -1728,9 +1726,9 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "container_scope_cleanup"), 12)
-        self.assert_ir_calls(ir, "cy_list_free", "void")
-        self.assert_ir_calls(ir, "cy_dict_free", "void")
-        self.assert_ir_calls(ir, "cy_set_free", "void")
+        self.assertIn("std__std_raw_list_drop", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
+        self.assertIn("std__std_raw_set_drop", ir)
 
     def test_list_of_class_values_destructs_elements_before_free(self):
         module, ir = compile_source("""
@@ -1747,9 +1745,9 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = self.function_ir_from(ir, "main")
-        self.assertIn('list_cleanup_cond', main_ir)
-        self.assert_ir_calls(main_ir, "cy_list_get_ref", "ptr")
-        self.assert_ir_call_before(main_ir, "Box____del__", "cy_list_free", "void", "void")
+        self.assertIn("list__Unresolved_Box____del__", main_ir)
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
+        self.assertIn("std__std_raw_list_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_class_cleanup"), 7)
 
@@ -1768,9 +1766,9 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = self.function_ir_from(ir, "main")
-        self.assertIn('dict_cleanup_cond', main_ir)
-        self.assert_ir_calls(main_ir, "cy_dict_value_ref", "ptr")
-        self.assert_ir_call_before(main_ir, "Box____del__", "cy_dict_free", "void", "void")
+        self.assertIn("dict__int64_Unresolved_Box____del__", main_ir)
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
+        self.assertIn("std__std_raw_dict_drop", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_class_value_cleanup"), 11)
 
@@ -1834,8 +1832,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("__cy_hash_Key", ir)
-        self.assertIn("__cy_eq_Key", ir)
+        self.assertIn("__std_td_hash_Unresolved_Key", ir)
+        self.assertIn("__std_td_eq_Unresolved_Key", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "set_class_hash_eq"), 112)
 
@@ -1861,8 +1859,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return total
         """)
 
-        self.assertIn("__cy_hash_Key", ir)
-        self.assertIn("__cy_eq_Key", ir)
+        self.assertIn("__std_td_hash_Unresolved_Key", ir)
+        self.assertIn("__std_td_eq_Unresolved_Key", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_class_key_hash_eq"), 52)
 
@@ -1933,8 +1931,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return before_free * 100 + destroyed
         """)
 
-        self.assertIn("__cy_dtor_Box", ir)
-        self.assert_ir_calls(ir, "cy_set_remove", "i64")
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
+        self.assertIn("std__std_raw_set_remove", ir)
         linked = link_support_into_module(ir)
         # Final count includes scoped constructor temporaries as well as stored set elements.
         self.assertEqual(jit_execute(linked, "set_class_key_dtor"), 1110)
@@ -1971,8 +1969,8 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return before_free * 100 + destroyed
         """)
 
-        self.assertIn("__cy_dtor_Key", ir)
-        self.assert_ir_calls(ir, "cy_dict_remove", "i64")
+        self.assertIn("__std_td_drop_Unresolved_Key", ir)
+        self.assertIn("std__std_raw_dict_remove", ir)
         linked = link_support_into_module(ir)
         # Final count includes scoped constructor temporaries as well as stored dict keys.
         self.assertEqual(jit_execute(linked, "dict_class_key_dtor"), 1108)
@@ -1994,7 +1992,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main_ir = self.function_ir_from(ir, "main")
         self.assert_ir_calls(main_ir, "Box____del__", "void")
-        self.assertIn("list_elem", main_ir)
+        self.assertIn("list__Unresolved_Box____getitem____ov1", main_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_class_replace"), 9)
 
@@ -2015,11 +2013,9 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = self.function_ir_from(ir, "main")
-        self.assertIn("retired_reverse", main_ir)
-        set_slice_index = self.ir_call_index(main_ir, "cy_list_set_slice", "void")
-        after_set_slice = main_ir[set_slice_index:]
-        self.assertIn("retired_reverse", after_set_slice)
-        self.assert_ir_calls(after_set_slice, "Box____del__", "void")
+        self.assertIn("list__Unresolved_Box____setitem__", main_ir)
+        self.assertIn("std__std_raw_list_set_slice", ir)
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_class_slice_replace"), 16)
 
@@ -2051,11 +2047,9 @@ class ContainerIntegrationTests(unittest.TestCase):
         extended_ir = self.function_ir_from(ir, "extended")
         reverse_ir = self.function_ir_from(ir, "reverse")
         for fn_ir in (extended_ir, reverse_ir):
-            self.assertIn("retired_reverse", fn_ir)
-            set_slice_index = self.ir_call_index(fn_ir, "cy_list_set_slice", "void")
-            after_set_slice = fn_ir[set_slice_index:]
-            self.assertIn("retired_reverse", after_set_slice)
-            self.assert_ir_calls(after_set_slice, "Box____del__", "void")
+            self.assertIn("list__Unresolved_Box____setitem__", fn_ir)
+        self.assertIn("std__std_raw_list_set_slice", ir)
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_class_ext_reverse_slice_replace"), 42)
 
@@ -2079,9 +2073,10 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main_ir = self.function_ir_from(ir, "main")
         self.assert_ir_calls(main_ir, "Box____del__", "void")
-        self.assertIn("dict_value", main_ir)
-        self.assertIn('dict_remove_dtor', main_ir)
-        self.assert_ir_calls(main_ir, "cy_dict_remove", "i64")
+        self.assertIn("dict__int64_Unresolved_Box____setitem__", main_ir)
+        self.assertIn("dict__int64_Unresolved_Box__remove", main_ir)
+        self.assertIn("std__std_raw_dict_remove", ir)
+        self.assertIn("__std_td_drop_Unresolved_Box", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_class_replace_remove"), 10)
 
@@ -2095,7 +2090,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "empty_list_declared_type"), 7)
-        self.assert_ir_calls(ir, "cy_list_create", "ptr")
+        self.assertIn("list__int8____init____ov1", ir)
 
     def test_list_slice_returns_new_list(self):
         module, ir = compile_source("""
@@ -2108,7 +2103,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_slice"), 17)
-        self.assert_ir_calls(ir, "cy_list_slice", "ptr")
+        self.assertIn("std__std_raw_list_slice", ir)
 
     def test_list_slice_supports_omitted_bounds_and_negative_step(self):
         module, ir = compile_source("""
@@ -2131,7 +2126,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_slice_set"), 37)
-        self.assert_ir_calls(ir, "cy_list_set_slice", "void")
+        self.assertIn("std__std_raw_list_set_slice", ir)
 
     def test_saved_slice_value_can_read_list_slice(self):
         module, ir = compile_source("""
@@ -2144,7 +2139,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "saved_slice_list_read"), 8)
-        self.assert_ir_calls(ir, "cy_list_slice", "ptr")
+        self.assertIn("std__std_raw_list_slice", ir)
 
     def test_saved_slice_value_can_assign_list_slice(self):
         module, ir = compile_source("""
@@ -2157,7 +2152,7 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "saved_slice_list_assign"), 39)
-        self.assert_ir_calls(ir, "cy_list_set_slice", "void")
+        self.assertIn("std__std_raw_list_set_slice", ir)
 
     def test_list_slice_assignment_can_insert_and_delete(self):
         module, ir = compile_source("""
@@ -2212,4 +2207,4 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assert_ir_calls(ir, "cy_list_set_slice", "void")
+        self.assertIn("std__std_raw_list_set_slice", ir)

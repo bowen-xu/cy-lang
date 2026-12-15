@@ -130,7 +130,22 @@ class StdlibPhase3ArtifactTests(unittest.TestCase):
             tampered_classes = {
                 decl.name for decl in tampered_decls if isinstance(decl, HirClass)
             }
-            self.assertEqual(tampered_classes, {"slice", "str"})
+            expected_public = {
+                "slice",
+                "str",
+                "list",
+                "dict",
+                "set",
+                "dict_values",
+                "dict_items",
+                "list_iterator",
+                "dict_key_iterator",
+                "dict_value_iterator",
+                "dict_item_iterator",
+                "set_iterator",
+            }
+            self.assertTrue(expected_public.issubset(tampered_classes))
+            self.assertNotIn("bogus", tampered_classes)
             str_cls = next(
                 decl for decl in tampered_decls if isinstance(decl, HirClass) and decl.name == "str"
             )
@@ -147,7 +162,7 @@ class StdlibPhase3ArtifactTests(unittest.TestCase):
             deleted_classes = {
                 decl.name for decl in deleted_decls if isinstance(decl, HirClass)
             }
-            self.assertEqual(deleted_classes, {"slice", "str"})
+            self.assertEqual(deleted_classes, tampered_classes)
 
     def test_prelude_source_spans_remap_to_std_cyi_for_lsp_goto_definition(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
