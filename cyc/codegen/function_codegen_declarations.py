@@ -120,6 +120,8 @@ class FunctionCodegenDeclarationsMixin:
             function.name,
             function_type,
         )
+        if function.is_internal_linkage and not function.is_external_declaration:
+            self._set_linkage(llvm_function, "internal")
         for attribute in sorted(function.attributes):
             self._function_add_attribute(llvm_function, attribute)
         self._func_cache[function.name] = llvm_function

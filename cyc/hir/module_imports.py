@@ -223,9 +223,9 @@ def is_exportable_decl(decl: HirNode) -> bool:
 
 
 def is_builtin_decl(decl: HirNode) -> bool:
-    """Report whether the declaration originates from a builtin module."""
+    """Report whether the declaration originates from a builtin or std prelude module."""
 
-    return decl.provenance.builtin_module is not None
+    return decl.provenance.builtin_module is not None or decl.provenance.is_std_prelude
 
 
 def decl_public_name(decl: HirNode) -> str | None:
@@ -267,12 +267,18 @@ def clone_imported_decl(
 
 def _namespace_import(imported: HirModule, imp: HirImport) -> HirModule:
     module_alias = imp.names[0][1] if imp.names and imp.names[0][1] else imp.module
-    namespace = copy.deepcopy(imported)
-    namespace.name = module_alias
-    namespace.declarations = [
+    exported_decls = [
         clone_imported_decl(decl)
         for _public_name, decl in iter_exported_decls(imported)
     ]
+    namespace = HirModule(
+        name=module_alias,
+        declarations=exported_decls,
+        body=list(exported_decls),
+    )
+    namespace.source_path = imported.source_path
+    namespace.source_digest = imported.source_digest
+    namespace.provenance = copy.copy(imported.provenance)
     namespace.provenance.imported_dependency = True
     return namespace
 

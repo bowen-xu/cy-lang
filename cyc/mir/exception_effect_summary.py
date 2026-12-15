@@ -49,6 +49,11 @@ class ExceptionEffectSummaryMixin:
         if _is_destructor_method(function):
             # Python-style __del__ catches and reports uncaught exceptions at its boundary and never propagates them.
             return ExceptionEffectSummary.no_effect()
+        if (
+            function.provenance.provider_sealed_interface
+            and function.provenance.provider_exception_may_unwind is False
+        ):
+            return ExceptionEffectSummary.no_effect()
         active: set[int] = set() if visiting is None else visiting
         is_root_query = not active
         cache = self._exception_effect_summary_cache

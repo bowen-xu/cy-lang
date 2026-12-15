@@ -39,3 +39,4 @@ class CommonCompilerOptions:
     profile_config: CompilerProfileConfig | None = None
     link_inputs: LinkInputPaths = LinkInputPaths()
     typeflow_return_gate: str = "off"
+    no_std: bool = False

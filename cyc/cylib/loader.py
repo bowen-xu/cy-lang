@@ -19,7 +19,7 @@ from cyc.cylib.archive import CylibArchive, write_bytes_atomically
 from cyc.cylib.cyi_exporter import cyi_path_for
 from cyc.cylib.errors import CylibFormatError
 from cyc.cylib.json_codec import load_json_object
-from cyc.cylib.manifest import CyiSpan
+from cyc.cylib.manifest import CyiSpan, FunctionSignature
 from cyc.hir.nodes import HirClass, HirFunction, HirModule, HirNode, HirVarDecl
 
 __all__: list[str] = [
@@ -153,60 +153,89 @@ def template_origin_archive(path: str) -> str | None:
 def remap_hir_provenance_to_cyi(hir_module: HirModule, cylib_path: str) -> None:
     """Point a loaded `.cylib` module's declaration provenance and spans at its `.cyi`.
 
-    This reads only the verified `.cylib` manifest (`cyi_spans`); it never reads
-    or parses any `.cyi` file on disk.
+    This reads only the verified `.cylib` manifest (`cyi_spans` and interface
+    descriptors); it never reads or parses any `.cyi` file on disk.
     """
 
     archive = open_cylib(cylib_path)
     stub_path = cyi_path_for(os.path.abspath(cylib_path))
     spans = archive.manifest.cyi_spans
+    top_level_sigs = _index_function_signatures(archive.manifest.functions)
+    class_method_sigs = {
+        cls_sig.name: _index_function_signatures(cls_sig.methods)
+        for cls_sig in archive.manifest.classes
+    }
     fn_ordinals: dict[str, int] = {}
     for decl in hir_module.body:
-        span = _resolve_decl_span(decl, spans, fn_ordinals)
-        _apply_cyi_provenance(decl, stub_path, archive.fingerprint, span)
+        span, sig = _resolve_decl_metadata(decl, spans, top_level_sigs, fn_ordinals)
+        _apply_cyi_provenance(decl, stub_path, archive.fingerprint, span, sig)
         if isinstance(decl, HirClass):
             member_ordinals: dict[str, int] = {}
+            method_sigs = class_method_sigs.get(decl.name, {})
             for member in decl.members:
-                member_span = _resolve_member_span(decl.name, member, spans, member_ordinals)
-                _apply_cyi_provenance(member, stub_path, archive.fingerprint, member_span)
+                member_span, member_sig = _resolve_member_metadata(
+                    decl.name, member, spans, method_sigs, member_ordinals
+                )
+                _apply_cyi_provenance(
+                    member, stub_path, archive.fingerprint, member_span, member_sig
+                )
 
 
-def _resolve_decl_span(
+def _index_function_signatures(
+    signatures: tuple[FunctionSignature, ...],
+) -> dict[str, list[FunctionSignature]]:
+    """Group manifest function signatures by source name in declaration order."""
+
+    indexed: dict[str, list[FunctionSignature]] = {}
+    for sig in signatures:
+        indexed.setdefault(sig.name, []).append(sig)
+    return indexed
+
+
+def _resolve_decl_metadata(
     node: HirNode,
     spans: Mapping[str, CyiSpan],
+    signatures: Mapping[str, list[FunctionSignature]],
     ordinals: dict[str, int],
-) -> CyiSpan | None:
+) -> tuple[CyiSpan | None, FunctionSignature | None]:
     if isinstance(node, HirFunction):
         name = node.source_name or node.name
         if name.startswith("_") or name == "main" or node.is_lambda_function:
-            return None
+            return None, None
         ordinal = ordinals.get(name, 0)
         ordinals[name] = ordinal + 1
-        return spans.get(f"{name}#{ordinal}") or spans.get(name)
+        span = spans.get(f"{name}#{ordinal}") or spans.get(name)
+        overloads = signatures.get(name, ())
+        sig = overloads[ordinal] if ordinal < len(overloads) else None
+        return span, sig
     if isinstance(node, (HirClass, HirVarDecl)):
-        return spans.get(node.name)
-    return None
+        return spans.get(node.name), None
+    return None, None
 
 
-def _resolve_member_span(
+def _resolve_member_metadata(
     class_name: str,
     member: HirNode,
     spans: Mapping[str, CyiSpan],
+    signatures: Mapping[str, list[FunctionSignature]],
     ordinals: dict[str, int],
-) -> CyiSpan | None:
+) -> tuple[CyiSpan | None, FunctionSignature | None]:
     if isinstance(member, HirFunction):
         source_name = member.source_name or member.name
         if source_name.startswith("_") and not (
             len(source_name) > 4 and source_name[:2] == "_" * 2 and source_name[-2:] == "_" * 2
         ):
-            return None
+            return None, None
         key = f"{class_name}.{source_name}"
         ordinal = ordinals.get(key, 0)
         ordinals[key] = ordinal + 1
-        return spans.get(f"{key}#{ordinal}") or spans.get(key)
+        span = spans.get(f"{key}#{ordinal}") or spans.get(key)
+        overloads = signatures.get(source_name, ())
+        sig = overloads[ordinal] if ordinal < len(overloads) else None
+        return span, sig
     if isinstance(member, HirVarDecl):
-        return spans.get(f"{class_name}.{member.name}")
-    return None
+        return spans.get(f"{class_name}.{member.name}"), None
+    return None, None
 
 
 def _apply_cyi_provenance(
@@ -214,12 +243,22 @@ def _apply_cyi_provenance(
     stub_path: str,
     fingerprint: str,
     cyi_span: CyiSpan | None,
+    signature: FunctionSignature | None,
 ) -> None:
     node.provenance.origin_source_path = stub_path
     node.provenance.origin_source_digest = fingerprint
     if cyi_span is not None:
         node.provenance.span = cyi_span.to_source_span()
         node.provenance.name_span = cyi_span.to_name_span()
+    if (
+        isinstance(node, HirFunction)
+        and signature is not None
+        and signature.is_interface
+        and signature.symbol is not None
+    ):
+        node.provenance.provider_sealed_interface = True
+        node.provenance.provider_exception_may_unwind = signature.exception_effect.may_unwind
+        node.symbol_identity.abi_name_override = signature.symbol
 
 
 @lru_cache(maxsize=64)

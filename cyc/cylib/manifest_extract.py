@@ -18,16 +18,24 @@ from cyc.cylib.source_template import (
     parse_field_declaration,
     parse_function_header,
 )
+from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.hir.class_layout import ordered_class_field_names
 from cyc.hir.exception_effect_analysis import HirExceptionEffectAnalyzer
+from cyc.hir.exception_effects import CatchExitEffect, ExceptionEffectSummary
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
+    HirAttr,
+    HirCall,
     HirClass,
+    HirExpression,
     HirExprStmt,
     HirFunction,
     HirLiteral,
     HirModule,
+    HirNameRef,
+    HirNewExpr,
     HirNode,
+    HirRaise,
     HirStatement,
     HirVarDecl,
 )
@@ -78,7 +86,7 @@ class ManifestExtractor:
         self._module = module
         self._lines = source.splitlines()
         self._exported = exported_symbols
-        self._effects = HirExceptionEffectAnalyzer()
+        self._effects = HirExceptionEffectAnalyzer(_ModuleExceptionEffectResolver(module))
         self._sealed = []
         self._non_template_defs = []
 
@@ -273,3 +281,119 @@ def _format_inferred_type(hir_type: HirType | None) -> str | None:
     if hir_type is None:
         return None
     return format_cy_source_type(hir_type)
+
+
+_NO_UNWIND_BUILTINS: frozenset[str] = frozenset(
+    {
+        "alloc",
+        "dealloc",
+        "realloc",
+        "sizeof",
+        "alignof",
+        "len",
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "float32",
+        "float64",
+        "bool",
+    }
+)
+_NO_UNWIND_PTR_METHODS: frozenset[str] = frozenset(
+    {
+        "null",
+        "is_null",
+        "as_uref",
+        "from_uref",
+        "cast",
+        "read",
+        "write",
+        "offset",
+    }
+)
+
+
+class _ModuleExceptionEffectResolver:
+    """Resolve exception effects for calls bound inside the current provider module."""
+
+    _grounding: GroundingSpace
+    _analyzer: HirExceptionEffectAnalyzer
+    _visiting: set[int]
+    _cache: dict[int, ExceptionEffectSummary]
+
+    def __init__(self, module: HirModule) -> None:
+        self._grounding = grounding_for_module(module.name)
+        self._visiting = set()
+        self._cache = {}
+        self._analyzer = HirExceptionEffectAnalyzer(self)
+
+    def expression_leaf_effect(self, expression: HirExpression) -> ExceptionEffectSummary:
+        """Analyze direct module-local calls and known non-unwinding primitives."""
+
+        if isinstance(expression, HirCall):
+            target = expression.resolved_func or expression.resolved_ctor
+            if (
+                target is None
+                and isinstance(expression.callee, HirNameRef)
+                and isinstance(expression.callee.resolved_def, (HirFunction, HirClass))
+            ):
+                target = expression.callee.resolved_def
+            if isinstance(target, HirFunction):
+                return self._function_effect(target)
+            if isinstance(target, HirClass):
+                return ExceptionEffectSummary.no_effect()
+            callee = expression.callee
+            if isinstance(callee, HirNameRef) and (
+                self._grounding.function(callee.name) is not None
+                or callee.name in _NO_UNWIND_BUILTINS
+            ):
+                return ExceptionEffectSummary.no_effect()
+            if isinstance(callee, HirAttr) and callee.name in _NO_UNWIND_PTR_METHODS:
+                return ExceptionEffectSummary.no_effect()
+            return ExceptionEffectSummary.dynamic_call()
+        if isinstance(expression, HirNewExpr):
+            ctor = expression.resolved_ctor
+            if isinstance(ctor, HirFunction):
+                return self._function_effect(ctor)
+            return ExceptionEffectSummary.dynamic_call()
+        return ExceptionEffectSummary.no_effect()
+
+    def statement_leaf_effect(self, statement: object) -> ExceptionEffectSummary:
+        """Analyze ``raise`` statements conservatively."""
+
+        if isinstance(statement, HirRaise):
+            if statement.expr is None:
+                return ExceptionEffectSummary.exit(CatchExitEffect.RETHROW)
+            return ExceptionEffectSummary.dynamic_call()
+        return ExceptionEffectSummary.no_effect()
+
+    def catches_all(self, exception_name: str) -> bool:
+        """Recognize catch-all built-in exception base names."""
+
+        return exception_name in {"BaseException", "Exception"}
+
+    def _function_effect(self, function: HirFunction) -> ExceptionEffectSummary:
+        func_id = id(function)
+        cached = self._cache.get(func_id)
+        if cached is not None:
+            return cached
+        if func_id in self._visiting:
+            return ExceptionEffectSummary.no_effect()
+        if function.provenance.provider_sealed_interface:
+            if function.provenance.provider_exception_may_unwind is False:
+                return ExceptionEffectSummary.no_effect()
+            return ExceptionEffectSummary.dynamic_call()
+        if function.is_ellipsis_body:
+            return ExceptionEffectSummary.dynamic_call()
+        self._visiting.add(func_id)
+        try:
+            summary = self._analyzer.analyze_body(function.body)
+        finally:
+            self._visiting.discard(func_id)
+        self._cache[func_id] = summary
+        return summary

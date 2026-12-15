@@ -154,6 +154,7 @@ def _prepared_dependency_source_ir(
     externalize_imports: bool,
     qualify_public_functions: bool,
     export_symbol_prefix: str | None = None,
+    load_std_prelude: bool = True,
 ) -> str:
     """Compile one dependency source into prepared, separately linkable provider IR."""
 
@@ -175,6 +176,7 @@ def _prepared_dependency_source_ir(
         typeflow_return_gate=typeflow_return_gate,
         profiler=profiler,
         prepare_ir_for_optimization=preparation,
+        load_std_prelude=load_std_prelude,
     )
 
 
@@ -560,6 +562,7 @@ def prepared_dependency_source_ir(
     externalize_imports: bool = True,
     qualify_public_functions: bool = True,
     export_symbol_prefix: str | None = None,
+    load_std_prelude: bool = True,
 ) -> str:
     """Compile a dependency source into prepared provider IR.
 
@@ -592,6 +595,7 @@ def prepared_dependency_source_ir(
         externalize_imports=externalize_imports,
         qualify_public_functions=qualify_public_functions,
         export_symbol_prefix=export_symbol_prefix,
+        load_std_prelude=load_std_prelude,
     )
 
 

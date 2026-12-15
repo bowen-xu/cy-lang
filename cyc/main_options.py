@@ -62,6 +62,7 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
     interface_abi_ir_paths: list[str] = []
     forced_dynamic_modules: list[str] = []
     typeflow_return_gate: str | None = None
+    no_std = False
     i = 0
     while i < len(args):
         arg = args[i]
@@ -132,6 +133,8 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
             forced_dynamic_modules.append(args[i])
         elif arg.startswith("--cylib-dynamic="):
             forced_dynamic_modules.append(arg.split("=", 1)[1])
+        elif arg == "--no-std":
+            no_std = True
         else:
             remaining.append(arg)
         i += 1
@@ -161,6 +164,7 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
             forced_dynamic_modules=tuple(forced_dynamic_modules),
         ),
         typeflow_return_gate=typeflow_return_gate,
+        no_std=no_std,
     )
 
 

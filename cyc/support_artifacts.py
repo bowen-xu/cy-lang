@@ -607,6 +607,7 @@ class _CylibCliFacade(Protocol):
         opt_level: int,
         typeflow_return_gate: str,
         forced_dynamic: tuple[str, ...] = (),
+        load_std_prelude: bool = True,
     ) -> str:
         """Package a Cy source module into a `.cylib` artifact."""
 
@@ -621,12 +622,23 @@ def _compile_to_cylib(
     opt_level: str | int | None = 0,
     typeflow_return_gate: str = "off",
     forced_dynamic_modules: tuple[str, ...] = (),
+    load_std_prelude: bool = True,
 ) -> str:
     """Package a Cy module into a `.cylib` (static container or dynamic native image) plus `.cyi`."""
 
     # Use dynamic import like `_support_facade()` so `support_artifacts` stays
     # acyclic with `cyc.cylib` (which emits objects via `cyc.support`).
     cli_facade = cast(_CylibCliFacade, cast(object, import_module("cyc.cylib.cli")))
+    if not load_std_prelude:
+        return cli_facade.build_cylib_by_linkage_name(
+            filepath,
+            output,
+            linkage_name=linkage,
+            opt_level=parse_optimization_level(opt_level),
+            typeflow_return_gate=typeflow_return_gate,
+            forced_dynamic=forced_dynamic_modules,
+            load_std_prelude=False,
+        )
     return cli_facade.build_cylib_by_linkage_name(
         filepath,
         output,

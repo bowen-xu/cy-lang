@@ -12,6 +12,7 @@ __all__: list[str] = [
     "FunctionModuleLifecycleOrchestrator",
 ]
 
+from cyc.cylib.forced_truncation import is_forced_dynamic_module
 from cyc.hir.nodes import (
     HirAssign,
     HirFor,
@@ -379,6 +380,13 @@ class FunctionModuleLifecycleMixin:
     ) -> str:
         """Encode an ABI symbol from HIR identity, falling back only to resolved owners from legacy call paths."""
 
+        externalize = (self)._externalize_imported_dependencies
+        if (
+            func.provenance.is_std_prelude
+            and not func.provenance.provider_sealed_interface
+            and not is_forced_dynamic_module("std")
+        ):
+            externalize = False
         return function_abi_symbol_name(
             func,
             fallback_owner_name=(
@@ -386,5 +394,5 @@ class FunctionModuleLifecycleMixin:
             ),
             origin_module=func.provenance.origin_module_name,
             current_module=(self)._module_name,
-            externalize_imported=(self)._externalize_imported_dependencies,
+            externalize_imported=externalize,
         )

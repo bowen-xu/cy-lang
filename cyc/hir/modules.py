@@ -57,6 +57,7 @@ from cyc.hir.semantic_analysis import (
     new_name_resolver,
     new_type_inferrer,
 )
+from cyc.hir.std_prelude import STDLIB_DIR, inject_std_prelude
 from cyc.profiler import NULL_COMPILER_PROFILER
 
 __all__: list[str] = [
@@ -117,6 +118,7 @@ class _ModuleLoadContext:
     profiler: _CompilerProfiler
     source_overrides: dict[str, str]
     diagnostic_sink: DiagnosticSink | None
+    load_std_prelude: bool = True
 
     @property
     def absolute_path(self) -> str:
@@ -143,12 +145,13 @@ class _ModuleLoadContext:
             else ""
         )
         sink_suffix = ":ide_sink=1" if self.diagnostic_sink is not None else ""
+        std_suffix = ":no_std=1" if not self.load_std_prelude else ""
         return (
             f"hir:{self.absolute_path}:{self.include_entry_declarations}:"
             f"{self.module_name}:typeflow_return_bootstrap="
             f"{self.typeflow_return_bootstrap}:"
             f"{self.typeflow_return_bootstrap_strict}"
-            f"{override_suffix}{sink_suffix}"
+            f"{override_suffix}{sink_suffix}{std_suffix}"
         )
 
 def compile_builtins() -> None:
@@ -178,6 +181,7 @@ def compile_builtins() -> None:
         hir_module = builder.visit(cst)
         if not isinstance(hir_module, HirModule):
             continue
+        inject_std_prelude(hir_module)
         try:
             hir_module = new_name_resolver().resolve(hir_module)
         except NameResolutionError:
@@ -188,9 +192,12 @@ def compile_builtins() -> None:
         except TypeInferError:
             continue
 
-        for decl in hir_module.declarations:
+        builtin_decls = [
+            decl for decl in hir_module.declarations if not decl.provenance.is_std_prelude
+        ]
+        for decl in builtin_decls:
             decl.provenance.builtin_module = name
-        BUILTINS_HIR[name] = hir_module.declarations
+        BUILTINS_HIR[name] = builtin_decls
 
 
 def inject_builtins(hir_module: HirModule) -> None:
@@ -213,6 +220,7 @@ def load_semantic_hir(
     profiler: _CompilerProfiler | None = None,
     source_overrides: Mapping[str, str] | None = None,
     diagnostic_sink: DiagnosticSink | None = None,
+    load_std_prelude: bool = True,
 ) -> HirModule:
     """Load a Cy source file and its import dependencies into a semantically analyzed HIR module.
 
@@ -274,6 +282,7 @@ def load_semantic_hir(
         profiler=profiler or NULL_COMPILER_PROFILER,
         source_overrides=normalized_overrides,
         diagnostic_sink=diagnostic_sink,
+        load_std_prelude=load_std_prelude,
     )
     profiler = context.profiler
     compiled = context.compiled
@@ -309,19 +318,28 @@ def load_semantic_hir(
         origin_cylib = template_origin_archive(abs_path)
         if origin_cylib is not None:
             remap_hir_provenance_to_cyi(hir_module, origin_cylib)
-    if os.path.abspath(filepath).startswith(os.path.abspath(BUILTINS_DIR) + os.sep):
-        # Inject builtin modules directly into each other to avoid circular lookup failures.
-        with profiler.stage("builtins.compile", module=module_name):
-            compile_builtins()
-    else:
-        # Inject builtin declarations into non-builtin modules only; skip among builtins.
-        with profiler.stage("builtins.inject", module=module_name):
-            inject_builtins(hir_module)
+    if context.load_std_prelude:
+        if os.path.abspath(filepath).startswith(os.path.abspath(BUILTINS_DIR) + os.sep):
+            # Inject builtin modules directly into each other to avoid circular lookup failures.
+            with profiler.stage("builtins.compile", module=module_name):
+                compile_builtins()
+        else:
+            # Inject builtin declarations into non-builtin modules only; skip among builtins.
+            with profiler.stage("builtins.inject", module=module_name):
+                inject_builtins(hir_module)
+        with profiler.stage("std_prelude.inject", module=module_name):
+            inject_std_prelude(hir_module)
 
     # Inject __name__ and lambda helpers; all originate from the current module.
     runtime_name = "__main__" if include_entry_declarations else module_name
     with profiler.stage("entry.inject", module=module_name, runtime_name=runtime_name):
-        inject_entry_declarations(hir_module, module_name, runtime_name, builder)
+        inject_entry_declarations(
+            hir_module,
+            module_name,
+            runtime_name,
+            builder,
+            include_module_name_global=context.load_std_prelude or include_entry_declarations,
+        )
 
     # Pre-declare signature-level scopes for import resolution (local declarations only).
     with profiler.stage("signature.predeclare", module=module_name):
@@ -449,7 +467,7 @@ def find_module(
 
     parts = name.split(".")
     overrides = source_overrides or {}
-    for path in [*search_paths, BUILTINS_DIR]:
+    for path in [*search_paths, STDLIB_DIR, BUILTINS_DIR]:
         candidate = os.path.join(path, f"{name}.cy")
         if os.path.abspath(candidate) in overrides or os.path.exists(candidate):
             return candidate
@@ -633,6 +651,7 @@ def _resolve_imports(
                     typeflow_return_bootstrap_strict=context.typeflow_return_bootstrap_strict,
                     profiler=profiler,
                     source_overrides=context.source_overrides,
+                    load_std_prelude=context.load_std_prelude,
                 )
         except ModuleLoadError as err:
             if context.diagnostic_sink is not None:

@@ -125,6 +125,7 @@ def compile_file(
     profiler: _CompilerProfiler | None = None,
     ir_backend_provider: IRBackendProvider | None = None,
     debug_info: bool = False,
+    load_std_prelude: bool = True,
 ) -> str:
     """Compile a Cy source file and return LLVM IR text.
 
@@ -163,6 +164,7 @@ def compile_file(
         profiler=profiler,
         ir_backend_provider=ir_backend_provider,
         debug_info=debug_info,
+        load_std_prelude=load_std_prelude,
     )
 
 
@@ -177,6 +179,7 @@ def compile_file_with_debug_manifest(
     typeflow_return_gate: str | None = None,
     profiler: _CompilerProfiler | None = None,
     ir_backend_provider: IRBackendProvider | None = None,
+    load_std_prelude: bool = True,
 ) -> tuple[str, CyDebugManifest]:
     """Compile a source file in ``-g`` debug mode, returning both LLVM IR and ``CyDebugManifest``."""
 
@@ -193,6 +196,7 @@ def compile_file_with_debug_manifest(
         ir_backend_provider=ir_backend_provider,
         debug_info=True,
         debug_manifest_out=manifest_holder,
+        load_std_prelude=load_std_prelude,
     )
     if not manifest_holder:
         raise RuntimeError("debug manifest was not produced during debug compilation")
@@ -208,6 +212,7 @@ def compile_prepared_dependency_ir(
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
     profiler: _CompilerProfiler | None = None,
+    load_std_prelude: bool = True,
 ) -> str:
     """Prepare dependency ABI in an isolated compilation graph before running target-level optimization.
 
@@ -238,6 +243,7 @@ def compile_prepared_dependency_ir(
         typeflow_return_gate=typeflow_return_gate,
         profiler=profiler,
         prepare_ir_for_optimization=prepare_ir_for_optimization,
+        load_std_prelude=load_std_prelude,
     )
 
 
@@ -255,6 +261,7 @@ def _compile_file_impl(
     prepare_ir_for_optimization: Callable[[str], str] | None = None,
     debug_info: bool = False,
     debug_manifest_out: list[CyDebugManifest] | None = None,
+    load_std_prelude: bool = True,
 ) -> str:
     """Compile a Cy source file and return LLVM IR text.
 
@@ -299,12 +306,14 @@ def _compile_file_impl(
     # Step 2: The LLVM cache key must cover all inputs that alter the IR.
     # Currently HIR and LLVM IR share the compiled dict, so prefix with ``llvm:``
     # to isolate from ``hir:`` keys used during module loading.
+    std_suffix = ":no_std=1" if not load_std_prelude else ""
     cache_key = (
         f"llvm:{abs_path}:{source_hash}:entry={include_entry_declarations}:"
         f"external_imports={externalize_imported_dependencies}:O{normalized_opt_level}:"
         f"debug={debug_info}:"
         f"typeflow_return_gate={normalized_typeflow_return_gate}:"
         f"ir_backend_provider={_ir_backend_provider_cache_key(ir_backend_provider)}"
+        f"{std_suffix}"
     )
     manifest_cache_key = f"{cache_key}:debug_manifest"
     with profiler.stage("compile.cache.lookup", cache_key=cache_key):
@@ -338,6 +347,7 @@ def _compile_file_impl(
                 typeflow_return_bootstrap=normalized_typeflow_return_gate == "apply",
                 typeflow_return_bootstrap_strict=normalized_typeflow_return_gate == "apply",
                 profiler=profiler,
+                load_std_prelude=load_std_prelude,
             )
         profiler.snapshot("hir.after_load_semantic", hir_module, kind="hir")
     except ModuleLoadError as e:

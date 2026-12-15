@@ -127,6 +127,7 @@ def _compile_entry_ir(
     profiler: CompilerProfileConfig | object,
     debug_info: bool,
     externalize_imports: bool,
+    load_std_prelude: bool = True,
 ) -> str:
     """Compile an entry source file while keeping legacy kwarg call shapes when inactive."""
 
@@ -134,6 +135,16 @@ def _compile_entry_ir(
     from cyc.profiler import CompilerProfiler
 
     active_profiler = cast(CompilerProfiler, profiler)
+    if not load_std_prelude:
+        return compile_file(
+            filepath,
+            externalize_imported_dependencies=externalize_imports,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            profiler=active_profiler,
+            debug_info=debug_info,
+            load_std_prelude=False,
+        )
     if externalize_imports and debug_info:
         return compile_file(
             filepath,
@@ -175,6 +186,7 @@ def run_file(
     profile_config: CompilerProfileConfig | None = None,
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
+    no_std: bool = False,
 ) -> None:
     """Compile and execute a Cy source file."""
 
@@ -209,6 +221,7 @@ def run_file(
                 profiler=profiler,
                 debug_info=debug_info,
                 externalize_imports=cylib_plan.active,
+                load_std_prelude=not no_std,
             )
         dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
             filepath,
@@ -258,6 +271,7 @@ def emit_ir(
     profile_config: CompilerProfileConfig | None = None,
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
+    no_std: bool = False,
 ) -> None:
     """Compile a Cy source file and emit the linked LLVM IR to stdout."""
 
@@ -285,6 +299,7 @@ def emit_ir(
                 profiler=profiler,
                 debug_info=debug_info,
                 externalize_imports=cylib_plan.active,
+                load_std_prelude=not no_std,
             )
         dependency_irs = [
             *_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
@@ -340,6 +355,7 @@ def build_file(
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
     cylib_linkage: str = "static",
+    no_std: bool = False,
 ) -> None:
     """Compile a Cy source file into an executable, object, archive, shared library, or `.cylib`."""
 
@@ -366,14 +382,25 @@ def build_file(
         if emit == "cylib":
             from cyc.support_artifacts import compile_to_cylib
 
-            artifact = compile_to_cylib(
-                filepath,
-                output,
-                linkage=cylib_linkage,
-                opt_level=opt_level,
-                typeflow_return_gate=typeflow_return_gate,
-                forced_dynamic_modules=link_inputs.forced_dynamic_modules,
-            )
+            if no_std:
+                artifact = compile_to_cylib(
+                    filepath,
+                    output,
+                    linkage=cylib_linkage,
+                    opt_level=opt_level,
+                    typeflow_return_gate=typeflow_return_gate,
+                    forced_dynamic_modules=link_inputs.forced_dynamic_modules,
+                    load_std_prelude=False,
+                )
+            else:
+                artifact = compile_to_cylib(
+                    filepath,
+                    output,
+                    linkage=cylib_linkage,
+                    opt_level=opt_level,
+                    typeflow_return_gate=typeflow_return_gate,
+                    forced_dynamic_modules=link_inputs.forced_dynamic_modules,
+                )
             profiler.finish()
             print(f"Built: {artifact}")
             return
@@ -410,21 +437,41 @@ def build_file(
         debug_manifest = None
         with cylib_plan.truncation_session():
             if debug_info:
-                ir_str, debug_manifest = compile_file_with_debug_manifest(
-                    filepath,
-                    externalize_imported_dependencies=externalize_imports,
-                    opt_level=opt_level,
-                    typeflow_return_gate=typeflow_return_gate,
-                    profiler=profiler,
-                )
+                if no_std:
+                    ir_str, debug_manifest = compile_file_with_debug_manifest(
+                        filepath,
+                        externalize_imported_dependencies=externalize_imports,
+                        opt_level=opt_level,
+                        typeflow_return_gate=typeflow_return_gate,
+                        profiler=profiler,
+                        load_std_prelude=False,
+                    )
+                else:
+                    ir_str, debug_manifest = compile_file_with_debug_manifest(
+                        filepath,
+                        externalize_imported_dependencies=externalize_imports,
+                        opt_level=opt_level,
+                        typeflow_return_gate=typeflow_return_gate,
+                        profiler=profiler,
+                    )
             else:
-                ir_str = compile_file(
-                    filepath,
-                    externalize_imported_dependencies=externalize_imports,
-                    opt_level=opt_level,
-                    typeflow_return_gate=typeflow_return_gate,
-                    profiler=profiler,
-                )
+                if no_std:
+                    ir_str = compile_file(
+                        filepath,
+                        externalize_imported_dependencies=externalize_imports,
+                        opt_level=opt_level,
+                        typeflow_return_gate=typeflow_return_gate,
+                        profiler=profiler,
+                        load_std_prelude=False,
+                    )
+                else:
+                    ir_str = compile_file(
+                        filepath,
+                        externalize_imported_dependencies=externalize_imports,
+                        opt_level=opt_level,
+                        typeflow_return_gate=typeflow_return_gate,
+                        profiler=profiler,
+                    )
         dependency_source_artifacts = _dependency_source_artifacts(
             link_inputs,
             opt_level=opt_level,
@@ -610,27 +657,49 @@ def main() -> None:
         args, options = parse_common_args(sys.argv[2:])
         if len(args) != 1:
             usage_error("run expects exactly one input file")
-        run_file(
-            args[0],
-            opt_level=options.opt_level,
-            debug_info=options.debug_info,
-            profile_config=options.profile_config,
-            link_inputs=options.link_inputs,
-            typeflow_return_gate=options.typeflow_return_gate,
-        )
+        if options.no_std:
+            run_file(
+                args[0],
+                opt_level=options.opt_level,
+                debug_info=options.debug_info,
+                profile_config=options.profile_config,
+                link_inputs=options.link_inputs,
+                typeflow_return_gate=options.typeflow_return_gate,
+                no_std=True,
+            )
+        else:
+            run_file(
+                args[0],
+                opt_level=options.opt_level,
+                debug_info=options.debug_info,
+                profile_config=options.profile_config,
+                link_inputs=options.link_inputs,
+                typeflow_return_gate=options.typeflow_return_gate,
+            )
         return
     if command == "ir" and len(sys.argv) >= 3:
         args, options = parse_common_args(sys.argv[2:])
         if len(args) != 1:
             usage_error("ir expects exactly one input file")
-        emit_ir(
-            args[0],
-            opt_level=options.opt_level,
-            debug_info=options.debug_info,
-            profile_config=options.profile_config,
-            link_inputs=options.link_inputs,
-            typeflow_return_gate=options.typeflow_return_gate,
-        )
+        if options.no_std:
+            emit_ir(
+                args[0],
+                opt_level=options.opt_level,
+                debug_info=options.debug_info,
+                profile_config=options.profile_config,
+                link_inputs=options.link_inputs,
+                typeflow_return_gate=options.typeflow_return_gate,
+                no_std=True,
+            )
+        else:
+            emit_ir(
+                args[0],
+                opt_level=options.opt_level,
+                debug_info=options.debug_info,
+                profile_config=options.profile_config,
+                link_inputs=options.link_inputs,
+                typeflow_return_gate=options.typeflow_return_gate,
+            )
         return
     if command == "build" and len(sys.argv) >= 3:
         args, options = parse_common_args(sys.argv[2:])
@@ -659,17 +728,31 @@ def main() -> None:
             args = args[:idx] + args[idx + 2:]
         if len(args) != 1:
             usage_error("build expects exactly one input file")
-        build_file(
-            args[0],
-            output,
-            emit=emit,
-            opt_level=options.opt_level,
-            debug_info=options.debug_info,
-            profile_config=options.profile_config,
-            link_inputs=options.link_inputs,
-            typeflow_return_gate=options.typeflow_return_gate,
-            cylib_linkage=cylib_linkage,
-        )
+        if options.no_std:
+            build_file(
+                args[0],
+                output,
+                emit=emit,
+                opt_level=options.opt_level,
+                debug_info=options.debug_info,
+                profile_config=options.profile_config,
+                link_inputs=options.link_inputs,
+                typeflow_return_gate=options.typeflow_return_gate,
+                cylib_linkage=cylib_linkage,
+                no_std=True,
+            )
+        else:
+            build_file(
+                args[0],
+                output,
+                emit=emit,
+                opt_level=options.opt_level,
+                debug_info=options.debug_info,
+                profile_config=options.profile_config,
+                link_inputs=options.link_inputs,
+                typeflow_return_gate=options.typeflow_return_gate,
+                cylib_linkage=cylib_linkage,
+            )
         return
     if command == "inspect":
         from cyc.cylib.cli import run_inspect

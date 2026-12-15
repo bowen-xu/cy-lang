@@ -233,7 +233,13 @@ class FunctionDeclarationLoweringMixin:
                     continue
                 if self._is_signature_only_interface(member):
                     continue
+                if member.provenance.provider_sealed_interface:
+                    self._append_external_function_declaration(member, mir, cls=cls)
+                    continue
                 mir_func = self._lower_method(member, cls)
+                if cls.provenance.is_std_prelude or member.provenance.is_std_prelude:
+                    mir_func.is_internal_linkage = True
+                    mir_func.is_synthetic_helper = True
                 mir.functions.append(mir_func)
 
     def _lower_method(

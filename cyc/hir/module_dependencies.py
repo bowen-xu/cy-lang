@@ -100,6 +100,8 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
         ):
             if id(resolved) in existing:
                 continue
+            if resolved.provenance.is_std_prelude:
+                continue
             if resolved.name in existing_class_names:
                 continue
             if not resolved.provenance.imported_dependency:
@@ -121,7 +123,7 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
         for resolved in walk_resolved_calls(
             _dependency_roots(hir_module, modules_by_name)
         ):
-            if resolved.is_local_function:
+            if resolved.is_local_function or resolved.provenance.is_std_prelude:
                 continue
             origin = resolved.provenance.origin_module_name or hir_module.name
             key = _function_dependency_key(resolved, hir_module.name)

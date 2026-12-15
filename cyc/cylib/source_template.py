@@ -26,6 +26,7 @@ __all__: list[str] = [
     "parse_field_declaration",
     "parse_function_header",
     "prune_unused_converged_imports",
+    "prune_unused_private_top_level_functions",
     "seal_function_bodies",
     "split_top_level",
 ]
@@ -305,6 +306,90 @@ def prune_unused_converged_imports(source: str, converged_modules: frozenset[str
         if bound_names and not any(name in used_identifiers for name in bound_names):
             lines[index] = ""
     return "\n".join(lines) + ("\n" if source.endswith("\n") else "")
+
+
+def prune_unused_private_top_level_functions(source: str) -> str:
+    """Drop top-level private helper ``def`` blocks unreferenced by public declarations.
+
+    Used when packaging self-contained standard-library `.cylib` templates whose
+    heavy `@interface` methods have already been sealed, so large private lookup
+    tables stay inside the compiled binary payload rather than bloating the
+    template source loaded into every consumer module.
+    """
+
+    lines = source.splitlines()
+    private_defs: list[tuple[str, int, int]] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if line.startswith("def "):
+            header = find_declaration_header(lines, index, "def")
+            parsed = parse_function_header(header.text)
+            block_end = (
+                header.colon_line + 1
+                if header.inline_body is not None
+                else _body_end(lines, header.colon_line + 1, header.indent)
+            )
+            block_start = index
+            while block_start > 0 and lines[block_start - 1].startswith("@"):
+                block_start -= 1
+            if _is_private_helper_name(parsed.name):
+                private_defs.append((parsed.name, block_start, block_end))
+            index = block_end
+            continue
+        index += 1
+
+    if not private_defs:
+        return source
+
+    private_line_mask = [False] * len(lines)
+    for _name, start, end in private_defs:
+        for line_idx in range(start, end):
+            private_line_mask[line_idx] = True
+
+    public_text = "\n".join(
+        line for line_idx, line in enumerate(lines) if not private_line_mask[line_idx]
+    )
+    referenced: set[str] = set(_IDENTIFIER.findall(public_text))
+    kept_names: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for name, start, end in private_defs:
+            if name in kept_names or name not in referenced:
+                continue
+            kept_names.add(name)
+            block_text = "\n".join(lines[start:end])
+            new_ids = set(_IDENTIFIER.findall(block_text)) - referenced
+            if new_ids:
+                referenced.update(new_ids)
+            changed = True
+
+    drop_mask = [False] * len(lines)
+    for name, start, end in private_defs:
+        if name in kept_names:
+            continue
+        for line_idx in range(start, end):
+            drop_mask[line_idx] = True
+
+    pruned: list[str] = []
+    for line_idx, line in enumerate(lines):
+        if drop_mask[line_idx]:
+            continue
+        if not line.strip() and pruned and not pruned[-1].strip():
+            continue
+        pruned.append(line)
+    while pruned and not pruned[0].strip():
+        _ = pruned.pop(0)
+    return "\n".join(pruned) + ("\n" if source.endswith("\n") and pruned else "")
+
+
+def _is_private_helper_name(name: str) -> bool:
+    """Return whether ``name`` is a single-underscore private helper (not a dunder)."""
+
+    if not name.startswith("_"):
+        return False
+    return not (len(name) > 4 and name[:2] == "_" * 2 and name[-2:] == "_" * 2)
 
 
 def _converged_import_bindings(

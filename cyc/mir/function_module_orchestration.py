@@ -226,7 +226,11 @@ class FunctionModuleOrchestrationMixin:
             if self._should_externalize_imported_dependency(target):
                 self._append_external_function_declaration(target, mir)
             else:
-                mir.functions.append(self._lower_function(target))
+                mir_func = self._lower_function(target)
+                if target.provenance.is_std_prelude:
+                    mir_func.is_internal_linkage = True
+                    mir_func.is_synthetic_helper = True
+                mir.functions.append(mir_func)
             lowered_function_names.add(lowered_name)
 
     def _finalize_module_lowering(
@@ -272,6 +276,9 @@ class FunctionModuleOrchestrationMixin:
                     self._append_external_function_declaration(decl, mir)
                     continue
                 mir_func = self._lower_function(decl)
+                if decl.provenance.is_std_prelude:
+                    mir_func.is_internal_linkage = True
+                    mir_func.is_synthetic_helper = True
                 mir.functions.append(mir_func)
             elif isinstance(decl, HirClass):
                 if self._is_generic_class_template(decl):
@@ -294,6 +301,12 @@ class FunctionModuleOrchestrationMixin:
         self: FunctionLoweringHost,
         decl: HirNode,
     ) -> bool:
+        if isinstance(decl, HirFunction) and decl.provenance.provider_sealed_interface:
+            return True
+        if decl.provenance.is_std_prelude and not is_forced_dynamic_module("std"):
+            # Standard library hot paths lower locally with internal linkage for inlining,
+            # while `@interface` methods are caught above and truncated to `std.cylib`.
+            return False
         if not (self)._externalize_imported_dependencies:
             return False
         if _is_compile_time_specialization(decl):
@@ -319,9 +332,13 @@ class FunctionModuleOrchestrationMixin:
         return collect_external_dependency_value_type_origins(self, hir_module)
 
     def _append_external_function_declaration(
-        self: FunctionLoweringHost, func: HirFunction, mir: MirModule
+        self: FunctionLoweringHost,
+        func: HirFunction,
+        mir: MirModule,
+        *,
+        cls: HirClass | None = None,
     ) -> None:
-        mf = self._function_signature(func)
+        mf = self._function_signature(func, cls=cls)
         mf.is_external_declaration = True
         if mf.name in self._external_function_declaration_names:
             return

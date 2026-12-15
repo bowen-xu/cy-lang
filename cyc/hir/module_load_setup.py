@@ -66,6 +66,8 @@ def inject_entry_declarations(
     module_name: str,
     runtime_name: str,
     builder: HirBuilder,
+    *,
+    include_module_name_global: bool = True,
 ) -> None:
     """Inject the ``__name__`` global variable and lambda helpers collected by the builder.
 
@@ -74,17 +76,19 @@ def inject_entry_declarations(
         module_name: Logical name of the module.
         runtime_name: Runtime value of ``__name__``.
         builder: HIR builder used for the current module.
+        include_module_name_global: Whether to materialize the ``__name__`` global.
     """
-    name_decl = HirVarDecl(
-        name="__name__",
-        initializer=HirLiteral(value=runtime_name, kind="str"),
-        type_annotation=HirPrimitiveType(kind=PrimitiveKind.STR),
-    )
-    name_decl.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
-    name_decl.provenance.origin_module_name = module_name
-    name_decl.provenance.module_order = len(hir_module.body)
-    hir_module.declarations.append(name_decl)
-    hir_module.body.append(name_decl)
+    if include_module_name_global:
+        name_decl = HirVarDecl(
+            name="__name__",
+            initializer=HirLiteral(value=runtime_name, kind="str"),
+            type_annotation=HirPrimitiveType(kind=PrimitiveKind.STR),
+        )
+        name_decl.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        name_decl.provenance.origin_module_name = module_name
+        name_decl.provenance.module_order = len(hir_module.body)
+        hir_module.declarations.append(name_decl)
+        hir_module.body.append(name_decl)
     for lam in builder.lambda_functions:
         lam.provenance.origin_module_name = module_name
         lam.provenance.module_order = len(hir_module.body)

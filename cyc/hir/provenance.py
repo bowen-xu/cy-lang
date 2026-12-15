@@ -44,6 +44,9 @@ class HirProvenance:
     builtin_module: str | None = None
     imported_dependency: bool = False
     imported_public_name: str | None = None
+    is_std_prelude: bool = False
+    provider_sealed_interface: bool = False
+    provider_exception_may_unwind: bool | None = None
     origin_source_path: str | None = None
     origin_source_digest: str | None = None
     span: SourceSpan | None = None

@@ -47,6 +47,7 @@ def build_cylib_file(
     opt_level: int,
     typeflow_return_gate: str,
     forced_dynamic: tuple[str, ...] = (),
+    load_std_prelude: bool = True,
 ) -> str:
     """Package ``filepath`` into a `.cylib` (+ `.cyi`) and return the `.cylib` path.
 
@@ -71,6 +72,7 @@ def build_cylib_file(
         forced_dynamic_modules=forced_dynamic,
         solidified=SolidifiedInterfaces(),
         dynamic_dependency_solidifier=solidifier,
+        load_std_prelude=load_std_prelude,
     )
     return CylibBuilder().build(request).cylib_path
 
@@ -83,6 +85,7 @@ def build_cylib_by_linkage_name(
     opt_level: int,
     typeflow_return_gate: str,
     forced_dynamic: tuple[str, ...] = (),
+    load_std_prelude: bool = True,
 ) -> str:
     """Package ``filepath`` into a `.cylib` selecting linkage by ``"static"``/``"dynamic"``."""
 
@@ -93,6 +96,7 @@ def build_cylib_by_linkage_name(
         opt_level=opt_level,
         typeflow_return_gate=typeflow_return_gate,
         forced_dynamic=forced_dynamic,
+        load_std_prelude=load_std_prelude,
     )
 
 

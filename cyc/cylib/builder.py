@@ -31,6 +31,7 @@ from cyc.cylib.native_link import (
 )
 from cyc.cylib.source_template import (
     prune_unused_converged_imports,
+    prune_unused_private_top_level_functions,
     seal_function_bodies,
 )
 from cyc.hir.nodes import HirModule
@@ -104,6 +105,8 @@ class CylibBuildRequest:
     opt_level: int = 0
     typeflow_return_gate: str = "off"
     emit_cyi: bool = True
+    load_std_prelude: bool = True
+    prune_private_template_functions: bool = False
     search_paths: tuple[str, ...] = ()
     forced_dynamic_modules: tuple[str, ...] = ()
     solidified: SolidifiedInterfaces = SolidifiedInterfaces()
@@ -196,6 +199,8 @@ class CylibBuilder:
         template = seal_function_bodies(source, lines_to_seal)
         if converged_modules:
             template = prune_unused_converged_imports(template, converged_modules)
+        if request.prune_private_template_functions:
+            template = prune_unused_private_top_level_functions(template)
 
         # Step 5: Produce the native payload and write the artifact.
         archive = self._write_archive(manifest, template, provider_ir, output, request)
@@ -224,6 +229,7 @@ class CylibBuilder:
                 include_entry_declarations=False,
                 module_name_override=module_name,
                 profiler=self._profiler,
+                load_std_prelude=request.load_std_prelude,
             )
         except ModuleLoadError as error:
             raise CylibBuildError(str(error)) from error
@@ -257,6 +263,7 @@ class CylibBuilder:
                 typeflow_return_gate=request.typeflow_return_gate,
                 externalize_imports=externalize,
                 qualify_public_functions=True,
+                load_std_prelude=request.load_std_prelude,
             )
         except (RuntimeError, ValueError) as error:
             raise CylibBuildError(f"failed to compile {source_path}: {error}") from error

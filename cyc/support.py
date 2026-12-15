@@ -25,6 +25,10 @@ from cyc.build_backend import (
     require_in_process_shared_library_linker,
 )
 from cyc.compiler import compile_file, compile_file_with_debug_manifest
+from cyc.hir.std_prelude import (
+    ir_declares_unresolved_std_symbols,
+    std_provider_ir_for_linking,
+)
 from cyc.interface_abi import (
     TypeObjectResultLayoutDescriptor,
     collect_interface_abi_manifests,
@@ -250,6 +254,13 @@ def link_support_into_module(
         interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
         linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
     )
+    if ir_declares_unresolved_std_symbols(
+        main_ir,
+        defined_in=(*dependency_irs, *materialization_abi_irs),
+    ):
+        std_ir = std_provider_ir_for_linking()
+        if std_ir is not None:
+            dependency_irs.append(std_ir)
     abi_only_irs = list(interface_abi_ir_modules or ())
     with profiler.stage("support.interface_abi.validate"):
         interface_abi_inputs = [
