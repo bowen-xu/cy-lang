@@ -78,7 +78,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         return hir.HirVariantType(
             [
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ]
         )
 
@@ -121,14 +121,14 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             hir.HirVariantType(
                 [
                     hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                    hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    hir.HirUnresolvedType("str"),
                 ]
             ),
         )
         self.assertEqual(
             cy_hir_type_from_typeflow_type("dict[str, list[Box[int64]]]"),
             hir.HirDictType(
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
                 hir.HirListType(
                     hir.HirGenericClassType(
                         "Box",
@@ -191,7 +191,10 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         decision = result.enforcement_plan.decisions[0]
 
         self.assertEqual(decision.enforcement_status, "pending_write")
-        self.assertEqual(repr(getattr(decision.target_node, "resolved_type")), "variant[int64, str]")
+        self.assertEqual(
+            getattr(decision.target_node, "resolved_type"),
+            self._int_str_variant_type(),
+        )
         applied = apply_cy_typeflow_return_gate_writes(result)
 
         self.assertEqual(applied, 1)
@@ -262,7 +265,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             hir.HirVariantType(
                 [
                     hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                    hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    hir.HirUnresolvedType("str"),
                 ]
             ),
         )
@@ -825,12 +828,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             for decl in module.declarations
             if getattr(decl, "name", None) in {"choose", "outer"}
         }
-        expected = hir.HirVariantType(
-            [
-                hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
-            ]
-        )
+        expected = self._int_str_variant_type()
         self.assertEqual(returns, {"choose": expected, "outer": expected})
         self.assertEqual(module.module_metadata.typeflow_return_bootstrap_result.counts()["applied"], 2)
 
@@ -865,7 +863,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             hir.HirVariantType(
                 [
                     hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                    hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    hir.HirUnresolvedType("str"),
                 ]
             ),
         )
@@ -899,12 +897,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         walk = next(decl for decl in module.declarations if getattr(decl, "name", None) == "walk")
         self.assertEqual(
             walk.return_type,
-            hir.HirVariantType(
-                [
-                    hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                    hir.HirPrimitiveType(hir.PrimitiveKind.STR),
-                ]
-            ),
+            self._int_str_variant_type(),
         )
         self.assertEqual(module.module_metadata.typeflow_return_bootstrap_result.counts()["applied"], 1)
 
@@ -941,12 +934,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             for decl in module.declarations
             if getattr(decl, "name", None) in {"left", "right"}
         }
-        expected = hir.HirVariantType(
-            [
-                hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
-            ]
-        )
+        expected = self._int_str_variant_type()
         self.assertEqual(returns, {"left": expected, "right": expected})
         self.assertEqual(module.module_metadata.typeflow_return_bootstrap_result.counts()["applied"], 2)
 
@@ -978,7 +966,7 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
             [getattr(decision.target_node, "resolved_type") for decision in result.enforcement_plan.decisions],
             [
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ],
         )
 

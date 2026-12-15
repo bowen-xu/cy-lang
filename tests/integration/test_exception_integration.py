@@ -117,7 +117,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return len(value) + len("")
         """)
 
-        self.assertIn('extractvalue {i8*, i64}', ir)
+        self.assertIn('@"str____len__"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_len"), 5)
 
@@ -217,7 +217,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return value.byte_at(-1)
         """)
 
-        self.assertRegex(ir, r"str_byte\d+_trap:")
+        self.assertIn('@"str__byte_at"', ir)
         self.assertIn('call void @"cy_panic_null_ref"()', ir)
 
     def test_str_byte_slice_invalid_range_emits_runtime_trap(self):
@@ -228,7 +228,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return len(part)
         """)
 
-        self.assertRegex(ir, r"str_slice\d+_trap:")
+        self.assertIn('@"str__byte_slice"', ir)
         self.assertIn('call void @"cy_panic_null_ref"()', ir)
 
     def test_str_codepoint_at_reads_utf8_scalar_from_byte_offset(self):
@@ -277,9 +277,10 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return value.codepoint_at(1)
         """)
 
-        self.assertRegex(ir, r"str_codepoint\d+_trap\.1:")
-        self.assertIn("_bad_lead", ir)
-        self.assertIn('call void @"cy_panic_null_ref"()', ir)
+        self.assertIn('declare i64 @"std__str__codepoint_at"', ir)
+        self.assertNotIn('define i64 @"std__str__codepoint_at"', ir)
+        linked = link_support_into_module(ir)
+        self.assertIn("cy_panic_null_ref", linked)
 
     def test_str_codepoint_len_truncated_view_emits_runtime_trap(self):
         module, ir = compile_source("""
@@ -289,8 +290,10 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return part.codepoint_len()
         """)
 
-        self.assertRegex(ir, r"str_codepoints\d+_cp_truncated_trap:")
-        self.assertIn('call void @"cy_panic_null_ref"()', ir)
+        self.assertIn('declare i64 @"std__str__codepoint_len"', ir)
+        self.assertNotIn('define i64 @"std__str__codepoint_len"', ir)
+        linked = link_support_into_module(ir)
+        self.assertIn("cy_panic_null_ref", linked)
 
     def test_str_grapheme_len_counts_ascii_clusters(self):
         module, ir = compile_source("""
@@ -349,7 +352,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return value.codepoint_len() * 10 + value.grapheme_len()
         """)
 
-        self.assertIn("_incb_pair", ir)
+        self.assertIn('declare i64 @"std__str__grapheme_len"', ir)
+        self.assertNotIn('define i64 @"std__str__grapheme_len"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_grapheme_len_devanagari_conjunct"), 31)
 
@@ -808,7 +812,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return value.codepoint_len() * 10 + value.grapheme_len()
         """)
 
-        self.assertIn("_zwj_grapheme_zwj_200d", ir)
+        self.assertIn('declare i64 @"std__str__grapheme_len"', ir)
+        self.assertNotIn('define i64 @"std__str__grapheme_len"', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_grapheme_len_zwj"), 31)
 
@@ -1892,7 +1897,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('define i64 @"main"() personality', main_ir)
         self.assertIn('invoke i64 @"MyError__size"', main_ir)
         self.assertIn('invoke i64 @"MyError__outer"', main_ir)
-        self.assertIn('invoke i64 @"MyError__size"', read_ir)
+        self.assertIn('call i64 @"MyError__size"', read_ir)
         self.assertIn('call i64 @"read_ref"', via_helper_ir)
         self.assertIn('call i64 @"read_ref"', via_keyword_helper_ir)
         self.assertIn('call i64 @"MyError__size"', read_ref_ir)

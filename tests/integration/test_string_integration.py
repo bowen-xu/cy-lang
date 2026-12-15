@@ -29,8 +29,8 @@ class StringIntegrationTests(unittest.TestCase):
                 return len(s) * 10000 + s.byte_at(0) * 100 + view.byte_at(0) + len(view)
         """)
 
-        self.assertIn("str_byte", ir)
-        self.assertIn("str_slice", ir)
+        self.assertIn("str__byte_at", ir)
+        self.assertIn("str__byte_slice", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_byte_api"), 46697)
 
@@ -41,8 +41,8 @@ class StringIntegrationTests(unittest.TestCase):
                 return s.codepoint_len() * 100000 + s.codepoint_at(0) * 1000 + s.codepoint_at(1)
         """)
 
-        self.assertIn("str_codepoint", ir)
-        self.assertIn("str_codepoints", ir)
+        self.assertIn("std__str__codepoint_at", ir)
+        self.assertIn("std__str__codepoint_len", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_codepoint_api"), 365233)
 
@@ -55,7 +55,7 @@ class StringIntegrationTests(unittest.TestCase):
                 return composed.grapheme_len() * 100 + flag.grapheme_len() * 10 + zwj.grapheme_len()
         """)
 
-        self.assertIn("str_graphemes", ir)
+        self.assertIn("std__str__grapheme_len", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "str_grapheme_len"), 121)
 
