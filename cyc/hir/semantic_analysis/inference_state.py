@@ -119,6 +119,12 @@ class InferenceStateResetMixin:
             self._clear_inference_state(node.cond)
             self._clear_inference_state(node.body)
         elif isinstance(node, HirFor):
+            node.loop_dispatch.sequence_len_function = None
+            node.loop_dispatch.sequence_getitem_function = None
+            node.loop_dispatch.iterator_iter_function = None
+            node.loop_dispatch.iterator_next_function = None
+            node.loop_dispatch.iterator_next_opt_function = None
+            node.loop_dispatch.cref_receiver = None
             self._clear_inference_state(node.iterable)
             self._clear_inference_state(node.body)
         elif isinstance(node, HirTry):

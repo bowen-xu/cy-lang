@@ -11,12 +11,15 @@ from cyc.hir.nodes import (
     HirDictType,
     HirFor,
     HirFunction,
+    HirFuncType,
     HirListType,
     HirNameRef,
     HirSetType,
     HirTupleType,
     HirType,
+    HirUnresolvedType,
     HirVarDecl,
+    HirVariantType,
 )
 from cyc.mir.array_iterator_loops import ArrayIteratorLoopLoweringMixin
 from cyc.mir.cleanup_contract import CleanupLoopInfo, CleanupLoweringContext
@@ -115,6 +118,9 @@ if TYPE_CHECKING:
         def _tuple_elem_addr(
             self, tuple_ptr: MirVar, elem_type: HirType, index: int, name: str
         ) -> MirVar: ...
+        def _mark_owned_loop_value(
+            self, var: MirVar, value_type: HirType
+        ) -> None: ...
 
 else:
 
@@ -352,21 +358,31 @@ class LoopLoweringMixin(
         target_allocs: dict[str, MirVar],
         value_var: MirVar,
         value_type: HirType,
+        *,
+        rearm_owned_targets: bool = False,
     ) -> None:
         tuple_ptr = None
         value_type = self._canonical_type(value_type)
         cleanup_host = cast(CleanupLoweringContext, cast(object, self))
         for target_name, _, source in target_specs:
             target_alloc = target_allocs[target_name]
-            if (
-                source == "value" or source.startswith("tuple_item:")
-            ) and cleanup_host._dynamic_cleanup_stack is not None:  # pyright: ignore[reportPrivateUsage]  # release old object before overwriting existing ownership slot
+            is_value_target = source == "value" or source.startswith("tuple_item:")
+            if is_value_target and rearm_owned_targets:
+                _ = cleanup_host._emit_registered_cleanup_before_store(  # pyright: ignore[reportPrivateUsage]  # release old object before overwriting owned loop target
+                    target_name
+                )
+            elif (
+                is_value_target
+                and cleanup_host._dynamic_cleanup_stack is not None  # pyright: ignore[reportPrivateUsage]  # release old object before overwriting existing ownership slot
+            ):
                 slot_var = cleanup_host._dynamic_slot_vars.get(target_alloc.name)  # pyright: ignore[reportPrivateUsage]  # release old object before overwriting existing ownership slot
                 if slot_var is not None:
                     cleanup_host._emit_dynamic_cleanup_destroy_slot(  # pyright: ignore[reportPrivateUsage]  # release old object before overwriting existing ownership slot
                         slot_var, active_unwind=False
                     )
             if source == "value":
+                if rearm_owned_targets:
+                    self._mark_owned_loop_value(value_var, value_type)  # pyright: ignore[reportPrivateUsage]  # transfer ownership from iterator out-slot without extra copy
                 self._copy_callable_storage_abi(target_alloc, value_var)
                 self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering helpers via host contract
                     MirInstr(
@@ -375,6 +391,10 @@ class LoopLoweringMixin(
                         rhs=MirOperand(kind="var", value=target_alloc),
                     )
                 )
+                if rearm_owned_targets:
+                    cleanup_host._mark_cleanup_owner_reinitialized(  # pyright: ignore[reportPrivateUsage]  # activate cleanup for newly stored loop target
+                        target_name
+                    )
                 continue
             if not source.startswith("tuple_item:"):
                 continue
@@ -383,6 +403,8 @@ class LoopLoweringMixin(
                     f"Cannot unpack loop value of non-tuple type {value_type}"
                 )
             if tuple_ptr is None:
+                if rearm_owned_targets:
+                    self._mark_owned_loop_value(value_var, value_type)  # pyright: ignore[reportPrivateUsage]  # move tuple from iterator out-slot into unpack slot without extra copy
                 tuple_ptr = self._current_func.new_var("loop_tuple_value_addr")  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering helpers via host contract
                 tuple_ptr.type = value_type
                 self._copy_callable_storage_abi(tuple_ptr, value_var)
@@ -411,6 +433,8 @@ class LoopLoweringMixin(
                     lhs=MirOperand(kind="var", value=elem_addr),
                 )
             )
+            if rearm_owned_targets:
+                self._mark_owned_loop_value(elem_var, element_type)  # pyright: ignore[reportPrivateUsage]  # transfer ownership of unpacked element into target slot
             self._copy_callable_storage_abi(target_allocs[target_name], elem_var)
             self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering helpers via host contract
                 MirInstr(
@@ -419,6 +443,33 @@ class LoopLoweringMixin(
                     rhs=MirOperand(kind="var", value=target_allocs[target_name]),
                 )
             )
+            if rearm_owned_targets:
+                cleanup_host._mark_cleanup_owner_reinitialized(  # pyright: ignore[reportPrivateUsage]  # activate cleanup for newly stored unpacked loop target
+                    target_name
+                )
+
+    def _mark_owned_loop_value(
+        self: _LoopHost,
+        var: MirVar,
+        value_type: HirType,
+    ) -> None:
+        canonical = self._canonical_type(value_type)
+        if isinstance(canonical, HirFuncType):
+            var.mark_callable_environment_owned(True)
+        elif isinstance(canonical, HirListType):
+            var.mark_cleanup_resource_owned("list")
+        elif isinstance(canonical, HirDictType):
+            var.mark_cleanup_resource_owned("dict")
+        elif isinstance(canonical, HirSetType):
+            var.mark_cleanup_resource_owned("set")
+        elif isinstance(canonical, HirTupleType):
+            var.mark_tuple_environment_owned(True)
+        elif isinstance(canonical, HirArrayType):
+            var.mark_cleanup_resource_owned("array")
+        elif isinstance(canonical, HirVariantType):
+            var.mark_cleanup_resource_owned("variant")
+        elif isinstance(canonical, HirUnresolvedType):
+            var.mark_cleanup_resource_owned("class")
 
     def _enumerate_source_type(self: _LoopHost, stmt: HirFor) -> HirType | None:
         if not (

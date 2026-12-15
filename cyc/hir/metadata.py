@@ -103,6 +103,7 @@ class HirLoopDispatchMetadata[
     sequence_getitem_function: FunctionT | None = None
     iterator_iter_function: FunctionT | None = None
     iterator_next_function: FunctionT | None = None
+    iterator_next_opt_function: FunctionT | None = None
     cref_receiver: ExpressionT | None = None
 
 

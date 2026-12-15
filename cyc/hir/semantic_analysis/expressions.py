@@ -68,6 +68,7 @@ from cyc.hir.semantic_analysis.ptr_intrinsic_calls import (
     check_same_ptr_element_types,
     is_none_or_void_primitive,
 )
+from cyc.hir.type_identity import semantic_types_equal
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.expression_host import ExpressionInferenceHost
@@ -618,7 +619,21 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         if len(method.params) >= 2 and method.params[1].type_annotation is not None:
             param_type = self._resolve_type(method.params[1].type_annotation)
             if isinstance(param_type, HirCrefType):
-                expr.left = self._coerce_cref_rvalue(expr.left, param_type)
+                if (
+                    isinstance(expr.left, HirCrefLoadExpr)
+                    and expr.left.resolved_type is not None
+                    and semantic_types_equal(
+                        self._resolve_type(expr.left.resolved_type),
+                        self._resolve_type(param_type.inner),
+                    )
+                ):
+                    expr.left = expr.left.source
+                elif not isinstance(
+                    self._resolve_type(expr.left.resolved_type), HirCrefType
+                ):
+                    expr.left = self._coerce_storage_value(
+                        expr.left, param_type.inner
+                    )
             elif not isinstance(param_type, HirRefType):
                 expr.left = self._coerce_storage_value(expr.left, param_type)
         expr.membership_dispatch.contains_argument = expr.left

@@ -239,6 +239,14 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
     def _check_nominal_assignable(
         self, declared: HirType, inferred: HirType
     ) -> bool | None:
+        if (
+            isinstance(declared, HirUnresolvedType)
+            and declared.name == "Hashable"
+            and declared.name not in self._classes
+            and declared.name not in self._protocols
+        ):
+            self._check_hashable_runtime_type(inferred, "Hashable type argument")
+            return True
         if self._class_interface_target_has_surface(declared):
             if isinstance(
                 inferred, HirUnresolvedType

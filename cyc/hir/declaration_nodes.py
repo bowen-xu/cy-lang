@@ -328,6 +328,12 @@ class HirClass(HirNode):
         repr=False,
         compare=False,
     )
+    generic_type_args: tuple[HirType, ...] = field(
+        default=(),
+        init=False,
+        repr=False,
+        compare=False,
+    )
     is_generic_class_instance: bool = field(
         default=False,
         init=False,

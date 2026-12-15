@@ -117,14 +117,16 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
         elif self._infer_builtin_iterable_family(stmt, target_decls, iter_type):
             return
         else:
-            sequence_methods = self._sequence_protocol_methods(iter_type)
-            if sequence_methods:
-                self._infer_sequence_protocol_for(stmt, target_decls, sequence_methods)
+            iterator_methods = self._iterator_protocol_methods(iter_type)
+            if iterator_methods:
+                self._infer_iterator_protocol_for(
+                    stmt, target_decls, iterator_methods
+                )
             else:
-                iterator_methods = self._iterator_protocol_methods(iter_type)
-                if iterator_methods:
-                    self._infer_iterator_protocol_for(
-                        stmt, target_decls, iterator_methods
+                sequence_methods = self._sequence_protocol_methods(iter_type)
+                if sequence_methods:
+                    self._infer_sequence_protocol_for(
+                        stmt, target_decls, sequence_methods
                     )
                 else:
                     if len(stmt.targets) != 1:
@@ -279,16 +281,16 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
         if stmt.iterable.args[0].resolved_type is None:
             raise self._type_error_cls("enumerate source has no resolved type")
         source_type = self._resolve_type(stmt.iterable.args[0].resolved_type)
-        sequence_methods = self._sequence_protocol_methods(source_type)
-        iterator_methods = (
-            self._iterator_protocol_methods(source_type)
-            if not sequence_methods
+        iterator_methods = self._iterator_protocol_methods(source_type)
+        sequence_methods = (
+            self._sequence_protocol_methods(source_type)
+            if not iterator_methods
             else None
         )
         if (
             not self._is_supported_for_iterable_type(source_type)
-            and not sequence_methods
             and not iterator_methods
+            and not sequence_methods
         ):
             raise self._type_error_cls(
                 "enumerate currently supports list[T], array[T, N], tuple[...], "
@@ -298,21 +300,24 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
         if len(target_decls) < 2:
             return
         target_decls[0].resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        if sequence_methods:
+        if iterator_methods:
+            iter_method, next_method = iterator_methods
+            stmt.loop_dispatch.iterator_iter_function = iter_method
+            stmt.loop_dispatch.iterator_next_function = next_method
+            stmt.loop_dispatch.iterator_next_opt_function = (
+                self._iterator_protocol_next_opt_method(iter_method, next_method)
+            )
+            target_decls[1].resolved_type = (
+                self._resolve_type(next_method.return_type)
+                if next_method.return_type
+                else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+            )
+        elif sequence_methods:
             len_method, getitem = sequence_methods
             stmt.loop_dispatch.sequence_len_function = len_method
             stmt.loop_dispatch.sequence_getitem_function = getitem
             target_decls[1].resolved_type = self._sequence_item_type(
                 getitem.return_type
-            )
-        elif iterator_methods:
-            iter_method, next_method = iterator_methods
-            stmt.loop_dispatch.iterator_iter_function = iter_method
-            stmt.loop_dispatch.iterator_next_function = next_method
-            target_decls[1].resolved_type = (
-                self._resolve_type(next_method.return_type)
-                if next_method.return_type
-                else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
             )
         else:
             target_decls[1].resolved_type = self._iterable_value_type(source_type)
@@ -427,6 +432,9 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
         iter_method, next_method = iterator_methods
         stmt.loop_dispatch.iterator_iter_function = iter_method
         stmt.loop_dispatch.iterator_next_function = next_method
+        stmt.loop_dispatch.iterator_next_opt_function = (
+            self._iterator_protocol_next_opt_method(iter_method, next_method)
+        )
         value_type = (
             self._resolve_type(next_method.return_type)
             if next_method.return_type

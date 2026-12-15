@@ -362,6 +362,12 @@ class CallExpressionHost(Protocol):
         """Declare the check function value runtime escape host capability required for call-expression."""
         ...
 
+    def call_expression_check_hashable_runtime_type(
+        self, typ: HirType, role: str
+    ) -> None:
+        """Declare the hashable runtime type check capability required for call-expression."""
+        ...
+
     def call_expression_ensure_concrete_class(
         self, cls: HirClass, context: str
     ) -> None:
@@ -905,6 +911,10 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         self._host.call_expression_check_function_value_runtime_escape(
             declared, value, context=context
         )
+
+    @override
+    def _check_hashable_runtime_type(self, t: HirType, role: str) -> None:
+        self._host.call_expression_check_hashable_runtime_type(t, role)
 
     @override
     def _ensure_concrete_class(self, cls: HirClass, context: str) -> None:

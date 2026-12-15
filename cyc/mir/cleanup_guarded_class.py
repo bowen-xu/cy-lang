@@ -352,7 +352,9 @@ class CleanupGuardedClassLoweringMixin:
         for entry in reversed(self._cleanup_vars):  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
             if (
                 entry.variable_name == variable_name
-                and isinstance(entry.metadata, AggregateCleanupMetadata)
+                and isinstance(
+                    entry.metadata, (AggregateCleanupMetadata, ClassCleanupMetadata)
+                )
             ):
                 self._store_class_cleanup_initialized_flag(entry.metadata.initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # narrow cleanup host
                 break

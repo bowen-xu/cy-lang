@@ -102,6 +102,12 @@ class LoopInferenceHost(Protocol):
         """Return the iterator protocol method."""
         ...
 
+    def loop_inference_iterator_protocol_next_opt_method(
+        self, iter_method: HirFunction, next_method: HirFunction
+    ) -> HirFunction | None:
+        """Return the optional zero-EH fast cursor method for an iterator."""
+        ...
+
     def loop_inference_sequence_item_type(self, return_type: HirType | None) -> HirType:
         """Return the sequence item type."""
         ...
@@ -215,6 +221,14 @@ class LoopInferenceAnalyzer(LoopInferenceMixin):
         self, typ: HirType
     ) -> tuple[HirFunction, HirFunction] | None:
         return self._host.loop_inference_iterator_protocol_methods(typ)
+
+    @override
+    def _iterator_protocol_next_opt_method(
+        self, iter_method: HirFunction, next_method: HirFunction
+    ) -> HirFunction | None:
+        return self._host.loop_inference_iterator_protocol_next_opt_method(
+            iter_method, next_method
+        )
 
     @override
     def _sequence_item_type(self, return_type: HirType | None) -> HirType:

@@ -654,6 +654,15 @@ class ProtocolInferenceAnalyzer(ProtocolInferenceMixin):
 
         return self._iterator_protocol_methods(typ)
 
+    def iterator_protocol_next_opt_method(
+        self,
+        iter_method: HirFunction,
+        next_method: HirFunction,
+    ) -> HirFunction | None:
+        """Return the optional zero-EH fast cursor ``__next_opt__`` method."""
+
+        return self._iterator_protocol_next_opt_method(iter_method, next_method)
+
     def normalize_class_interface_target_type(self, typ: HirType) -> HirType:
         """Normalize the class interface target type."""
 

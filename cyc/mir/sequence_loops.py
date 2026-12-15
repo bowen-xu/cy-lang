@@ -458,8 +458,15 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             ):
                 cref_slot = self._current_func.new_var("seq_cref_arg")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                 cref_slot.type = canonical_expected.inner
-                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
-                    MirInstr(opcode=Opcode.ALLOCA, dest=cref_slot)
+                entry = self._current_func.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+                insert_at = 0
+                while insert_at < len(entry.instructions):
+                    inst = entry.instructions[insert_at]
+                    if not isinstance(inst, MirInstr) or inst.opcode != Opcode.ALLOCA:
+                        break
+                    insert_at += 1
+                entry.instructions.insert(
+                    insert_at, MirInstr(opcode=Opcode.ALLOCA, dest=cref_slot)
                 )
                 self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                     MirInstr(

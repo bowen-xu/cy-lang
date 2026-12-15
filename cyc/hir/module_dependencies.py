@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirConstType,
     HirCrefType,
     HirDictType,
+    HirFor,
     HirFunction,
     HirFuncType,
     HirGenericClassConsExpr,
@@ -100,7 +101,10 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
         ):
             if id(resolved) in existing:
                 continue
-            if resolved.provenance.is_std_prelude:
+            if (
+                resolved.provenance.is_std_prelude
+                and not resolved.is_generic_class_instance
+            ):
                 continue
             if resolved.name in existing_class_names:
                 continue
@@ -414,6 +418,17 @@ def walk_resolved_calls(nodes: Iterable[HirNode]) -> Iterator[HirFunction]:
                     yield resolved_cons.resolved_func
                 if isinstance(resolved_cons.class_assign_function, HirFunction):
                     yield resolved_cons.class_assign_function
+            continue
+        if isinstance(node, HirFor):
+            for candidate in (
+                node.loop_dispatch.sequence_len_function,
+                node.loop_dispatch.sequence_getitem_function,
+                node.loop_dispatch.iterator_iter_function,
+                node.loop_dispatch.iterator_next_function,
+                node.loop_dispatch.iterator_next_opt_function,
+            ):
+                if isinstance(candidate, HirFunction):
+                    yield candidate
             continue
         if isinstance(node, HirBinOp):
             for candidate in (

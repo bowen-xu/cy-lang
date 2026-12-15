@@ -278,6 +278,11 @@ class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
         self,
         typ: HirType,
     ) -> tuple[HirFunction, HirFunction] | None: ...
+    def _iterator_protocol_next_opt_method(
+        self,
+        iter_method: HirFunction,
+        next_method: HirFunction,
+    ) -> HirFunction | None: ...
     def _map_type(
         self,
         typ: HirType,

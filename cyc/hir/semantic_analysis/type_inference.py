@@ -1086,6 +1086,13 @@ class TypeInferrer(
 
         return self._iterator_protocol_methods(typ)
 
+    def loop_inference_iterator_protocol_next_opt_method(
+        self, iter_method: HirFunction, next_method: HirFunction
+    ) -> HirFunction | None:
+        """Return the optional zero-EH fast cursor method for loop inference."""
+
+        return self._iterator_protocol_next_opt_method(iter_method, next_method)
+
     def loop_inference_sequence_item_type(self, return_type: HirType | None) -> HirType:
         """Return the sequence item type for loop inference."""
 
@@ -1573,6 +1580,15 @@ class TypeInferrer(
 
         return self._protocol_inference_analyzer.iterator_protocol_methods(typ)
 
+    def _iterator_protocol_next_opt_method(
+        self, iter_method: HirFunction, next_method: HirFunction
+    ) -> HirFunction | None:
+        """Compatibility entry point: return the optional zero-EH fast cursor method."""
+
+        return self._protocol_inference_analyzer.iterator_protocol_next_opt_method(
+            iter_method, next_method
+        )
+
     @override
     def _normalize_class_interface_target_type(self, typ: HirType) -> HirType:
         """Compatibility entry point: normalize a class interface target type."""
@@ -2024,6 +2040,12 @@ class TypeInferrer(
     ) -> None:
         """Provide check function value runtime escape capability for the call-expression collaborator."""
         self._check_function_value_runtime_escape(declared, value, context=context)
+
+    def call_expression_check_hashable_runtime_type(
+        self, typ: HirType, role: str
+    ) -> None:
+        """Provide hashable runtime type check capability for the call-expression collaborator."""
+        self._type_check_analyzer.check_hashable_runtime_type(typ, role)
 
     def call_expression_ensure_concrete_class(
         self, cls: HirClass, context: str

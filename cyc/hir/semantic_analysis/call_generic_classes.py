@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
     HirGenericClassConsExpr,
     HirGenericClassType,
     HirGenericClassTypeObjectExpr,
+    HirGenericParam,
     HirNameRef,
     HirNode,
     HirScope,
@@ -227,6 +228,10 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
                 continue
             actual = type_args[param.name]
             constraint = self._substitute_type_args(constraint, type_args)
+            if self._is_builtin_hashable_constraint(constraint):
+                role = self._hashable_constraint_role(target, param)
+                self._check_hashable_runtime_type(actual, role)
+                continue
             try:
                 self._check_assignable(constraint, actual)
             except self._type_error_cls as exc:
@@ -234,6 +239,24 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
                     f"class {target.name} type argument {param.name}={actual} does "
                     + f"not satisfy constraint {constraint}"
                 ) from exc
+
+    def _is_builtin_hashable_constraint(self, constraint: HirType) -> bool:
+        return (
+            isinstance(constraint, HirUnresolvedType)
+            and constraint.name == "Hashable"
+            and "Hashable" not in self._classes
+            and "Hashable" not in self._protocols
+            and "Hashable" not in self._type_aliases
+        )
+
+    def _hashable_constraint_role(
+        self, target: HirClass, param: HirGenericParam
+    ) -> str:
+        if target.name == "dict" and param.name == "K":
+            return "dict key"
+        if target.name == "set" and param.name == "T":
+            return "set element"
+        return f"class {target.name} type argument {param.name}"
 
     def _generic_class_instance(
         self, template: HirClass, type_args: Mapping[str, HirType]
@@ -273,6 +296,10 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
         concrete.is_template = False
         concrete.is_generic_class_instance = True
         concrete.generic_class_template = template
+        concrete.generic_type_args = tuple(
+            self._resolve_type(type_args[param.name])
+            for param in template.generic_params
+        )
         self._substitute_generic_class_types(concrete, type_args)
         self._rebuild_generic_class_scope(concrete, template)
 

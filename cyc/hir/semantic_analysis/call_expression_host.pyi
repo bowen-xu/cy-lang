@@ -84,6 +84,7 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
         declared: HirType,
         inferred: HirType,
     ) -> None: ...
+    def _check_hashable_runtime_type(self, t: HirType, role: str) -> None: ...
     def _check_interface_call_args_closed_abi(
         self,
         call: HirCall,

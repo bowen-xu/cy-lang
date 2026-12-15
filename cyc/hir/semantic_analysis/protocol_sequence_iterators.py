@@ -26,6 +26,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.protocol_host import ProtocolInferenceMixinBase
+from cyc.hir.type_identity import semantic_types_equal
 
 __all__: list[str] = ["ProtocolSequenceIteratorMixin"]
 
@@ -201,6 +202,63 @@ class ProtocolSequenceIteratorMixin(ProtocolInferenceMixinBase):
         if next_method is None:
             return None
         return iter_method, next_method
+
+    @override
+    def _iterator_protocol_next_opt_method(
+        self,
+        iter_method: HirFunction,
+        next_method: HirFunction,
+    ) -> HirFunction | None:
+        iter_return = (
+            self._resolve_type(iter_method.return_type)
+            if iter_method.return_type
+            else None
+        )
+        if iter_return is None:
+            return None
+        iter_owner = self._protocol_owner_type(iter_return)
+        iter_cls = (
+            self._classes.get(iter_owner.name)
+            if isinstance(iter_owner, HirUnresolvedType)
+            else None
+        )
+        if iter_cls is None:
+            return None
+        elem_type = (
+            self._resolve_type(next_method.return_type)
+            if next_method.return_type
+            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        )
+        probe_arg = HirLiteral(value=None, kind="none")
+        probe_arg.resolved_type = HirPtrType(inner=elem_type)
+        probe_call = HirCall(
+            callee=HirNameRef(name="__next_opt__"),
+            args=[probe_arg],
+        )
+        candidate = self._resolve_method_by_call(
+            iter_cls, "__next_opt__", probe_call
+        )
+        if candidate is None or len(candidate.params) != 2:
+            return None
+        param_annotation = candidate.params[1].type_annotation
+        if param_annotation is None:
+            return None
+        param_type = self._resolve_type(param_annotation)
+        if not isinstance(param_type, HirPtrType):
+            return None
+        if not semantic_types_equal(self._resolve_type(param_type.inner), elem_type):
+            return None
+        ret_type = (
+            self._resolve_type(candidate.return_type)
+            if candidate.return_type is not None
+            else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
+        )
+        if not (
+            isinstance(ret_type, HirPrimitiveType)
+            and ret_type.kind == PrimitiveKind.BOOL
+        ):
+            return None
+        return candidate
 
     @override
     def _protocol_owner_type(self, typ: HirType) -> HirType | None:

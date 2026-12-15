@@ -183,14 +183,20 @@ class FunctionProtocolZeroCostAnalysisMixin:
         stmt: HirFor,
     ) -> bool:
         iter_method = stmt.loop_dispatch.iterator_iter_function
+        next_opt_method = stmt.loop_dispatch.iterator_next_opt_function
         next_method = stmt.loop_dispatch.iterator_next_function
+        effective_next = (
+            next_opt_method
+            if isinstance(next_opt_method, HirFunction)
+            else next_method
+        )
         if not isinstance(iter_method, HirFunction) or not isinstance(
-            next_method, HirFunction
+            effective_next, HirFunction
         ):
             return False
         if not self._iterator_iter_method_supports_zero_cost_fast_path(iter_method):
             return False
-        return self._iterator_next_method_supports_zero_cost_fast_path(next_method)
+        return self._iterator_next_method_supports_zero_cost_fast_path(effective_next)
 
     def _iterator_iter_method_supports_zero_cost_fast_path(
         self: FunctionLoweringHost,

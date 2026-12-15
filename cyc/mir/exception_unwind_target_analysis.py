@@ -117,6 +117,7 @@ class ExceptionUnwindTargetAnalysisMixin:
         elif isinstance(statement, HirFor):
             for function in (
                 statement.loop_dispatch.iterator_iter_function,
+                statement.loop_dispatch.iterator_next_opt_function,
                 statement.loop_dispatch.sequence_len_function,
                 statement.loop_dispatch.sequence_getitem_function,
             ):
