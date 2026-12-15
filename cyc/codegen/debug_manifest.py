@@ -20,9 +20,10 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
+    HirUnresolvedType,
 )
 from cyc.hir.source_location import SYNTHETIC_SOURCE_SPAN, SourceSpan
-from cyc.hir.type_identity import format_cy_source_type
+from cyc.hir.type_identity import format_cy_source_type_with_classes
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.function_contract import MODULE_INIT_FUNCTION_NAME
 from cyc.mir.ir import MirFunction, MirGlobalVar, MirModule
@@ -267,32 +268,48 @@ class CyDebugManifest:
 def _collect_variants(
     hir_type: HirType | None,
     variants_out: dict[str, tuple[str, ...]],
+    class_map: Mapping[str, HirClass],
+    seen_classes: set[str] | None = None,
 ) -> None:
     """Recursively walks the HIR type tree and registers the runtime tag member tables of all variant / union types into a dictionary."""
 
     if hir_type is None:
         return
+    if seen_classes is None:
+        seen_classes = set()
     if is_variant_family_type(hir_type):
         normalized = normalize_variant_type(hir_type)
-        member_spellings = tuple(format_cy_source_type(m) for m in normalized.members)
-        variants_out[format_cy_source_type(hir_type)] = member_spellings
+        member_spellings = tuple(
+            format_cy_source_type_with_classes(m, class_map)
+            for m in normalized.members
+        )
+        variants_out[format_cy_source_type_with_classes(hir_type, class_map)] = (
+            member_spellings
+        )
         variants_out[" | ".join(member_spellings)] = member_spellings
         for member in normalized.members:
-            _collect_variants(member, variants_out)
+            _collect_variants(member, variants_out, class_map, seen_classes)
+        return
+    if isinstance(hir_type, HirUnresolvedType):
+        cls = class_map.get(hir_type.name)
+        if cls is not None and cls.generic_type_args and cls.name not in seen_classes:
+            seen_classes.add(cls.name)
+            for arg in cls.generic_type_args:
+                _collect_variants(arg, variants_out, class_map, seen_classes)
         return
     if isinstance(
         hir_type,
         (HirRefType, HirCrefType, HirConstType, HirListType, HirSetType, HirArrayType),
     ):
-        _collect_variants(hir_type.inner, variants_out)
+        _collect_variants(hir_type.inner, variants_out, class_map, seen_classes)
         return
     if isinstance(hir_type, HirDictType):
-        _collect_variants(hir_type.key, variants_out)
-        _collect_variants(hir_type.value, variants_out)
+        _collect_variants(hir_type.key, variants_out, class_map, seen_classes)
+        _collect_variants(hir_type.value, variants_out, class_map, seen_classes)
         return
     if isinstance(hir_type, HirTupleType):
         for elem in hir_type.elements:
-            _collect_variants(elem, variants_out)
+            _collect_variants(elem, variants_out, class_map, seen_classes)
 
 
 def build_cy_debug_manifest(
@@ -308,6 +325,7 @@ def build_cy_debug_manifest(
 
     abs_entry = os.path.abspath(entry_source_path)
     variants: dict[str, tuple[str, ...]] = {}
+    class_map: dict[str, HirClass] = {cls.name: cls for cls in classes}
 
     class_manifests: dict[str, DebugClassManifest] = {}
     for cls in classes:
@@ -318,17 +336,26 @@ def build_cy_debug_manifest(
         fields: list[DebugFieldManifest] = []
         for idx, field_name in enumerate(field_names):
             field_hir_type = field_types[idx] if idx < len(field_types) else None
-            _collect_variants(field_hir_type, variants)
+            _collect_variants(field_hir_type, variants, class_map)
             fields.append(
                 DebugFieldManifest(
                     name=field_name,
-                    cy_type=format_cy_source_type(field_hir_type),
+                    cy_type=format_cy_source_type_with_classes(
+                        field_hir_type, class_map
+                    ),
                 )
             )
         bases = (
-            tuple(format_cy_source_type(base) for base in cls.base_types)
+            tuple(
+                format_cy_source_type_with_classes(base, class_map)
+                for base in cls.base_types
+            )
             if cls.base_types
-            else ((format_cy_source_type(cls.base_type),) if cls.base_type else ())
+            else (
+                (format_cy_source_type_with_classes(cls.base_type, class_map),)
+                if cls.base_type
+                else ()
+            )
         )
         class_manifests[cls.name] = DebugClassManifest(
             name=cls.name,
@@ -341,18 +368,18 @@ def build_cy_debug_manifest(
         if _should_skip_global(gvar):
             continue
         g_type = gvar.type if isinstance(gvar.type, HirType) else None
-        _collect_variants(g_type, variants)
+        _collect_variants(g_type, variants, class_map)
         global_manifests[gvar.symbol] = DebugGlobalManifest(
             name=gvar.name,
             symbol=gvar.symbol,
-            cy_type=format_cy_source_type(g_type),
+            cy_type=format_cy_source_type_with_classes(g_type, class_map),
         )
 
     function_manifests: dict[str, DebugFunctionManifest] = {}
     for func in mir.functions:
         if func.is_external_declaration:
             continue
-        _collect_variants(func.return_type, variants)
+        _collect_variants(func.return_type, variants, class_map)
         first_span = function_first_user_span(func)
         line = first_span.start.line if first_span is not None else 0
         src_path = (
@@ -364,7 +391,7 @@ def build_cy_debug_manifest(
         local_types: dict[str, str] = {}
         for local_name, slot in func.debug_local_slots.items():
             slot_hir_type = slot.type if isinstance(slot.type, HirType) else None
-            _collect_variants(slot_hir_type, variants)
+            _collect_variants(slot_hir_type, variants, class_map)
             if (
                 local_name == "self"
                 and func.binds_receiver
@@ -372,7 +399,9 @@ def build_cy_debug_manifest(
             ):
                 local_types[local_name] = func.owner_type_name
             elif slot_hir_type is not None:
-                local_types[local_name] = format_cy_source_type(slot_hir_type)
+                local_types[local_name] = format_cy_source_type_with_classes(
+                    slot_hir_type, class_map
+                )
             elif slot.type_hint:
                 local_types[local_name] = slot.type_hint
             else:
@@ -386,7 +415,9 @@ def build_cy_debug_manifest(
             is_internal=function_is_internal_helper(func),
             is_entrypoint=func.is_entrypoint,
             owner_type_name=func.owner_type_name,
-            return_type=format_cy_source_type(func.return_type),
+            return_type=format_cy_source_type_with_classes(
+                func.return_type, class_map
+            ),
             params=param_names,
             locals=local_types,
         )

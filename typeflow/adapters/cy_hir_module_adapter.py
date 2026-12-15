@@ -73,7 +73,12 @@ class CyHIRModuleAdapter(  # pyright: ignore[reportImplicitAbstractClass]
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
         body = node.body or node.declarations
-        self._push_alias_scope(body)
+        alias_nodes = (
+            (*body, *node.declarations)
+            if node.body and node.declarations
+            else body
+        )
+        self._push_alias_scope(alias_nodes)
         try:
             functions = tuple(
                 self.adapt_function(item, module=node.name)

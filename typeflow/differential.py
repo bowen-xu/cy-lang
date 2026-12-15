@@ -277,7 +277,79 @@ def classify_type_map_differences(
     return DifferentialReport(entries)
 
 
-def hir_type_to_typeflow_type(typ: object) -> str:
+def _lookup_std_class_in_scope(typ: object, name: str) -> object | None:
+    scope = getattr(typ, "scope", None)
+    while scope is not None:
+        symbols = getattr(scope, "symbols", None)
+        if isinstance(symbols, Mapping) and name in symbols:
+            return symbols[name]
+        scope = getattr(scope, "parent", None)
+    return None
+
+
+def _std_class_to_typeflow_type(
+    cls: object,
+    classes: Mapping[str, object] | None,
+) -> str | None:
+    if type(cls).__name__ != "HirClass":
+        return None
+    provenance = getattr(cls, "provenance", None)
+    is_std = bool(getattr(provenance, "is_std_prelude", False)) or (
+        getattr(provenance, "origin_module_name", None) == "std"
+    )
+    if not is_std or not bool(getattr(cls, "is_generic_class_instance", False)):
+        return None
+    template = getattr(cls, "generic_class_template", None)
+    template_name = getattr(template, "name", None)
+    args = getattr(cls, "generic_type_args", None)
+    if not isinstance(template_name, str) or not isinstance(args, (list, tuple)):
+        return None
+    if template_name == "list" and len(args) == 1:
+        return f"list[{hir_type_to_typeflow_type(args[0], classes=classes)}]"
+    if template_name == "dict" and len(args) == 2:
+        k_text = hir_type_to_typeflow_type(args[0], classes=classes)
+        v_text = hir_type_to_typeflow_type(args[1], classes=classes)
+        return f"dict[{k_text}, {v_text}]"
+    if template_name == "set" and len(args) == 1:
+        return f"set[{hir_type_to_typeflow_type(args[0], classes=classes)}]"
+    if template_name == "dict_values" and len(args) == 2:
+        return f"dict_values[{hir_type_to_typeflow_type(args[1], classes=classes)}]"
+    if template_name == "dict_items" and len(args) == 2:
+        k_text = hir_type_to_typeflow_type(args[0], classes=classes)
+        v_text = hir_type_to_typeflow_type(args[1], classes=classes)
+        return f"dict_items[{k_text}, {v_text}]"
+    if template_name in {"list_iterator", "set_iterator"} and len(args) == 1:
+        return f"iter[{hir_type_to_typeflow_type(args[0], classes=classes)}]"
+    if template_name == "dict_key_iterator" and len(args) == 2:
+        return f"iter[{hir_type_to_typeflow_type(args[0], classes=classes)}]"
+    if template_name == "dict_value_iterator" and len(args) == 2:
+        return f"iter[{hir_type_to_typeflow_type(args[1], classes=classes)}]"
+    if template_name == "dict_item_iterator" and len(args) == 2:
+        k_text = hir_type_to_typeflow_type(args[0], classes=classes)
+        v_text = hir_type_to_typeflow_type(args[1], classes=classes)
+        return f"iter[tuple[{k_text}, {v_text}]]"
+    return None
+
+
+def _collect_classes_from_nodes(nodes: Mapping[str, object]) -> dict[str, object]:
+    classes: dict[str, object] = {}
+    for node in nodes.values():
+        scope = getattr(node, "scope", None)
+        while scope is not None:
+            symbols = getattr(scope, "symbols", None)
+            if isinstance(symbols, Mapping):
+                for name, decl in symbols.items():
+                    if isinstance(name, str) and type(decl).__name__ == "HirClass":
+                        _ = classes.setdefault(name, decl)
+            scope = getattr(scope, "parent", None)
+    return classes
+
+
+def hir_type_to_typeflow_type(
+    typ: object,
+    *,
+    classes: Mapping[str, object] | None = None,
+) -> str:
     """Normalize a Cy HIR type-like object into TypeFlow's textual type syntax.
 
     This helper deliberately uses structural checks instead of importing
@@ -295,57 +367,68 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         primitive = cast(_PrimitiveHirTypeLike, typ).kind.name.lower()
         return "NoneType" if primitive in {"nonetype", "void"} else primitive
     if kind == "HirUnresolvedType":
-        return cast(_NamedHirTypeLike, typ).name
+        name = cast(_NamedHirTypeLike, typ).name
+        cls_obj = (
+            classes.get(name) if classes is not None else None
+        ) or _lookup_std_class_in_scope(typ, name)
+        if cls_obj is not None:
+            mapped = _std_class_to_typeflow_type(cls_obj, classes)
+            if mapped is not None:
+                return mapped
+        return name
     if kind == "HirPtrType":
-        return f"ptr[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
+        return f"ptr[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
     if kind == "HirRefType":
-        return f"ref[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
+        return f"ref[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
     if kind == "HirCrefType":
-        return f"cref[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
+        return f"cref[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
     if kind == "HirUrefType":
         return "uref"
     if kind == "HirVrefType":
-        return f"vref[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
+        return f"vref[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
     if kind == "HirConstType":
-        return hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)
+        return hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)
     if kind == "HirTypeObjectType":
-        return f"type[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
+        return f"type[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
     if kind == "HirFuncType":
         function_type = cast(_FunctionHirTypeLike, typ)
         params = ", ".join(
-            hir_type_to_typeflow_type(param) for param in function_type.params
+            hir_type_to_typeflow_type(param, classes=classes)
+            for param in function_type.params
         )
         return_type = function_type.return_type
         result_type = (
-            hir_type_to_typeflow_type(return_type)
+            hir_type_to_typeflow_type(return_type, classes=classes)
             if return_type is not None
             else "NoneType"
         )
         return f"callable[[{params}], {result_type}]"
     if kind == "HirListType":
-        return f"list[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
+        return f"list[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
     if kind == "HirIListType":
-        return f"ilist[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
+        return f"ilist[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
     if kind == "HirDictType":
         dict_type = cast(_DictHirTypeLike, typ)
-        key_type = hir_type_to_typeflow_type(dict_type.key)
-        value_type = hir_type_to_typeflow_type(dict_type.value)
+        key_type = hir_type_to_typeflow_type(dict_type.key, classes=classes)
+        value_type = hir_type_to_typeflow_type(dict_type.value, classes=classes)
         return f"dict[{key_type}, {value_type}]"
     if kind == "HirSetType":
-        return f"set[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner)}]"
+        return f"set[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
     if kind == "HirArrayType":
         array_type = cast(_ArrayHirTypeLike, typ)
-        element_type = hir_type_to_typeflow_type(array_type.inner)
+        element_type = hir_type_to_typeflow_type(array_type.inner, classes=classes)
         return f"array[{element_type}, {_hir_array_size(array_type.size)}]"
     if kind == "HirTupleType":
         elements = cast(_ElementsHirTypeLike, typ).elements
-        return f"tuple[{', '.join(hir_type_to_typeflow_type(element) for element in elements)}]"
+        return f"tuple[{', '.join(hir_type_to_typeflow_type(element, classes=classes) for element in elements)}]"
     if kind == "HirVariantType":
         members = cast(_MembersHirTypeLike, typ).members
-        return f"variant[{', '.join(hir_type_to_typeflow_type(member) for member in members)}]"
+        return f"variant[{', '.join(hir_type_to_typeflow_type(member, classes=classes) for member in members)}]"
     if kind == "HirUnionType":
         members = cast(_MembersHirTypeLike, typ).members
-        return " | ".join(hir_type_to_typeflow_type(member) for member in members)
+        return " | ".join(
+            hir_type_to_typeflow_type(member, classes=classes) for member in members
+        )
     if kind == "HirAssociatedTypeRef":
         associated = cast(_AssociatedTypeRefLike, typ)
         return f"{associated.protocol_name}.{associated.name}"
@@ -355,7 +438,7 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         if not associated_types:
             return constrained.name
         bindings = ", ".join(
-            f"{name}={hir_type_to_typeflow_type(value)}"
+            f"{name}={hir_type_to_typeflow_type(value, classes=classes)}"
             for name, value in sorted(associated_types.items())
         )
         return f"{constrained.name}[{bindings}]"
@@ -364,13 +447,22 @@ def hir_type_to_typeflow_type(typ: object) -> str:
         type_args = generic.type_args
         if not type_args:
             return generic.name
-        return f"{generic.name}[{', '.join(hir_type_to_typeflow_type(arg) for arg in type_args)}]"
+        if generic.name == "dict_values" and len(type_args) == 2:
+            return f"dict_values[{hir_type_to_typeflow_type(type_args[1], classes=classes)}]"
+        return f"{generic.name}[{', '.join(hir_type_to_typeflow_type(arg, classes=classes) for arg in type_args)}]"
     raise ValueError(f"unsupported HIR type object: {typ!r}")
 
 
-def resolved_hir_type_map(nodes: Mapping[str, object]) -> dict[str, str]:
+def resolved_hir_type_map(
+    nodes: Mapping[str, object],
+    *,
+    classes: Mapping[str, object] | None = None,
+) -> dict[str, str]:
     """Extract normalized ``resolved_type`` values from labeled HIR nodes."""
 
+    resolved_classes = (
+        classes if classes is not None else _collect_classes_from_nodes(nodes)
+    )
     result: dict[str, str] = {}
     for label, node in nodes.items():
         try:
@@ -379,7 +471,9 @@ def resolved_hir_type_map(nodes: Mapping[str, object]) -> dict[str, str]:
             resolved_type = None
         if resolved_type is None:
             raise ValueError(f"HIR node '{label}' has no resolved_type")
-        result[label] = hir_type_to_typeflow_type(resolved_type)
+        result[label] = hir_type_to_typeflow_type(
+            resolved_type, classes=resolved_classes
+        )
     return result
 
 

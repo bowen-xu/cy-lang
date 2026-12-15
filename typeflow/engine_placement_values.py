@@ -176,7 +176,14 @@ class PlacementValues:
             self._next_allocation_site  # pyright: ignore[reportPrivateUsage]
         )
         class_name = resolve_import_alias_name(expr.class_name)
-        check_type_visible(parse_type(class_name))
+        parsed_class = parse_type(class_name)
+        check_type_visible(parsed_class)
+        if (
+            parsed_class.kind in {TypeKind.LIST, TypeKind.DICT, TypeKind.SET}
+            and not args
+            and not kwargs
+        ):
+            return AbstractValue.of_type(parsed_class)
         class_def = lookup_class_by_name(class_name)
         if class_def is None:
             raise TypeFlowError(f"unknown class '{expr.class_name}'")

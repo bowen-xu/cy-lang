@@ -35,7 +35,10 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
-from cyc.hir.type_identity import format_cy_source_type
+from cyc.hir.type_identity import (
+    format_cy_source_type_with_classes,
+    std_class_template_name,
+)
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.ir import MirFunction, MirVar
 
@@ -171,7 +174,7 @@ class DwarfTypeBuilder:
         if isinstance(hir_type, HirPrimitiveType):
             return self._di_type_for_primitive(hir_type.kind)
 
-        cache_key = f"hir:{format_cy_source_type(hir_type)}"
+        cache_key = f"hir:{self._format_source_type(hir_type)}"
         cached = self._di_type_cache.get(cache_key)
         if cached is not None:
             return cached
@@ -182,12 +185,12 @@ class DwarfTypeBuilder:
             result = self._backend.debug_pointer_type(
                 self._debug_builder,
                 inner_di,
-                format_cy_source_type(hir_type),
+                self._format_source_type(hir_type),
             )
         elif isinstance(hir_type, HirUrefType):
             result = self._void_ptr_di("uref")
         elif isinstance(hir_type, HirVrefType):
-            spelling = format_cy_source_type(hir_type)
+            spelling = self._format_source_type(hir_type)
             vptr = self._void_ptr_di()
             result = self._backend.debug_struct_type(
                 self._debug_builder,
@@ -248,6 +251,10 @@ class DwarfTypeBuilder:
 
         self._active_classes.add(class_name)
         try:
+            std_container_di = self._di_type_for_std_container_class(cls, ir_cls)
+            if std_container_di is not None:
+                self._di_type_cache[cache_key] = std_container_di
+                return std_container_di
             field_names = self._callbacks.ordered_class_field_names(cls)
             field_types = self._callbacks.ordered_class_field_types(cls)
             member_di_types: list[object] = []
@@ -331,8 +338,82 @@ class DwarfTypeBuilder:
         self._di_type_cache[key] = created
         return created
 
+    def _format_source_type(self, hir_type: HirType | None) -> str:
+        return format_cy_source_type_with_classes(
+            hir_type, self._callbacks.hir_class_map
+        )
+
+    def _di_type_for_std_container_class(
+        self, cls: HirClass, ir_cls: object
+    ) -> object | None:
+        if not cls.is_generic_class_instance or not cls.generic_type_args:
+            return None
+        template_name = std_class_template_name(cls)
+        if template_name == "list" and len(cls.generic_type_args) == 1:
+            elem_type = cls.generic_type_args[0]
+            elem_spelling = self._format_source_type(elem_type)
+            elem_di = self._di_type_for_pointer_element(elem_type)
+            data_ptr_di = self._backend.debug_pointer_type(
+                self._debug_builder, elem_di, f"{elem_spelling}*"
+            )
+            i64_di = self.int64_di()
+            return self._backend.debug_struct_type(
+                self._debug_builder,
+                self._default_file_scope,
+                f"cy_list[{elem_spelling}]",
+                0,
+                ir_cls,
+                ("data", "len", "cap"),
+                (data_ptr_di, i64_di, i64_di),
+            )
+        if template_name == "dict" and len(cls.generic_type_args) == 2:
+            key_type, val_type = cls.generic_type_args[0], cls.generic_type_args[1]
+            k_spell = self._format_source_type(key_type)
+            v_spell = self._format_source_type(val_type)
+            k_ptr = self._backend.debug_pointer_type(
+                self._debug_builder,
+                self._di_type_for_pointer_element(key_type),
+                f"{k_spell}*",
+            )
+            v_ptr = self._backend.debug_pointer_type(
+                self._debug_builder,
+                self._di_type_for_pointer_element(val_type),
+                f"{v_spell}*",
+            )
+            u8_ptr = self._uint8_ptr_di()
+            i64_di = self.int64_di()
+            return self._backend.debug_struct_type(
+                self._debug_builder,
+                self._default_file_scope,
+                f"cy_dict[{k_spell}, {v_spell}]",
+                0,
+                ir_cls,
+                ("keys", "values", "states", "len", "cap"),
+                (k_ptr, v_ptr, u8_ptr, i64_di, i64_di),
+            )
+        if template_name == "set" and len(cls.generic_type_args) == 1:
+            elem_type = cls.generic_type_args[0]
+            e_spell = self._format_source_type(elem_type)
+            e_ptr = self._backend.debug_pointer_type(
+                self._debug_builder,
+                self._di_type_for_pointer_element(elem_type),
+                f"{e_spell}*",
+            )
+            u8_ptr = self._uint8_ptr_di()
+            i64_di = self.int64_di()
+            return self._backend.debug_struct_type(
+                self._debug_builder,
+                self._default_file_scope,
+                f"cy_set[{e_spell}]",
+                0,
+                ir_cls,
+                ("elems", "states", "len", "cap"),
+                (e_ptr, u8_ptr, i64_di, i64_di),
+            )
+        return None
+
     def _di_type_for_list(self, hir_type: HirListType) -> object:
-        elem_spelling = format_cy_source_type(hir_type.inner)
+        elem_spelling = self._format_source_type(hir_type.inner)
         elem_di = self._di_type_for_pointer_element(hir_type.inner)
         data_ptr_di = self._backend.debug_pointer_type(
             self._debug_builder, elem_di, f"{elem_spelling}*"
@@ -356,8 +437,8 @@ class DwarfTypeBuilder:
         )
 
     def _di_type_for_dict(self, hir_type: HirDictType) -> object:
-        k_spell = format_cy_source_type(hir_type.key)
-        v_spell = format_cy_source_type(hir_type.value)
+        k_spell = self._format_source_type(hir_type.key)
+        v_spell = self._format_source_type(hir_type.value)
         k_ptr = self._backend.debug_pointer_type(
             self._debug_builder,
             self._di_type_for_pointer_element(hir_type.key),
@@ -389,7 +470,7 @@ class DwarfTypeBuilder:
         )
 
     def _di_type_for_set(self, hir_type: HirSetType) -> object:
-        e_spell = format_cy_source_type(hir_type.inner)
+        e_spell = self._format_source_type(hir_type.inner)
         e_ptr = self._backend.debug_pointer_type(
             self._debug_builder,
             self._di_type_for_pointer_element(hir_type.inner),
@@ -417,7 +498,7 @@ class DwarfTypeBuilder:
         try:
             ir_tuple = self._callbacks.llvm_type(hir_type)
         except TypeError:
-            return self._void_ptr_di(format_cy_source_type(hir_type))
+            return self._void_ptr_di(self._format_source_type(hir_type))
         names = [f"_{idx}" for idx in range(len(hir_type.elements))]
         types = [
             self.di_type_for_hir_type(elem) or self._uint8_di()
@@ -426,7 +507,7 @@ class DwarfTypeBuilder:
         return self._backend.debug_struct_type(
             self._debug_builder,
             self._default_file_scope,
-            f"cy_{format_cy_source_type(hir_type)}",
+            f"cy_{self._format_source_type(hir_type)}",
             0,
             ir_tuple,
             names,
@@ -440,7 +521,7 @@ class DwarfTypeBuilder:
         try:
             ir_variant = self._callbacks.llvm_type(hir_type)
         except TypeError:
-            return self._void_ptr_di(format_cy_source_type(hir_type))
+            return self._void_ptr_di(self._format_source_type(hir_type))
         struct_like = cast(LLVMLiteralStructTypeLike, ir_variant)
         payload_ir = struct_like.elements[1]
         payload_count = cast(LLVMArrayTypeLike, payload_ir).count
@@ -450,7 +531,7 @@ class DwarfTypeBuilder:
             payload_count,
             payload_ir,
         )
-        spelling = " | ".join(format_cy_source_type(m) for m in normalized.members)
+        spelling = " | ".join(self._format_source_type(m) for m in normalized.members)
         return self._backend.debug_struct_type(
             self._debug_builder,
             self._default_file_scope,
@@ -467,7 +548,7 @@ class DwarfTypeBuilder:
             and isinstance(field_type.inner, HirUnresolvedType)
             and field_type.inner.name in self._active_classes
         ):
-            return self._void_ptr_di(format_cy_source_type(field_type))
+            return self._void_ptr_di(self._format_source_type(field_type))
         return self.di_type_for_hir_type(field_type)
 
     def _di_type_for_pointer_element(self, elem_type: HirType) -> object | None:

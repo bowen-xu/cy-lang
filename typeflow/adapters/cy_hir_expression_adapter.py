@@ -362,6 +362,8 @@ class CyHIRExpressionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
         if isinstance(node, cy.HirUnionType):
             return " | ".join(self._adapt_type_name(member) for member in node.members)
         if isinstance(node, cy.HirGenericClassType):
+            if node.name == "dict_values" and len(node.type_args) == 2:
+                return f"dict_values[{self._adapt_type_name(node.type_args[1])}]"
             return self._generic_class_name(node.name, node.type_args)
         if isinstance(node, cy.HirAssociatedTypeRef):
             return f"{node.protocol_name}.{node.name}"

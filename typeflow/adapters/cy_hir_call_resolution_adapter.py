@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.generic_subscript_fallback import generic_subscript_fallback_index
 from cyc.hir.nodes import HirCall, HirNameRef
+from cyc.hir.type_identity import std_class_template_name
 
 if TYPE_CHECKING:
     from typeflow.adapters.cy_hir_contract import (
@@ -92,7 +93,7 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
                 callee_provenance = optional_attribute(resolved_callee, "provenance")
                 if (
                     bool(optional_attribute(callee_provenance, "is_std_prelude", False))
-                    and resolved_callee.name in {"str", "slice"}
+                    and resolved_callee.name in {"str", "slice", "list", "dict", "set"}
                 ):
                     return Call(resolved_callee.name, args, kwargs, kwarg_unpacks)
             class_name = self._class_alias_name(node.callee)
@@ -366,6 +367,70 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
         type_aliases: dict[str, str] = {}
         self._class_alias_scopes.append(class_aliases)
         self._type_alias_scopes.append(type_aliases)
+        std_container_classes: list[object] = []
+        for node in nodes:
+            if isinstance(node, cy.HirClass) and node.is_generic_class_instance:
+                template_name = std_class_template_name(node)
+                if template_name in {
+                    "list",
+                    "dict",
+                    "set",
+                    "dict_values",
+                    "dict_items",
+                    "list_iterator",
+                    "dict_key_iterator",
+                    "dict_value_iterator",
+                    "dict_item_iterator",
+                    "set_iterator",
+                }:
+                    std_container_classes.append(node)
+        # Resolve stdlib container class aliases before user aliases; run two passes so nested containers resolve inner types first.
+        def _format_std_container(cls_node: object) -> str | None:
+            if not isinstance(cls_node, cy.HirClass):
+                return None
+            template_name = std_class_template_name(cls_node)
+            args = cls_node.generic_type_args
+            if template_name == "list" and len(args) == 1:
+                return f"list[{self._adapt_type_name(args[0])}]"
+            if template_name == "dict" and len(args) == 2:
+                return (
+                    f"dict[{self._adapt_type_name(args[0])}, "
+                    f"{self._adapt_type_name(args[1])}]"
+                )
+            if template_name == "set" and len(args) == 1:
+                return f"set[{self._adapt_type_name(args[0])}]"
+            if template_name == "dict_values" and len(args) == 2:
+                return f"dict_values[{self._adapt_type_name(args[1])}]"
+            if template_name == "dict_items" and len(args) == 2:
+                return (
+                    f"dict_items[{self._adapt_type_name(args[0])}, "
+                    f"{self._adapt_type_name(args[1])}]"
+                )
+            if (
+                (template_name in {"list_iterator", "set_iterator"} and len(args) == 1)
+                or (template_name == "dict_key_iterator" and len(args) == 2)
+            ):
+                return f"iter[{self._adapt_type_name(args[0])}]"
+            if template_name == "dict_value_iterator" and len(args) == 2:
+                return f"iter[{self._adapt_type_name(args[1])}]"
+            if template_name == "dict_item_iterator" and len(args) == 2:
+                return (
+                    f"iter[tuple[{self._adapt_type_name(args[0])}, "
+                    f"{self._adapt_type_name(args[1])}]]"
+                )
+            return None
+
+        for _ in range(max(1, min(4, len(std_container_classes)))):
+            changed = False
+            for cls_node in std_container_classes:
+                if not isinstance(cls_node, cy.HirClass):
+                    continue
+                mapped = _format_std_container(cls_node)
+                if mapped is not None and type_aliases.get(cls_node.name) != mapped:
+                    type_aliases[cls_node.name] = mapped
+                    changed = True
+            if not changed:
+                break
         for node in nodes:
             if isinstance(node, cy.HirTypeAlias):
                 type_aliases[node.name] = self.adapt_type(node.target_type) or "unknown"
