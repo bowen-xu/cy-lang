@@ -1,0 +1,136 @@
+# cy-interface-stub v1
+# module: std
+# cylib-fingerprint: sha256:8ff54a2f7e387c7b6f26e93668fd351ce90c1532625448b450fcea3bf4b64660
+# body-digest: sha256:2c1f435ac8cbdb804ebbfe588f044a793404a62cd41e0b267836cb5cbe921897
+# AUTO-GENERATED from std.cylib; the compiler never reads this file.
+# Regenerate with: cy inspect --emit-cyi std.cylib
+
+class slice:
+    """Represent a start/stop/step slice specification."""
+    start: int64
+    stop: int64
+    step: int64
+    has_start: bool
+    has_stop: bool
+    has_step: bool
+
+    @overload
+    def __init__(self): ...
+
+    @overload
+    def __init__(self, stop: int64): ...
+
+    @overload
+    def __init__(self, stop: NoneType): ...
+
+    @overload
+    def __init__(self, start: int64, stop: int64): ...
+
+    @overload
+    def __init__(self, start: NoneType, stop: int64): ...
+
+    @overload
+    def __init__(self, start: int64, stop: NoneType): ...
+
+    @overload
+    def __init__(self, start: NoneType, stop: NoneType): ...
+
+    @overload
+    def __init__(self, start: int64, stop: int64, step: int64): ...
+
+    @overload
+    def __init__(self, start: NoneType, stop: int64, step: int64): ...
+
+    @overload
+    def __init__(self, start: int64, stop: NoneType, step: int64): ...
+
+    @overload
+    def __init__(self, start: int64, stop: int64, step: NoneType): ...
+
+    @overload
+    def __init__(self, start: NoneType, stop: NoneType, step: int64): ...
+
+    @overload
+    def __init__(self, start: NoneType, stop: int64, step: NoneType): ...
+
+    @overload
+    def __init__(self, start: int64, stop: NoneType, step: NoneType): ...
+
+    @overload
+    def __init__(self, start: NoneType, stop: NoneType, step: NoneType): ...
+
+class str:
+    """Immutable UTF-8 encoded byte-slice string."""
+    data: ptr[uint8]
+    len: int64
+
+    @overload
+    def __init__(self): ...
+
+    @overload
+    def __init__(self, data: ptr[uint8], length: int64): ...
+
+    @const
+    def __len__(self) -> int64:
+        """Return the UTF-8 byte length of the string."""
+        ...
+
+    @const
+    def byte_at(self, index: int64) -> uint8:
+        """Return the UTF-8 byte at 0-based byte offset index, trapping if out of range."""
+        ...
+
+    @const
+    def byte_slice(self, start: int64, stop: int64) -> str:
+        """Return a zero-copy borrowed byte slice [start, stop), trapping if out of range."""
+        ...
+
+    @const
+    def __add__(self, other: str) -> str:
+        """Concatenate two strings into a newly allocated UTF-8 buffer."""
+        ...
+
+    @overload
+    @const
+    def __eq__(self, other: str) -> bool:
+        """Compare two strings for exact UTF-8 byte equality."""
+        ...
+
+    @overload
+    @const
+    def __eq__(self, other: cref[str]) -> bool:
+        """Compare two strings by readonly reference for hash containers."""
+        ...
+
+    @const
+    def __ne__(self, other: str) -> bool:
+        """Return whether two strings differ in UTF-8 bytes."""
+        ...
+
+    @const
+    def __hash__(self) -> int64:
+        """Compute the 64-bit FNV-1a hash matching Cy's hash table runtime."""
+        ...
+
+    @const
+    def __str__(self) -> str:
+        """Return a value copy of this string."""
+        ...
+
+    @interface
+    @const
+    def codepoint_at(self, byte_offset: int64) -> int64:
+        """Decode and return the Unicode scalar value at UTF-8 byte_offset, trapping on invalid UTF-8."""
+        ...
+
+    @interface
+    @const
+    def codepoint_len(self) -> int64:
+        """Validate UTF-8 and return the number of Unicode scalar values."""
+        ...
+
+    @interface
+    @const
+    def grapheme_len(self) -> int64:
+        """Validate UTF-8 and return the count of UAX #29 extended grapheme clusters."""
+        ...

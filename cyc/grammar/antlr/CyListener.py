@@ -719,15 +719,6 @@ class CyListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by CyParser#SliceConsExpr.
-    def enterSliceConsExpr(self, ctx:CyParser.SliceConsExprContext):
-        pass
-
-    # Exit a parse tree produced by CyParser#SliceConsExpr.
-    def exitSliceConsExpr(self, ctx:CyParser.SliceConsExprContext):
-        pass
-
-
     # Enter a parse tree produced by CyParser#ListLitExpr.
     def enterListLitExpr(self, ctx:CyParser.ListLitExprContext):
         pass

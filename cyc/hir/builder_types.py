@@ -65,7 +65,6 @@ PRIMITIVE_TYPES = {
     "float32": PrimitiveKind.FLOAT32,
     "float64": PrimitiveKind.FLOAT64,
     "bool": PrimitiveKind.BOOL,
-    "str": PrimitiveKind.STR,
     "None": PrimitiveKind.NONETYPE,
     "NoneType": PrimitiveKind.NONETYPE,
 }

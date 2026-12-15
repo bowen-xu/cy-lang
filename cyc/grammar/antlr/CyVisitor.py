@@ -404,11 +404,6 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by CyParser#SliceConsExpr.
-    def visitSliceConsExpr(self, ctx:CyParser.SliceConsExprContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by CyParser#ListLitExpr.
     def visitListLitExpr(self, ctx:CyParser.ListLitExprContext):
         return self.visitChildren(ctx)

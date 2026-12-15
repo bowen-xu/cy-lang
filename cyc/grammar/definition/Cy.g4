@@ -415,7 +415,6 @@ atom
     | 'isinstance' LPAREN expr ',' type_expr RPAREN   # IsinstanceExpr
     | 'type' LPAREN expr RPAREN                       # TypeExpr
     | 'hasattr' LPAREN expr ',' STRING RPAREN         # HasattrExpr
-    | 'slice' LPAREN arglist? RPAREN                  # SliceConsExpr
     | list_literal                              # ListLitExpr
     | tuple_literal                             # TupleLitExpr
     | dict_literal                              # DictLitExpr
@@ -544,7 +543,7 @@ primitive_type_alias_keyword
     : 'int8' | 'int16' | 'int32' | 'int64'
     | 'uint8' | 'uint16' | 'uint32' | 'uint64'
     | 'float32' | 'float64'
-    | 'bool' | 'str' | 'NoneType' | 'slice'
+    | 'bool' | 'NoneType'
     | 'Iterable' | 'Iterator'
     ;
 
@@ -572,7 +571,7 @@ primitive_type_keyword
     : 'int8' | 'int16' | 'int32' | 'int64'
     | 'uint8' | 'uint16' | 'uint32' | 'uint64'
     | 'float32' | 'float64'
-    | 'bool' | 'str' | 'None' | 'NoneType' | 'slice'
+    | 'bool' | 'None' | 'NoneType'
     | 'Iterable' | 'Iterator'
     ;
 

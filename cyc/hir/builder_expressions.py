@@ -405,34 +405,6 @@ class ExpressionBuilderMixin(
 
         return self._visit_lambda(ctx)
 
-    def visitSliceConsExpr(self, ctx: CyParser.SliceConsExprContext) -> HirSlice:
-        """Construct an explicit ``slice(...)`` value."""
-
-        arglist = self._visit_arglist(ctx.arglist())
-        args, kwargs = arglist.args, arglist.kwargs
-        self._reject_kw_unpack(arglist, "slice()")
-        if kwargs:
-            raise ValueError("slice() does not accept keyword arguments")
-        if len(args) > 3:
-            raise ValueError("slice() expects at most 3 positional arguments")
-
-        args = [self._slice_arg_or_none(arg) for arg in args]
-        if len(args) == 0:
-            return HirSlice()
-        if len(args) == 1:
-            return HirSlice(stop=args[0])
-        if len(args) == 2:
-            return HirSlice(start=args[0], stop=args[1])
-        return HirSlice(start=args[0], stop=args[1], step=args[2])
-
-    def _slice_arg_or_none(
-        self,
-        expr: HirExpression,
-    ) -> HirExpression | None:
-        if isinstance(expr, HirLiteral) and expr.kind == "none":
-            return None
-        return expr
-
     def _apply_trailer(
         self,
         obj: HirExpression,
