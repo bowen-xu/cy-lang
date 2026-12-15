@@ -10,6 +10,7 @@ __all__: list[str] = ["ExpressionBinaryAndOperatorCallLoweringMixin"]
 
 from cyc.hir.nodes import (
     HirBinOp,
+    HirCrefType,
     HirExpression,
     HirFunction,
     HirIsinstance,
@@ -18,9 +19,11 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
+    HirType,
     HirTypeExpr,
     HirTypeObjectType,
     HirUnaryOp,
+    HirUnresolvedType,
 )
 from cyc.mir.call_class_snapshots import (
     CallClassSnapshotHost,
@@ -132,6 +135,7 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
         ):
             v = mf.new_var("ptradd")
             v.type = expr.resolved_type
+            self._mark_ref_inner_clean_callable_storage_abi(v, expr.resolved_type)
             self._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.PTR_ADD,
@@ -163,6 +167,10 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
                 offset = neg_offset
             v = mf.new_var("ptradd")
             v.type = expr.resolved_type
+            if isinstance(self._canonical_type(expr.resolved_type), HirPtrType):
+                self._mark_ref_inner_clean_callable_storage_abi(v, expr.resolved_type)
+            else:
+                self._copy_callable_storage_abi(v, lv)
             self._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.PTR_ADD,
@@ -436,6 +444,48 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
                     expected_type=expected_type,
                     allow_clean_callable=allow_clean_callable_arg,
                 )[0]
+                canonical_expected = self._canonical_type(expected_type)
+                canonical_actual = self._canonical_type(
+                    cast("HirType | None", lowered_arg.type)
+                )
+                if (
+                    isinstance(canonical_expected, HirCrefType)
+                    and not isinstance(canonical_actual, (HirRefType, HirCrefType))
+                    and not lowered_arg.type_hint
+                ):
+                    cref_slot = self._current_func.new_var("op_cref_arg")
+                    cref_slot.type = canonical_expected.inner
+                    inner_canonical = self._canonical_type(canonical_expected.inner)
+                    if (
+                        isinstance(inner_canonical, HirUnresolvedType)
+                        and inner_canonical.name in self._class_fields
+                    ):
+                        cref_slot.type_hint = inner_canonical.name
+                    entry = self._current_func.entry_block or self._current_block
+                    insert_at = 0
+                    while insert_at < len(entry.instructions):
+                        inst = entry.instructions[insert_at]
+                        if not isinstance(inst, MirInstr) or inst.opcode != Opcode.ALLOCA:
+                            break
+                        insert_at += 1
+                    entry.instructions.insert(
+                        insert_at, MirInstr(opcode=Opcode.ALLOCA, dest=cref_slot)
+                    )
+                    self._current_block.instructions.append(
+                        MirInstr(
+                            opcode=Opcode.STORE,
+                            lhs=MirOperand(kind="var", value=lowered_arg),
+                            rhs=MirOperand(kind="var", value=cref_slot),
+                        )
+                    )
+                    if (
+                        isinstance(inner_canonical, HirUnresolvedType)
+                        and self._class_has_cleanup_effect(inner_canonical.name)
+                    ):
+                        self._register_initialized_class_cleanup(
+                            cref_slot.name, inner_canonical.name
+                        )
+                    lowered_arg = cref_slot
                 lowered_arg = snapshot_by_value_class_arg(
                     cast(CallClassSnapshotHost, cast(object, self)),
                     lowered_arg,

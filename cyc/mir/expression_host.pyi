@@ -423,3 +423,20 @@ class ExpressionLoweringContext(Protocol):
         value_type: HirType | None,
     ) -> MirVar: ...
     def _lower_subscript_addr(self, _expr: HirSubscript) -> MirVar | None: ...
+    def _mark_clean_callable_storage_abi(
+        self,
+        result: MirVar,
+        typ: HirType | None,
+    ) -> None: ...
+    def _mark_ref_inner_clean_callable_storage_abi(
+        self,
+        result: MirVar,
+        ref_type: HirType | None,
+    ) -> None: ...
+    def _register_initialized_class_cleanup(
+        self,
+        variable_name: str,
+        class_name: str,
+        *,
+        initialized: bool = True,
+    ) -> None: ...

@@ -63,10 +63,12 @@ class ReturnDispatchLoweringOrchestrator:
                 return
             host._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
         elif stmt.value:
+            pre_cleanup_len = len(host._cleanup_vars)
             value, value_type = host._lower_expr(stmt.value)
             moved_class_temp = self._direct_return_rvalue_class_temp(
                 value=value,
                 mir_function=mir_function,
+                min_cleanup_index=pre_cleanup_len,
             )
             if moved_class_temp is not None:
                 value = self._load_direct_return_class_temp(
@@ -163,8 +165,9 @@ class ReturnDispatchLoweringOrchestrator:
         *,
         value: MirVar,
         mir_function: MirFunction,
+        min_cleanup_index: int = 0,
     ) -> MirVar | None:
-        """Return the anonymous class construction temporary slot at the top of the stack for direct ownership transfer, if produced by the return expression."""
+        """Return an anonymous class temporary slot created during the return expression for direct ownership transfer."""
 
         host = self.host
         return_type = mir_function_return_type(mir_function)
@@ -177,14 +180,14 @@ class ReturnDispatchLoweringOrchestrator:
             or not host._class_has_cleanup_effect(return_class_name)
         ):
             return None
-        if not host._cleanup_vars:
+        if not host._cleanup_vars or any(
+            bound is value for bound in host._var_map.values()
+        ):
             return None
-        top_entry = host._cleanup_vars[-1]
-        if top_entry.kind != "class" or top_entry.variable_name != value.name:
-            return None
-        if any(bound is value for bound in host._var_map.values()):
-            return None
-        return value
+        for entry in reversed(host._cleanup_vars[min_cleanup_index:]):
+            if entry.kind == "class" and entry.variable_name == value.name:
+                return value
+        return None
 
     def _load_direct_return_class_temp(
         self,

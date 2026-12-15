@@ -152,6 +152,11 @@ class FunctionCallableStorageReturnMixin:
         expected = self._callable_storage_abi_for_clean_signature(return_type)
         if expected is None or (expected).kind in {"callable", "ref"}:
             return False
+        if (
+            func.provenance.is_std_prelude
+            or func.provenance.origin_module_name == "std"
+        ):
+            return True
         clean_callable_names: set[str] = self._clean_callable_param_names(func)
         clean_storage_names = self._clean_callable_storage_param_names_by_abi(func)
         saw_return = False
@@ -312,6 +317,11 @@ class FunctionCallableStorageReturnMixin:
             return False
         if self._callable_storage_abi_for_clean_signature(return_type.inner) is None:
             return False
+        if (
+            func.provenance.is_std_prelude
+            or func.provenance.origin_module_name == "std"
+        ):
+            return True
         clean_ref_names = self._clean_ref_callable_storage_param_names(func)
         saw_return = False
         for stmt in self._walk_reachable_statements(func.body):

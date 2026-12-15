@@ -30,7 +30,7 @@ from cyc.hir.nodes import (
     HirType,
     HirVariantConsExpr,
 )
-from cyc.hir.type_identity import semantic_types_equal
+from cyc.hir.type_identity import semantic_types_equal, std_container_legacy_type_view
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.function_host import FunctionLoweringHost
@@ -67,7 +67,9 @@ class FunctionCallableContainerAnalysisMixin:
         ):
             return True
         for index, element_type in enumerate(tuple_type.elements):
-            element_type = self._canonical_type(element_type)
+            element_type = std_container_legacy_type_view(
+                self._canonical_type(element_type), self._classes
+            )
             if isinstance(element_type, HirFuncType):
                 if index >= len(
                     expr.elements
@@ -211,7 +213,9 @@ class FunctionCallableContainerAnalysisMixin:
             )
         if not isinstance(expr, HirSetLiteral):
             return False
-        set_type = self._canonical_type((expr).resolved_type)
+        set_type = std_container_legacy_type_view(
+            self._canonical_type((expr).resolved_type), self._classes
+        )
         if not isinstance(set_type, HirSetType):
             return False
         expected = self._callable_storage_abi_for_clean_signature(set_type)
@@ -232,7 +236,9 @@ class FunctionCallableContainerAnalysisMixin:
         set_type: HirType,
         clean_locals: set[str] | None = None,
     ) -> bool:
-        canonical_set_type = self._canonical_type(set_type)
+        canonical_set_type = std_container_legacy_type_view(
+            self._canonical_type(set_type), self._classes
+        )
         if canonical_set_type is None:
             return False
         set_type = canonical_set_type
@@ -255,7 +261,9 @@ class FunctionCallableContainerAnalysisMixin:
         expected: CallableStorageAbi | None,
         clean_locals: set[str] | None = None,
     ) -> bool:
-        canonical_type = self._canonical_type(typ)
+        canonical_type = std_container_legacy_type_view(
+            self._canonical_type(typ), self._classes
+        )
         if canonical_type is None:
             return False
         typ = canonical_type
@@ -278,11 +286,7 @@ class FunctionCallableContainerAnalysisMixin:
         if isinstance(expr, HirNameRef):
             return False
         if isinstance(expr, HirCall):
-            if (
-                expected.kind == "array"
-                and isinstance(typ, HirArrayType)
-                and self._expr_is_clean_ref_callable_storage_deref(expr, "array")
-            ):
+            if self._expr_is_clean_ref_callable_storage_deref(expr, expected.kind):
                 return True
             return self._call_returns_clean_callable_storage_matching(expr, expected)
         if (

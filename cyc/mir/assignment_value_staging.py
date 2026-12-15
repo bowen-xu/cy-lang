@@ -8,10 +8,12 @@ from typing import Literal, Protocol
 
 from cyc.hir.nodes import (
     HirArrayType,
+    HirCrefType,
     HirDictType,
     HirFuncType,
     HirListType,
     HirPrimitiveType,
+    HirRefType,
     HirSetType,
     HirTupleType,
     HirType,
@@ -19,6 +21,10 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.callable_storage_abi import (
+    CallableStorageAbi,
+    project_callable_storage_fields_for_abi,
+)
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.ir import (
     CleanupOwnershipKind,
@@ -33,12 +39,57 @@ from cyc.mir.ir import (
 __all__: list[str] = [
     "DynamicSlotOwnedReplacementHost",
     "OwnedAssignmentStagingHost",
+    "copy_pointee_callable_storage_abi",
     "emit_conditional_retired_destructor",
     "replace_dynamic_slot_throwing_owned_value",
     "replace_throwing_owned_value",
     "staged_owned_assignment",
     "throwing_owned_replacement_kind",
 ]
+
+
+def copy_pointee_callable_storage_abi(
+    host: OwnedAssignmentStagingHost,
+    dest: MirVar,
+    source: MirVar,
+    value_type: HirType | None,
+) -> None:
+    """Copy callable storage ABI from ``source`` to a value slot, unwrapping ref/ptr layers."""
+
+    if isinstance(value_type, (HirRefType, HirCrefType)):
+        host._copy_callable_storage_abi(dest, source)  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host contract
+        return
+    src_abi = source.callable_storage_abi
+    ref_inner_abi = source.ref_inner_callable_storage_abi
+    has_ref_layer = (
+        (isinstance(src_abi, CallableStorageAbi) and src_abi.kind == "ref")
+        or source.ref_inner_callable_abi is not None
+        or isinstance(ref_inner_abi, CallableStorageAbi)
+    )
+    if has_ref_layer:
+        inner_abi: CallableStorageAbi | None = (
+            src_abi.child("ref")
+            if isinstance(src_abi, CallableStorageAbi) and src_abi.kind == "ref"
+            else (
+                ref_inner_abi
+                if isinstance(ref_inner_abi, CallableStorageAbi)
+                else None
+            )
+        )
+        if inner_abi is not None:
+            dest.callable_storage_abi = inner_abi
+            for field_name, field_value in project_callable_storage_fields_for_abi(
+                inner_abi
+            ).items():
+                setattr(dest, field_name, field_value)
+            if inner_abi.kind == "callable" and isinstance(value_type, HirFuncType):
+                dest.callable_abi = "clean"
+        if source.ref_inner_callable_abi is not None and isinstance(
+            value_type, HirFuncType
+        ):
+            dest.callable_abi = source.ref_inner_callable_abi
+        return
+    host._copy_callable_storage_abi(dest, source)  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host contract
 
 
 class OwnedAssignmentStagingHost(Protocol):
@@ -196,11 +247,18 @@ def replace_throwing_owned_value(
     block = host._current_block  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
     retired = function.new_var("retired_owner")
     retired.type = resolved_type
-    host._copy_callable_storage_abi(retired, address)  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
+    copy_pointee_callable_storage_abi(host, retired, address, resolved_type)
+    if (
+        retired.callable_storage_abi is None
+        and retired.callable_abi is None
+        and retired.tuple_elem_callable_abis is None
+    ):
+        copy_pointee_callable_storage_abi(host, retired, value, resolved_type)
     entry = function.entry_block or block
     entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=retired))
     old = function.new_var("retired_owner_value")
     old.type = resolved_type
+    host._copy_callable_storage_abi(old, retired)  # pyright: ignore[reportPrivateUsage]  # keep retired value ABI consistent with retired slot
     if kind == "tuple":
         old.mark_tuple_environment_owned()
     else:
@@ -410,7 +468,7 @@ def staged_owned_assignment(
     function = host._current_func  # pyright: ignore[reportPrivateUsage]  # narrow assignment host contract
     slot = function.new_var("assignment_staging")
     slot.type = value_type
-    host._copy_callable_storage_abi(slot, value)  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host contract
+    copy_pointee_callable_storage_abi(host, slot, value, value_type)
     entry = function.entry_block or (
         host._current_block  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host contract
     )

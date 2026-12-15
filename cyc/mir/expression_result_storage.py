@@ -233,6 +233,7 @@ class ExpressionResultStorageMixin:
         return clean_callable_storage_abi_for_type(
             typ,
             canonical_type=lambda value: self._canonical_type(value),
+            classes=getattr(self, "_classes", None),
         )
 
     def _mark_ref_inner_clean_callable_storage_abi(
@@ -248,6 +249,11 @@ class ExpressionResultStorageMixin:
         if callable_storage_abi is None:
             return
         result.ref_inner_callable_storage_abi = callable_storage_abi
+        if (
+            isinstance(inner_type, HirFuncType)
+            and callable_storage_abi.kind == "callable"
+        ):
+            result.ref_inner_callable_abi = "clean"
         projected = callable_storage_metadata_for_abi(
             self._callable_storage_abi_for_clean_signature(ref_type)
         )
@@ -263,6 +269,11 @@ class ExpressionResultStorageMixin:
         if callable_storage_abi is None:
             return
         target.callable_storage_abi = callable_storage_abi
+        if (
+            isinstance(self._canonical_type(target_type), HirFuncType)
+            and callable_storage_abi.kind == "callable"
+        ):
+            target.callable_abi = "clean"
         projected = callable_storage_metadata_for_abi(callable_storage_abi)
         self._apply_projected_callable_storage_metadata(target, target_type, projected)
 

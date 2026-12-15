@@ -112,7 +112,9 @@ class LLVMValueCodegenMixin(_ValueCodegenHostBase):
             if isinstance(operand_value, float):
                 return self._const(llvm_type or self._double, operand_value)
             if operand_value is None:
-                return self._const(llvm_type or self._int64, 0)
+                if llvm_type is not None:
+                    return self._zero_llvm_constant(llvm_type)
+                return self._const(self._int64, 0)
             raise TypeError(f"Unsupported const operand value: {operand_value!r}")
 
         raise TypeError(f"Unsupported operand kind: {operand.kind}")

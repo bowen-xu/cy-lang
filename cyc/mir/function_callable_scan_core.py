@@ -34,6 +34,7 @@ from cyc.hir.nodes import (
     HirVariantConsExpr,
 )
 from cyc.hir.protocol_defaults import protocol_default_function
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
 )
@@ -246,10 +247,13 @@ class FunctionCallableScanCoreMixin:
             self._collect_legacy_callable_boundary_target(expr, names)
 
         # Step 2: Recurse on storage construction via child rules without re-traversing descendants.
+        expected_view = std_container_legacy_type_view(
+            context.expected_type, self._classes
+        )
         if isinstance(expr, HirListLiteral):
             element_expected = (
-                context.expected_type.inner
-                if isinstance(context.expected_type, (HirListType, HirSetType))
+                expected_view.inner
+                if isinstance(expected_view, (HirListType, HirSetType))
                 else None
             )
             self._collect_legacy_callable_storage_target_names_from_sequence(
@@ -267,8 +271,8 @@ class FunctionCallableScanCoreMixin:
             return
         if isinstance(expr, HirSetLiteral):
             element_expected = (
-                context.expected_type.inner
-                if isinstance(context.expected_type, HirSetType)
+                expected_view.inner
+                if isinstance(expected_view, HirSetType)
                 else None
             )
             self._collect_legacy_callable_storage_target_names_from_sequence(

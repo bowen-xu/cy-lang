@@ -332,3 +332,8 @@ class ExpressionHelperHost(Protocol):
         self,
         expr: HirExpression | None,
     ) -> bool: ...
+    def _mark_ref_inner_clean_callable_storage_abi(
+        self,
+        result: MirVar,
+        ref_type: HirType | None,
+    ) -> None: ...

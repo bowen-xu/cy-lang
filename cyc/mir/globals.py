@@ -10,12 +10,15 @@ from typing import TYPE_CHECKING, cast, override
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
+    HirDictLiteral,
     HirExpression,
     HirFunction,
     HirFuncType,
+    HirListLiteral,
     HirModule,
     HirNameRef,
     HirNode,
+    HirSetLiteral,
     HirType,
     HirVarDecl,
 )
@@ -38,6 +41,10 @@ from cyc.mir.ir import (
     MirOperand,
     MirVar,
     Opcode,
+)
+from cyc.mir.std_container_literals import (
+    lower_std_container_literal_into_slot,
+    std_container_class_for_literal,
 )
 
 if TYPE_CHECKING:
@@ -329,10 +336,41 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
                 self._mark_module_global_initialized(decl, target)
         self._global_init_stack = []
 
+    def _std_container_literal_host(self) -> FunctionLoweringHost:
+        return cast(FunctionLoweringHost, cast(object, self))
+
     def _emit_module_global_constructor_initializer(
         self, decl: HirVarDecl, target: MirVar
     ) -> bool:
         init = decl.initializer
+        if isinstance(init, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+            literal_host = self._std_container_literal_host()
+            std_cls = std_container_class_for_literal(
+                literal_host._classes,
+                self._canonical_type(init.resolved_type),
+                init,
+            )
+            if std_cls is not None:
+                if self._uses_zero_cost_exceptions() and self._global_init_stack:
+                    with self._module_global_cleanup_eh_region(
+                        "module_global_container_cleanup"
+                    ):
+                        lower_std_container_literal_into_slot(
+                            literal_host,
+                            init,
+                            target,
+                            std_cls,
+                            register_cleanup=False,
+                        )
+                else:
+                    lower_std_container_literal_into_slot(
+                        literal_host,
+                        init,
+                        target,
+                        std_cls,
+                        register_cleanup=False,
+                    )
+                return True
         if not isinstance(init, HirCall):
             return False
         if not isinstance(init.callee, HirNameRef):
@@ -690,6 +728,10 @@ class GlobalVariableLoweringOrchestrator(GlobalVariableLoweringMixin):
         self, address: MirVar, variant_type: HirType | None
     ) -> None:
         self.host._emit_variant_destructor_for_addr(address, variant_type)
+
+    @override
+    def _std_container_literal_host(self) -> FunctionLoweringHost:
+        return self.host
 
     @override
     def _emit_destructor_for_address(

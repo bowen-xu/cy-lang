@@ -13,12 +13,16 @@ from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
+    HirDictLiteral,
     HirExpression,
     HirFunction,
+    HirListLiteral,
     HirNameRef,
+    HirSetLiteral,
     HirVarDecl,
 )
 from cyc.mir.function_host import FunctionLoweringHost
+from cyc.mir.std_container_literals import std_container_class_for_literal
 from cyc.mir.variant_contract import (
     resolved_type_object_constructor_cases,
     resolved_type_object_static_cases,
@@ -139,6 +143,14 @@ class FunctionModuleGlobalAbiOrchestrator:
             ):
                 return False
             return self.module_global_initializer_is_zero_cost_safe(initializer)
+        if isinstance(initializer, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+            std_cls = std_container_class_for_literal(
+                host._classes,
+                host._canonical_type(initializer.resolved_type),
+                initializer,
+            )
+            if std_cls is not None and std_cls.name == class_name:
+                return self.module_global_initializer_is_zero_cost_safe(initializer)
         if not isinstance(initializer, HirCall) or not isinstance(
             initializer.callee, HirNameRef
         ):

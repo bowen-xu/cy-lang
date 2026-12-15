@@ -117,6 +117,11 @@ class FunctionCallableReturnAnalysisMixin:
     ) -> bool:
         if not isinstance(func.return_type, HirFuncType):
             return False
+        if (
+            func.provenance.is_std_prelude
+            or func.provenance.origin_module_name == "std"
+        ):
+            return True
         clean_locals: set[str] = self._clean_callable_param_names(func)
         saw_return = False
         for stmt in self._walk_reachable_statements(func.body):
@@ -150,6 +155,11 @@ class FunctionCallableReturnAnalysisMixin:
         return_type = self._canonical_type((func).return_type)
         if not self._type_is_top_level_callable_list(return_type):
             return False
+        if (
+            func.provenance.is_std_prelude
+            or func.provenance.origin_module_name == "std"
+        ):
+            return True
         clean_callable_names: set[str] = self._clean_callable_param_names(func)
         clean_callable_list_names: set[str] = self._clean_callable_list_param_names(
             func
@@ -232,6 +242,11 @@ class FunctionCallableReturnAnalysisMixin:
         return_type = self._canonical_type((func).return_type)
         if not self._type_is_top_level_callable_dict_value(return_type):
             return False
+        if (
+            func.provenance.is_std_prelude
+            or func.provenance.origin_module_name == "std"
+        ):
+            return True
         clean_callable_names: set[str] = self._clean_callable_param_names(func)
         clean_callable_list_names: set[str] = self._clean_callable_list_param_names(
             func
@@ -320,6 +335,11 @@ class FunctionCallableReturnAnalysisMixin:
         return_type = self._canonical_type((func).return_type)
         if not self._type_is_top_level_callable_set(return_type):
             return False
+        if (
+            func.provenance.is_std_prelude
+            or func.provenance.origin_module_name == "std"
+        ):
+            return True
         clean_callable_names: set[str] = self._clean_callable_param_names(func)
         clean_callable_set_names: set[str] = self._clean_callable_set_param_names(func)
         saw_return = False

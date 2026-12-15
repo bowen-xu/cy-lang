@@ -27,6 +27,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirWhile,
 )
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.mir.function_host import FunctionLoweringHost
 
 
@@ -202,7 +203,8 @@ class FunctionZeroCostFlowMixin:
                 clean_context["legacy_callable_boundary"].add(target_name)
             else:
                 clean_context["legacy_callable_boundary"].discard(target_name)
-        if target_name and isinstance(target_type, HirListType):
+        target_view = std_container_legacy_type_view(target_type, self._classes)
+        if target_name and isinstance(target_view, HirListType):
             if self._expr_is_clean_callable_list_value(
                 stmt.value,
                 clean_context["callable"],
@@ -213,7 +215,7 @@ class FunctionZeroCostFlowMixin:
                 clean_context["callable_list"].add(target_name)
             else:
                 clean_context["callable_list"].discard(target_name)
-        if target_name and isinstance(target_type, HirDictType):
+        if target_name and isinstance(target_view, HirDictType):
             if self._expr_is_clean_callable_dict_value(
                 stmt.value,
                 clean_context["callable"],
@@ -224,7 +226,7 @@ class FunctionZeroCostFlowMixin:
                 clean_context["callable_dict"].add(target_name)
             else:
                 clean_context["callable_dict"].discard(target_name)
-        if target_name and isinstance(target_type, HirSetType):
+        if target_name and isinstance(target_view, HirSetType):
             if self._expr_is_clean_callable_set_value(
                 stmt.value,
                 clean_context["callable"],

@@ -33,6 +33,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.exception_abi import (
     EXCEPTION_OBJECT_FIELDS,
     EXCEPTION_OBJECT_TYPE_NAME,
@@ -80,7 +81,11 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
             if kind == PrimitiveKind.NONETYPE:
                 return self._void
         if isinstance(hir_type, HirPtrType):
-            inner = self._llvm_type_for_callable_storage_abi(hir_type.inner, None)
+            inner_abi = clean_callable_storage_abi_for_type(
+                hir_type.inner,
+                classes=getattr(self, "_hir_class_map", None),
+            )
+            inner = self._llvm_type_for_callable_storage_abi(hir_type.inner, inner_abi)
             if self._is_void_type(inner):
                 inner = self._int8
             return self._ptr_to(inner)

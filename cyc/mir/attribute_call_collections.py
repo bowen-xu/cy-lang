@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.hir.class_layout import class_linearization
 from cyc.hir.nodes import (
     HirCall,
@@ -15,7 +17,11 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
 )
 from cyc.hir.symbol_identity import function_owner_symbol_name
-from cyc.hir.type_identity import semantic_types_equal
+from cyc.hir.type_identity import (
+    is_std_prelude_class,
+    semantic_types_equal,
+    std_class_template_name,
+)
 from cyc.mir.attribute_call_contract import (
     AttributeCallResult,
     CollectionElementMutationPayload,
@@ -24,7 +30,9 @@ from cyc.mir.attribute_call_contract import (
     resolved_call_function,
 )
 from cyc.mir.attribute_call_host import AttributeCallLoweringContext
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.std_container_literals import stage_rvalue_class_receiver
 
 __all__: list[str] = ["AttributeCallCollectionAndClassLoweringMixin"]
 
@@ -213,6 +221,10 @@ class AttributeCallCollectionAndClassLoweringMixin:
         receiver_cls_name = self._class_hint_for_expr(obj)
         if receiver_cls_name is None:
             raise TypeError(f"method call on non-class object: {method_name}")
+        full_host = cast(FunctionLoweringHost, cast(object, self))
+        obj_var, is_expiring_rvalue = stage_rvalue_class_receiver(
+            full_host, receiver_expr, obj_var, receiver_cls_name
+        )
 
         owner_cls_name = receiver_cls_name
         if resolved_method is not None:
@@ -224,6 +236,18 @@ class AttributeCallCollectionAndClassLoweringMixin:
                 )
                 or receiver_cls_name
             )
+            if is_expiring_rvalue and method_name in {"values", "items"}:
+                owner_cls = self._classes.get(owner_cls_name)
+                if (
+                    owner_cls is not None
+                    and is_std_prelude_class(owner_cls)
+                    and std_class_template_name(owner_cls) == "dict"
+                ):
+                    take_method = owner_cls.method_definitions.get(
+                        f"__{method_name}_take__"
+                    )
+                    if isinstance(take_method, HirFunction):
+                        resolved_method = take_method
             mangled = function_owner_symbol_name(
                 resolved_method,
                 fallback_owner_name=owner_cls_name,

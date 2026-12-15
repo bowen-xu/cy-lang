@@ -28,7 +28,7 @@ from cyc.hir.nodes import (
     HirVrefExpr,
     HirVrefType,
 )
-from cyc.hir.type_identity import semantic_types_equal
+from cyc.hir.type_identity import semantic_types_equal, std_container_type_args
 from cyc.mir.function_host import FunctionLoweringHost
 
 
@@ -93,14 +93,23 @@ class FunctionVrefCallableAnalysisMixin:
         if self._expr_creates_cleanup_temporary(arg.index):
             return False
         dict_type = self._canonical_type((arg.obj).resolved_type)
-        if not isinstance(dict_type, HirDictType):
+        dict_key_type: HirType | None = None
+        dict_val_type: HirType | None = None
+        if isinstance(dict_type, HirDictType):
+            dict_key_type = dict_type.key
+            dict_val_type = dict_type.value
+        else:
+            std_dict_args = std_container_type_args(dict_type, self._classes, "dict")
+            if std_dict_args is not None and len(std_dict_args) == 2:
+                dict_key_type, dict_val_type = std_dict_args
+        if dict_key_type is None or dict_val_type is None:
             return False
-        if self._type_contains_explicit_dynamic_exception_abi(dict_type.key):
+        if self._type_contains_explicit_dynamic_exception_abi(dict_key_type):
             return False
-        if self._type_contains_explicit_dynamic_exception_abi(dict_type.value):
+        if self._type_contains_explicit_dynamic_exception_abi(dict_val_type):
             if not allow_vref_storage_value:
                 return False
-            if not self._type_contains_clean_vref_receiver_storage(dict_type.value):
+            if not self._type_contains_clean_vref_receiver_storage(dict_val_type):
                 return False
         targets = self._call_target_functions(arg.obj)
         return bool(targets) and all(

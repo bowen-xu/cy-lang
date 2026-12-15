@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirSlice,
@@ -356,7 +357,11 @@ class LvalueLoweringMixin:
                 # Use a separate metadata view to avoid mutating and polluting the reference value itself.
                 address = copy.copy(ref_var)
                 address.type = expr.resolved_type
-                if (
+                if isinstance(callee_type, HirPtrType):
+                    self._mark_clean_callable_storage_abi(address, expr.resolved_type)
+                    if isinstance(self._canonical_type(expr.resolved_type), HirFuncType):
+                        address.callable_abi = "clean"
+                elif (
                     isinstance(self._canonical_type(expr.resolved_type), HirFuncType)
                     and ref_var.ref_inner_callable_abi == "clean"
                 ):
@@ -424,15 +429,36 @@ class LvalueLoweringMixin:
             else:
                 obj_var, _ = self._lower_expr(expr.obj)
             idx_var, _ = self._lower_expr(expr.index)
-            return self._emit_sequence_protocol_getitem_addr(
+            ref_var = self._emit_sequence_protocol_getitem_addr(
                 obj_var, idx_var, resolved_getitem
             )
+            if ref_var is None:
+                return None
+            ref_type = self._canonical_type(
+                ref_var.type if isinstance(ref_var.type, HirType) else None
+            )
+            if isinstance(ref_type, (HirRefType, HirCrefType)):
+                pointee_type = self._canonical_type(expr.resolved_type or ref_type.inner)
+                address = copy.copy(ref_var)
+                address.type = pointee_type
+                if (
+                    isinstance(pointee_type, HirFuncType)
+                    and ref_var.ref_inner_callable_abi == "clean"
+                ):
+                    address.callable_abi = "clean"
+                self._apply_ref_inner_callable_storage_abi(
+                    address, pointee_type, ref_var
+                )
+                return address
+            return ref_var
         obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
         if isinstance(obj_type, HirRefType):
             ptr_var, _ = self._lower_expr(expr.obj)
             idx_var, _ = self._lower_expr(expr.index)
             elem_addr = self._current_func.new_var("ref_elem")
             elem_addr.type = obj_type
+            if isinstance(obj_type, HirPtrType):
+                self._mark_ref_inner_clean_callable_storage_abi(elem_addr, obj_type)
             self._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.PTR_ADD,

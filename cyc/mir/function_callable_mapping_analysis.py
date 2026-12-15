@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirTupleType,
 )
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.mir.function_host import FunctionLoweringHost
 
 
@@ -33,7 +34,9 @@ class FunctionCallableMappingAnalysisMixin:
     ) -> bool:
         """Prove the callable ABI of a list literal by each element's recursive storage shape."""
 
-        list_type = self._canonical_type((expr).resolved_type)
+        list_type = std_container_legacy_type_view(
+            self._canonical_type((expr).resolved_type), self._classes
+        )
         if not isinstance(list_type, HirListType):
             return False
         if not expr.elements:
@@ -73,7 +76,12 @@ class FunctionCallableMappingAnalysisMixin:
             self._list_elem_tuple_callable_abis_for_clean_signature(list_type)
             is not None
         ):
-            if isinstance(self._canonical_type(list_type.inner), HirListType):
+            if isinstance(
+                std_container_legacy_type_view(
+                    self._canonical_type(list_type.inner), self._classes
+                ),
+                HirListType,
+            ):
                 return all(
                     self._expr_is_clean_callable_list_value(
                         element,
@@ -96,7 +104,12 @@ class FunctionCallableMappingAnalysisMixin:
             )
             is not None
         ):
-            if isinstance(self._canonical_type(list_type.inner), HirListType):
+            if isinstance(
+                std_container_legacy_type_view(
+                    self._canonical_type(list_type.inner), self._classes
+                ),
+                HirListType,
+            ):
                 return all(
                     self._expr_is_clean_callable_list_value(
                         element,
@@ -123,7 +136,12 @@ class FunctionCallableMappingAnalysisMixin:
             )
             is not None
         ):
-            if isinstance(self._canonical_type(list_type.inner), HirListType):
+            if isinstance(
+                std_container_legacy_type_view(
+                    self._canonical_type(list_type.inner), self._classes
+                ),
+                HirListType,
+            ):
                 return all(
                     self._expr_is_clean_callable_list_value(
                         element,
@@ -303,8 +321,12 @@ class FunctionCallableMappingAnalysisMixin:
     ) -> bool:
         """Prove that a dict subscript result inherits the source container's clean callable storage."""
 
-        result_type = self._canonical_type((expr).resolved_type)
-        obj_type = self._canonical_type((expr.obj).resolved_type)
+        result_type = std_container_legacy_type_view(
+            self._canonical_type((expr).resolved_type), self._classes
+        )
+        obj_type = std_container_legacy_type_view(
+            self._canonical_type((expr.obj).resolved_type), self._classes
+        )
         if (
             isinstance(result_type, HirDictType)
             and isinstance(obj_type, HirDictType)

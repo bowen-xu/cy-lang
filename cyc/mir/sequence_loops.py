@@ -9,6 +9,7 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirFor,
     HirFunction,
+    HirFuncType,
     HirPrimitiveType,
     HirRefType,
     HirType,
@@ -371,15 +372,28 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
         if isinstance(raw_type, (HirRefType, HirCrefType)):
             inner_type = self._canonical_type(value_type or raw_type.inner)
+            clean_ref = self._function_returns_clean_ref_callable_storage_value(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+                getitem_method
+            )
+            if clean_ref:
+                self._mark_ref_inner_clean_callable_storage_abi(result, raw_type)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+                if isinstance(inner_type, HirFuncType):
+                    result.ref_inner_callable_abi = "clean"
             if (
                 isinstance(inner_type, HirUnresolvedType)
-                and inner_type.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+                and inner_type.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
             ):
                 result.type = inner_type
                 result.type_hint = inner_type.name
+                if clean_ref:
+                    self._mark_clean_callable_storage_abi(result, inner_type)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
                 return result
             loaded = self._current_func.new_var("seq_item_load")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
-            loaded.type = value_type or raw_type
+            loaded.type = value_type or raw_type.inner
+            if clean_ref:
+                self._mark_clean_callable_storage_abi(loaded, inner_type)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+                if isinstance(inner_type, HirFuncType):
+                    loaded.callable_abi = "clean"
             self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                 MirInstr(
                     opcode=Opcode.LOAD,
@@ -388,6 +402,16 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
                 )
             )
             return loaded
+        if (
+            self._function_returns_clean_callable_value(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+            or self._function_returns_clean_callable_storage_value(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+            or self._function_returns_clean_callable_list_value(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+            or self._function_returns_clean_callable_dict_value(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+            or self._function_returns_clean_callable_set_value(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+        ):
+            self._mark_clean_callable_storage_abi(result, raw_type)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+            if isinstance(raw_type, HirFuncType):
+                result.callable_abi = "clean"
         return result
 
     def _emit_sequence_protocol_getitem_addr(
@@ -408,6 +432,10 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         self._emit_sequence_protocol_method_call(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             obj_var, getitem_method, [idx_var], result
         )
+        if self._function_returns_clean_ref_callable_storage_value(getitem_method):  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+            self._mark_ref_inner_clean_callable_storage_abi(result, raw_type)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment propagates clean callable ABI via host contract
+            if isinstance(self._canonical_type(raw_type.inner), HirFuncType):
+                result.ref_inner_callable_abi = "clean"
         return result
 
     def _sequence_protocol_item_type(
@@ -458,6 +486,18 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             ):
                 cref_slot = self._current_func.new_var("seq_cref_arg")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                 cref_slot.type = canonical_expected.inner
+                inner_canonical = self._canonical_type(canonical_expected.inner)
+                if (
+                    isinstance(inner_canonical, HirUnresolvedType)
+                    and inner_canonical.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment checks class fields via host contract
+                ):
+                    cref_slot.type_hint = inner_canonical.name
+                if arg_var.callable_abi == "clean":
+                    cref_slot.callable_abi = "clean"
+                    cref_slot.ref_inner_callable_abi = "clean"
+                self._copy_callable_storage_abi_preserving_existing(cref_slot, arg_var)  # pyright: ignore[reportPrivateUsage]  # preserve clean callable storage ABI across cref staging
+                if arg_var.callable_storage_abi is not None:
+                    cref_slot.ref_inner_callable_storage_abi = arg_var.callable_storage_abi
                 entry = self._current_func.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                 insert_at = 0
                 while insert_at < len(entry.instructions):
@@ -475,6 +515,13 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
                         rhs=MirOperand(kind="var", value=cref_slot),
                     )
                 )
+                if (
+                    isinstance(inner_canonical, HirUnresolvedType)
+                    and self._class_has_cleanup_effect(inner_canonical.name)  # pyright: ignore[reportPrivateUsage]  # release owned rvalue staged for cref parameter
+                ):
+                    self._register_initialized_class_cleanup(  # pyright: ignore[reportPrivateUsage]  # release owned rvalue staged for cref parameter
+                        cref_slot.name, inner_canonical.name
+                    )
                 arg_var = cref_slot
             snapped = snapshot_by_value_class_arg(
                 snapshot_host,

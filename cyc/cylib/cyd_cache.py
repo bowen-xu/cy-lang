@@ -533,6 +533,7 @@ class TemplateChunkCompiler:
                     externalize_imports=True,
                     qualify_public_functions=True,
                     export_symbol_prefix=archive.module_name,
+                    load_std_prelude=archive.module_name != "std",
                     search_paths=chunk_search_paths,
                 )
             if shim.requires_witness_runtime:

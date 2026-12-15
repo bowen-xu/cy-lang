@@ -10,12 +10,15 @@ from cyc.hir.nodes import (
     HirAssign,
     HirCall,
     HirCrefType,
+    HirDictLiteral,
     HirExpression,
     HirFunction,
     HirFuncType,
+    HirListLiteral,
     HirNameRef,
     HirParam,
     HirRefType,
+    HirSetLiteral,
     HirStatement,
     HirSubscript,
     HirTupleLiteral,
@@ -36,6 +39,10 @@ from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.ref_owner_tracking import RefOwnerTrackingHost, sync_ref_var_owner
+from cyc.mir.std_container_literals import (
+    lower_std_container_literal_into_slot,
+    std_container_class_for_literal,
+)
 
 __all__: list[str] = [
     "VariableLoweringMixin",
@@ -285,6 +292,28 @@ class VariableLoweringMixin(FunctionLoweringHost):
             if self._emit_class_assign_for_decl(decl, alloc_var):
                 if struct_hint:
                     self._register_initialized_class_cleanup(decl.name, struct_hint)
+                return
+        if (
+            isinstance(initializer, (HirListLiteral, HirDictLiteral, HirSetLiteral))
+            and struct_hint is not None
+            and not self._is_ref_like_type(decl_type)
+        ):
+            std_cls = std_container_class_for_literal(
+                self._classes,
+                self._canonical_type(decl_type or initializer.resolved_type),
+                initializer,
+            )
+            if std_cls is not None:
+                if self._class_has_cleanup_effect(std_cls.name):
+                    _destroy_prior_loop_slot_if_active(self, alloc_var)
+                lower_std_container_literal_into_slot(
+                    self,
+                    initializer,
+                    alloc_var,
+                    std_cls,
+                    register_cleanup=True,
+                    target_cleanup_name=decl.name,
+                )
                 return
         if isinstance(decl_type, HirCrefType) and isinstance(initializer, HirNameRef):
             bound = self._var_map.get(initializer.name)

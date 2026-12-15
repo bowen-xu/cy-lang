@@ -360,6 +360,7 @@ class LoopLoweringMixin(
         value_type: HirType,
         *,
         rearm_owned_targets: bool = False,
+        rearm_owned_target_names: set[str] | None = None,
     ) -> None:
         tuple_ptr = None
         value_type = self._canonical_type(value_type)
@@ -367,7 +368,11 @@ class LoopLoweringMixin(
         for target_name, _, source in target_specs:
             target_alloc = target_allocs[target_name]
             is_value_target = source == "value" or source.startswith("tuple_item:")
-            if is_value_target and rearm_owned_targets:
+            rearm_this_target = rearm_owned_targets and (
+                rearm_owned_target_names is None
+                or target_name in rearm_owned_target_names
+            )
+            if is_value_target and rearm_this_target:
                 _ = cleanup_host._emit_registered_cleanup_before_store(  # pyright: ignore[reportPrivateUsage]  # release old object before overwriting owned loop target
                     target_name
                 )
@@ -381,7 +386,7 @@ class LoopLoweringMixin(
                         slot_var, active_unwind=False
                     )
             if source == "value":
-                if rearm_owned_targets:
+                if rearm_this_target:
                     self._mark_owned_loop_value(value_var, value_type)  # pyright: ignore[reportPrivateUsage]  # transfer ownership from iterator out-slot without extra copy
                 self._copy_callable_storage_abi(target_alloc, value_var)
                 self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering helpers via host contract
@@ -391,7 +396,7 @@ class LoopLoweringMixin(
                         rhs=MirOperand(kind="var", value=target_alloc),
                     )
                 )
-                if rearm_owned_targets:
+                if rearm_this_target:
                     cleanup_host._mark_cleanup_owner_reinitialized(  # pyright: ignore[reportPrivateUsage]  # activate cleanup for newly stored loop target
                         target_name
                     )
@@ -433,7 +438,7 @@ class LoopLoweringMixin(
                     lhs=MirOperand(kind="var", value=elem_addr),
                 )
             )
-            if rearm_owned_targets:
+            if rearm_this_target:
                 self._mark_owned_loop_value(elem_var, element_type)  # pyright: ignore[reportPrivateUsage]  # transfer ownership of unpacked element into target slot
             self._copy_callable_storage_abi(target_allocs[target_name], elem_var)
             self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering helpers via host contract
@@ -443,7 +448,7 @@ class LoopLoweringMixin(
                     rhs=MirOperand(kind="var", value=target_allocs[target_name]),
                 )
             )
-            if rearm_owned_targets:
+            if rearm_this_target:
                 cleanup_host._mark_cleanup_owner_reinitialized(  # pyright: ignore[reportPrivateUsage]  # activate cleanup for newly stored unpacked loop target
                     target_name
                 )

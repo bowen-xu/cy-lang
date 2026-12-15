@@ -46,10 +46,13 @@ def _attach_storage_abi(
     abi = clean_callable_storage_abi_for_type(
         hir_type,
         canonical_type=host._canonical_type,
+        classes=getattr(host, "_classes", None),
     )
     var.callable_storage_abi = abi
     if abi is None or hir_type is None:
         return
+    if abi.kind == "ref":
+        var.ref_inner_callable_storage_abi = abi.child("ref")
     projected = project_callable_storage_fields_for_abi(abi)
     host._apply_projected_callable_storage_metadata(
         var,
@@ -95,6 +98,7 @@ def lower_ptr_intrinsic_call(
         abi = clean_callable_storage_abi_for_type(
             elem_type,
             canonical_type=host._canonical_type,
+            classes=getattr(host, "_classes", None),
         )
         host._current_block.instructions.append(
             MirInstr(
@@ -217,9 +221,9 @@ def lower_ptr_intrinsic_call(
         dest.type = result_type
         return dest, expr.resolved_type
 
-    if kind == "from_uref":
+    if kind in {"from_uref", "from_cref"}:
         raw_var, _ = host._lower_expr(expr.args[0])
-        dest = mf.new_var("ptr_from_uref")
+        dest = mf.new_var(f"ptr_{kind}")
         dest.type = result_type
         _attach_storage_abi(host, dest, result_type)
         host._current_block.instructions.append(
@@ -277,6 +281,7 @@ def lower_ptr_intrinsic_call(
         abi = clean_callable_storage_abi_for_type(
             elem_type,
             canonical_type=host._canonical_type,
+            classes=getattr(host, "_classes", None),
         )
         host._current_block.instructions.append(
             MirInstr(
@@ -548,7 +553,12 @@ def _lower_ptr_init(
     #    built-in containers, and classes without custom __assign__): value-boundary STORE
     #    traps if dst is null, retains/copies the source value, and writes without running
     #    any destructor on uninitialized *dst.
-    if isinstance(elem_type, HirFuncType):
+    elem_clean_abi = clean_callable_storage_abi_for_type(
+        elem_type,
+        canonical_type=host._canonical_type,
+        classes=getattr(host, "_classes", None),
+    )
+    if isinstance(elem_type, HirFuncType) or elem_clean_abi is not None:
         val_var, _ = host._lower_expr_with_callable_abi_context(
             expr.args[1],
             expected_type=elem_type,

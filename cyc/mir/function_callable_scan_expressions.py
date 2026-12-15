@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirVariantConsExpr,
     HirVrefType,
 )
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
@@ -38,14 +39,17 @@ class FunctionCallableExpressionScanMixin:
     ) -> None:
         """Scan dict literals using separate storage constraints for keys and values."""
 
+        expected_view = std_container_legacy_type_view(
+            context.expected_type, self._classes
+        )
         key_expected = (
-            context.expected_type.key
-            if isinstance(context.expected_type, HirDictType)
+            expected_view.key
+            if isinstance(expected_view, HirDictType)
             else None
         )
         value_expected = (
-            context.expected_type.value
-            if isinstance(context.expected_type, HirDictType)
+            expected_view.value
+            if isinstance(expected_view, HirDictType)
             else None
         )
         value_allows_clean = context.child_allows_clean_callable("dict_value", 0)

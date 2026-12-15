@@ -345,7 +345,9 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
         target = _unwrap_const(hir_type)
         if target is None:
             target = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        resolved_abi = storage_abi or clean_callable_storage_abi_for_type(target)
+        resolved_abi = storage_abi or clean_callable_storage_abi_for_type(
+            target, classes=self._hir_class_map
+        )
         key = _TypeDescriptorEmitter.type_key(self, target, resolved_abi)
         global_name = f"__std_typedesc_{key}"
         existing = self._find_global(global_name)
@@ -954,15 +956,21 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
             return cast(ContainerIRFunctionLike, existing)
 
         cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        resolved_abi = storage_abi or clean_callable_storage_abi_for_type(
+            hir_type, classes=self._hir_class_map
+        )
         callable_abi = (
-            "clean" if storage_abi is not None and storage_abi.kind == "callable" else None
+            "clean"
+            if isinstance(hir_type, HirFuncType)
+            or (resolved_abi is not None and resolved_abi.kind == "callable")
+            else None
         )
 
         def select_dtor() -> ContainerIRFunctionLike | None:
             return cleanup_host._cleanup_fn_for_type(
                 hir_type,
                 callable_abi=callable_abi,
-                callable_storage_abi=storage_abi,
+                callable_storage_abi=resolved_abi,
             )
 
         normal_dtor = select_dtor()

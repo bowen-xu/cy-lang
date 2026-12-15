@@ -18,6 +18,7 @@ from cyc.hir.nodes import (
     HirListType,
     HirNameRef,
     HirParam,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -639,7 +640,11 @@ class CallExpressionLoweringMixin(
             return ref_var, expr.resolved_type
         v = self._current_func.new_var("deref")
         v.type = expr.resolved_type
-        if (
+        if isinstance(ref_type, HirPtrType):
+            self._mark_clean_callable_storage_abi(v, expr.resolved_type)
+            if isinstance(inner_type, HirFuncType):
+                v.callable_abi = "clean"
+        elif (
             isinstance(inner_type, HirFuncType)
             and ref_var.ref_inner_callable_abi == "clean"
         ):

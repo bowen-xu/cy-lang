@@ -13,11 +13,13 @@ from cyc.hir.nodes import (
     HirListType,
     HirLiteral,
     HirNameRef,
+    HirPtrType,
     HirRefType,
     HirSubscript,
     HirTupleType,
     HirVarDecl,
 )
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.function_host import FunctionLoweringHost
 
@@ -93,12 +95,24 @@ class FunctionCallableReferenceAnalysisMixin:
     def _expr_is_clean_ref_callable_storage_source(
         self: FunctionLoweringHost, expr: HirExpression | None
     ) -> bool:
+        if expr is not None:
+            resolved_expr_type = self._canonical_type(expr.resolved_type)
+            if (
+                isinstance(resolved_expr_type, HirPtrType)
+                and self._callable_storage_abi_for_clean_signature(
+                    resolved_expr_type.inner
+                )
+                is not None
+            ):
+                return True
         if isinstance(expr, HirNameRef):
             return True
         if isinstance(expr, HirSubscript):
             canonical_type = self._canonical_type
             result_type = canonical_type((expr).resolved_type)
-            obj_type = canonical_type((expr.obj).resolved_type)
+            obj_type = std_container_legacy_type_view(
+                canonical_type((expr.obj).resolved_type), self._classes
+            )
             storage_abi_for_type = self._callable_storage_abi_for_clean_signature
             storage_abi = storage_abi_for_type(obj_type)
             if isinstance(obj_type, HirListType):

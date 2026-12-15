@@ -133,6 +133,8 @@ def render_specialization_shim(
                     + f"got {len(request.type_arguments)}"
                 )
             imported.add(cls_sig.name)
+            for item in request.type_arguments:
+                _collect_manifest_class_imports(manifest, item.name, imported)
             fn_name = f"touch_{digest}"
             type_args = ", ".join(item.name for item in request.type_arguments)
             bodies.append(
@@ -214,6 +216,18 @@ def _generic_name(declaration: str) -> str:
     """Return the parameter name of ``T``, ``T: Proto``, or ``T = Default``."""
 
     return declaration.split(":", 1)[0].split("=", 1)[0].strip()
+
+
+def _collect_manifest_class_imports(
+    manifest: CylibManifest,
+    type_name: str,
+    imported: set[str],
+) -> None:
+    """Import any provider-defined class referenced inside a type argument expression."""
+
+    for token in re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", type_name):
+        if manifest.find_class(token) is not None:
+            imported.add(token)
 
 
 def _substitute(annotation: str, substitution: dict[str, str]) -> str:

@@ -143,6 +143,8 @@ def _record_generic_function(
     template = decl.specialization.template_for(FunctionSpecializationKind.GENERIC)
     if template is None or not template.generic_params:
         return False
+    if (template.source_name or decl.source_name).startswith("_"):
+        return False
     generic_names = tuple(param.name for param in template.generic_params)
     bindings: dict[str, HirType] = {}
     name_set = frozenset(generic_names)
@@ -183,6 +185,8 @@ def _record_generic_class(
 ) -> bool:
     template = decl.generic_class_template
     if not decl.is_generic_class_instance or template is None or not template.generic_params:
+        return False
+    if template.name.startswith("_"):
         return False
     generic_names = tuple(param.name for param in template.generic_params)
     bindings: dict[str, HirType] = {}

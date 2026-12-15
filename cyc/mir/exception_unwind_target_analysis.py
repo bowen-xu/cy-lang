@@ -10,23 +10,28 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirCrefType,
+    HirDictLiteral,
     HirDictType,
     HirExpression,
     HirFor,
     HirFunction,
     HirGenericClassConsExpr,
+    HirListLiteral,
     HirListType,
     HirNameRef,
     HirRaise,
     HirRefType,
+    HirSetLiteral,
     HirSetType,
     HirStatement,
     HirSubscript,
     HirTry,
     HirTupleType,
+    HirUnresolvedType,
     HirVarDecl,
     HirWhile,
 )
+from cyc.hir.type_identity import std_class_template_name
 from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
 from cyc.mir.exception_unwind_host import ExceptionUnwindHost
 
@@ -94,6 +99,23 @@ class ExceptionUnwindTargetAnalysisMixin:
                     targets.append(resolved_cons.resolved_func)
                 if isinstance(resolved_cons.class_assign_function, HirFunction):
                     targets.append(resolved_cons.class_assign_function)
+        elif isinstance(expression, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+            resolved_type = self._canonical_type(expression.resolved_type)
+            if isinstance(resolved_type, HirUnresolvedType):
+                cls = self._classes.get(resolved_type.name)
+                if cls is not None and cls.is_generic_class_instance:
+                    template_name = std_class_template_name(cls)
+                    method_names: tuple[str, ...] = ()
+                    if isinstance(expression, HirListLiteral) and template_name == "list":
+                        method_names = ("__init__", "__reserve__", "append")
+                    elif isinstance(expression, HirDictLiteral) and template_name == "dict":
+                        method_names = ("__init__", "__setitem__")
+                    elif isinstance(expression, HirSetLiteral) and template_name == "set":
+                        method_names = ("__init__", "add")
+                    for method_name in method_names:
+                        method = cls.method_definitions.get(method_name)
+                        if isinstance(method, HirFunction):
+                            targets.append(method)
         return _unique_metadata_targets(targets)
 
     def _metadata_stmt_target_functions(

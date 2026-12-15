@@ -6,6 +6,7 @@ from abc import ABC
 from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import (
+    HirCall,
     HirCrefExpr,
     HirCrefType,
     HirDictLiteral,
@@ -15,6 +16,7 @@ from cyc.hir.nodes import (
     HirListLiteral,
     HirListType,
     HirNameRef,
+    HirPtrType,
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
@@ -23,6 +25,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
 )
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 from cyc.mir.expression_helper_contract import NestedCallableAbis, OptionalCallableAbis
@@ -36,6 +39,20 @@ else:
 __all__: list[str] = ["ConstructorCallableAbiTupleMixin"]
 
 
+def _is_ptr_deref_call(
+    host: ConstructorExpressionHost,
+    expr: HirExpression,
+) -> bool:
+    """Return whether ``expr`` is a zero-arg raw pointer dereference ``p()``."""
+
+    return (
+        isinstance(expr, HirCall)
+        and not expr.args
+        and not expr.kwargs
+        and isinstance(host._canonical_type(expr.callee.resolved_type), HirPtrType)
+    )
+
+
 class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase, ABC):
     """Determine whether a tuple literal and its recursive elements can use the clean callable ABI."""
 
@@ -45,13 +62,18 @@ class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase, ABC):
         expr: HirExpression,
         typ: HirType | None,
     ) -> CallableStorageAbi | None:
-        typ = self._canonical_type(typ)
+        typ = std_container_legacy_type_view(
+            self._canonical_type(typ),
+            getattr(self, "_classes", None),
+        )
         if isinstance(typ, HirFuncType):
             return (
                 CallableStorageAbi.callable()
                 if self._expr_lowers_to_clean_callable(expr)
                 else None
             )
+        if _is_ptr_deref_call(self, expr):
+            return self._callable_storage_abi_for_clean_signature(typ)
         if isinstance(expr, HirNameRef):
             source = self._var_map.get(expr.name)
             source_abi = source.callable_storage_abi if source is not None else None
@@ -173,8 +195,13 @@ class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase, ABC):
                 continue
             if index >= len(expr.elements):
                 return False
-            elem_type = self._canonical_type(
-                tuple_type.elements[index] if index < len(tuple_type.elements) else None
+            elem_type = std_container_legacy_type_view(
+                self._canonical_type(
+                    tuple_type.elements[index]
+                    if index < len(tuple_type.elements)
+                    else None
+                ),
+                getattr(self, "_classes", None),
             )
             if not (
                 isinstance(elem_type, HirListType)
@@ -182,6 +209,8 @@ class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase, ABC):
             ):
                 return False
             element = expr.elements[index]
+            if _is_ptr_deref_call(self, element):
+                continue
             if isinstance(element, HirListLiteral):
                 if not all(
                     self._expr_lowers_to_clean_callable(item)
@@ -219,6 +248,8 @@ class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase, ABC):
             if not isinstance(elem_type, HirTupleType):
                 return False
             element = expr.elements[index]
+            if _is_ptr_deref_call(self, element):
+                continue
             if isinstance(element, HirTupleLiteral):
                 if self._tuple_literal_supports_clean_callable_abis(
                     element, elem_type, inner_abis
@@ -249,8 +280,13 @@ class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase, ABC):
                 continue
             if index >= len(expr.elements):
                 return False
-            elem_type = self._canonical_type(
-                tuple_type.elements[index] if index < len(tuple_type.elements) else None
+            elem_type = std_container_legacy_type_view(
+                self._canonical_type(
+                    tuple_type.elements[index]
+                    if index < len(tuple_type.elements)
+                    else None
+                ),
+                getattr(self, "_classes", None),
             )
             if not (
                 isinstance(elem_type, HirDictType)
@@ -281,6 +317,8 @@ class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase, ABC):
             ):
                 return False
             element = expr.elements[index]
+            if _is_ptr_deref_call(self, element):
+                continue
             if isinstance(element, HirDictLiteral):
                 if (
                     self._dict_value_callable_abi_for_clean_signature(elem_type)

@@ -370,6 +370,15 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         elem_addr = self._current_func.new_var(name)
         elem_addr.type = elem_type
         tuple_callable_storage_abi = tuple_ptr.callable_storage_abi
+        if (
+            isinstance(tuple_callable_storage_abi, CallableStorageAbi)
+            and tuple_callable_storage_abi.kind == "ref"
+        ):
+            tuple_callable_storage_abi = tuple_callable_storage_abi.child("ref")
+        elif tuple_callable_storage_abi is None and isinstance(
+            tuple_ptr.ref_inner_callable_storage_abi, CallableStorageAbi
+        ):
+            tuple_callable_storage_abi = tuple_ptr.ref_inner_callable_storage_abi
         elem_addr.callable_storage_abi = None
         if tuple_callable_storage_abi is not None:
             elem_addr.callable_storage_abi = self._tuple_child_callable_storage_abi(

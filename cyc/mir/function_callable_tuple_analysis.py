@@ -18,6 +18,7 @@ from cyc.hir.nodes import (
     HirTupleLiteral,
     HirTupleType,
 )
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.mir.function_host import FunctionLoweringHost
 
 
@@ -34,7 +35,9 @@ class FunctionCallableTupleAnalysisMixin:
     ) -> bool:
         """Prove the callable ABI of a dict literal from the recursive storage shape of its values."""
 
-        dict_type = self._canonical_type((expr).resolved_type)
+        dict_type = std_container_legacy_type_view(
+            self._canonical_type((expr).resolved_type), self._classes
+        )
         if not isinstance(dict_type, HirDictType):
             return False
         expected_storage_abi = self._callable_storage_abi_for_clean_signature(dict_type)
@@ -58,7 +61,9 @@ class FunctionCallableTupleAnalysisMixin:
             self._dict_value_list_elem_callable_abi_for_clean_signature(dict_type)
             == "clean"
         ):
-            value_type = self._canonical_type(dict_type.value)
+            value_type = std_container_legacy_type_view(
+                self._canonical_type(dict_type.value), self._classes
+            )
             if isinstance(value_type, HirDictType):
                 return all(
                     self._expr_is_clean_callable_dict_value(
@@ -84,7 +89,12 @@ class FunctionCallableTupleAnalysisMixin:
             self._dict_value_tuple_callable_abis_for_clean_signature(dict_type)
             is not None
         ):
-            if isinstance(self._canonical_type(dict_type.value), HirListType):
+            if isinstance(
+                std_container_legacy_type_view(
+                    self._canonical_type(dict_type.value), self._classes
+                ),
+                HirListType,
+            ):
                 return all(
                     self._expr_is_clean_callable_list_value(
                         value,
@@ -106,7 +116,12 @@ class FunctionCallableTupleAnalysisMixin:
             )
             is not None
         ):
-            if isinstance(self._canonical_type(dict_type.value), HirListType):
+            if isinstance(
+                std_container_legacy_type_view(
+                    self._canonical_type(dict_type.value), self._classes
+                ),
+                HirListType,
+            ):
                 return all(
                     self._expr_is_clean_callable_list_value(
                         value,
@@ -132,7 +147,12 @@ class FunctionCallableTupleAnalysisMixin:
             )
             is not None
         ):
-            if isinstance(self._canonical_type(dict_type.value), HirListType):
+            if isinstance(
+                std_container_legacy_type_view(
+                    self._canonical_type(dict_type.value), self._classes
+                ),
+                HirListType,
+            ):
                 return all(
                     self._expr_is_clean_callable_list_value(
                         value,
@@ -159,7 +179,12 @@ class FunctionCallableTupleAnalysisMixin:
             )
             is not None
         ):
-            if isinstance(self._canonical_type(dict_type.value), HirListType):
+            if isinstance(
+                std_container_legacy_type_view(
+                    self._canonical_type(dict_type.value), self._classes
+                ),
+                HirListType,
+            ):
                 return all(
                     self._expr_is_clean_callable_list_value(
                         value,
@@ -304,7 +329,9 @@ class FunctionCallableTupleAnalysisMixin:
             and (result_storage_abi).kind != "tuple"
         ):
             return False
-        obj_type = self._canonical_type((expr.obj).resolved_type)
+        obj_type = std_container_legacy_type_view(
+            self._canonical_type((expr.obj).resolved_type), self._classes
+        )
         if isinstance(expr.obj, HirNameRef) and (result_storage_abi).kind == "tuple":
             if expr.obj.name in (clean_list_names or set()):
                 return True

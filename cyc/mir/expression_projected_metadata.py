@@ -9,6 +9,7 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirFuncType,
     HirListType,
+    HirPtrType,
     HirRefType,
     HirSetType,
     HirTupleType,
@@ -333,6 +334,12 @@ class ExpressionProjectedMetadataMixin:
         field_type: HirType | None,
     ) -> None:
         host = cast(ExpressionHelperHost, cast(object, self))
+        canonical_field_type = host._canonical_type(field_type)
+        if isinstance(canonical_field_type, HirPtrType):
+            host._mark_ref_inner_clean_callable_storage_abi(
+                target, canonical_field_type
+            )
+            return
         field_storage_abi = host._class_field_clean_callable_storage_abi(
             class_name, field_name, field_type
         )

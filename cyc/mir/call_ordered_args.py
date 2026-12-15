@@ -5,8 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Protocol, cast
 
+from cyc.hir.decorators import decorators_mark_const_method
 from cyc.hir.nodes import (
     HirCall,
+    HirClass,
+    HirCrefType,
     HirDictType,
     HirExpression,
     HirFunction,
@@ -16,17 +19,20 @@ from cyc.hir.nodes import (
     HirParam,
     HirPrimitiveType,
     HirRaise,
+    HirRefType,
     HirType,
     HirUnresolvedType,
     HirVarDecl,
     PrimitiveKind,
 )
+from cyc.hir.type_identity import std_class_template_name
 from cyc.mir.call_class_snapshots import (
     CallClassSnapshotHost,
     activate_class_snapshot_guard,
     initialize_class_snapshot_slot,
     snapshot_by_value_class_arg,
 )
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = [
@@ -89,8 +95,42 @@ def _i64_type() -> HirPrimitiveType:
     return HirPrimitiveType(kind=PrimitiveKind.INT64)
 
 
-def _str_type() -> HirPrimitiveType:
+def _str_type(host: OrderedCallLoweringHost | None = None) -> HirType:
+    if host is not None:
+        full_host = cast(FunctionLoweringHost, cast(object, host))
+        if "str" in full_host._classes:
+            return HirUnresolvedType(name="str")
     return HirPrimitiveType(kind=PrimitiveKind.STR)
+
+
+def _std_dict_class(
+    host: OrderedCallLoweringHost,
+    dict_type: HirType,
+) -> HirClass | None:
+    if not isinstance(dict_type, HirUnresolvedType):
+        return None
+    full_host = cast(FunctionLoweringHost, cast(object, host))
+    cls = full_host._classes.get(dict_type.name)
+    if (
+        cls is not None
+        and cls.is_generic_class_instance
+        and std_class_template_name(cls) == "dict"
+        and len(cls.generic_type_args) == 2
+    ):
+        return cls
+    return None
+
+
+def _dict_mutable_getitem_method(dict_cls: HirClass) -> HirFunction | None:
+    for member in dict_cls.members:
+        if (
+            isinstance(member, HirFunction)
+            and (member.source_name or member.name) == "__getitem__"
+            and not decorators_mark_const_method(member.decorator_calls)
+        ):
+            return member
+    fallback = dict_cls.method_definitions.get("__getitem__")
+    return fallback if isinstance(fallback, HirFunction) else None
 
 
 def _insert_entry_alloca(host: OrderedCallLoweringHost, var: MirVar) -> None:
@@ -114,7 +154,7 @@ def _branch_if_open(host: OrderedCallLoweringHost, target_label: str) -> None:
 
 def _emit_raise_type_error(host: OrderedCallLoweringHost, message: str) -> None:
     msg_lit = HirLiteral(value=message, kind="str")
-    msg_lit.resolved_type = _str_type()
+    msg_lit.resolved_type = _str_type(host)
     callee = HirNameRef(name="TypeError")
     call = HirCall(callee=callee, args=[msg_lit])
     call.resolved_type = HirUnresolvedType(name="TypeError")
@@ -168,6 +208,44 @@ def _lower_single_arg(
         expected_type=expected_type,
         allow_clean_callable=allow_clean,
     )
+    full_host = cast(FunctionLoweringHost, cast(object, host))
+    canonical_expected = full_host._canonical_type(expected_type)
+    canonical_actual = full_host._canonical_type(cast("HirType | None", arg_var.type))
+    if (
+        isinstance(canonical_expected, HirCrefType)
+        and not isinstance(canonical_actual, (HirRefType, HirCrefType))
+        and not arg_var.type_hint
+    ):
+        cref_slot = host._current_func.new_var("call_cref_arg")
+        cref_slot.type = canonical_expected.inner
+        inner_canonical = full_host._canonical_type(canonical_expected.inner)
+        if (
+            isinstance(inner_canonical, HirUnresolvedType)
+            and inner_canonical.name in full_host._class_fields
+        ):
+            cref_slot.type_hint = inner_canonical.name
+        if arg_var.callable_abi == "clean":
+            cref_slot.callable_abi = "clean"
+            cref_slot.ref_inner_callable_abi = "clean"
+        full_host._copy_callable_storage_abi_preserving_existing(cref_slot, arg_var)
+        if arg_var.callable_storage_abi is not None:
+            cref_slot.ref_inner_callable_storage_abi = arg_var.callable_storage_abi
+        _insert_entry_alloca(host, cref_slot)
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=arg_var),
+                rhs=MirOperand(kind="var", value=cref_slot),
+            )
+        )
+        if (
+            isinstance(inner_canonical, HirUnresolvedType)
+            and full_host._class_has_cleanup_effect(inner_canonical.name)
+        ):
+            full_host._register_initialized_class_cleanup(
+                cref_slot.name, inner_canonical.name
+            )
+        arg_var = cref_slot
     if snapshot_class_arg:
         is_captured_param = (
             param_node is not None and param_index >= non_captured_param_limit
@@ -192,7 +270,7 @@ def _emit_runtime_kw_param_lookup(
     params: Sequence[HirParam],
     callee_param_types: Sequence[HirType] | None,
     non_captured_param_limit: int,
-    dict_states: list[tuple[str, MirVar, HirDictType, MirVar]],
+    dict_states: list[tuple[str, MirVar, HirType, MirVar]],
     compatible_map: dict[str, set[str]],
     *,
     allow_clean_callable_arg: bool,
@@ -230,8 +308,17 @@ def _emit_runtime_kw_param_lookup(
     for temp_name, dict_var, dict_type, matched_slot in dict_states:
         if param.name not in compatible_map.get(temp_name, set()):
             continue
+        std_dict_cls = _std_dict_class(host, dict_type)
+        if std_dict_cls is not None:
+            dict_key_type = std_dict_cls.generic_type_args[0]
+            dict_val_type = std_dict_cls.generic_type_args[1]
+        elif isinstance(dict_type, HirDictType):
+            dict_key_type = dict_type.key
+            dict_val_type = dict_type.value
+        else:
+            continue
         key_var = host._current_func.new_var(f"kw_key_{param.name}")
-        key_var.type = _str_type()
+        key_var.type = dict_key_type
         host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.CALL,
@@ -242,17 +329,37 @@ def _emit_runtime_kw_param_lookup(
         )
         has_key = host._current_func.new_var(f"kw_has_{param.name}")
         has_key.type = _bool_type()
-        host._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.DICT_CONTAINS,
+        if std_dict_cls is not None:
+            full_host = cast(FunctionLoweringHost, cast(object, host))
+            contains_fn = std_dict_cls.method_definitions.get("contains")
+            if not isinstance(contains_fn, HirFunction):
+                raise TypeError(f"{std_dict_cls.name} is missing contains method")
+            contains_sym = full_host._function_abi_symbol_name(
+                contains_fn,
+                fallback_owner_name=contains_fn.symbol_identity.owner_name
+                or std_dict_cls.name,
+            )
+            _ = full_host._emit_call_or_invoke(
+                callee=MirOperand(kind="const", value=contains_sym),
+                args=[dict_var, key_var],
                 dest=has_key,
-                lhs=MirOperand(kind="var", value=dict_var),
-                rhs=MirOperand(
-                    kind="const",
-                    value={"key_type": dict_type.key, "key": key_var},
+                return_type=_bool_type(),
+                may_unwind_for_cleanup=full_host._call_may_unwind_for_function_cleanup(
+                    contains_fn
                 ),
             )
-        )
+        else:
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.DICT_CONTAINS,
+                    dest=has_key,
+                    lhs=MirOperand(kind="var", value=dict_var),
+                    rhs=MirOperand(
+                        kind="const",
+                        value={"key_type": dict_key_type, "key": key_var},
+                    ),
+                )
+            )
         hit_block = host._current_func.new_block(f"kw_hit_{param.name}")
         next_dict_block = host._current_func.new_block(f"kw_next_{param.name}")
         host._current_block.terminator = MirInstr(
@@ -298,7 +405,7 @@ def _emit_runtime_kw_param_lookup(
         next_matched = host._current_func.new_var(f"kw_matched_next_{param.name}")
         next_matched.type = _i64_type()
         val_addr = host._current_func.new_var(f"kw_val_addr_{param.name}")
-        val_addr.type = dict_type.value
+        val_addr.type = dict_val_type
         if class_param_name is not None:
             val_addr.type_hint = class_param_name
         host._current_block.instructions.extend(
@@ -319,6 +426,30 @@ def _emit_runtime_kw_param_lookup(
                     lhs=MirOperand(kind="var", value=next_matched),
                     rhs=MirOperand(kind="var", value=matched_slot),
                 ),
+            )
+        )
+        if std_dict_cls is not None:
+            full_host = cast(FunctionLoweringHost, cast(object, host))
+            getitem_fn = _dict_mutable_getitem_method(std_dict_cls)
+            if getitem_fn is None:
+                raise TypeError(f"{std_dict_cls.name} is missing __getitem__ method")
+            getitem_sym = full_host._function_abi_symbol_name(
+                getitem_fn,
+                fallback_owner_name=getitem_fn.symbol_identity.owner_name
+                or std_dict_cls.name,
+            )
+            val_ref_type = HirRefType(inner=dict_val_type)
+            _ = full_host._emit_call_or_invoke(
+                callee=MirOperand(kind="const", value=getitem_sym),
+                args=[dict_var, key_var],
+                dest=val_addr,
+                return_type=val_ref_type,
+                may_unwind_for_cleanup=full_host._call_may_unwind_for_function_cleanup(
+                    getitem_fn
+                ),
+            )
+        else:
+            host._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.DICT_GET_ADDR,
                     dest=val_addr,
@@ -326,14 +457,13 @@ def _emit_runtime_kw_param_lookup(
                     rhs=MirOperand(
                         kind="const",
                         value={
-                            "key_type": dict_type.key,
-                            "value_type": dict_type.value,
+                            "key_type": dict_key_type,
+                            "value_type": dict_val_type,
                             "key": key_var,
                         },
                     ),
-                ),
+                )
             )
-        )
         if class_param_name is not None and isinstance(param_type, HirUnresolvedType):
             initialize_class_snapshot_slot(
                 snapshot_host,
@@ -345,7 +475,7 @@ def _emit_runtime_kw_param_lookup(
             )
         else:
             val_loaded = host._current_func.new_var(f"kw_val_{param.name}")
-            val_loaded.type = dict_type.value
+            val_loaded.type = dict_val_type
             host._current_block.instructions.extend(
                 (
                     MirInstr(
@@ -444,24 +574,47 @@ def _emit_runtime_kw_param_lookup(
 
 def _emit_runtime_kw_unknown_key_checks(
     host: OrderedCallLoweringHost,
-    dict_states: list[tuple[str, MirVar, HirDictType, MirVar]],
+    dict_states: list[tuple[str, MirVar, HirType, MirVar]],
 ) -> None:
     """Validate that each runtime ``**dict`` snapshot contains no unmatched or duplicate keyword keys."""
 
-    for temp_name, dict_var, _, matched_slot in dict_states:
+    for temp_name, dict_var, dict_type, matched_slot in dict_states:
         dict_len = host._current_func.new_var(f"kw_len_{temp_name}")
         dict_len.type = _i64_type()
         matched_val = host._current_func.new_var(f"kw_matched_{temp_name}")
         matched_val.type = _i64_type()
         mismatch = host._current_func.new_var(f"kw_mismatch_{temp_name}")
         mismatch.type = _bool_type()
-        host._current_block.instructions.extend(
-            (
+        std_dict_cls = _std_dict_class(host, dict_type)
+        if std_dict_cls is not None:
+            full_host = cast(FunctionLoweringHost, cast(object, host))
+            len_fn = std_dict_cls.method_definitions.get("__len__")
+            if not isinstance(len_fn, HirFunction):
+                raise TypeError(f"{std_dict_cls.name} is missing __len__ method")
+            len_sym = full_host._function_abi_symbol_name(
+                len_fn,
+                fallback_owner_name=len_fn.symbol_identity.owner_name
+                or std_dict_cls.name,
+            )
+            _ = full_host._emit_call_or_invoke(
+                callee=MirOperand(kind="const", value=len_sym),
+                args=[dict_var],
+                dest=dict_len,
+                return_type=_i64_type(),
+                may_unwind_for_cleanup=full_host._call_may_unwind_for_function_cleanup(
+                    len_fn
+                ),
+            )
+        else:
+            host._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.DICT_LEN,
                     dest=dict_len,
                     lhs=MirOperand(kind="var", value=dict_var),
-                ),
+                )
+            )
+        host._current_block.instructions.extend(
+            (
                 MirInstr(
                     opcode=Opcode.LOAD,
                     dest=matched_val,
@@ -591,7 +744,7 @@ def lower_ordered_call_arguments(
             )
 
     # 2. Prepare runtime **dict snapshot state, if any.
-    dict_states: list[tuple[str, MirVar, HirDictType, MirVar]] = []
+    dict_states: list[tuple[str, MirVar, HirType, MirVar]] = []
     for temp_node, dict_type in call_expr.runtime_kw_unpack_dicts:
         temp_decl = cast(HirVarDecl, temp_node)
         if temp_decl.name not in host._var_map:
@@ -599,15 +752,18 @@ def lower_ordered_call_arguments(
         dict_alloc = host._alloc_for_name(temp_decl.name)
         if dict_alloc is None:
             continue
-        dict_val = host._current_func.new_var(f"kw_dict_{temp_decl.name}")
-        dict_val.type = dict_type
-        host._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.LOAD,
-                dest=dict_val,
-                lhs=MirOperand(kind="var", value=dict_alloc),
+        if _std_dict_class(host, dict_type) is not None:
+            dict_val = dict_alloc
+        else:
+            dict_val = host._current_func.new_var(f"kw_dict_{temp_decl.name}")
+            dict_val.type = dict_type
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=dict_val,
+                    lhs=MirOperand(kind="var", value=dict_alloc),
+                )
             )
-        )
         matched_slot = host._current_func.new_var(f"kw_matched_cnt_{temp_decl.name}")
         matched_slot.type = _i64_type()
         _insert_entry_alloca(host, matched_slot)

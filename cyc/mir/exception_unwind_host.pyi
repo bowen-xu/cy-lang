@@ -41,6 +41,7 @@ __all__: list[str] = ["ExceptionUnwindHost"]
 class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
     """Provide host capabilities required by exception unwind analysis for static checking."""
 
+    _classes: dict[str, HirClass]
     _class_fields: dict[str, dict[str, int]]
     _current_hir_func: HirFunction | None
 

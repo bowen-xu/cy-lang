@@ -8,11 +8,12 @@ represented without adding another field per depth.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from cyc.hir.nodes import (
     HirArrayType,
+    HirClass,
     HirCrefType,
     HirDictType,
     HirFuncType,
@@ -23,6 +24,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
 )
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.hir.type_normalization import is_variant_family_type
 
 __all__: list[str] = [
@@ -176,31 +178,34 @@ def clean_callable_storage_abi_for_type(
     typ: HirType | None,
     *,
     canonical_type: CanonicalTypeFn | None = None,
+    classes: Mapping[str, HirClass] | None = None,
 ) -> CallableStorageAbi | None:
     """Build recursive clean callable storage metadata for a HIR type."""
 
     canonical_type = canonical_type or (lambda value: value)
     typ = canonical_type(typ)
+    if classes is not None:
+        typ = std_container_legacy_type_view(typ, classes)
     if isinstance(typ, HirFuncType):
         return CallableStorageAbi.callable()
     if isinstance(typ, (HirPtrType, HirRefType, HirCrefType)):
         child = clean_callable_storage_abi_for_type(
-            typ.inner, canonical_type=canonical_type
+            typ.inner, canonical_type=canonical_type, classes=classes
         )
         return CallableStorageAbi.ref(child) if child is not None else None
     if isinstance(typ, HirArrayType):
         child = clean_callable_storage_abi_for_type(
-            typ.inner, canonical_type=canonical_type
+            typ.inner, canonical_type=canonical_type, classes=classes
         )
         return CallableStorageAbi.array(child) if child is not None else None
     if isinstance(typ, HirListType):
         child = clean_callable_storage_abi_for_type(
-            typ.inner, canonical_type=canonical_type
+            typ.inner, canonical_type=canonical_type, classes=classes
         )
         return CallableStorageAbi.list(child) if child is not None else None
     if isinstance(typ, HirDictType):
         value_child = clean_callable_storage_abi_for_type(
-            typ.value, canonical_type=canonical_type
+            typ.value, canonical_type=canonical_type, classes=classes
         )
         return (
             CallableStorageAbi.dict_value(value_child)
@@ -209,12 +214,14 @@ def clean_callable_storage_abi_for_type(
         )
     if isinstance(typ, HirSetType):
         child = clean_callable_storage_abi_for_type(
-            typ.inner, canonical_type=canonical_type
+            typ.inner, canonical_type=canonical_type, classes=classes
         )
         return CallableStorageAbi.set(child) if child is not None else None
     if isinstance(typ, HirTupleType):
         children = tuple(
-            clean_callable_storage_abi_for_type(element, canonical_type=canonical_type)
+            clean_callable_storage_abi_for_type(
+                element, canonical_type=canonical_type, classes=classes
+            )
             for element in typ.elements
         )
         return (
@@ -224,7 +231,9 @@ def clean_callable_storage_abi_for_type(
         )
     if is_variant_family_type(typ):
         children = tuple(
-            clean_callable_storage_abi_for_type(member, canonical_type=canonical_type)
+            clean_callable_storage_abi_for_type(
+                member, canonical_type=canonical_type, classes=classes
+            )
             for member in typ.members
         )
         return (

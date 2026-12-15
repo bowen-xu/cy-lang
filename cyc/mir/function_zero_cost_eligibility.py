@@ -33,6 +33,7 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.hir.symbol_identity import FunctionCapability
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 from cyc.mir.exception_abi_reason import (
@@ -368,7 +369,7 @@ class FunctionZeroCostEligibilityMixin:
     def _type_contains_runtime_callable_storage(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        typ = self._canonical_type(typ)
+        typ = std_container_legacy_type_view(self._canonical_type(typ), self._classes)
         if typ is None:
             return False
         if isinstance(typ, HirFuncType):

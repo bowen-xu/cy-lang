@@ -432,6 +432,17 @@ def discover_cylib_link_plan(
             _ = imports.setdefault(
                 name, CylibImport(name, archive, forced_dynamic=name in forced_dynamic)
             )
+    if "std" in forced_dynamic and "std" not in imports:
+        from cyc.hir.std_prelude import STD_CYLIB_PATH
+
+        if os.path.isfile(STD_CYLIB_PATH):
+            try:
+                std_archive = open_cylib(STD_CYLIB_PATH)
+            except CylibError as error:
+                raise RuntimeError(
+                    f"invalid .cylib {STD_CYLIB_PATH}: {error}"
+                ) from error
+            imports["std"] = CylibImport("std", std_archive, forced_dynamic=True)
     unknown = sorted(set(forced_dynamic) - set(imports))
     if unknown:
         raise RuntimeError(f"--cylib-dynamic names non-.cylib imports: {', '.join(unknown)}")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.nodes import (
     HirArrayConsExpr,
@@ -27,7 +27,12 @@ from cyc.hir.nodes import (
 from cyc.hir.type_identity import semantic_types_equal
 from cyc.mir.constructor_expression_contract import DictLiteralMetadata
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.std_container_literals import (
+    lower_std_container_literal_expr,
+    std_container_class_for_literal,
+)
 
 if TYPE_CHECKING:
     _ConstructorExpressionHostBase = ConstructorExpressionHost
@@ -81,6 +86,12 @@ class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
         """Lower a list literal and finalize recursive callable metadata before emitting LIST_NEW."""
 
         list_type = self._canonical_type(expr.resolved_type)
+        full_host = cast(FunctionLoweringHost, cast(object, self))
+        std_list_cls = std_container_class_for_literal(
+            full_host._classes, list_type, expr
+        )
+        if std_list_cls is not None:
+            return lower_std_container_literal_expr(full_host, expr, std_list_cls)
         expected_stack = self._expected_clean_container_type_stack
         expected_type = (
             self._canonical_type(expected_stack[-1]) if expected_stack else None
@@ -166,6 +177,12 @@ class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
         """Lower a dict literal and finalize value callable metadata before emitting DICT_NEW."""
 
         dict_type = self._canonical_type(expr.resolved_type)
+        full_host = cast(FunctionLoweringHost, cast(object, self))
+        std_dict_cls = std_container_class_for_literal(
+            full_host._classes, dict_type, expr
+        )
+        if std_dict_cls is not None:
+            return lower_std_container_literal_expr(full_host, expr, std_dict_cls)
         expected_stack = self._expected_clean_container_type_stack
         expected_type = (
             self._canonical_type(expected_stack[-1]) if expected_stack else None

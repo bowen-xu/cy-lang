@@ -245,6 +245,7 @@ def run_file(
             ),
             opt_level=opt_level,
             profiler=profiler,
+            include_std_provider_ir="std" not in cylib_plan.forced_module_names(),
         )
         if cylib_plan.active:
             linked_ir = cylib_plan.bind_jit_lifecycle(linked_ir)
@@ -334,6 +335,7 @@ def emit_ir(
                 interface_abi_ir_modules=abi_only_irs,
                 opt_level=opt_level,
                 profiler=profiler,
+                include_std_provider_ir="std" not in cylib_plan.forced_module_names(),
             )
         if cylib_plan.forced_module_names():
             _ = cylib_plan.ensure_dynamic_caches(ir_str)

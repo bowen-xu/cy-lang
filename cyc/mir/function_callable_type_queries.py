@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirType,
     HirVrefType,
 )
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.mir.function_host import FunctionLoweringHost
 
 
@@ -54,7 +55,7 @@ class FunctionCallableTypeQueryMixin:
     def _type_is_top_level_vref_list(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        typ = self._canonical_type(typ)
+        typ = std_container_legacy_type_view(self._canonical_type(typ), self._classes)
         return isinstance(typ, HirListType) and (
             isinstance(self._canonical_type(typ.inner), HirVrefType)
             or self._type_is_vref_tuple(typ.inner)
@@ -63,7 +64,7 @@ class FunctionCallableTypeQueryMixin:
     def _type_is_top_level_vref_dict_value(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        typ = self._canonical_type(typ)
+        typ = std_container_legacy_type_view(self._canonical_type(typ), self._classes)
         return (
             isinstance(typ, HirDictType)
             and (
@@ -76,7 +77,7 @@ class FunctionCallableTypeQueryMixin:
     def _type_is_clean_vref_storage_container(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        typ = self._canonical_type(typ)
+        typ = std_container_legacy_type_view(self._canonical_type(typ), self._classes)
         if isinstance(typ, HirListType):
             return self._type_contains_clean_vref_receiver_storage(typ.inner)
         if isinstance(typ, HirDictType):
@@ -88,7 +89,7 @@ class FunctionCallableTypeQueryMixin:
     def _type_is_top_level_callable_dict_value(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        typ = self._canonical_type(typ)
+        typ = std_container_legacy_type_view(self._canonical_type(typ), self._classes)
         return (
             isinstance(typ, HirDictType)
             and self._type_has_top_level_callable_storage_kind(typ, "dict_value")
@@ -98,7 +99,7 @@ class FunctionCallableTypeQueryMixin:
     def _set_elem_callable_abi_for_clean_signature(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> str | None:
-        typ = self._canonical_type(typ)
+        typ = std_container_legacy_type_view(self._canonical_type(typ), self._classes)
         if isinstance(typ, HirSetType) and isinstance(
             self._canonical_type(typ.inner), HirFuncType
         ):

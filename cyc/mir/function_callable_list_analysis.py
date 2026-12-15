@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
 )
+from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.mir.function_host import FunctionLoweringHost
 
 
@@ -269,8 +270,12 @@ class FunctionCallableListAnalysisMixin:
     ) -> bool:
         """Prove that a list subscript result inherits the source value's clean callable storage."""
 
-        result_type = self._canonical_type((expr).resolved_type)
-        obj_type = self._canonical_type((expr.obj).resolved_type)
+        result_type = std_container_legacy_type_view(
+            self._canonical_type((expr).resolved_type), self._classes
+        )
+        obj_type = std_container_legacy_type_view(
+            self._canonical_type((expr.obj).resolved_type), self._classes
+        )
         source_result = self._clean_callable_list_subscript_source_result(
             expr,
             result_type,
@@ -331,7 +336,9 @@ class FunctionCallableListAnalysisMixin:
     ) -> bool:
         """Prove that both sides of list concatenation satisfy the same clean callable storage constraint."""
 
-        result_type = self._canonical_type((expr).resolved_type)
+        result_type = std_container_legacy_type_view(
+            self._canonical_type((expr).resolved_type), self._classes
+        )
         if not isinstance(result_type, HirListType) or (
             not isinstance(self._canonical_type(result_type.inner), HirFuncType)
             and self._list_elem_list_elem_callable_abi_for_clean_signature(result_type)

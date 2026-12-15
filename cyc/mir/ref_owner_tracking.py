@@ -21,6 +21,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.assignment_value_staging import (
     OwnedAssignmentStagingHost,
+    copy_pointee_callable_storage_abi,
     replace_throwing_owned_value,
     staged_owned_assignment,
     throwing_owned_replacement_kind,
@@ -1026,7 +1027,13 @@ def store_to_ref_owner_addr(
     entry = function.entry_block or host._current_block
     retired = function.new_var("ref_retired_owner")
     retired.type = resolved_type
-    staging_host._copy_callable_storage_abi(retired, target_addr)  # pyright: ignore[reportPrivateUsage]  # narrow assignment staging host
+    copy_pointee_callable_storage_abi(staging_host, retired, target_addr, resolved_type)
+    if (
+        retired.callable_storage_abi is None
+        and retired.callable_abi is None
+        and retired.tuple_elem_callable_abis is None
+    ):
+        copy_pointee_callable_storage_abi(staging_host, retired, val, resolved_type)
     entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=retired))
     retire_needed = function.new_var("ref_retire_needed")
     retire_needed.type = _bool_type()
@@ -1044,6 +1051,7 @@ def store_to_ref_owner_addr(
         def _emit_retire_old_and_store() -> None:
             old = function.new_var("ref_retired_owner_value")
             old.type = resolved_type
+            staging_host._copy_callable_storage_abi(old, retired)  # pyright: ignore[reportPrivateUsage]  # keep retired value ABI consistent with retired slot
             if replacement_kind == "tuple":
                 old.mark_tuple_environment_owned()
             else:

@@ -238,6 +238,7 @@ def link_support_into_module(
     interface_abi_ir_modules: list[str] | tuple[str, ...] | None = None,
     opt_level: str | int | None = 0,
     profiler: _SupportProfiler | None = None,
+    include_std_provider_ir: bool = True,
 ) -> str:
     """Link compiler-emitted IR with dependency IR and interface ABI metadata.
 
@@ -254,7 +255,7 @@ def link_support_into_module(
         interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
         linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
     )
-    if ir_declares_unresolved_std_symbols(
+    if include_std_provider_ir and ir_declares_unresolved_std_symbols(
         main_ir,
         defined_in=(*dependency_irs, *materialization_abi_irs),
     ):

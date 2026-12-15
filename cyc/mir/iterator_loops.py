@@ -4,14 +4,23 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, cast, override
 
+from cyc.hir.call_resolution import lookup_method_overloads
+from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
+    HirArrayType,
     HirCall,
+    HirClass,
+    HirConstType,
     HirCrefLoadExpr,
+    HirDictType,
     HirExpression,
     HirFor,
     HirFunction,
     HirFuncType,
+    HirListType,
     HirPrimitiveType,
+    HirPtrType,
+    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -19,6 +28,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.eh import (
     MirEndCatchInstr,
@@ -59,6 +69,7 @@ if TYPE_CHECKING:
         def _class_fields(self) -> dict[str, dict[str, int]]: ...
         @_class_fields.setter
         def _class_fields(self, value: dict[str, dict[str, int]]) -> None: ...
+        _classes: dict[str, HirClass]
 
         def _loop_value_target_specs(
             self,
@@ -168,6 +179,7 @@ if TYPE_CHECKING:
             value_type: HirType,
             *,
             rearm_owned_targets: bool = False,
+            rearm_owned_target_names: set[str] | None = None,
         ) -> None: ...
         @override
         def _register_uninitialized_owned_local(
@@ -191,6 +203,75 @@ else:
 
     class _IteratorLoopHost:
         """Empty runtime base class; replaced by the iterator contract during static checking."""
+
+
+_HEAP_ITERATOR_OR_VIEW_NAMES: frozenset[str] = frozenset(
+    {
+        "list.iterator",
+        "dict.iterator",
+        "set.iterator",
+        "dict.values",
+        "dict.items",
+        "dict.values.iterator",
+        "dict.items.iterator",
+    }
+)
+
+
+def _type_acquires_ownership_on_ptr_init(
+    host: _IteratorLoopHost,
+    typ: HirType | None,
+    visiting: set[str] | None = None,
+) -> bool:
+    """Return whether ``ptr_init[T]`` acquires new owned resources requiring loop-target cleanup.
+
+    Plain value classes with only scalar fields and ``__del__`` (no ``__assign__`` or managed
+    fields) are bitwise copied by ``ptr_init`` without running a constructor or copy hook, so
+    destroying the loop binding on every iteration would fire spurious extra destructors.
+    """
+
+    canonical = host._canonical_type(typ)
+    while isinstance(canonical, HirConstType):
+        canonical = host._canonical_type(canonical.inner)
+    if canonical is None:
+        return False
+    if isinstance(canonical, (HirFuncType, HirListType, HirDictType, HirSetType)):
+        return True
+    if isinstance(canonical, HirArrayType):
+        return _type_acquires_ownership_on_ptr_init(host, canonical.inner, visiting)
+    if isinstance(canonical, HirTupleType):
+        return any(
+            _type_acquires_ownership_on_ptr_init(host, elem, visiting)
+            for elem in canonical.elements
+        )
+    if is_variant_family_type(canonical):
+        return any(
+            _type_acquires_ownership_on_ptr_init(host, member, visiting)
+            for member in canonical.members
+        )
+    if not isinstance(canonical, HirUnresolvedType):
+        return False
+    if canonical.name in _HEAP_ITERATOR_OR_VIEW_NAMES:
+        return True
+    classes = getattr(host, "_classes", None)
+    if not isinstance(classes, dict):
+        return False
+    cls = classes.get(canonical.name)
+    if not isinstance(cls, HirClass):
+        return False
+    active = set() if visiting is None else visiting
+    if cls.name in active:
+        return False
+    next_visiting = active | {cls.name}
+    if (
+        lookup_method_overloads(cls, "__assign__", classes) is not None
+        or "__assign__" in cls.method_definitions
+    ):
+        return True
+    for field_type in ordered_class_field_types(cls, classes).values():
+        if _type_acquires_ownership_on_ptr_init(host, field_type, next_visiting):
+            return True
+    return False
 
 
 class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
@@ -333,16 +414,19 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         value_type = self._iterator_next_value_type(next_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
+        rearm_owned_target_names: set[str] = set()
         for target_name, target_type, source in target_specs:
             old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
             if next_opt_method is not None and source != "index":
                 self._apply_iterator_next_opt_callable_abi(alloc, target_type)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
-                if old_binding is None:
-                    self._register_uninitialized_owned_local(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
-                        target_name, target_type
-                    )
+                if _type_acquires_ownership_on_ptr_init(self, target_type):
+                    rearm_owned_target_names.add(target_name)
+                    if old_binding is None:
+                        self._register_uninitialized_owned_local(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+                            target_name, target_type
+                        )
 
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         idx_alloc = None
@@ -392,12 +476,24 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         value_var.type = value_type
         if next_opt_method is not None and out_slot is not None:
             self._apply_iterator_next_opt_callable_abi(value_var, value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            out_ptr_type = HirPtrType(inner=value_type)
+            out_ptr = mf.new_var("iter_opt_out_ptr")
+            out_ptr.type = out_ptr_type
+            self._apply_iterator_next_opt_callable_abi(out_ptr, out_ptr_type)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+                MirInstr(
+                    opcode=Opcode.BITCAST,
+                    dest=out_ptr,
+                    lhs=MirOperand(kind="var", value=out_slot),
+                    rhs=MirOperand(kind="const", value=out_ptr_type),
+                )
+            )
             has_next = mf.new_var("iter_has_next")
             has_next.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
             self._emit_iterator_method_call(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 iter_obj,
                 next_opt_method,
-                [out_slot],
+                [out_ptr],
                 has_next,
                 check_after=True,
             )
@@ -446,7 +542,8 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             target_allocs,
             value_var,
             value_type,
-            rearm_owned_targets=next_opt_method is not None,
+            rearm_owned_targets=bool(rearm_owned_target_names),
+            rearm_owned_target_names=rearm_owned_target_names,
         )
         self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         for s in stmt.body:

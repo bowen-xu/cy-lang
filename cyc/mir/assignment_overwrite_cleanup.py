@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, cast
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -23,7 +23,13 @@ from cyc.mir.assignment_lowering_contract import (
     TupleDestroyMetadata,
     callable_storage_abi,
 )
+from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.cleanup_contract import CleanupContainerKind, ContainerFreePayload
+from cyc.mir.expression_helper_contract import (
+    CallableStorageMetadata,
+    NestedCallableAbis,
+    OptionalCallableAbis,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AssignmentOverwriteCleanupMixin"]
@@ -137,16 +143,45 @@ class AssignmentOverwriteCleanupMixin:
         addr: MirVar,
         tuple_type: HirTupleType,
     ) -> None:
+        resolved_abi = callable_storage_abi(addr)
+        if resolved_abi is not None and resolved_abi.kind == "ref":
+            resolved_abi = resolved_abi.child("ref")
+        if resolved_abi is None:
+            resolved_abi = addr.ref_inner_callable_storage_abi
+        projected = cast(
+            CallableStorageMetadata,
+            cast(object, project_callable_storage_fields_for_abi(resolved_abi)),
+        )
         metadata = TupleDestroyMetadata(
             tuple_type=tuple_type,
-            callable_storage_abi=callable_storage_abi(addr),
-            tuple_elem_callable_abis=addr.tuple_elem_callable_abis,
-            tuple_elem_list_elem_callable_abis=addr.tuple_elem_list_elem_callable_abis,
+            callable_storage_abi=resolved_abi,
+            tuple_elem_callable_abis=(
+                addr.tuple_elem_callable_abis
+                or cast(
+                    OptionalCallableAbis | None,
+                    projected.get("tuple_elem_callable_abis"),
+                )
+            ),
+            tuple_elem_list_elem_callable_abis=(
+                addr.tuple_elem_list_elem_callable_abis
+                or cast(
+                    OptionalCallableAbis | None,
+                    projected.get("tuple_elem_list_elem_callable_abis"),
+                )
+            ),
             tuple_elem_tuple_elem_callable_abis=(
                 addr.tuple_elem_tuple_elem_callable_abis
+                or cast(
+                    NestedCallableAbis | None,
+                    projected.get("tuple_elem_tuple_elem_callable_abis"),
+                )
             ),
             tuple_elem_dict_value_callable_abis=(
                 addr.tuple_elem_dict_value_callable_abis
+                or cast(
+                    OptionalCallableAbis | None,
+                    projected.get("tuple_elem_dict_value_callable_abis"),
+                )
             ),
         )
         if self._owned_cleanup_may_unwind(tuple_type):  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host
@@ -212,7 +247,7 @@ class AssignmentOverwriteCleanupMixin:
     ) -> None:
         value_var = self._current_func.new_var("callable_cleanup")  # pyright: ignore[reportPrivateUsage]  # Narrow assignment cleanup host contract
         value_var.type = storage_type
-        value_var.callable_abi = addr.callable_abi
+        value_var.callable_abi = addr.callable_abi or addr.ref_inner_callable_abi
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment cleanup host contract
             MirInstr(
                 opcode=Opcode.LOAD,
