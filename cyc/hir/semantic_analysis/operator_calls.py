@@ -80,6 +80,7 @@ class OperatorInferenceMixin(_OperatorInferenceHostBase):
             resolve_type=self._resolve_type,
             check_assignable=self._check_assignable,
             skip_self=True,
+            arg_exprs=[expr.right],
         )
         if selected is None:
             raise self._type_error_cls(
@@ -176,6 +177,15 @@ class OperatorInferenceMixin(_OperatorInferenceHostBase):
                     return False
                 continue
             if annotation.name not in self._classes:
+                continue
+            target_cls = self._classes[annotation.name]
+            if (
+                target_cls.provenance.is_std_prelude
+                or target_cls.provenance.origin_module_name == "std"
+            ) and target_cls.name in {
+                "str",
+                "slice",
+            }:
                 continue
             if arg.resolved_type is None:
                 self._infer_expr(arg)

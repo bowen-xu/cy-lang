@@ -87,6 +87,14 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
         if self._is_ref_like_load_call(node):
             return Deref(self.adapt_expr(node.callee))
         if isinstance(node.callee, cy.HirNameRef):
+            resolved_callee = optional_attribute(node.callee, "resolved_def")
+            if isinstance(resolved_callee, cy.HirClass):
+                callee_provenance = optional_attribute(resolved_callee, "provenance")
+                if (
+                    bool(optional_attribute(callee_provenance, "is_std_prelude", False))
+                    and resolved_callee.name in {"str", "slice"}
+                ):
+                    return Call(resolved_callee.name, args, kwargs, kwarg_unpacks)
             class_name = self._class_alias_name(node.callee)
             if class_name is not None:
                 return NewObject(class_name, args, kwargs, kwarg_unpacks)

@@ -258,6 +258,8 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         elif lit.kind == "float":
             return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
         elif lit.kind == "str":
+            if "str" in self._classes:
+                return HirUnresolvedType(name="str")
             return HirPrimitiveType(kind=PrimitiveKind.STR)
         elif lit.kind == "bool":
             return HirPrimitiveType(kind=PrimitiveKind.BOOL)

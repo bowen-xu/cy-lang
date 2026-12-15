@@ -162,6 +162,7 @@ class OperatorInferenceAnalyzer:
             resolve_type=self._normalize_type,
             check_assignable=self.host.check_operator_assignable,
             skip_self=True,
+            arg_exprs=[expr.right],
         )
         if selected is None:
             raise self.host.type_error_cls(
@@ -252,6 +253,12 @@ class OperatorInferenceAnalyzer:
                     return False
                 continue
             if annotation.name not in self.host.operator_classes:
+                continue
+            target_cls = self.host.operator_classes[annotation.name]
+            if (
+                target_cls.provenance.is_std_prelude
+                or target_cls.provenance.origin_module_name == "std"
+            ) and target_cls.name in {"str", "slice"}:
                 continue
             if arg.resolved_type is None:
                 self.host.infer_operator_expr(arg)

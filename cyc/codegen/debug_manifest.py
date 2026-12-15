@@ -311,6 +311,8 @@ def build_cy_debug_manifest(
 
     class_manifests: dict[str, DebugClassManifest] = {}
     for cls in classes:
+        if cls.provenance.is_std_prelude:
+            continue
         field_names = ordered_class_field_names(cls)
         field_types = ordered_class_field_types(cls)
         fields: list[DebugFieldManifest] = []

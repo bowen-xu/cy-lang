@@ -28,7 +28,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.type_check_host import TypeCheckMixinBase
-from cyc.hir.type_identity import semantic_types_equal
+from cyc.hir.type_identity import format_cy_source_type, semantic_types_equal
 
 __all__: list[str] = ["TypeAssignabilityMixin"]
 
@@ -314,7 +314,10 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
             return True
         if isinstance(declared, HirTupleType) and isinstance(inferred, HirTupleType):
             if len(declared.elements) != len(inferred.elements):
-                raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
+                raise self._type_error_cls(
+                    f"Cannot assign {format_cy_source_type(inferred)} to "
+                    + format_cy_source_type(declared)
+                )
             for declared_element, inferred_element in zip(
                 declared.elements,
                 inferred.elements,
@@ -322,7 +325,10 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
             ):
                 self._check_assignable(declared_element, inferred_element)
             return True
-        raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
+        raise self._type_error_cls(
+            f"Cannot assign {format_cy_source_type(inferred)} to "
+            + format_cy_source_type(declared)
+        )
 
     def _is_numeric_primitive_type(self, typ: HirType | None) -> bool:
         typ = self._resolve_type(typ) if typ is not None else None

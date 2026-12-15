@@ -351,6 +351,11 @@ class CallDestructorReceiverMixin(CallExpressionInferenceMixinBase):
             return True
         if public_name == "__init__" and not allow_constructor:
             return False
+        if (
+            target.provenance.provider_sealed_interface
+            and target.provenance.provider_exception_may_unwind is False
+        ):
+            return True
         if target.is_interface_abi or target.specialization.interface_slot is not None:
             return False
         body = target.body

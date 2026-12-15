@@ -54,6 +54,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.type_identity import is_str_hir_type
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.expression_form_host import (
@@ -479,10 +480,7 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             )
             expr.resolved_type = narrowed_type or self._resolve_type(obj_type.inner)
             return
-        if (
-            isinstance(obj_type, HirPrimitiveType)
-            and obj_type.kind == PrimitiveKind.STR
-        ):
+        if is_str_hir_type(obj_type):
             raise self._type_error_cls(
                 "str is immutable and does not support subscript or slice access"
             )

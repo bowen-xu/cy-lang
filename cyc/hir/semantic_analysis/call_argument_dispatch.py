@@ -34,6 +34,7 @@ from cyc.hir.scope_contract import OverloadSetView
 from cyc.hir.semantic_analysis.call_expression_host import (
     CallExpressionInferenceMixinBase,
 )
+from cyc.hir.type_identity import is_str_hir_type
 
 __all__: list[str] = ["CallArgumentDispatchMixin"]
 
@@ -107,11 +108,7 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
                 if isinstance(source_type, HirDictType)
                 else None
             )
-            if not (
-                isinstance(source_type, HirDictType)
-                and isinstance(key_type, HirPrimitiveType)
-                and key_type.kind == PrimitiveKind.STR
-            ):
+            if not (isinstance(source_type, HirDictType) and is_str_hir_type(key_type)):
                 raise self._type_error_cls(
                     "call keyword unpacking with ** currently requires a dict literal "
                     + "or a dict[str, T] value for a statically known callee"

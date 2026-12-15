@@ -308,6 +308,8 @@ class Overloads:
                     kwarg_exprs,
                     resolve_type=resolve_type,
                     skip_self=skip_self,
+                    arg_types=arg_types,
+                    kwarg_types=kwargs,
                 )
                 mutable_rank = (
                     0

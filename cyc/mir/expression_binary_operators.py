@@ -395,11 +395,21 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
         return metadata
 
     def _lower_operator_call_expr(self, expr: HirBinOp) -> ExpressionLoweringResult:
+        receiver_is_lvalue = self._is_lowerable_lvalue_expr(expr.left)
         receiver = (
             self._lower_lvalue_addr(expr.left)
-            if self._is_lowerable_lvalue_expr(expr.left)
+            if receiver_is_lvalue
             else self._lower_expr(expr.left)[0]
         )
+        if not receiver_is_lvalue:
+            receiver = snapshot_by_value_class_arg(
+                cast(CallClassSnapshotHost, cast(object, self)),
+                receiver,
+                expr.left.resolved_type,
+                param=None,
+                is_captured_param=False,
+                is_lvalue_arg=False,
+            )
         resolved_func = expr.resolved_operator_function
         if not isinstance(resolved_func, HirFunction):
             raise TypeError("resolved operator target must be a HirFunction")

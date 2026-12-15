@@ -133,7 +133,7 @@ class CyHIRModuleAdapter(  # pyright: ignore[reportImplicitAbstractClass]
                 continue
             if optional_attribute(item, "captured_vars", ()):
                 continue
-            if item.provenance.imported_dependency:
+            if item.provenance.imported_dependency or item.provenance.is_std_prelude:
                 continue
             if item.name in seen:
                 continue
@@ -235,6 +235,8 @@ class CyHIRModuleAdapter(  # pyright: ignore[reportImplicitAbstractClass]
         )
         for item in (*body, *declarations):
             if not isinstance(item, (cy.HirClass, cy.HirProtocol)):
+                continue
+            if item.provenance.is_std_prelude:
                 continue
             marker = id(item)
             if marker in seen:

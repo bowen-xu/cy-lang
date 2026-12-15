@@ -22,6 +22,7 @@ __all__: list[str] = [
 ]
 
 from typeflow.adapters import CyHIRAdapter
+from typeflow.adapters.metadata import optional_attribute
 from typeflow.classes import ClassDef, FieldDef
 from typeflow.cy_bridge_context import (
     BUILTIN_EXCEPTIONS,
@@ -161,6 +162,9 @@ def cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object],
         result.append((prefix + function_name, function))
 
     for decl in typed_module.declarations:
+        provenance = optional_attribute(decl, "provenance", None)
+        if bool(optional_attribute(provenance, "is_std_prelude", False)):
+            continue
         if type(decl).__name__ == "HirFunction":
             add_function(decl)
         elif type(decl).__name__ == "HirClass":

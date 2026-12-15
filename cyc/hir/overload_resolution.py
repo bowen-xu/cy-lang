@@ -112,6 +112,8 @@ def match_specificity(
     *,
     resolve_type: TypeResolver,
     skip_self: bool = False,
+    arg_types: list[HirType] | None = None,
+    kwarg_types: dict[str, HirType] | None = None,
 ) -> int:
     """Compute the semantic specificity of a candidate relative to plain assignability."""
     params = (
@@ -121,26 +123,45 @@ def match_specificity(
     )
     positional_params = [p for p in params if not p.is_args and not p.is_kwargs]
     score = 0
-    for param, arg_expr in zip(positional_params, arg_exprs or []):
-        annotation = param.surface_type_annotation or param.type_annotation
-        score += type_annotation_specificity(
-            annotation,
-            arg_expr.resolved_type,
-            resolve_type=resolve_type,
-        )
-        if (
-            annotation is not None
-            and isinstance(resolve_type(annotation), HirIListType)
-            and isinstance(arg_expr, HirListLiteral)
-        ):
-            score += 1
+    if arg_exprs is not None:
+        for param, arg_expr in zip(positional_params, arg_exprs):
+            annotation = param.surface_type_annotation or param.type_annotation
+            score += type_annotation_specificity(
+                annotation,
+                arg_expr.resolved_type,
+                resolve_type=resolve_type,
+            )
+            if (
+                annotation is not None
+                and isinstance(resolve_type(annotation), HirIListType)
+                and isinstance(arg_expr, HirListLiteral)
+            ):
+                score += 1
+        positional_count = len(arg_exprs)
+    elif arg_types is not None:
+        for param, arg_type in zip(positional_params, arg_types):
+            annotation = param.surface_type_annotation or param.type_annotation
+            score += type_annotation_specificity(
+                annotation,
+                arg_type,
+                resolve_type=resolve_type,
+            )
+        positional_count = len(arg_types)
+    else:
+        positional_count = 0
     kwarg_exprs = kwarg_exprs or {}
-    for param in positional_params[len(arg_exprs or []) :]:
+    kwarg_types = kwarg_types or {}
+    for param in positional_params[positional_count:]:
         arg_expr = kwarg_exprs.get(param.name)
+        arg_type = (
+            arg_expr.resolved_type
+            if arg_expr is not None
+            else kwarg_types.get(param.name)
+        )
         annotation = param.surface_type_annotation or param.type_annotation
         score += type_annotation_specificity(
             annotation,
-            None if arg_expr is None else arg_expr.resolved_type,
+            arg_type,
             resolve_type=resolve_type,
         )
         if (
@@ -165,11 +186,7 @@ def type_annotation_specificity(
     try:
         resolved_annotation = resolve_type(annotation)
         resolved_arg = resolve_type(arg_type)
-        if (
-            isinstance(resolved_annotation, HirPrimitiveType)
-            and isinstance(resolved_arg, HirPrimitiveType)
-            and resolved_annotation.kind == resolved_arg.kind
-        ):
+        if semantic_types_equal(resolved_annotation, resolved_arg):
             return 10
     except CandidateMismatch:
         return 0

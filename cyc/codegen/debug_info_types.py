@@ -233,6 +233,10 @@ class DwarfTypeBuilder:
     def di_type_for_class(self, class_name: str) -> object:
         """Build a ``DICompositeType`` from ordered class field layouts, falling back to a pointer on reference cycles."""
 
+        if class_name == "str":
+            str_di = self._di_type_for_primitive(PrimitiveKind.STR)
+            if str_di is not None:
+                return str_di
         cache_key = f"class:{class_name}"
         cached = self._di_type_cache.get(cache_key)
         if cached is not None:

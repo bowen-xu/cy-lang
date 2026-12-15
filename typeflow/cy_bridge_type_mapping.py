@@ -255,6 +255,8 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> HirType:
         "NoneType": PrimitiveKind.NONETYPE,
     }
     if typ.kind == TypeKind.PRIMITIVE:
+        if typ.name == "str":
+            return HirUnresolvedType(name="str")
         kind = primitive_kinds.get(typ.name or "")
         if kind is None:
             raise CyTypeFlowBridgeError(

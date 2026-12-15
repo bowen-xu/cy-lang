@@ -449,4 +449,4 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         }.get(name)
         if primitive is None:
             return None
-        return HirPrimitiveType(kind=primitive)
+        return self._resolve_type(HirPrimitiveType(kind=primitive))

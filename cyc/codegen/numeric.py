@@ -23,6 +23,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.type_identity import is_str_hir_type
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["NumericCodegenMixin"]
@@ -254,10 +255,7 @@ class NumericCodegenMixin:
         return self._is_str_llvm_value(value)
 
     def _is_str_hir_type(self: NumericCodegenHost, hir_type: HirType | None) -> bool:
-        return (
-            isinstance(hir_type, HirPrimitiveType)
-            and hir_type.kind == PrimitiveKind.STR
-        )
+        return is_str_hir_type(hir_type)
 
     def _is_str_llvm_value(self: NumericCodegenHost, value: object) -> bool:
         typ = ir_value_type(value)

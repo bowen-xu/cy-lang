@@ -28,6 +28,7 @@ from cyc.hir.nodes import (
 from cyc.hir.semantic_analysis.name_resolution_statement_host import (
     StatementNameResolutionMixinBase,
 )
+from cyc.hir.type_identity import is_str_hir_type
 
 __all__: list[str] = ["VariantTypeNameResolutionMixin"]
 
@@ -105,6 +106,8 @@ class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
         return False
 
     def _static_hashable_variant_member_type(self, typ: HirType) -> bool:
+        if is_str_hir_type(typ):
+            return True
         if not isinstance(typ, HirPrimitiveType):
             return False
         return typ.kind in {

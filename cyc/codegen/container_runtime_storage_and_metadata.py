@@ -27,7 +27,7 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
-from cyc.hir.type_identity import semantic_type_spelling
+from cyc.hir.type_identity import format_cy_source_type, semantic_type_spelling
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.vref_abi import abi_identity_hash
@@ -328,7 +328,8 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
         """Return the stable ABI type key used by callback symbols."""
 
         raw_text = semantic_type_spelling(hir_type)
-        text = re.sub(r"[^0-9A-Za-z_]+", "_", raw_text).strip("_")
+        display_text = format_cy_source_type(hir_type)
+        text = re.sub(r"[^0-9A-Za-z_]+", "_", display_text).strip("_")
         text = text.removeprefix("variant_")
         prefix = text or "value"
         return f"{prefix}_{abi_identity_hash(raw_text):016x}"

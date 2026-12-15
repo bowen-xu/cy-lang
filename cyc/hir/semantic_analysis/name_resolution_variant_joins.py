@@ -34,7 +34,11 @@ from cyc.hir.nodes import (
 from cyc.hir.semantic_analysis.name_resolution_statement_host import (
     StatementNameResolutionMixinBase,
 )
-from cyc.hir.type_identity import semantic_type_key, semantic_types_equal
+from cyc.hir.type_identity import (
+    is_str_hir_type,
+    semantic_type_key,
+    semantic_types_equal,
+)
 
 __all__: list[str] = ["VariantJoinNameResolutionMixin"]
 
@@ -338,10 +342,10 @@ class VariantJoinNameResolutionMixin(StatementNameResolutionMixinBase):
                     return HirPrimitiveType(kind=PrimitiveKind.INT64)
                 if (
                     expr.op == "+"
-                    and left_kind == PrimitiveKind.STR
-                    and right_kind == PrimitiveKind.STR
+                    and is_str_hir_type(left_type)
+                    and is_str_hir_type(right_type)
                 ):
-                    return HirPrimitiveType(kind=PrimitiveKind.STR)
+                    return left_type
             return None
         if isinstance(expr, HirTernary):
             true_type = self._static_variant_union_member_type(expr.true_val)

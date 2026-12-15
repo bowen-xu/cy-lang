@@ -23,14 +23,13 @@ from cyc.codegen.target_layout import target_storage_size
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
-    HirPrimitiveType,
     HirPtrType,
     HirRefType,
     HirTupleType,
     HirType,
     HirUrefType,
-    PrimitiveKind,
 )
+from cyc.hir.type_identity import is_str_hir_type
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.ir import MirInstr, MirVar
 
@@ -135,8 +134,7 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
             )
         pointee = optional_ir_pointer_pointee(pointer_type)
         if (
-            isinstance(destination.type, HirPrimitiveType)
-            and destination.type.kind == PrimitiveKind.STR
+            is_str_hir_type(destination.type)
             and pointee is not None
             and self._is_literal_struct_type(pointee)
         ):

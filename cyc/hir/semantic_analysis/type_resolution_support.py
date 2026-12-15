@@ -59,6 +59,12 @@ class TypeResolutionSupportMixin(TypeCheckMixinBase):
         if typ is None:
             return None
         t = typ
+        if (
+            isinstance(t, HirPrimitiveType)
+            and t.kind == PrimitiveKind.STR
+            and "str" in self._classes
+        ):
+            return HirUnresolvedType(name="str")
         if isinstance(t, HirUnresolvedType):
             primitives = {
                 "int8": PrimitiveKind.INT8,
@@ -77,6 +83,8 @@ class TypeResolutionSupportMixin(TypeCheckMixinBase):
                 "NoneType": PrimitiveKind.NONETYPE,
             }
             if t.name in primitives:
+                if t.name == "str" and "str" in self._classes:
+                    return t
                 return HirPrimitiveType(kind=primitives[t.name])
             scoped_alias = self._scoped_class_alias_target(t)
             if scoped_alias is not None:

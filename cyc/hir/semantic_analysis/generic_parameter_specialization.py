@@ -141,10 +141,18 @@ class ParameterSpecializationMixin(GenericCallInferenceMixinBase):
             if param.type_annotation is None or param.is_args or param.is_kwargs:
                 continue
             annotation = self._resolve_type(param.type_annotation)
-            if (
-                isinstance(annotation, HirUnresolvedType)
-                and annotation.name in self._classes
-            ) or self._class_interface_target_has_surface(annotation):
+            if isinstance(annotation, HirUnresolvedType) and annotation.name in self._classes:
+                target_cls = self._classes[annotation.name]
+                if (
+                    target_cls.provenance.is_std_prelude
+                    or target_cls.provenance.origin_module_name == "std"
+                ) and target_cls.name in {
+                    "str",
+                    "slice",
+                }:
+                    continue
+                return True
+            if self._class_interface_target_has_surface(annotation):
                 return True
         return False
 

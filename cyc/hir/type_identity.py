@@ -30,17 +30,29 @@ from cyc.hir.type_nodes import (
     HirUrefType,
     HirVariantType,
     HirVrefType,
+    PrimitiveKind,
 )
 
 __all__: list[str] = [
     "CanonicalTypeKey",
     "format_cy_source_type",
+    "is_str_hir_type",
     "semantic_type_key",
     "semantic_type_spelling",
     "semantic_types_equal",
     "storage_abi_type_key",
     "storage_abi_types_equal",
 ]
+
+
+def is_str_hir_type(typ: object) -> bool:
+    """Return whether ``typ`` denotes the Cy string type (``std.str`` or legacy ``PrimitiveKind.STR``)."""
+
+    if isinstance(typ, HirPrimitiveType):
+        return typ.kind == PrimitiveKind.STR
+    if isinstance(typ, HirUnresolvedType):
+        return typ.name == "str"
+    return False
 
 
 @dataclass(frozen=True, slots=True)
