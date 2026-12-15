@@ -1,5 +1,6 @@
-# Shared-cursor ref-counted iterators for Cy standard-library generic containers.
-# Each iterator provides both Python-compatible __next__ (raising StopIteration)
+# Zero-alloc borrowed for-loop cursors and shared-cursor ref-counted iterators
+# for Cy standard-library generic containers.
+# Each public iterator provides both Python-compatible __next__ (raising StopIteration)
 # and the zero-EH fast cursor protocol __next_opt__(out: ptr[Elem]) -> bool.
 
 from raw_containers import std_raw_list_copy, std_raw_list_drop
@@ -7,32 +8,64 @@ from raw_containers import std_raw_dict_copy, std_raw_dict_drop
 from raw_containers import std_raw_set_copy, std_raw_set_drop
 
 
-class _ListIterState[T]:
-    # Prefix fields (data, len, cap) match RawListHeader (24 bytes) for std_raw_list_*.
-    data: ptr[T]
-    len: int64
-    cap: int64
-    index: int64
-    refcount: int64
-    owns_source: bool
+class _StdListCursor[T]:
+    __data: ptr[T]
+    __len: int64
+    __index: int64
+
+    def __init__(self, data: ptr[T], length: int64):
+        self.__data = data
+        self.__len = length
+        self.__index = 0
+
+    def __next_opt__(self, out: ptr[T]) -> bool:
+        idx: int64 = self.__index
+        if idx >= self.__len:
+            return False
+        ptr_init[T](out, (self.__data + idx)())
+        self.__index = idx + 1
+        return True
 
 
-class StdListIterator[T]:
-    _state: ptr[_ListIterState[T]]
+class _StdListIterState[T]:
+    # Prefix fields (__data, __len, __cap) match _RawListHeader (24 bytes) for std_raw_list_*.
+    __data: ptr[T]
+    __len: int64
+    __cap: int64
+    __index: int64
+    __refcount: int64
+    __owns_source: bool
+
+
+class list_iterator[T]:
+    """Shared-cursor iterator over a list[T]."""
+
+    __state: ptr[_StdListIterState[T]]
 
     @overload
     def __init__(self):
-        self._state = ptr[_ListIterState[T]].null()
+        self.__state = ptr[_StdListIterState[T]].null()
+
+    @overload
+    def __init__(self, src_data: ptr[T], src_len: int64, src_cap: int64, take_ownership: bool):
+        st: ptr[_StdListIterState[T]] = alloc[_StdListIterState[T]](1)
+        st().__data = src_data
+        st().__len = src_len
+        st().__cap = src_cap
+        st().__index = 0
+        st().__refcount = 1
+        st().__owns_source = take_ownership
+        self.__state = st
 
     @overload
     def __init__(self, src_data: ptr[T], src_len: int64, owns_source: bool):
-        st: ptr[_ListIterState[T]] = alloc[_ListIterState[T]](1)
-        st().data = ptr[T].null()
-        st().len = 0
-        st().cap = 0
-        st().index = 0
-        st().refcount = 1
-        st().owns_source = owns_source
+        st: ptr[_StdListIterState[T]] = alloc[_StdListIterState[T]](1)
+        st().__data = ptr[T].null()
+        st().__len = 0
+        st().__cap = 0
+        st().__index = 0
+        st().__refcount = 1
+        st().__owns_source = owns_source
         if owns_source:
             try:
                 std_raw_list_copy(
@@ -45,43 +78,43 @@ class StdListIterator[T]:
                 dealloc(st)
                 raise
         else:
-            st().data = src_data
-            st().len = src_len
-            st().cap = src_len
-        self._state = st
+            st().__data = src_data
+            st().__len = src_len
+            st().__cap = src_len
+        self.__state = st
 
     @const
-    def __iter__(self) -> StdListIterator[T]:
+    def __iter__(self) -> list_iterator[T]:
         return self
 
     def __next_opt__(self, out: ptr[T]) -> bool:
-        if self._state.is_null():
+        if self.__state.is_null():
             return False
-        idx: int64 = self._state().index
-        if idx >= self._state().len:
+        idx: int64 = self.__state().__index
+        if idx >= self.__state().__len:
             return False
-        ptr_init[T](out, (self._state().data + idx)())
-        self._state().index = idx + 1
+        ptr_init[T](out, (self.__state().__data + idx)())
+        self.__state().__index = idx + 1
         return True
 
     def __next__(self) -> T:
-        if self._state.is_null():
+        if self.__state.is_null():
             raise StopIteration()
-        idx: int64 = self._state().index
-        if idx >= self._state().len:
+        idx: int64 = self.__state().__index
+        if idx >= self.__state().__len:
             raise StopIteration()
-        self._state().index = idx + 1
-        return (self._state().data + idx)()
+        self.__state().__index = idx + 1
+        return (self.__state().__data + idx)()
 
-    def _release(self):
-        if self._state.is_null():
+    def __release__(self) -> None:
+        if self.__state.is_null():
             return
-        st: ptr[_ListIterState[T]] = self._state
-        self._state = ptr[_ListIterState[T]].null()
-        rc: int64 = st().refcount - 1
-        st().refcount = rc
+        st: ptr[_StdListIterState[T]] = self.__state
+        self.__state = ptr[_StdListIterState[T]].null()
+        rc: int64 = st().__refcount - 1
+        st().__refcount = rc
         if rc <= 0:
-            if st().owns_source:
+            if st().__owns_source:
                 try:
                     std_raw_list_drop(st.as_uref(), type_desc[T]())
                 except BaseException:
@@ -89,89 +122,201 @@ class StdListIterator[T]:
                     raise
             dealloc(st)
 
-    def __assign__(self, other: cref[StdListIterator[T]]):
-        if self._state == other._state:
+    def __assign__(self, other: cref[list_iterator[T]]) -> None:
+        if self.__state == other.__state:
             return
-        self._release()
-        self._state = other._state
-        if not self._state.is_null():
-            self._state().refcount = self._state().refcount + 1
+        self.__release__()
+        self.__state = other.__state
+        if not self.__state.is_null():
+            self.__state().__refcount = self.__state().__refcount + 1
 
-    def __del__(self):
-        self._release()
+    def __del__(self) -> None:
+        self.__release__()
 
 
-class _DictIterState[K, V]:
-    # Prefix fields (keys, values, states, len, cap) match RawDictHeader (40 bytes).
-    keys: ptr[K]
-    values: ptr[V]
-    states: ptr[uint8]
-    len: int64
-    cap: int64
-    index: int64
-    refcount: int64
-    owns_source: bool
+class _StdDictKeyCursor[K, V]:
+    __keys: ptr[K]
+    __states: ptr[uint8]
+    __cap: int64
+    __index: int64
 
-    def _init_from(
+    def __init__(self, keys: ptr[K], states: ptr[uint8], cap: int64):
+        self.__keys = keys
+        self.__states = states
+        self.__cap = cap
+        self.__index = 0
+
+    def __next_opt__(self, out: ptr[K]) -> bool:
+        if self.__states.is_null():
+            return False
+        idx: int64 = self.__index
+        while idx < self.__cap:
+            if self.__states[idx] == 1:
+                ptr_init[K](out, (self.__keys + idx)())
+                self.__index = idx + 1
+                return True
+            idx = idx + 1
+        self.__index = self.__cap
+        return False
+
+
+class _StdDictValueCursor[K, V]:
+    __values: ptr[V]
+    __states: ptr[uint8]
+    __cap: int64
+    __index: int64
+
+    def __init__(self, values: ptr[V], states: ptr[uint8], cap: int64):
+        self.__values = values
+        self.__states = states
+        self.__cap = cap
+        self.__index = 0
+
+    def __next_opt__(self, out: ptr[V]) -> bool:
+        if self.__states.is_null():
+            return False
+        idx: int64 = self.__index
+        while idx < self.__cap:
+            if self.__states[idx] == 1:
+                ptr_init[V](out, (self.__values + idx)())
+                self.__index = idx + 1
+                return True
+            idx = idx + 1
+        self.__index = self.__cap
+        return False
+
+
+class _StdDictItemCursor[K, V]:
+    __keys: ptr[K]
+    __values: ptr[V]
+    __states: ptr[uint8]
+    __cap: int64
+    __index: int64
+
+    def __init__(
+        self,
+        keys: ptr[K],
+        values: ptr[V],
+        states: ptr[uint8],
+        cap: int64
+    ):
+        self.__keys = keys
+        self.__values = values
+        self.__states = states
+        self.__cap = cap
+        self.__index = 0
+
+    def __next_opt__(self, out: ptr[tuple[K, V]]) -> bool:
+        if self.__states.is_null():
+            return False
+        idx: int64 = self.__index
+        while idx < self.__cap:
+            if self.__states[idx] == 1:
+                ptr_init[tuple[K, V]](
+                    out, ((self.__keys + idx)(), (self.__values + idx)())
+                )
+                self.__index = idx + 1
+                return True
+            idx = idx + 1
+        self.__index = self.__cap
+        return False
+
+
+class _StdDictViewState[K, V]:
+    # Prefix fields (__keys, __values, __states, __len, __cap) match _RawDictHeader (40 bytes).
+    __keys: ptr[K]
+    __values: ptr[V]
+    __states: ptr[uint8]
+    __len: int64
+    __cap: int64
+    __refcount: int64
+
+    def __init_from__(
         self,
         src_keys: ptr[K],
         src_values: ptr[V],
         src_states: ptr[uint8],
         src_len: int64,
-        src_cap: int64,
-        owns_source: bool
+        src_cap: int64
     ) -> None:
-        self.keys = ptr[K].null()
-        self.values = ptr[V].null()
-        self.states = ptr[uint8].null()
-        self.len = 0
-        self.cap = 0
-        self.index = 0
-        self.refcount = 1
-        self.owns_source = owns_source
-        if owns_source:
-            r: ref[_DictIterState[K, V]] = ref(self)
-            hdr: uref = r
-            std_raw_dict_copy(
-                hdr,
-                src_keys.as_uref(),
-                src_values.as_uref(),
-                src_states,
-                src_len,
-                src_cap,
-                type_desc[K](),
-                type_desc[V]()
-            )
-        else:
-            self.keys = src_keys
-            self.values = src_values
-            self.states = src_states
-            self.len = src_len
-            self.cap = src_cap
+        self.__keys = ptr[K].null()
+        self.__values = ptr[V].null()
+        self.__states = ptr[uint8].null()
+        self.__len = 0
+        self.__cap = 0
+        self.__refcount = 1
+        r: ref[_StdDictViewState[K, V]] = ref(self)
+        hdr: uref = r
+        std_raw_dict_copy(
+            hdr,
+            src_keys.as_uref(),
+            src_values.as_uref(),
+            src_states,
+            src_len,
+            src_cap,
+            type_desc[K](),
+            type_desc[V]()
+        )
 
-    def _drop_storage(self) -> None:
-        if self.owns_source:
-            r: ref[_DictIterState[K, V]] = ref(self)
-            hdr: uref = r
-            std_raw_dict_drop(hdr, type_desc[K](), type_desc[V]())
+    def __init_take__(
+        self,
+        src_keys: ptr[K],
+        src_values: ptr[V],
+        src_states: ptr[uint8],
+        src_len: int64,
+        src_cap: int64
+    ) -> None:
+        self.__keys = src_keys
+        self.__values = src_values
+        self.__states = src_states
+        self.__len = src_len
+        self.__cap = src_cap
+        self.__refcount = 1
 
-    def _next_occupied(self) -> int64:
-        if self.states.is_null():
-            return self.cap
-        idx: int64 = self.index
-        while idx < self.cap:
-            if self.states[idx] == 1:
+    def __drop_storage__(self) -> None:
+        r: ref[_StdDictViewState[K, V]] = ref(self)
+        hdr: uref = r
+        std_raw_dict_drop(hdr, type_desc[K](), type_desc[V]())
+
+    def __next_occupied__(self, start_idx: int64) -> int64:
+        if self.__states.is_null():
+            return self.__cap
+        idx: int64 = start_idx
+        while idx < self.__cap:
+            if self.__states[idx] == 1:
                 return idx
             idx = idx + 1
-        return self.cap
+        return self.__cap
 
 
-class StdDictKeyIterator[K, V]:
-    _state: ptr[_DictIterState[K, V]]
+class _StdDictViewIterState[K, V]:
+    __view: ptr[_StdDictViewState[K, V]]
+    __index: int64
+    __refcount: int64
+
+    def __release_view__(self) -> None:
+        old: ptr[_StdDictViewState[K, V]] = self.__view
+        self.__view = ptr[_StdDictViewState[K, V]].null()
+        if not old.is_null():
+            rc: int64 = old().__refcount - 1
+            old().__refcount = rc
+            if rc <= 0:
+                try:
+                    old().__drop_storage__()
+                except BaseException:
+                    dealloc(old)
+                    raise
+                dealloc(old)
+
+
+class dict_key_iterator[K, V]:
+    """Shared-cursor iterator over the keys of a dict[K, V]."""
+
+    __state: ptr[_StdDictViewIterState[K, V]]
 
     @overload
     def __init__(self):
-        self._state = ptr[_DictIterState[K, V]].null()
+        self.__state = ptr[_StdDictViewIterState[K, V]].null()
 
     @overload
     def __init__(
@@ -181,268 +326,327 @@ class StdDictKeyIterator[K, V]:
         src_states: ptr[uint8],
         src_len: int64,
         src_cap: int64,
-        owns_source: bool
+        take_ownership: bool
     ):
-        st: ptr[_DictIterState[K, V]] = alloc[_DictIterState[K, V]](1)
+        view: ptr[_StdDictViewState[K, V]] = alloc[_StdDictViewState[K, V]](1)
+        view().__init_take__(src_keys, src_values, src_states, src_len, src_cap)
+        st: ptr[_StdDictViewIterState[K, V]] = alloc[_StdDictViewIterState[K, V]](1)
+        st().__view = view
+        st().__index = 0
+        st().__refcount = 1
+        self.__state = st
+
+    @overload
+    def __init__(
+        self,
+        src_keys: ptr[K],
+        src_values: ptr[V],
+        src_states: ptr[uint8],
+        src_len: int64,
+        src_cap: int64
+    ):
+        view: ptr[_StdDictViewState[K, V]] = alloc[_StdDictViewState[K, V]](1)
         try:
-            st()._init_from(src_keys, src_values, src_states, src_len, src_cap, owns_source)
+            view().__init_from__(src_keys, src_values, src_states, src_len, src_cap)
         except BaseException:
-            dealloc(st)
+            dealloc(view)
             raise
-        self._state = st
+        st: ptr[_StdDictViewIterState[K, V]] = alloc[_StdDictViewIterState[K, V]](1)
+        st().__view = view
+        st().__index = 0
+        st().__refcount = 1
+        self.__state = st
 
     @const
-    def __iter__(self) -> StdDictKeyIterator[K, V]:
+    def __iter__(self) -> dict_key_iterator[K, V]:
         return self
 
     def __next_opt__(self, out: ptr[K]) -> bool:
-        if self._state.is_null():
+        if self.__state.is_null():
             return False
-        slot: int64 = self._state()._next_occupied()
-        if slot >= self._state().cap:
-            self._state().index = self._state().cap
+        view: ptr[_StdDictViewState[K, V]] = self.__state().__view
+        if view.is_null():
             return False
-        ptr_init[K](out, (self._state().keys + slot)())
-        self._state().index = slot + 1
+        slot: int64 = view().__next_occupied__(self.__state().__index)
+        if slot >= view().__cap:
+            self.__state().__index = view().__cap
+            return False
+        ptr_init[K](out, (view().__keys + slot)())
+        self.__state().__index = slot + 1
         return True
 
     def __next__(self) -> K:
-        if self._state.is_null():
+        if self.__state.is_null():
             raise StopIteration()
-        slot: int64 = self._state()._next_occupied()
-        if slot >= self._state().cap:
-            self._state().index = self._state().cap
+        view: ptr[_StdDictViewState[K, V]] = self.__state().__view
+        if view.is_null():
             raise StopIteration()
-        self._state().index = slot + 1
-        return (self._state().keys + slot)()
+        slot: int64 = view().__next_occupied__(self.__state().__index)
+        if slot >= view().__cap:
+            self.__state().__index = view().__cap
+            raise StopIteration()
+        self.__state().__index = slot + 1
+        return (view().__keys + slot)()
 
-    def __assign__(self, other: cref[StdDictKeyIterator[K, V]]):
-        if self._state == other._state:
+    def __release__(self) -> None:
+        old: ptr[_StdDictViewIterState[K, V]] = self.__state
+        self.__state = ptr[_StdDictViewIterState[K, V]].null()
+        if not old.is_null():
+            rc: int64 = old().__refcount - 1
+            old().__refcount = rc
+            if rc <= 0:
+                try:
+                    old().__release_view__()
+                except BaseException:
+                    dealloc(old)
+                    raise
+                dealloc(old)
+
+    def __assign__(self, other: cref[dict_key_iterator[K, V]]) -> None:
+        if self.__state == other.__state:
             return
-        old: ptr[_DictIterState[K, V]] = self._state
-        self._state = other._state
-        if not self._state.is_null():
-            self._state().refcount = self._state().refcount + 1
-        if not old.is_null():
-            rc: int64 = old().refcount - 1
-            old().refcount = rc
-            if rc <= 0:
-                try:
-                    old()._drop_storage()
-                except BaseException:
-                    dealloc(old)
-                    raise
-                dealloc(old)
+        self.__release__()
+        self.__state = other.__state
+        if not self.__state.is_null():
+            self.__state().__refcount = self.__state().__refcount + 1
 
-    def __del__(self):
-        old: ptr[_DictIterState[K, V]] = self._state
-        self._state = ptr[_DictIterState[K, V]].null()
-        if not old.is_null():
-            rc: int64 = old().refcount - 1
-            old().refcount = rc
-            if rc <= 0:
-                try:
-                    old()._drop_storage()
-                except BaseException:
-                    dealloc(old)
-                    raise
-                dealloc(old)
+    def __del__(self) -> None:
+        self.__release__()
 
 
-class StdDictValueIterator[K, V]:
-    _state: ptr[_DictIterState[K, V]]
+class dict_value_iterator[K, V]:
+    """Shared-cursor iterator over the values of a dict[K, V]."""
+
+    __state: ptr[_StdDictViewIterState[K, V]]
 
     @overload
     def __init__(self):
-        self._state = ptr[_DictIterState[K, V]].null()
+        self.__state = ptr[_StdDictViewIterState[K, V]].null()
 
     @overload
-    def __init__(
-        self,
-        src_keys: ptr[K],
-        src_values: ptr[V],
-        src_states: ptr[uint8],
-        src_len: int64,
-        src_cap: int64,
-        owns_source: bool
-    ):
-        st: ptr[_DictIterState[K, V]] = alloc[_DictIterState[K, V]](1)
-        try:
-            st()._init_from(src_keys, src_values, src_states, src_len, src_cap, owns_source)
-        except BaseException:
-            dealloc(st)
-            raise
-        self._state = st
+    def __init__(self, shared_view: ptr[_StdDictViewState[K, V]]):
+        if shared_view.is_null():
+            self.__state = ptr[_StdDictViewIterState[K, V]].null()
+            return
+        shared_view().__refcount = shared_view().__refcount + 1
+        st: ptr[_StdDictViewIterState[K, V]] = alloc[_StdDictViewIterState[K, V]](1)
+        st().__view = shared_view
+        st().__index = 0
+        st().__refcount = 1
+        self.__state = st
 
     @const
-    def __iter__(self) -> StdDictValueIterator[K, V]:
+    def __iter__(self) -> dict_value_iterator[K, V]:
         return self
 
     def __next_opt__(self, out: ptr[V]) -> bool:
-        if self._state.is_null():
+        if self.__state.is_null():
             return False
-        slot: int64 = self._state()._next_occupied()
-        if slot >= self._state().cap:
-            self._state().index = self._state().cap
+        view: ptr[_StdDictViewState[K, V]] = self.__state().__view
+        if view.is_null():
             return False
-        ptr_init[V](out, (self._state().values + slot)())
-        self._state().index = slot + 1
+        slot: int64 = view().__next_occupied__(self.__state().__index)
+        if slot >= view().__cap:
+            self.__state().__index = view().__cap
+            return False
+        ptr_init[V](out, (view().__values + slot)())
+        self.__state().__index = slot + 1
         return True
 
     def __next__(self) -> V:
-        if self._state.is_null():
+        if self.__state.is_null():
             raise StopIteration()
-        slot: int64 = self._state()._next_occupied()
-        if slot >= self._state().cap:
-            self._state().index = self._state().cap
+        view: ptr[_StdDictViewState[K, V]] = self.__state().__view
+        if view.is_null():
             raise StopIteration()
-        self._state().index = slot + 1
-        return (self._state().values + slot)()
+        slot: int64 = view().__next_occupied__(self.__state().__index)
+        if slot >= view().__cap:
+            self.__state().__index = view().__cap
+            raise StopIteration()
+        self.__state().__index = slot + 1
+        return (view().__values + slot)()
 
-    def __assign__(self, other: cref[StdDictValueIterator[K, V]]):
-        if self._state == other._state:
+    def __release__(self) -> None:
+        old: ptr[_StdDictViewIterState[K, V]] = self.__state
+        self.__state = ptr[_StdDictViewIterState[K, V]].null()
+        if not old.is_null():
+            rc: int64 = old().__refcount - 1
+            old().__refcount = rc
+            if rc <= 0:
+                try:
+                    old().__release_view__()
+                except BaseException:
+                    dealloc(old)
+                    raise
+                dealloc(old)
+
+    def __assign__(self, other: cref[dict_value_iterator[K, V]]) -> None:
+        if self.__state == other.__state:
             return
-        old: ptr[_DictIterState[K, V]] = self._state
-        self._state = other._state
-        if not self._state.is_null():
-            self._state().refcount = self._state().refcount + 1
-        if not old.is_null():
-            rc: int64 = old().refcount - 1
-            old().refcount = rc
-            if rc <= 0:
-                try:
-                    old()._drop_storage()
-                except BaseException:
-                    dealloc(old)
-                    raise
-                dealloc(old)
+        self.__release__()
+        self.__state = other.__state
+        if not self.__state.is_null():
+            self.__state().__refcount = self.__state().__refcount + 1
 
-    def __del__(self):
-        old: ptr[_DictIterState[K, V]] = self._state
-        self._state = ptr[_DictIterState[K, V]].null()
-        if not old.is_null():
-            rc: int64 = old().refcount - 1
-            old().refcount = rc
-            if rc <= 0:
-                try:
-                    old()._drop_storage()
-                except BaseException:
-                    dealloc(old)
-                    raise
-                dealloc(old)
+    def __del__(self) -> None:
+        self.__release__()
 
 
-class StdDictItemIterator[K, V]:
-    _state: ptr[_DictIterState[K, V]]
+class dict_item_iterator[K, V]:
+    """Shared-cursor iterator over the (key, value) pairs of a dict[K, V]."""
+
+    __state: ptr[_StdDictViewIterState[K, V]]
 
     @overload
     def __init__(self):
-        self._state = ptr[_DictIterState[K, V]].null()
+        self.__state = ptr[_StdDictViewIterState[K, V]].null()
+
+    @overload
+    def __init__(self, shared_view: ptr[_StdDictViewState[K, V]]):
+        if shared_view.is_null():
+            self.__state = ptr[_StdDictViewIterState[K, V]].null()
+            return
+        shared_view().__refcount = shared_view().__refcount + 1
+        st: ptr[_StdDictViewIterState[K, V]] = alloc[_StdDictViewIterState[K, V]](1)
+        st().__view = shared_view
+        st().__index = 0
+        st().__refcount = 1
+        self.__state = st
+
+    @const
+    def __iter__(self) -> dict_item_iterator[K, V]:
+        return self
+
+    def __next_opt__(self, out: ptr[tuple[K, V]]) -> bool:
+        if self.__state.is_null():
+            return False
+        view: ptr[_StdDictViewState[K, V]] = self.__state().__view
+        if view.is_null():
+            return False
+        slot: int64 = view().__next_occupied__(self.__state().__index)
+        if slot >= view().__cap:
+            self.__state().__index = view().__cap
+            return False
+        ptr_init[tuple[K, V]](
+            out, ((view().__keys + slot)(), (view().__values + slot)())
+        )
+        self.__state().__index = slot + 1
+        return True
+
+    def __next__(self) -> tuple[K, V]:
+        if self.__state.is_null():
+            raise StopIteration()
+        view: ptr[_StdDictViewState[K, V]] = self.__state().__view
+        if view.is_null():
+            raise StopIteration()
+        slot: int64 = view().__next_occupied__(self.__state().__index)
+        if slot >= view().__cap:
+            self.__state().__index = view().__cap
+            raise StopIteration()
+        self.__state().__index = slot + 1
+        return ((view().__keys + slot)(), (view().__values + slot)())
+
+    def __release__(self) -> None:
+        old: ptr[_StdDictViewIterState[K, V]] = self.__state
+        self.__state = ptr[_StdDictViewIterState[K, V]].null()
+        if not old.is_null():
+            rc: int64 = old().__refcount - 1
+            old().__refcount = rc
+            if rc <= 0:
+                try:
+                    old().__release_view__()
+                except BaseException:
+                    dealloc(old)
+                    raise
+                dealloc(old)
+
+    def __assign__(self, other: cref[dict_item_iterator[K, V]]) -> None:
+        if self.__state == other.__state:
+            return
+        self.__release__()
+        self.__state = other.__state
+        if not self.__state.is_null():
+            self.__state().__refcount = self.__state().__refcount + 1
+
+    def __del__(self) -> None:
+        self.__release__()
+
+
+class _StdSetCursor[T]:
+    __elems: ptr[T]
+    __states: ptr[uint8]
+    __cap: int64
+    __index: int64
+
+    def __init__(self, elems: ptr[T], states: ptr[uint8], cap: int64):
+        self.__elems = elems
+        self.__states = states
+        self.__cap = cap
+        self.__index = 0
+
+    def __next_opt__(self, out: ptr[T]) -> bool:
+        if self.__states.is_null():
+            return False
+        idx: int64 = self.__index
+        while idx < self.__cap:
+            if self.__states[idx] == 1:
+                ptr_init[T](out, (self.__elems + idx)())
+                self.__index = idx + 1
+                return True
+            idx = idx + 1
+        self.__index = self.__cap
+        return False
+
+
+class _StdSetIterState[T]:
+    # Prefix fields (__elems, __states, __len, __cap) match _RawSetHeader (32 bytes).
+    __elems: ptr[T]
+    __states: ptr[uint8]
+    __len: int64
+    __cap: int64
+    __index: int64
+    __refcount: int64
+    __owns_source: bool
+
+    def __next_occupied__(self) -> int64:
+        if self.__states.is_null():
+            return self.__cap
+        idx: int64 = self.__index
+        while idx < self.__cap:
+            if self.__states[idx] == 1:
+                return idx
+            idx = idx + 1
+        return self.__cap
+
+
+class set_iterator[T]:
+    """Shared-cursor iterator over a set[T]."""
+
+    __state: ptr[_StdSetIterState[T]]
+
+    @overload
+    def __init__(self):
+        self.__state = ptr[_StdSetIterState[T]].null()
 
     @overload
     def __init__(
         self,
-        src_keys: ptr[K],
-        src_values: ptr[V],
+        src_elems: ptr[T],
         src_states: ptr[uint8],
         src_len: int64,
         src_cap: int64,
-        owns_source: bool
+        owns_source: bool,
+        take_ownership: bool
     ):
-        st: ptr[_DictIterState[K, V]] = alloc[_DictIterState[K, V]](1)
-        try:
-            st()._init_from(src_keys, src_values, src_states, src_len, src_cap, owns_source)
-        except BaseException:
-            dealloc(st)
-            raise
-        self._state = st
-
-    @const
-    def __iter__(self) -> StdDictItemIterator[K, V]:
-        return self
-
-    def __next_opt__(self, out: ptr[tuple[K, V]]) -> bool:
-        if self._state.is_null():
-            return False
-        slot: int64 = self._state()._next_occupied()
-        if slot >= self._state().cap:
-            self._state().index = self._state().cap
-            return False
-        pair: tuple[K, V] = ((self._state().keys + slot)(), (self._state().values + slot)())
-        ptr_init[tuple[K, V]](out, pair)
-        self._state().index = slot + 1
-        return True
-
-    def __next__(self) -> tuple[K, V]:
-        if self._state.is_null():
-            raise StopIteration()
-        slot: int64 = self._state()._next_occupied()
-        if slot >= self._state().cap:
-            self._state().index = self._state().cap
-            raise StopIteration()
-        self._state().index = slot + 1
-        return ((self._state().keys + slot)(), (self._state().values + slot)())
-
-    def __assign__(self, other: cref[StdDictItemIterator[K, V]]):
-        if self._state == other._state:
-            return
-        old: ptr[_DictIterState[K, V]] = self._state
-        self._state = other._state
-        if not self._state.is_null():
-            self._state().refcount = self._state().refcount + 1
-        if not old.is_null():
-            rc: int64 = old().refcount - 1
-            old().refcount = rc
-            if rc <= 0:
-                try:
-                    old()._drop_storage()
-                except BaseException:
-                    dealloc(old)
-                    raise
-                dealloc(old)
-
-    def __del__(self):
-        old: ptr[_DictIterState[K, V]] = self._state
-        self._state = ptr[_DictIterState[K, V]].null()
-        if not old.is_null():
-            rc: int64 = old().refcount - 1
-            old().refcount = rc
-            if rc <= 0:
-                try:
-                    old()._drop_storage()
-                except BaseException:
-                    dealloc(old)
-                    raise
-                dealloc(old)
-
-
-class _SetIterState[T]:
-    # Prefix fields (elems, states, len, cap) match RawSetHeader (32 bytes).
-    elems: ptr[T]
-    states: ptr[uint8]
-    len: int64
-    cap: int64
-    index: int64
-    refcount: int64
-    owns_source: bool
-
-    def _next_occupied(self) -> int64:
-        if self.states.is_null():
-            return self.cap
-        idx: int64 = self.index
-        while idx < self.cap:
-            if self.states[idx] == 1:
-                return idx
-            idx = idx + 1
-        return self.cap
-
-
-class StdSetIterator[T]:
-    _state: ptr[_SetIterState[T]]
-
-    @overload
-    def __init__(self):
-        self._state = ptr[_SetIterState[T]].null()
+        st: ptr[_StdSetIterState[T]] = alloc[_StdSetIterState[T]](1)
+        st().__elems = src_elems
+        st().__states = src_states
+        st().__len = src_len
+        st().__cap = src_cap
+        st().__index = 0
+        st().__refcount = 1
+        st().__owns_source = owns_source or take_ownership
+        self.__state = st
 
     @overload
     def __init__(
@@ -453,14 +657,14 @@ class StdSetIterator[T]:
         src_cap: int64,
         owns_source: bool
     ):
-        st: ptr[_SetIterState[T]] = alloc[_SetIterState[T]](1)
-        st().elems = ptr[T].null()
-        st().states = ptr[uint8].null()
-        st().len = 0
-        st().cap = 0
-        st().index = 0
-        st().refcount = 1
-        st().owns_source = owns_source
+        st: ptr[_StdSetIterState[T]] = alloc[_StdSetIterState[T]](1)
+        st().__elems = ptr[T].null()
+        st().__states = ptr[uint8].null()
+        st().__len = 0
+        st().__cap = 0
+        st().__index = 0
+        st().__refcount = 1
+        st().__owns_source = owns_source
         if owns_source:
             try:
                 std_raw_set_copy(
@@ -475,46 +679,46 @@ class StdSetIterator[T]:
                 dealloc(st)
                 raise
         else:
-            st().elems = src_elems
-            st().states = src_states
-            st().len = src_len
-            st().cap = src_cap
-        self._state = st
+            st().__elems = src_elems
+            st().__states = src_states
+            st().__len = src_len
+            st().__cap = src_cap
+        self.__state = st
 
     @const
-    def __iter__(self) -> StdSetIterator[T]:
+    def __iter__(self) -> set_iterator[T]:
         return self
 
     def __next_opt__(self, out: ptr[T]) -> bool:
-        if self._state.is_null():
+        if self.__state.is_null():
             return False
-        slot: int64 = self._state()._next_occupied()
-        if slot >= self._state().cap:
-            self._state().index = self._state().cap
+        slot: int64 = self.__state().__next_occupied__()
+        if slot >= self.__state().__cap:
+            self.__state().__index = self.__state().__cap
             return False
-        ptr_init[T](out, (self._state().elems + slot)())
-        self._state().index = slot + 1
+        ptr_init[T](out, (self.__state().__elems + slot)())
+        self.__state().__index = slot + 1
         return True
 
     def __next__(self) -> T:
-        if self._state.is_null():
+        if self.__state.is_null():
             raise StopIteration()
-        slot: int64 = self._state()._next_occupied()
-        if slot >= self._state().cap:
-            self._state().index = self._state().cap
+        slot: int64 = self.__state().__next_occupied__()
+        if slot >= self.__state().__cap:
+            self.__state().__index = self.__state().__cap
             raise StopIteration()
-        self._state().index = slot + 1
-        return (self._state().elems + slot)()
+        self.__state().__index = slot + 1
+        return (self.__state().__elems + slot)()
 
-    def _release(self):
-        if self._state.is_null():
+    def __release__(self) -> None:
+        if self.__state.is_null():
             return
-        st: ptr[_SetIterState[T]] = self._state
-        self._state = ptr[_SetIterState[T]].null()
-        rc: int64 = st().refcount - 1
-        st().refcount = rc
+        st: ptr[_StdSetIterState[T]] = self.__state
+        self.__state = ptr[_StdSetIterState[T]].null()
+        rc: int64 = st().__refcount - 1
+        st().__refcount = rc
         if rc <= 0:
-            if st().owns_source:
+            if st().__owns_source:
                 try:
                     std_raw_set_drop(st.as_uref(), type_desc[T]())
                 except BaseException:
@@ -522,13 +726,13 @@ class StdSetIterator[T]:
                     raise
             dealloc(st)
 
-    def __assign__(self, other: cref[StdSetIterator[T]]):
-        if self._state == other._state:
+    def __assign__(self, other: cref[set_iterator[T]]) -> None:
+        if self.__state == other.__state:
             return
-        self._release()
-        self._state = other._state
-        if not self._state.is_null():
-            self._state().refcount = self._state().refcount + 1
+        self.__release__()
+        self.__state = other.__state
+        if not self.__state.is_null():
+            self.__state().__refcount = self.__state().__refcount + 1
 
-    def __del__(self):
-        self._release()
+    def __del__(self) -> None:
+        self.__release__()

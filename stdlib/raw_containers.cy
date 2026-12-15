@@ -3,7 +3,7 @@
 # once into raw_containers.cylib and never duplicated per concrete T in callers.
 
 
-class StdTypeDesc:
+class _StdTypeDesc:
     size: int64
     align: int64
     copy_init_fn: uref
@@ -12,13 +12,13 @@ class StdTypeDesc:
     eq_fn: uref
 
 
-class RawListHeader:
+class _RawListHeader:
     data: uref
     len: int64
     cap: int64
 
 
-class RawSliceBounds:
+class _RawSliceBounds:
     start: int64
     stop: int64
     step: int64
@@ -31,7 +31,7 @@ class RawSliceBounds:
         self.count = count
 
 
-class RawDictHeader:
+class _RawDictHeader:
     keys: uref
     values: uref
     states: ptr[uint8]
@@ -39,7 +39,7 @@ class RawDictHeader:
     cap: int64
 
 
-class RawSetHeader:
+class _RawSetHeader:
     elems: uref
     states: ptr[uint8]
     len: int64
@@ -70,15 +70,15 @@ def _alloc_zero_states(cap: int64) -> ptr[uint8]:
 
 
 def _elem_size(desc_raw: uref) -> int64:
-    return ptr[StdTypeDesc].from_uref(desc_raw)().size
+    return ptr[_StdTypeDesc].from_uref(desc_raw)().size
 
 
 def _is_trivial_copy(desc_raw: uref) -> bool:
-    return _is_null(ptr[StdTypeDesc].from_uref(desc_raw)().copy_init_fn)
+    return _is_null(ptr[_StdTypeDesc].from_uref(desc_raw)().copy_init_fn)
 
 
 def _is_trivial_drop(desc_raw: uref) -> bool:
-    return _is_null(ptr[StdTypeDesc].from_uref(desc_raw)().drop_fn)
+    return _is_null(ptr[_StdTypeDesc].from_uref(desc_raw)().drop_fn)
 
 
 def _drop_range_reverse_unwinding(
@@ -122,6 +122,51 @@ def _drop_range_reverse(
         except BaseException:
             _drop_range_reverse_unwinding(data, start_idx, cur, elem_size, elem_desc)
             raise
+
+
+def _drop_range_forward_unwinding(
+    data: uref,
+    start_idx: int64,
+    end_idx: int64,
+    elem_size: int64,
+    elem_desc: uref
+) -> None:
+    if _is_trivial_drop(elem_desc) or _is_null(data):
+        return
+    cur: int64 = start_idx
+    while cur < end_idx:
+        slot: uref = _slot_at(data, cur, elem_size)
+        try:
+            type_desc_drop(elem_desc, slot, True)
+        except BaseException:
+            eh_terminate()
+        cur = cur + 1
+
+
+def _drop_range_forward(
+    data: uref,
+    start_idx: int64,
+    end_idx: int64,
+    elem_size: int64,
+    elem_desc: uref,
+    unwinding: bool
+) -> None:
+    if _is_trivial_drop(elem_desc) or _is_null(data):
+        return
+    if unwinding:
+        _drop_range_forward_unwinding(data, start_idx, end_idx, elem_size, elem_desc)
+        return
+    cur: int64 = start_idx
+    while cur < end_idx:
+        slot: uref = _slot_at(data, cur, elem_size)
+        try:
+            type_desc_drop(elem_desc, slot, False)
+        except BaseException:
+            _drop_range_forward_unwinding(
+                data, cur + 1, end_idx, elem_size, elem_desc
+            )
+            raise
+        cur = cur + 1
 
 
 def _drop_dict_slots_unwinding(
@@ -286,7 +331,7 @@ def _drop_set_slots_from(
 
 @interface
 def std_raw_list_grow(hdr_raw: uref, min_cap: int64, elem_desc: uref) -> None:
-    hdr: ptr[RawListHeader] = ptr[RawListHeader].from_uref(hdr_raw)
+    hdr: ptr[_RawListHeader] = ptr[_RawListHeader].from_uref(hdr_raw)
     if min_cap <= hdr().cap:
         return
     new_cap: int64 = 4 if hdr().cap == 0 else hdr().cap
@@ -306,15 +351,14 @@ def std_raw_list_grow(hdr_raw: uref, min_cap: int64, elem_desc: uref) -> None:
     hdr().cap = new_cap
 
 
-@interface
-def std_raw_list_norm_slice(
+def _std_raw_list_norm_slice(
     length: int64,
     start: int64,
     stop: int64,
     step: int64,
     has_start: bool,
     has_stop: bool
-) -> RawSliceBounds:
+) -> _RawSliceBounds:
     if step == 0:
         ptr_trap()
     s_start: int64 = start
@@ -338,7 +382,7 @@ def std_raw_list_norm_slice(
         if s_stop > length:
             s_stop = length
         count: int64 = 0 if s_start >= s_stop else (s_stop - s_start - 1) // step + 1
-        return RawSliceBounds(s_start, s_stop, step, count)
+        return _RawSliceBounds(s_start, s_stop, step, count)
 
     if s_start < -1:
         s_start = -1
@@ -350,7 +394,7 @@ def std_raw_list_norm_slice(
         s_stop = length - 1
     neg_step: int64 = -step
     count_neg: int64 = 0 if s_start <= s_stop else (s_start - s_stop - 1) // neg_step + 1
-    return RawSliceBounds(s_start, s_stop, step, count_neg)
+    return _RawSliceBounds(s_start, s_stop, step, count_neg)
 
 
 @interface
@@ -360,7 +404,7 @@ def std_raw_list_copy(
     src_len: int64,
     elem_desc: uref
 ) -> None:
-    dst: ptr[RawListHeader] = ptr[RawListHeader].from_uref(dst_raw)
+    dst: ptr[_RawListHeader] = ptr[_RawListHeader].from_uref(dst_raw)
     if not _is_null(src_data) and dst().data == src_data and dst().len == src_len:
         return
     elem_size: int64 = _elem_size(elem_desc)
@@ -403,7 +447,7 @@ def std_raw_list_copy(
 
 @interface
 def std_raw_list_drop(hdr_raw: uref, elem_desc: uref) -> None:
-    hdr: ptr[RawListHeader] = ptr[RawListHeader].from_uref(hdr_raw)
+    hdr: ptr[_RawListHeader] = ptr[_RawListHeader].from_uref(hdr_raw)
     old_data: uref = hdr().data
     old_len: int64 = hdr().len
     hdr().data = None
@@ -435,10 +479,10 @@ def std_raw_list_slice(
     has_stop: bool,
     elem_desc: uref
 ) -> None:
-    bounds: RawSliceBounds = std_raw_list_norm_slice(
+    bounds: _RawSliceBounds = _std_raw_list_norm_slice(
         src_len, start, stop, step, has_start, has_stop
     )
-    dst: ptr[RawListHeader] = ptr[RawListHeader].from_uref(dst_raw)
+    dst: ptr[_RawListHeader] = ptr[_RawListHeader].from_uref(dst_raw)
     dst().data = None
     dst().len = 0
     dst().cap = 0
@@ -485,8 +529,8 @@ def std_raw_list_set_slice(
     repl_len: int64,
     elem_desc: uref
 ) -> None:
-    hdr: ptr[RawListHeader] = ptr[RawListHeader].from_uref(hdr_raw)
-    bounds: RawSliceBounds = std_raw_list_norm_slice(
+    hdr: ptr[_RawListHeader] = ptr[_RawListHeader].from_uref(hdr_raw)
+    bounds: _RawSliceBounds = _std_raw_list_norm_slice(
         hdr().len, start, stop, step, has_start, has_stop
     )
     if bounds.step != 1 and bounds.count != repl_len:
@@ -537,7 +581,7 @@ def std_raw_list_set_slice(
         dealloc(staged)
         if not _is_null(removed_ext):
             try:
-                _drop_range_reverse(
+                _drop_range_forward(
                     removed_ext, 0, repl_len, elem_size, elem_desc, eh_is_active_unwind()
                 )
             except BaseException:
@@ -585,7 +629,7 @@ def std_raw_list_set_slice(
 
     if not _is_null(removed_buf):
         try:
-            _drop_range_reverse(
+            _drop_range_forward(
                 removed_buf, 0, removed, elem_size, elem_desc, eh_is_active_unwind()
             )
         except BaseException:
@@ -621,7 +665,7 @@ def std_raw_list_concat(
     rhs_len: int64,
     elem_desc: uref
 ) -> None:
-    dst: ptr[RawListHeader] = ptr[RawListHeader].from_uref(dst_raw)
+    dst: ptr[_RawListHeader] = ptr[_RawListHeader].from_uref(dst_raw)
     total: int64 = lhs_len + rhs_len
     dst().data = None
     dst().len = 0
@@ -713,7 +757,7 @@ def _probe_key(
 
 
 def _dict_rehash_transactional(
-    hdr: ptr[RawDictHeader],
+    hdr: ptr[_RawDictHeader],
     new_cap: int64,
     key_desc: uref,
     val_size: int64
@@ -788,7 +832,7 @@ def std_raw_dict_prepare_insert(
     key_desc: uref,
     val_size: int64
 ) -> int64:
-    hdr: ptr[RawDictHeader] = ptr[RawDictHeader].from_uref(hdr_raw)
+    hdr: ptr[_RawDictHeader] = ptr[_RawDictHeader].from_uref(hdr_raw)
     if hdr().cap == 0 or (hdr().len + 1) * 3 >= hdr().cap * 2:
         next_cap: int64 = _next_hash_cap(hdr().cap, hdr().len + 1)
         _dict_rehash_transactional(hdr, next_cap, key_desc, val_size)
@@ -810,7 +854,7 @@ def std_raw_dict_remove(
     key_desc: uref,
     val_desc: uref
 ) -> bool:
-    hdr: ptr[RawDictHeader] = ptr[RawDictHeader].from_uref(hdr_raw)
+    hdr: ptr[_RawDictHeader] = ptr[_RawDictHeader].from_uref(hdr_raw)
     slot: int64 = std_raw_dict_find_slot(hdr().keys, hdr().states, hdr().cap, key_ptr, key_desc)
     if slot < 0:
         return False
@@ -849,7 +893,7 @@ def std_raw_dict_copy(
     key_desc: uref,
     val_desc: uref
 ) -> None:
-    dst: ptr[RawDictHeader] = ptr[RawDictHeader].from_uref(dst_raw)
+    dst: ptr[_RawDictHeader] = ptr[_RawDictHeader].from_uref(dst_raw)
     if not _is_null(src_keys) and dst().keys == src_keys and dst().cap == src_cap:
         return
     key_size: int64 = _elem_size(key_desc)
@@ -936,7 +980,7 @@ def std_raw_dict_copy(
 
 @interface
 def std_raw_dict_drop(hdr_raw: uref, key_desc: uref, val_desc: uref) -> None:
-    hdr: ptr[RawDictHeader] = ptr[RawDictHeader].from_uref(hdr_raw)
+    hdr: ptr[_RawDictHeader] = ptr[_RawDictHeader].from_uref(hdr_raw)
     old_keys: uref = hdr().keys
     old_values: uref = hdr().values
     old_states: ptr[uint8] = hdr().states
@@ -982,7 +1026,7 @@ def std_raw_dict_drop(hdr_raw: uref, key_desc: uref, val_desc: uref) -> None:
 
 
 def _set_rehash_transactional(
-    hdr: ptr[RawSetHeader],
+    hdr: ptr[_RawSetHeader],
     new_cap: int64,
     elem_desc: uref
 ) -> None:
@@ -1042,7 +1086,7 @@ def std_raw_set_prepare_insert(
     elem_ptr: uref,
     elem_desc: uref
 ) -> int64:
-    hdr: ptr[RawSetHeader] = ptr[RawSetHeader].from_uref(hdr_raw)
+    hdr: ptr[_RawSetHeader] = ptr[_RawSetHeader].from_uref(hdr_raw)
     if hdr().cap == 0 or (hdr().len + 1) * 3 >= hdr().cap * 2:
         next_cap: int64 = _next_hash_cap(hdr().cap, hdr().len + 1)
         _set_rehash_transactional(hdr, next_cap, elem_desc)
@@ -1058,7 +1102,7 @@ def std_raw_set_prepare_insert(
 
 @interface
 def std_raw_set_remove(hdr_raw: uref, elem_ptr: uref, elem_desc: uref) -> bool:
-    hdr: ptr[RawSetHeader] = ptr[RawSetHeader].from_uref(hdr_raw)
+    hdr: ptr[_RawSetHeader] = ptr[_RawSetHeader].from_uref(hdr_raw)
     slot: int64 = std_raw_set_find_slot(
         hdr().elems, hdr().states, hdr().cap, elem_ptr, elem_desc
     )
@@ -1082,7 +1126,7 @@ def std_raw_set_copy(
     src_cap: int64,
     elem_desc: uref
 ) -> None:
-    dst: ptr[RawSetHeader] = ptr[RawSetHeader].from_uref(dst_raw)
+    dst: ptr[_RawSetHeader] = ptr[_RawSetHeader].from_uref(dst_raw)
     if not _is_null(src_elems) and dst().elems == src_elems and dst().cap == src_cap:
         return
     elem_size: int64 = _elem_size(elem_desc)
@@ -1134,7 +1178,7 @@ def std_raw_set_copy(
 
 @interface
 def std_raw_set_drop(hdr_raw: uref, elem_desc: uref) -> None:
-    hdr: ptr[RawSetHeader] = ptr[RawSetHeader].from_uref(hdr_raw)
+    hdr: ptr[_RawSetHeader] = ptr[_RawSetHeader].from_uref(hdr_raw)
     old_elems: uref = hdr().elems
     old_states: ptr[uint8] = hdr().states
     old_cap: int64 = hdr().cap

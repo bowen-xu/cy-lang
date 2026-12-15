@@ -54,8 +54,9 @@ STD_CYI_PATH: Final[str] = os.path.join(STDLIB_DIR, "std.cyi")
 
 _LEAF_MAX_RANGES: Final[int] = 4
 _PARTITION_MAX_RANGES: Final[int] = 32
-_UNICODE_TABLES_IMPORT_RE: Final[re.Pattern[str]] = re.compile(
-    r"^from\s+unicode_tables\s+import\s+(?:\([^)]*\)|[^\n]+)\n?",
+_INTERNAL_STDLIB_IMPORT_RE: Final[re.Pattern[str]] = re.compile(
+    r"^from\s+(?:unicode_tables|raw_containers|iterators|slice|str|list|dict|set)\s+"
+    r"import\s+(?:\([^)]*\)|[^\n]+)\n?",
     re.MULTILINE,
 )
 
@@ -186,26 +187,31 @@ def write_unicode_tables_cy(path: str | None = None) -> str:
 
 
 def assemble_std_source(stdlib_dir: str | None = None) -> str:
-    """Assemble `slice.cy`, `unicode_tables.cy`, and `str.cy` into one `std` source."""
+    """Assemble all stdlib `.cy` source files into one self-contained `std` module."""
 
     root = os.path.abspath(stdlib_dir or STDLIB_DIR)
-    slice_path = os.path.join(root, "slice.cy")
-    unicode_path = os.path.join(root, "unicode_tables.cy")
-    str_path = os.path.join(root, "str.cy")
-
-    with open(slice_path, encoding="utf-8") as handle:
-        slice_src = handle.read().rstrip()
-    with open(unicode_path, encoding="utf-8") as handle:
-        unicode_src = handle.read().rstrip()
-    with open(str_path, encoding="utf-8") as handle:
-        raw_str_src = handle.read()
-    str_src = _UNICODE_TABLES_IMPORT_RE.sub("", raw_str_src).strip()
+    module_files = (
+        "slice.cy",
+        "unicode_tables.cy",
+        "str.cy",
+        "raw_containers.cy",
+        "iterators.cy",
+        "list.cy",
+        "dict.cy",
+        "set.cy",
+    )
+    sections: list[str] = []
+    for filename in module_files:
+        path = os.path.join(root, filename)
+        with open(path, encoding="utf-8") as handle:
+            raw_source = handle.read()
+        cleaned = _INTERNAL_STDLIB_IMPORT_RE.sub("", raw_source).strip()
+        sections.append(cleaned)
 
     return (
         "# Assembled Cy standard library module (`std`).\n\n"
-        f"{slice_src}\n\n\n"
-        f"{unicode_src}\n\n\n"
-        f"{str_src}\n"
+        + "\n\n\n".join(sections)
+        + "\n"
     )
 
 
