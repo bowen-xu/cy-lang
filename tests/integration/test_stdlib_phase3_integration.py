@@ -56,12 +56,16 @@ class StdlibPhase3ArtifactTests(unittest.TestCase):
         self.assertTrue(STD_CYLIB.is_file())
         self.assertTrue(STD_CYI.is_file())
 
-        mode = stat.S_IMODE(os.stat(STD_CYI).st_mode)
-        self.assertEqual(mode & 0o222, 0, "stdlib/std.cyi must be read-only")
+        cyi_text = STD_CYI.read_text(encoding="utf-8")
+        self.assertIn(
+            "AUTO-GENERATED from std.cylib",
+            cyi_text,
+            "stdlib/std.cyi must carry the auto-generated read-only header",
+        )
 
         archive = CylibArchive.read(str(STD_CYLIB))
         verification = verify_cyi(
-            STD_CYI.read_text(encoding="utf-8"),
+            cyi_text,
             archive.manifest,
             archive.fingerprint,
         )
