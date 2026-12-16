@@ -10,9 +10,10 @@
 
 先读：
 
-- `docs/language/grammar.md`
-- `docs/compiler/architecture.md`
-- `docs/compiler/pipeline.md`
+- [`docs/language/grammar.zh-CN.md`](../language/grammar.zh-CN.md)
+- [`docs/compiler/architecture.zh-CN.md`](architecture.zh-CN.md)
+- [`docs/compiler/pipeline.zh-CN.md`](pipeline.zh-CN.md)
+- [`docs/compiler/cylib-and-stdlib.zh-CN.md`](cylib-and-stdlib.zh-CN.md)
 
 重点记住几条防回退规则：
 
@@ -20,6 +21,7 @@
 - `class C(A, B, ...)` 是正式多基类语义，不能退回“一个 class + 多个 protocol”的旧模型。
 - 引用捕获闭包允许逃逸，生命周期安全由用户负责。
 - 异常主线目标是 zero-cost EH；旧 hidden explicit state 只能作为已标明的 unsupported/inventory 边界，不能重新变成默认回退。
+- `slice`、`str`、`list[T]`、`dict[K, V]`、`set[T]`、字典视图和迭代器位于 `stdlib/std.cylib`，是基于容器无关原语（`sizeof[T]`、`alignof[T]`、`ptr[T]`、`ptr_init[T]`、`ptr_destroy[T]`、`type_desc[T]`）编写的普通 Cy 类，而不是编译器硬编码类型。
 
 读完这一节，再看代码。否则很容易把实现细节误判成语言设计。
 
@@ -28,23 +30,29 @@
 先读：
 
 - `cyc/main.py`
+- `cyc/main_options.py`
+- `cyc/cylib/cli.py`
+- `cyc/cylib/link_plan.py`
 - `cyc/support.py`
+- `cyc/jit_backend.py`
 - `cyc/compiler.py`
 
 阅读目标：
 
-- 理解 `run`、`build`、`ir` 三种 CLI 路径如何共享参数解析。
+- 理解 `run`、`build`（含 `--emit cylib`、`--cylib-linkage`、`--cylib-dynamic`、`--no-std`）、`ir`、`inspect` 与 `lljit-status` 如何共享参数解析与分发。
 - 找到 `compile_file()`，把它当作后续所有阅读的主索引。
-- 看清 `compile_file()` 的阶段边界：semantic HIR、post-inference HIR、MIR lowering、LLVM codegen、optimization。
-- 在 `cyc/support.py` 中跟一次 JIT 路径：main IR 如何和 support IR 链接，再交给 llvmlite 执行。
+- 看清 `compile_file()` 的阶段边界：semantic HIR（含 `std` prelude）、post-inference HIR、MIR lowering、LLVM codegen、optimization。
+- 在 `cyc/support.py` 和 `cyc/jit_backend.py` 中跟一次 JIT 路径：主模块 IR 如何经 `lljit.link_ir_modules()` 合并 `std.cylib` / 依赖 provider IR、校验原生运行时符号、按需 `dlopen` 动态 `.cylib`/`.cyd` 镜像，最后交给原生 ORC LLJIT 执行。
 
 推荐跳转：
 
 ```text
 cyc.main.main()
-  -> run_file() / build_file() / emit ir
+  -> run_file() / build_file() / emit_ir() / run_inspect()
+  -> discover_cylib_link_plan()
   -> cyc.compiler.compile_file()
   -> cyc.support.link_support_into_module()
+  -> cyc.support.execute_linked_ir() / cyc.support_artifacts.*
 ```
 
 ## 2. 读前端：源码如何变成 HIR
@@ -71,19 +79,23 @@ parse(source)
   -> HirModule / HirFunction / HirClass / HirExpression nodes
 ```
 
-## 3. 读模块加载、builtin 和 import
+## 3. 读模块加载、标准库 Prelude、builtin 和 `.cylib` 导入
 
 先读：
 
 - `cyc/hir/modules.py`
+- `cyc/hir/std_prelude.py`
 - `cyc/hir/module_imports.py`
 - `cyc/hir/module_dependencies.py`
+- `cyc/cylib/loader.py`
 - `builtins/print.cy`
 - `builtins/range.cy`
+- `stdlib/std.cy` 与 `stdlib/std.cyi`
 
 阅读目标：
 
-- 理解 `load_semantic_hir()` 为什么先 build HIR，再注入 builtins、`__name__` 和入口声明。
+- 理解 `load_semantic_hir()` 为什么先 build HIR，再注入 `stdlib/std.cylib` prelude 声明（除非指定 `--no-std`）、builtins、`__name__` 和入口声明。
+- 看清 `.cylib` 导入如何先验证完整性再从归档内 `template` 分段物化（绝不读取 `.cyi`），同时由 `remap_hir_provenance_to_cyi()` 把 HIR 的 `SourceSpan` 重映射指向同级 `.cyi` 以支持 LSP 跳转。
 - 看 import 递归如何用 shared `compiled` cache 避免循环加载。
 - 区分入口模块和被 import 模块：入口注入 `__name__ = "__main__"`，import 模块不执行自己的 `main`。
 - 理解 import dependency metadata 为什么会在后续 MIR/codegen 阶段继续被消费。
@@ -95,15 +107,18 @@ parse(source)
 - `cyc/hir/semantic_analysis/__init__.py`
 - `cyc/hir/semantic_analysis/name_resolution.py`
 - `cyc/hir/semantic_analysis/type_inference.py`
+- `cyc/hir/call_resolution.py`
 - `cyc/hir/semantic_analysis/calls.py`
 - `cyc/hir/semantic_analysis/statements.py`
 - `cyc/hir/semantic_analysis/expressions.py`
 - `cyc/hir/semantic_analysis/classes.py`
+- `cyc/hir/semantic_analysis/ptr_generic_intrinsics.py`
+- `cyc/hir/semantic_analysis/protocol_sequence_iterators.py`
 
 阅读目标：
 
 - 先理解 `NameResolver` 和 `TypeInferrer` 的职责边界：前者绑定名字，后者确定类型并检查兼容性。
-- 重点追踪变量声明、函数调用、方法调用、class 构造、`variant` 装箱和 `isinstance` narrowing。
+- 重点追踪变量声明、函数调用、方法调用、class 构造、`variant` 装箱、`isinstance` 收窄、容器无关的指针/布局原语（`sizeof[T]`、`alignof[T]`、`ptr[T]`、`ptr_init[T]`、`ptr_destroy[T]`、`type_desc[T]`）以及泛型类协议（`__len__`、`__contains__`、`Hashable`、`__for_iter__`/`__next_opt__`）。
 - 每看到一个 `resolved_*` 字段，都要查它在哪里被 MIR lowering 消费。
 
 推荐跳转：
@@ -119,7 +134,7 @@ HirNameRef / HirCall / HirMethodCall
 
 先读：
 
-- `cyc/hir/semantic_analysis/const_eval.py`
+- `cyc/hir/const_eval.py`
 - `cyc/hir/semantic_analysis/monomorphize.py`
 - `cyc/hir/type_identity.py`
 - `cyc/hir/exception_effects.py`
@@ -178,14 +193,13 @@ HirNameRef / HirCall / HirMethodCall
 
 按需要补读：
 
-- 容器：`cyc/mir/containers*` 不在 MIR 目录，实际拆在 list/dict/set/tuple/array 相关 mixin 和 codegen helper 中；从 `cyc/mir/list_*`、`dict_*`、`tuple_*`、`array_*` 开始。
-- 引用：`cyc/mir/lvalues.py`、`cyc/mir/refs.py` 相关语义在 expression/lvalue helper 中交叉出现。
+- 标准库容器与容器无关原语：`slice`、`str`、`list[T]`、`dict[K, V]`、`set[T]`、字典视图与迭代器均实现在 `stdlib/*.cy`（`raw_containers.cy`、`iterators.cy`、`list.cy`、`dict.cy`、`set.cy`、`str.cy`、`slice.cy`）并打包进 `stdlib/std.cylib`；编译器侧对应 `cyc/mir/ptr_primitives.py`、`cyc/mir/std_container_literals.py`、`cyc/mir/iterator_loops.py`、`cyc/codegen/ptr_primitives_codegen.py` 与 `cyc/codegen/type_descriptor_codegen.py`。语言核心聚合位于 `cyc/mir/tuples.py`、`cyc/mir/tuple_*` 与 `cyc/mir/array_*`。
+- 引用：`cyc/mir/lvalues.py`、`cyc/mir/ref_owner_tracking.py`、`cyc/mir/assignment_destructure_and_refs.py`，相关语义也在 expression/lvalue 辅助模块中交叉出现。
 - variant：`cyc/mir/variants.py`、`cyc/codegen/variant.py`。
 - match/narrowing：`cyc/mir/match_control_flow.py`、`cyc/mir/match_pattern_lowering.py`、`cyc/hir/match_narrowing.py`。
 - class/object lifecycle：`cyc/mir/constructors.py`、`cyc/mir/class_assign.py`、`cyc/codegen/classes.py`、`cyc/codegen/objects.py`。
 - callable clean ABI：`cyc/mir/callable_storage_abi.py`、`cyc/codegen/callable_storage_meta.py`。
-- exceptions：`cyc/mir/exceptions.py`、`cyc/mir/exception_abi.py`、`cyc/mir/exception_context.py`、
-  `cyc/codegen/eh.py`、`docs/research/exception-handling-report.tex`。
+- exceptions：`cyc/mir/exceptions.py`、`cyc/mir/exception_abi.py`、`cyc/mir/exception_context.py`、`cyc/codegen/eh.py`、[`docs/research/exception-handling-report.tex`](../research/exception-handling-report.tex)。
 
 阅读目标：
 
@@ -197,27 +211,34 @@ HirNameRef / HirCall / HirMethodCall
 先读：
 
 - `cyc/codegen/llvm_gen.py`
+- `cyc/codegen/native_ir_provider.py`
 - `cyc/codegen/types.py`
 - `cyc/codegen/functions.py`
 - `cyc/codegen/calls.py`
 - `cyc/codegen/memory.py`
 - `cyc/codegen/classes.py`
-- `cyc/codegen/containers.py`
+- `cyc/codegen/ptr_primitives_codegen.py`
+- `cyc/codegen/type_descriptor_codegen.py`
 - `cyc/codegen/eh.py`
 
 阅读目标：
 
-- 理解 MIR opcode 如何映射为 llvmlite IR builder 调用。
+- 理解 MIR opcode 如何通过可插拔 IR provider（`native_ir_provider.py`）映射为 LLVM IR。
 - 重点看 type lowering、function declaration/definition、call/invoke、alloca/load/store、struct layout。
 - 对异常路径，区分 normal call、`invoke`、landingpad、cleanup、resume。
-- 对容器路径，区分编译器生成的 element cleanup/copy callback 和 support runtime raw-buffer 操作。
+- 对泛型容器路径，区分 `type_descriptor_codegen.py` 生成的 48 字节 `type_desc[T]()` 描述符（`__std_typedesc_*` / `__std_td_*`）与 `stdlib/std.cylib` 中预编译的 `@interface` `std_raw_*` 内核。
 
-## 10. 读 optimization、support 和测试
+## 10. 读 optimization、`.cylib` / `.cyd`、support 和测试
 
 先读：
 
 - `cyc/optimization.py`
 - `cyc/support.py`
+- `cyc/support_runtime_policy.py`
+- `cyc/jit_backend.py`
+- `cyc/build_backend.py`
+- `cyc/cylib/`（`container.py`、`archive.py`、`builder.py`、`cyi_exporter.py`、`cyd_cache.py`、`forced_truncation.py`、`link_plan.py`）
+- `tools/build_stdlib.py`
 - `tools/audit_exception_abi_residuals.py`
 - `tools/compiler_runtime_optimization_gate.py`
 - `tests/unit/*`
@@ -226,7 +247,7 @@ HirNameRef / HirCall / HirMethodCall
 阅读目标：
 
 - 理解 O1/O2/O3 后有哪些 residual check，例如 inline primitive call 不应残留。
-- 理解 support IR 的生成、缓存、链接和 JIT/build 分支。
+- 理解原生 `lljit` 运行时符号校验、`stdlib/std.cylib` 按需链接、`.cyd` 增量缓存与外层收敛，以及进程内原生构建链接。
 - 找到每个语言特性的集成测试，用测试反推设计边界。
 
 ## 11. 建议的实战追踪顺序
@@ -259,5 +280,6 @@ HirNameRef / HirCall / HirMethodCall
 - 如果改类型规则，优先让 HIR 产生明确 resolved metadata，MIR/codegen 消费它，不在后端重新猜测。
 - 如果改 primitive，先看 grounding registry 和 generator。
 - 如果改异常或 callable ABI，先读专题计划和 residual audit，不能引入旧 hidden-state fallback。
+- 修改标准库（`slice`、`str`、`list`、`dict`、`set`、视图、迭代器）时，编辑 `stdlib/*.cy` 并通过 `python tools/build_stdlib.py` 重新生成 `stdlib/std.cylib` 与 `stdlib/std.cyi`（不要手改 `.cyi`）。
 - 如果改容器或 class value，必须检查 copy、destroy、assignment、return、异常 cleanup 五条路径。
 - 最后跑最小相关测试，再跑能覆盖 residual/gate 的审计测试。

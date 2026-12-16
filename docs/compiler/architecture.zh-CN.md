@@ -3,63 +3,59 @@
 # Cy 编译器架构设计
 
 本文描述当前实现中的编译器架构。若目标是系统掌握代码，先按
-[`code-reading-order.md`](code-reading-order.zh-CN.md) 阅读；若只需要流水线摘要，再看
-[`pipeline.zh-CN.md`](pipeline.zh-CN.md)。
+[`code-reading-order.zh-CN.md`](code-reading-order.zh-CN.md) 阅读；若只需要流水线摘要，再看
+[`pipeline.zh-CN.md`](pipeline.zh-CN.md)；关于统一 `.cylib` 库产物、`.cyd` 动态缓存与标准库解耦设计，见
+[`cylib-and-stdlib.zh-CN.md`](cylib-and-stdlib.zh-CN.md)。
 
 ## 1. 总体架构
 
 ```text
-┌─────────────────────────────────────────────────────────────┐
-│                         Cy Compiler                         │
-│                                                             │
-│  ┌────────────┐   ┌────────────┐   ┌────────────────────┐   │
-│  │   Lexer    │──▶│   Parser   │──▶│    HIR Builder     │   │
-│  │  (ANTLR)   │   │  (ANTLR)   │   │    (CST -> HIR)    │   │
-│  └────────────┘   └────────────┘   └───────────┬────────┘   │
-│                                                │            │
-│  ┌─────────────────────────────────────────────▼──────────┐ │
-│  │                  HIR Semantic Analysis                 │ │
-│  │  Builtins/Imports -> NameResolver -> TypeInferrer      │ │
-│  │  -> ConstEvaluator -> Monomorphizer                    │ │
-│  │  -> NameResolver -> TypeInferrer -> Canonicalizer      │ │
-│  │  -> conditional NameResolver / TypeInferrer            │ │
-│  └─────────────────────────────────────────────┬──────────┘ │
-│                                                │            │
-│  ┌─────────────────────────────────────────────▼──────────┐ │
-│  │                     MIR Lowering                       │ │
-│  │  HIR expressions/statements -> CFG + three-address MIR │ │
-│  │  primitive ops and grounded calls become MIR CALLs     │ │
-│  └─────────────────────────────────────────────┬──────────┘ │
-│                                                │            │
-│  ┌─────────────────────────────────────────────▼──────────┐ │
-│  │                    LLVM Codegen                        │ │
-│  │  MIR -> llvmlite IR module                             │ │
-│  │  declares grounded/native support functions            │ │
-│  └─────────────────────────────────────────────┬──────────┘ │
-└────────────────────────────────────────────────┼────────────┘
-                                                 │
-                                                 ▼
-┌─────────────────────────────────────────────────────────────┐
-│                 Native Support C++ Sources                  │
-│  basic_types.hpp / basic_types.cpp                          │
-│  _print.cpp                                                 │
-│                                                             │
-│  clang -S -emit-llvm -> support LLVM IR cache               │
-└────────────────────────────────────────────────┬────────────┘
-                                                 │
-                                                 ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    LLVM Module Linking                      │
-│  main LLVM IR + support LLVM IR -> linked LLVM IR           │
-└────────────────────────────────────────────────┬────────────┘
-                                                 │
-                       ┌─────────────────────────┴─────────────────────────┐
-                       ▼                                                   ▼
-              ┌────────────────┐                                  ┌────────────────┐
-              │      JIT       │                                  │     Build      │
-              │ llvmlite MCJIT │                                  │ emit object +  │
-              │ call main()    │                                  │ system linker  │
-              └────────────────┘                                  └────────────────┘
+┌─────────────────────────────────────────────────────────────────────────┐
+│                               Cy Compiler                               │
+│                                                                         │
+│  ┌────────────┐   ┌────────────┐   ┌────────────────────────────────┐   │
+│  │   Lexer    │──▶│   Parser   │──▶│          HIR Builder           │   │
+│  │  (ANTLR)   │   │  (ANTLR)   │   │          (CST -> HIR)          │   │
+│  └────────────┘   └────────────┘   └───────────────┬────────────────┘   │
+│                                                    │                    │
+│  ┌─────────────────────────────────────────────────▼──────────────────┐ │
+│  │                        HIR Semantic Analysis                       │ │
+│  │  Std Prelude (stdlib/std.cylib) / Builtins / Imports (.cy, .cylib) │ │
+│  │  -> NameResolver -> TypeInferrer -> ConstEvaluator                 │ │
+│  │  -> Monomorphizer -> NameResolver -> TypeInferrer                  │ │
+│  └─────────────────────────────────────────────────┬──────────────────┘ │
+│                                                    │                    │
+│  ┌─────────────────────────────────────────────────▼──────────────────┐ │
+│  │                           MIR Lowering                             │ │
+│  │  HIR expressions/statements -> CFG + three-address MIR             │ │
+│  │  primitive ops -> grounded CALLs; ptr/type_desc intrinsics;        │ │
+│  │  optional --cylib-dynamic forced truncation                        │ │
+│  └─────────────────────────────────────────────────┬──────────────────┘ │
+│                                                    │                    │
+│  ┌─────────────────────────────────────────────────▼──────────────────┐ │
+│  │                           LLVM Codegen                             │ │
+│  │  MIR -> LLVM IR via pluggable IR provider (native_ir_provider)     │ │
+│  │  inline primitives (alwaysinline) + type_desc[T] descriptors       │ │
+│  └─────────────────────────────────────────────────┬──────────────────┘ │
+└────────────────────────────────────────────────────┼────────────────────┘
+                                                     │
+                                                     ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│     Provider IR Linking, Interface ABI Validation & Runtime Policy      │
+│  main LLVM IR + std.cylib / static .cylib provider IRs                  │
+│  -> interface ABI manifest validation & table materialization           │
+│  -> lljit.link_ir_modules() + native support runtime symbol checks      │
+│  (support/*.cpp compiled directly into lljit; no support.ll fallback)   │
+└────────────────────────────────────────────────────┬────────────────────┘
+                                                     │
+                    ┌────────────────────────────────┴────────────────────────────────┐
+                    ▼                                                                 ▼
+   ┌───────────────────────────────────────┐         ┌────────────────────────────────────────────┐
+   │             JIT (cy run)              │         │             Build (cy build)               │
+   │  lljit native ORC LLJIT + JITLink     │         │  In-process object emit & linker (lljit)   │
+   │  zero-cost EH + dlopen dynamic        │         │  -> executable / object / static-archive / │
+   │  .cylib / .cyd images -> call main()  │         │     shared-library / .cylib (+ .cyi)       │
+   └───────────────────────────────────────┘         └────────────────────────────────────────────┘
 ```
 
 ## 2. 当前编译流程
@@ -87,23 +83,24 @@
 - 构造 `HirFunction`、`HirClass`、`HirVarDecl` 等声明。
 - 处理 `-16` 这类负数 literal 折叠。
 - 字符串 escape 解码。
-- 构造 type expression，如 primitive、tuple、ref、cref、const、array、variant 等。
+- 构造 type expression，如 primitive、tuple、`ref`、`cref`、`const`、`ptr`、`uref`、`vref`、array、variant 等。
 
-### Stage 3: Builtins And Imports
+### Stage 3: 标准库 Prelude、Builtins 与 Imports
 
-实现位置：`cyc/support.py`。
+实现位置：`cyc/hir/modules.py`、`cyc/hir/std_prelude.py`、`cyc/cylib/loader.py`。
 
-当前流程在 `compile_file()` 中完成：
+前端在 `load_semantic_hir()` 中完成：
 
-- `_inject_builtins()` 注入 `builtins/*.cy` 中可编译的 builtin HIR。
-- import 通过 `_find_module()` 和 `_compile_hir()` 递归编译到 HIR 后合并声明。
-- import 模块自己的 `main` 不合并进当前可执行模块。
+- `inject_std_prelude()`：从预编译二进制归档 `stdlib/std.cylib` 加载公开声明（`slice`、`str`、`list`、`dict`、`set`、字典视图与迭代器；传入 `--no-std` / `load_std_prelude=False` 时跳过，例如 `tools/build_stdlib.py` 自举阶段）。声明的 `SourceSpan` 仅依据已校验的 `.cylib` 清单重映射至 `stdlib/std.cyi`，绝不读取磁盘上的 `.cyi` 文本。
+- `inject_builtin_declarations()`：注入 `builtins/*.cy` 中可编译的 builtin HIR（如 `print.cy`）。
+- 递归解析导入（`find_module()`）：在每个搜索目录内 `.cy` 源码优先于 `.cylib`；命中 `.cylib` 时先校验完整性，再从内嵌 `template` 分段物化到 `<CY_CACHE_DIR>/cylib-templates/<fingerprint>/`（同样绝不读取 `.cyi`）。
+- 被导入模块自身的 `main` 函数不合并进当前可执行模块。
 
-当前 import 模型仍然较简单：导入声明被合并到当前模块，不是完整的命名空间模块系统。
+当前源码 import 模型仍将导入声明合并进编译图，尚未实现完整 Python 风格 package namespace；可复用的二进制库分发统一通过 `.cylib` 归档完成（详见 [`cylib-and-stdlib.zh-CN.md`](cylib-and-stdlib.zh-CN.md)）。
 
 ### Stage 4: HIR Semantic Analysis
 
-实现位置：`cyc/hir/semantic_analysis/__init__.py`、`cyc/hir/semantic_analysis/const_eval.py`、`cyc/hir/semantic_analysis/monomorphize.py`。
+实现位置：`cyc/hir/semantic_analysis/__init__.py`、`cyc/hir/const_eval.py`、`cyc/hir/semantic_analysis/monomorphize.py`。
 
 当前顺序：
 
@@ -131,7 +128,7 @@ NameResolver
 `Monomorphizer` 当前主要承担：
 
 - static `*args` 函数实例化，例如 `print__va_2_str_int64`。
-- 泛型函数的基础实例化。
+- 泛型函数与泛型类实例化（包含 `Hashable` 约束以及 `cyc/hir/semantic_analysis/ptr_generic_intrinsics.py` 中的容器无关原语 `sizeof[T]`、`alignof[T]`、`ptr[T]`、`ptr_init[T]`、`ptr_destroy[T]`、`type_desc[T]`）。
 - 默认参数/关键字参数相关展开。
 
 第二轮 `NameResolver` 和 `TypeInferrer` 是必要的，因为 monomorphization 会生成新的 HIR 函数和表达式。
@@ -180,18 +177,18 @@ f64 / f32 -> _div_float64_float32
 
 ### Stage 6: LLVM Codegen
 
-实现位置：`cyc/codegen/llvm_gen.py`。
+实现位置：`cyc/codegen/llvm_gen.py`（通过 `cyc/codegen/ir_backend_provider.py` 与 `cyc/codegen/native_ir_provider.py` 提供可插拔 IR 生成）。
 
 输入：`MirModule`。
 
-输出：llvmlite `Module`。
+输出：LLVM IR 模块文本（启用 `-g` 时同时生成 DWARF 调试信息与侧车 `CyDebugManifest`）。
 
 主要任务：
 
 - 声明所有 MIR 函数。
 - 声明所有 grounded/native support 函数。
-- 翻译 MIR basic blocks 和 instructions。
-- 将 `Opcode.CALL` 翻译成 LLVM `call`。
+- 翻译 MIR basic blocks 和 instructions（包含零成本异常 `invoke` / `landingpad` / `resume`、`cyc/codegen/ptr_primitives_codegen.py` 中的指针与槽位生命周期指令，以及 `cyc/codegen/type_descriptor_codegen.py` 生成的去重 48 字节 `StdTypeDesc` 运行时类型描述符）。
+- 将 `Opcode.CALL` 翻译成 LLVM `call`（位于活动 EH 作用域内时翻译为 `invoke`）。
 - 处理 primitive/type 到 LLVM type 的映射。
 
 grounded runtime declarations 和 inline primitive definitions 都来自：
@@ -214,74 +211,41 @@ define internal i16 @"_add_int8_int16"(i8 %lhs, i16 %rhs) alwaysinline ...
 
 O1/O2/O3 后，`cyc/optimization.py` 的 residual checker 会拒绝任何仍引用这些 inline primitive symbol 的 call / invoke / declaration。
 
-### Stage 7: Native Support LLVM IR
+### Stage 7: 原生支持运行时与 Support 分层策略
 
-当前 C++ support sources 位于 `support/` 目录。这个名字目前偏历史命名，它实际承担的是 native grounding/support code，不是完整 runtime library。
+C++ 原生支持源码位于 `support/`（`basic_types.cpp`、`_print.cpp`、`_time.cpp`、`eh.cpp`、`memory.cpp`、`vref.cpp`、`list.cpp`、`hash_table.cpp`），直接编译内置进原生 `lljit` 后端（`lljit/`）。`cyc/support_runtime_policy.py` 强制执行三层支持策略：
 
-相关文件：
+- **Tier A — Inline Primitives**：标记为 `GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)` 的原语，由 `cyc/codegen/inline_builtins.py` 按需生成内部 `alwaysinline` IR，并在 O1–O3 后由 `cyc/optimization.py` 校验完全消除。
+- **Tier B — Bitcode Fragments**：显式保留的策略边界（尚未实现），明确禁止退回隐藏的 `support/support.ll` 兜底路径。
+- **Tier C — Native Runtime Symbols**：直接编译进 `lljit`，JIT 路径通过 `lljit.cy_support_runtime_symbols()` 解析进程符号，原生构建路径由内置 support 归档提供链接符号。`cyc/jit_backend.py` 会核验 `lljit` 内嵌的支持库源码哈希与 `support/` 一致，`cyc/support.py` 明确拒绝任何 `support/support.ll` 回退。
 
-- `support/basic_types.hpp`
-- `support/basic_types.cpp`
-- `support/_print.cpp`
-- `support/support.ll`
+### Stage 8: LLVM 链接、`.cylib` 提供方与 Interface ABI 物化
 
-`cyc/support.py` 中 `ensure_support_ir()` 会：
+实现位置：`cyc/support.py` 的 `link_support_into_module()` 与 `cyc/cylib/link_plan.py` 的 `CylibLinkPlan`。
 
-```text
-support_sources()
-  -> support/_print.cpp
-  -> support/basic_types.cpp
+当前不再通过 `llvmlite` 链接预生成的 `support/support.ll`，`link_support_into_module()` 按顺序完成：
 
-生成临时 aggregate .cpp
-  -> #include support/_print.cpp
-  -> #include support/basic_types.cpp
+1. **按需链接 `stdlib/std.cylib`**：若主模块声明了未解析的 `std__*` 符号（且未通过 `--cylib-dynamic std` 强制切入 `.cyd` 动态轨），`std_provider_ir_for_linking()` 自动附加 `stdlib/std.cylib` 的预编译 `provider_ir`。
+2. **Interface ABI 校验与查表物化**：汇总主模块、依赖模块和 `.cylib` provider IR 中的 `@interface` 清单（`cyc/interface_abi.py`），物化跨模块 `vref` witness 查找索引、静态/构造表与结果布局表。
+3. **原生 IR 模块链接**：调用 `lljit.link_ir_modules()` 按指定优化等级合并主模块与依赖 / 静态 `.cylib` provider 的 LLVM IR。
+4. **运行时策略与残留检查**：通过 `validate_native_runtime_symbols()` 核对所有外部运行时符号均由 `lljit.cy_support_runtime_symbols()` 提供，并运行 `assert_no_inline_primitive_calls()` 禁止 O1–O3 后残留 Tier A 调用。
 
-clang -S -emit-llvm
-  -> support/support.ll
-```
+### Stage 9: 原生 ORC LLJIT 执行与进程内原生构建
 
-`support/support.ll` 是生成缓存，不是手写源文件。
-
-### Stage 8: LLVM Linking
-
-实现位置：`cyc/support.py` 的 `link_support_into_module()`。
-
-当前不是链接 `.a` 静态库，而是把 support/support LLVM IR 直接 link 进主 LLVM module：
-
-```python
-main_mod = llvm.parse_assembly(main_ir)
-runtime_mod = llvm.parse_assembly(runtime_ir)
-main_mod.link_in(runtime_mod)
-```
-
-这样 support/support 函数可以作为 LLVM IR 参与后续优化和 JIT。
-
-### Stage 9: JIT Or Build
-
-JIT 路径：`cyc/support.py` 的 `_jit_execute()`。
+**JIT 路径（`cy run`）**：`cyc/support.py` 的 `execute_linked_ir()` -> `cyc/jit_backend.py` 的 `execute_linked_ir_with_lljit()`：
 
 ```text
 linked LLVM IR
-  -> llvm.parse_assembly()
-  -> mod.verify()
-  -> Target.from_default_triple()
-  -> create_mcjit_compiler()
-  -> finalize_object()
-  -> get_function_address("main")
-  -> ctypes.CFUNCTYPE(ctypes.c_int64)
-  -> main()
+  -> CylibLinkPlan.bind_jit_lifecycle()   （在 @main 前后执行静态 .cylib 全局构造/析构）
+  -> CylibLinkPlan.load_dynamic_images()  （dlopen 动态 .cylib 与强制动态 .cyd 缓存镜像）
+  -> lljit.run_ir()                       （ORC LLJIT + JITLink + 原生零成本 EH）
+  -> @main() 退出码
 ```
 
-Build 路径：`compile_to_exe()`。
+**构建路径（`cy build`）**：`cyc/support_artifacts.py`、`cyc/build_backend.py` 与 `cyc/cylib/builder.py`：
 
-```text
-linked LLVM IR
-  -> target_machine.emit_object()
-  -> system linker
-  -> executable
-```
-
-在 Darwin 上当前使用 `ld`，其它平台使用 `cc`。
+- `--emit executable`（默认）、`--emit object`、`--emit static-archive`、`--emit shared-library`：通过 `lljit` 输出原生目标文件（`emit_object`），并由 `lljit` 内嵌链接器**在进程内**直接完成链接（`link_executable_in_process`、`create_static_archive_in_process`、`link_shared_library_in_process`），无需拉起外部 `clang++` 或系统 `ld` 子进程。静态 `.cylib` 目标文件与收敛后的 `.cyd` 对象直接参与链接，动态 `.cylib` 镜像则以动态库形式链接。
+- `--emit cylib`（`--cylib-linkage static|dynamic`）：调用 `CylibBuilder` 打包统一 `.cylib` 归档（同时自动导出只读 `.cyi` 存根），并收敛所有 `--cylib-dynamic` 依赖，确保对外分发的库不依赖本地 `.cyd` 缓存。详见 [`cylib-and-stdlib.zh-CN.md`](cylib-and-stdlib.zh-CN.md)。
 
 ## 3. Grounding Architecture
 
@@ -358,38 +322,31 @@ MIR Lowerer
   -> emit Opcode.CALL to c_symbol
 
 LLVM Codegen
-  -> declare c_symbol
-  -> emit LLVM call
-
-Runtime/support LLVM IR
-  -> provide c_symbol definition
+  -> 通过 cyc/codegen/inline_builtins.py 生成内部 alwaysinline 函数体
+  -> 经 LLVM O1/O2/O3 内联消除，并由 assert_no_inline_primitive_calls() 校验
 ```
 
 `examples/arith.cy` 可用于检查这些操作是否都走 magic function grounding。
 
-## 6. 模块系统现状
+## 6. 模块系统与库产物现状
 
-当前模块系统仍然简化：
-
-- 搜索路径主要来自当前编译文件所在目录和 `.`。
-- import 时递归编译目标模块到 HIR。
-- 目标模块声明被合并进当前模块。
-- imported module 的 `main` 不会合并。
-- 尚未实现完整 Python-style package namespace。
-- 缓存主要是当前编译过程内的 dict cache，不是完整 persistent cache manager。
+- 搜索路径主要包含当前编译文件所在目录和 `.`（除非指定 `--no-std`，默认自动注入 `stdlib/std.cylib` 作为标准库 prelude）。
+- 在同一搜索目录中，普通 `.cy` 源码优先于 `.cylib` 提供方。
+- 源码 import 会递归编译目标模块到 HIR 并将声明合并进当前编译图（被导入模块的 `main` 不会合并）。
+- 打包分发统一使用 `.cylib` 归档（`--cylib-linkage static|dynamic`）、只读 `.cyi` 存根（编译器绝不读取）与可选的本地 `.cyd` 增量动态缓存（`--cylib-dynamic MODULE`）；详见 [`cylib-and-stdlib.zh-CN.md`](cylib-and-stdlib.zh-CN.md)。
+- 完整 Python 风格 package namespace 与面向任意 `.cy` 源码模块的跨进程 `CacheManager` 尚未实现（源码模块目前使用进程内 `compiled` 字典缓存，而 `.cylib` 模板、`std` prelude HIR 与 `.cyd` 镜像均已在 `CY_CACHE_DIR` 下实现内容寻址磁盘缓存）。
 
 ## 7. 当前未完全实现或与旧设计不同的部分
 
-旧版本设计文档中有一些内容现在还不是实际实现：
+旧版本设计文档中有一些内容现在尚未完全实现：
 
-- 没有完整 `CompilationContext` 对象贯穿所有阶段。
-- 没有完整 persistent `CacheManager` / `DepGraph` / `TemplateCache`。
-- 没有完整 escape analysis pass。
-- 没有完整 variant dispatch/vtable。
-- 没有完整异常 lowering；`try/raise` 仍是非常初步的 flag stub。
-- 没有 C++ support `.a` 静态库链接；当前是 LLVM IR link-in。
-- 没有完整 optimizer pipeline。
-- `support/` 当前更像 native support / grounding implementation，不是完整语言运行时库。
+- 没有贯穿所有阶段的统一 `CompilationContext` 对象。
+- 没有面向任意源码模块的完整跨进程持久化 `CacheManager` / `DepGraph` / `TemplateCache`（当前持久化内容寻址缓存覆盖 `.cylib` 模板、`std` prelude HIR、依赖目标产物和 `.cyd` 缓存）。
+- 尚未实现 Tier B support bitcode fragment 物化器（当前主线由 Tier A inline primitive 与 Tier C 原生 `lljit` 运行时符号承担）。
+- 尚未实现完整 Python 风格 package namespace 以及任意源码导入图的完整自动多 object 拆分。
+- 没有完整 escape analysis pass，也没有 LLVM O0–O3 之外的自定义中端优化流水线。
+- 跨 object `@interface` type-object 构造在调用方未知具体返回布局时仍保留受控边界（见 [`interface-abi.zh-CN.md`](interface-abi.zh-CN.md)）。
+- `support/` 当前作为内嵌于 `lljit` 的最小原生支持/grounding 层，而高层标准类型（`slice`、`str`、`list`、`dict`、`set`、视图与迭代器）统一位于 `stdlib/std.cylib`。
 
 ## 8. 2026-10-03 模块化重构边界快照
 

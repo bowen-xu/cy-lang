@@ -1,33 +1,40 @@
 > **Language**: **English** · [简体中文](pipeline.zh-CN.md)
 
-Below are the primary code paths to read and modify, organized along the compilation pipeline. For a structured learning sequence, see [`code-reading-order.md`](code-reading-order.md); this document serves as a pipeline quick reference.
+Below are the primary code paths to read and modify, organized along the compilation pipeline. For a structured learning sequence, see [`code-reading-order.md`](code-reading-order.md); for `.cylib` packaging, `.cyd` incremental dynamic caches, and `stdlib/std.cylib` decoupling, see [`cylib-and-stdlib.md`](cylib-and-stdlib.md); this document serves as a pipeline quick reference.
 
 **Main Entry Points**
-- `cyc/support.py`
-- CLI entry point: `main()`
-- JIT execution: `run_file(filepath)`
-- Compile to LLVM IR: `compile_file(filepath)`
-- Support LLVM IR linking: `link_support_into_module(main_ir)`
-- JIT runner: `_jit_execute(ir_str, module_name)`
+- `cyc/main.py` & `cyc/main_options.py`: CLI subcommands (`run`, `build`, `ir`, `inspect`, `lljit-status`) and shared flags (`-O0`..`-O3`, `-g`, `--typeflow-return-gate`, `--cylib-dynamic MODULE`, `--no-std`)
+- `cyc/cylib/cli.py` & `cyc/cylib/link_plan.py`: `build --emit cylib [--cylib-linkage static|dynamic]`, `inspect [--json | --emit-cyi | --check-cyi]`, and `.cylib` / `.cyd` link planning
+- `cyc/compiler.py`: `compile_file(filepath)` and `compile_file_with_debug_manifest(filepath)`
+- `cyc/support.py` & `cyc/jit_backend.py`: `link_support_into_module(main_ir)` and `execute_linked_ir(ir_str, module_name)` (ORC LLJIT)
+- `cyc/support_artifacts.py` & `cyc/build_backend.py`: in-process native object emission and linking (`executable`, `object`, `static-archive`, `shared-library`, `cylib`)
 
 Core flow:
 
 ```text
-python -m cyc.main run examples/arith.cy
-  -> run_file()
+python -m cyc.main run [--cylib-dynamic MODULE] [--no-std] examples/arith.cy
+  -> cyc.main.run_file()
+  -> discover_cylib_link_plan()
   -> compile_file()
-  -> parse()
-  -> HirBuilder
-  -> NameResolver
-  -> TypeInferrer
-  -> ConstEvaluator
-  -> Monomorphizer
-  -> NameResolver
-  -> TypeInferrer
-  -> MirLowerer
-  -> LLVMCodeGen
-  -> link_support_into_module()
-  -> _jit_execute()
+     -> load_semantic_hir()
+        -> parse() -> HirBuilder
+        -> inject_std_prelude() (stdlib/std.cylib) + inject_builtin_declarations() + imports
+        -> NameResolver -> TypeInferrer -> ConstEvaluator
+     -> Monomorphizer -> NameResolver -> TypeInferrer
+     -> MirLowerer (within forced_dynamic_session when --cylib-dynamic is active)
+     -> LLVMCodeGen -> optimize_ir()
+  -> link_support_into_module() (std.cylib provider IR + interface ABI + lljit.link_ir_modules())
+  -> CylibLinkPlan.bind_jit_lifecycle() + load_dynamic_images() (dynamic .cylib / .cyd)
+  -> execute_linked_ir() (lljit native ORC LLJIT + zero-cost EH)
+```
+
+Library packaging and inspection CLI shortcuts:
+
+```bash
+./cy build --emit cylib [--cylib-linkage static|dynamic] [--cylib-dynamic MODULE] [--no-std] foo.cy [-o foo.cylib]
+./cy inspect foo.cylib [--json]
+./cy inspect --emit-cyi foo.cylib [-o out.cyi]
+./cy inspect --check-cyi foo.cyi foo.cylib
 ```
 
 **Frontend**
@@ -55,9 +62,12 @@ def visitUnary(...)
 `-16` is folded into `HirLiteral(value=-16, kind='int')` rather than `HirUnaryOp('-', 16)`.
 
 **HIR Semantic Analysis**
+- `cyc/hir/modules.py` & `cyc/hir/std_prelude.py` (prelude loading from `stdlib/std.cylib` and `.cylib` import rematerialization)
 - `cyc/hir/semantic_analysis/__init__.py`
 - `cyc/hir/semantic_analysis/monomorphize.py`
-- `cyc/hir/semantic_analysis/const_eval.py`
+- `cyc/hir/semantic_analysis/ptr_generic_intrinsics.py` & `ptr_intrinsic_calls.py`
+- `cyc/hir/semantic_analysis/protocol_sequence_iterators.py`
+- `cyc/hir/const_eval.py`
 - `cyc/hir/type_identity.py`
 - `cyc/hir/exception_effects.py`
 - `cyc/hir/symbol_identity.py`
@@ -106,7 +116,7 @@ Cross-stage contracts are centered on three models: `CanonicalTypeKey` provides 
 
 **Print**
 - `builtins/print.cy`
-- `cyc/support.py`
+- `cyc/hir/modules.py` & `cyc/hir/module_load_setup.py`
 - `cyc/hir/semantic_analysis/monomorphize.py`
 - `cyc/mir/lower.py`
 - `cyc/grounding/grounding_space.py`
@@ -119,8 +129,8 @@ Flow:
 
 ```text
 compile_file()
-  -> _inject_builtins()
-  -> inject builtins/print.cy
+  -> load_semantic_hir()
+  -> inject_builtin_declarations() (builtins/print.cy)
   -> Monomorphizer
   -> statically expand print(...) into a varargs instance tagged with VARIADIC_PRINT capability
   -> MirLowerer lowers the function call normally
@@ -340,70 +350,45 @@ fdiv ...
 
 After O1+ optimization, the call above must be inlined into native LLVM instructions. Note: `Opcode.ADD/SUB/MUL/DIV` still exist, but their use is narrowed to compiler-internal low-level constructs, inline builtin bodies, or explicitly marked legacy fallbacks. Do not lower new user-visible primitive operator semantics directly to these numeric opcodes.
 
-**Runtime LLVM IR**
+**Native Support Runtime, `.cylib` / `.cyd` Linking, and LLJIT**
 - `cyc/support.py`
-- `support/basic_types.hpp`
-- `support/basic_types.cpp`
-- `support/_print.cpp`
-- generated cache: `support/support.ll`
+- `cyc/support_runtime_policy.py`
+- `cyc/jit_backend.py`
+- `cyc/build_backend.py` & `cyc/support_artifacts.py`
+- `cyc/cylib/` (`archive.py`, `builder.py`, `cyd_cache.py`, `cyi_exporter.py`, `forced_truncation.py`, `link_plan.py`, `loader.py`)
+- `stdlib/` (`std.cylib`, `std.cyi`, `std.cy`, `slice.cy`, `str.cy`, `unicode_tables.cy`, `raw_containers.cy`, `iterators.cy`, `list.cy`, `dict.cy`, `set.cy`) and `tools/build_stdlib.py`
+- `support/*.cpp` / `support/*.hpp` (compiled directly into `lljit`)
 
-Support compilation lives in:
+Support linking lives in:
 
 ```python
-main.ensure_support_ir()
+cyc.support.link_support_into_module(main_ir, ...)
 ```
 
 Current logic:
 
 ```text
-support_sources()
-  -> support/_print.cpp
-  -> support/basic_types.cpp
-
-generate temporary aggregate .cpp:
-  #include ".../support/_print.cpp"
-  #include ".../support/basic_types.cpp"
-
-clang -S -emit-llvm ...
-  -> support/support.ll
+main_ir + dependency_ir_modules + static .cylib provider_ir
+  -> auto-append stdlib/std.cylib provider_ir if unresolved std__* symbols remain
+     (skipped when --cylib-dynamic std routes std to std.cyd)
+  -> validate & materialize @interface ABI manifests / lookup tables
+  -> check lljit native capabilities & cy_support_runtime_symbols() (no support/support.ll fallback)
+  -> lljit.link_ir_modules(main_ir, linked_modules, opt_level=...)
+  -> validate_native_runtime_symbols() + assert_no_inline_primitive_calls()
 ```
 
-Support linking lives in:
+**JIT and Native Build**
+- JIT: `cyc/support.py` (`execute_linked_ir`) -> `cyc/jit_backend.py` (`execute_linked_ir_with_lljit`)
+- Build: `cyc/support_artifacts.py` (`compile_to_exe`, `compile_to_object`, `compile_to_static_archive`, `compile_to_shared_library`, `compile_to_cylib`) and `cyc/build_backend.py`
 
-```python
-main.link_support_into_module(main_ir)
-```
-
-It uses llvmlite bindings:
-
-```python
-main_mod = llvm.parse_assembly(main_ir)
-runtime_mod = llvm.parse_assembly(runtime_ir)
-main_mod.link_in(runtime_mod)
-```
-
-**JIT**
-- `cyc/support.py`
-
-Key symbols to read:
-
-```python
-_init_llvm()
-_jit_execute()
-```
-
-Flow:
+JIT flow:
 
 ```text
 linked LLVM IR
-  -> llvm.parse_assembly()
-  -> mod.verify()
-  -> Target.from_default_triple()
-  -> create_mcjit_compiler()
-  -> finalize_object()
-  -> get_function_address("main")
-  -> ctypes.CFUNCTYPE(ctypes.c_int64)
-  -> main()
+  -> CylibLinkPlan.bind_jit_lifecycle()   (wrap @main with static .cylib ctors/dtors)
+  -> CylibLinkPlan.load_dynamic_images()  (dlopen dynamic .cylib and forced-dynamic .cyd)
+  -> lljit.run_ir()                       (ORC LLJIT + JITLink + native zero-cost EH)
+  -> @main() exit code
 ```
 
 Therefore, `run` currently requires the module to define:
@@ -414,32 +399,30 @@ def main() -> int64:
 ```
 
 **Suggested Reading Order**
-1. `cyc/support.py`
-2. `cyc/hir/nodes.py`
-3. `cyc/hir/builder.py`
-4. `cyc/hir/semantic_analysis/__init__.py`
+1. `cyc/main.py` & `cyc/compiler.py`
+2. `cyc/hir/modules.py` & `cyc/hir/std_prelude.py`
+3. `cyc/hir/nodes.py` & `cyc/hir/builder.py`
+4. `cyc/hir/semantic_analysis/__init__.py` & `ptr_generic_intrinsics.py`
 5. `cyc/hir/semantic_analysis/monomorphize.py`
-6. `cyc/grounding/grounded.py`
-7. `cyc/grounding/grounding_space.py`
-8. `cyc/grounding/primitive_types.py`
-9. `cyc/mir/ir.py`
-10. `cyc/mir/lower.py`
-11. `cyc/codegen/llvm_gen.py`
-12. `support/basic_types.hpp`
-13. `support/basic_types.cpp`
-14. `cyc/codegen/inline_builtins.py`
-15. `support/_print.cpp`
-16. `generate_basictype_ops.py`
+6. `cyc/grounding/grounded.py`, `grounding_space.py`, and `primitive_types.py`
+7. `cyc/mir/ir.py`, `cyc/mir/lower.py`, `cyc/mir/ptr_primitives.py`, and `cyc/mir/std_container_literals.py`
+8. `cyc/codegen/llvm_gen.py`, `inline_builtins.py`, `ptr_primitives_codegen.py`, and `type_descriptor_codegen.py`
+9. `cyc/cylib/archive.py`, `builder.py`, `loader.py`, `cyi_exporter.py`, `cyd_cache.py`, and `link_plan.py`
+10. `cyc/support.py`, `cyc/support_runtime_policy.py`, `cyc/jit_backend.py`, and `cyc/build_backend.py`
+11. `stdlib/*.cy` and `tools/build_stdlib.py`
+12. `support/basic_types.hpp`, `support/basic_types.cpp`, `support/_print.cpp`, and `generate_basictype_ops.py`
 
 **Common Modification Points**
 - Add syntax: edit `Cy.g4`, regenerate ANTLR sources, and update `HirBuilder`.
 - Add an HIR node: edit `cyc/hir/nodes.py`.
-- Add typing rules: edit `TypeInferrer`.
+- Add typing rules or generic protocols: edit `TypeInferrer` (and `ptr_generic_intrinsics.py` / `protocol_sequence_iterators.py`).
+- Change `slice`, `str`, `list`, `dict`, `set`, views, or iterators: edit `stdlib/*.cy` and rebuild `stdlib/std.cylib` + `stdlib/std.cyi` via `python tools/build_stdlib.py` (never hand-edit `stdlib/std.cyi`).
+- Change `.cylib` packaging, `.cyi` rendering, or `.cyd` caching: edit `cyc/cylib/`.
 - Add a primitive magic function: edit `generate_basictype_ops.py` first and regenerate `primitive_types.py`; if it is an inline primitive, also add its LLVM body in `cyc/codegen/inline_builtins.py`.
-- Add a grounded support function: edit `grounding_space.py` or `primitive_types.py`, then update `support/*.cpp`.
+- Add a grounded support function: edit `grounding_space.py` or `primitive_types.py`, update `support/*.cpp`, and rebuild `lljit`.
 - Change `print` behavior: check `builtins/print.cy` and `monomorphize.py` first.
 - Change operator lowering: check `MirLowerer._lower_expr()` and `_primitive_binop_target()`.
-- Change LLVM ABI/type mapping: check `LLVMCodeGen._llvm_type_name()`, `_llvm_type()`, and `support/basic_types.hpp`.
+- Change LLVM ABI/type mapping: check `LLVMCodeGen._llvm_type_name()`, `_llvm_type()`, `type_descriptor_codegen.py`, and `support/basic_types.hpp`.
 
 Cleanup emitted at function exit belongs to the current control-flow path and must not clear lexical cleanup stacks still needed by other branches; emitted ranges are recorded on successor basic blocks to prevent duplicate cleanup upon leaving scopes. When the entrypoint function executes module finalizers after local cleanup, neither its normal nor exception path may clean up those local values again. Function-exit cleanup runs after all active `finally` blocks and `end_catch` calls complete, masking ended `catch_cleanup_landing` pads and intra-function `try` regions (retaining only `main_uncaught`) so exit destruction does not accidentally enter handlers within the exiting function.
 

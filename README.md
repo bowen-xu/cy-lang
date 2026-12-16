@@ -39,6 +39,7 @@ Cy combines readable, indentation-based Python-like syntax with static typing, d
 - **C++-Style Value Semantics & RAII**: Deterministic constructors (`__init__`), destructors (`__del__`), operator overloading, and scoped/dynamic cleanup across normal returns and exception unwind paths.
 - **Zero-Cost Exception Handling**: Itanium-ABI-based `invoke` / `landingpad` / `resume` lowering, with Python-style non-throwing destructor boundaries.
 - **LLVM / LLJIT Backend & Native Builds**: Execute `.cy` files directly via ORC LLJIT (`./cy run`), inspect optimized IR (`./cy ir -O0..-O3`), or build native executables, object files, and libraries (`./cy build`, including `-g` DWARF debug info).
+- **Unified `.cylib` Library Artifacts & Decoupled Standard Library**: Package reusable libraries with static or native dynamic linkage into a single `.cylib` format (`./cy build --emit cylib`) paired with read-only fingerprinted `.cyi` stubs (`./cy inspect`) and on-demand `.cyd` dynamic caches (`--cylib-dynamic`). Standard types (`slice`, `str`, `list[T]`, `dict[K, V]`, `set[T]`, views, iterators) ship as ordinary Cy classes in `stdlib/std.cylib`.
 - **TypeFlow Type Inference Engine (WIP)**: A flow-sensitive analysis and type inference tool under development, intended to drive Cy's type inference in the future; it is not yet fully integrated into `cyc`'s main type inference pass and is currently exposed as an optional static gate (`--typeflow-return-gate off|audit|enforce|apply`).
 - **IDE & Debugging Tooling**: Official [LSP server](https://github.com/bowen-xu/cy-lang-server), [DAP debugger](https://github.com/bowen-xu/cy-lang-dap), and [VS Code extension](https://github.com/bowen-xu/cy-vscode-extension) included as submodules.
 
@@ -171,6 +172,14 @@ Run it directly via LLJIT, inspect LLVM IR, or build a standalone native executa
 ./demo
 
 ./cy build -g demo.cy -o demo_debug
+
+# Package a library into a unified .cylib (+ read-only .cyi) and inspect it
+./cy build --emit cylib mylib.cy -o mylib.cylib
+./cy build --emit cylib --cylib-linkage dynamic mylib.cy -o mylib.cylib
+./cy run --cylib-dynamic mylib app.cy
+./cy inspect mylib.cylib
+./cy inspect --check-cyi mylib.cyi mylib.cylib
+./cy inspect --emit-cyi mylib.cylib
 ```
 
 ## IDE & Debugging Support (LSP / DAP / VS Code)
@@ -231,10 +240,11 @@ Once configured, open any `.cy` file in VS Code to get syntax highlighting, diag
 ```text
 cy-lang/
   cy                  # Command-line wrapper
-  cyc/                # Compiler core (grammar, HIR, semantic analysis, MIR, LLVM codegen)
+  cyc/                # Compiler core (grammar, HIR, semantic analysis, MIR, LLVM codegen, cylib)
+  stdlib/             # Decoupled Cy standard library (std.cylib, std.cyi, slice/str/list/dict/set)
   typeflow/           # Flow-sensitive type inference engine (WIP; not yet fully integrated into cyc)
   builtins/           # Built-in Cy modules (print, range, ...)
-  support/            # Native C++ support library compiled to LLVM IR
+  support/            # Minimal native C++ support runtime embedded into lljit
   lljit/              # Submodule: LLVM ORC LLJIT bindings
   lsp/                # Submodule: Cy Language Server (LSP)
   dap/                # Submodule: Cy Debug Adapter (DAP)
@@ -242,7 +252,7 @@ cy-lang/
   examples/           # Runnable Cy examples (algorithms, data structures, design patterns)
   benchmarks/         # Performance benchmarks (e.g., Fibonacci vs. C++ / Python)
   tests/              # Unit and integration test suites
-  tools/              # Verification, audit, and optimization gate scripts
+  tools/              # Verification, stdlib bootstrap, audit, and optimization gate scripts
   docs/               # User guide, language specs, compiler architecture, and research reports
 ```
 
@@ -257,6 +267,7 @@ cy-lang/
   - [Code Reading Order](docs/compiler/code-reading-order.md)
   - [Compiler Architecture](docs/compiler/architecture.md)
   - [Compiler Pipeline](docs/compiler/pipeline.md)
+  - [Unified `.cylib` Artifacts & Standard Library](docs/compiler/cylib-and-stdlib.md)
   - [HIR](docs/compiler/hir.md) · [MIR](docs/compiler/mir.md) · [Module Loading](docs/compiler/load-semantic-hir.md) · [Interface ABI](docs/compiler/interface-abi.md) · [Caching](docs/compiler/caching.md)
 - **Runtime & Tooling**
   - [Native Support Library](docs/runtime/support-library.md)

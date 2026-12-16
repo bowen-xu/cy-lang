@@ -1,34 +1,41 @@
 > **语言 / Language**: [English](pipeline.md) · **简体中文**
 
 下面是当前最值得读和改的代码路径，按编译流水线梳理。完整学习顺序
-见 [`code-reading-order.md`](code-reading-order.zh-CN.md)；本文更适合作为流水线速查。
+见 [`code-reading-order.zh-CN.md`](code-reading-order.zh-CN.md)；关于 `.cylib` 库产物、`.cyd` 增量动态缓存与 `stdlib/std.cylib` 解耦设计见 [`cylib-and-stdlib.zh-CN.md`](cylib-and-stdlib.zh-CN.md)；本文更适合作为流水线速查。
 
 **总入口**
-- `cyc/support.py`
-- CLI 入口：`main()`
-- JIT 运行：`run_file(filepath)`
-- 编译到 LLVM IR：`compile_file(filepath)`
-- support LLVM IR 链接：`link_support_into_module(main_ir)`
-- JIT 执行：`_jit_execute(ir_str, module_name)`
+- `cyc/main.py` 与 `cyc/main_options.py`：CLI 子命令（`run`、`build`、`ir`、`inspect`、`lljit-status`）及公共参数（`-O0`..`-O3`、`-g`、`--typeflow-return-gate`、`--cylib-dynamic MODULE`、`--no-std`）
+- `cyc/cylib/cli.py` 与 `cyc/cylib/link_plan.py`：`build --emit cylib [--cylib-linkage static|dynamic]`、`inspect [--json | --emit-cyi | --check-cyi]` 以及 `.cylib` / `.cyd` 链接计划
+- `cyc/compiler.py`：`compile_file(filepath)` 与 `compile_file_with_debug_manifest(filepath)`
+- `cyc/support.py` 与 `cyc/jit_backend.py`：`link_support_into_module(main_ir)` 与 `execute_linked_ir(ir_str, module_name)`（ORC LLJIT）
+- `cyc/support_artifacts.py` 与 `cyc/build_backend.py`：进程内原生目标文件生成与链接（`executable`、`object`、`static-archive`、`shared-library`、`cylib`）
 
 核心流程：
 
 ```text
-python -m cyc.main run examples/arith.cy
-  -> run_file()
+python -m cyc.main run [--cylib-dynamic MODULE] [--no-std] examples/arith.cy
+  -> cyc.main.run_file()
+  -> discover_cylib_link_plan()
   -> compile_file()
-  -> parse()
-  -> HirBuilder
-  -> NameResolver
-  -> TypeInferrer
-  -> ConstEvaluator
-  -> Monomorphizer
-  -> NameResolver
-  -> TypeInferrer
-  -> MirLowerer
-  -> LLVMCodeGen
-  -> link_support_into_module()
-  -> _jit_execute()
+     -> load_semantic_hir()
+        -> parse() -> HirBuilder
+        -> inject_std_prelude() (stdlib/std.cylib) + inject_builtin_declarations() + imports
+        -> NameResolver -> TypeInferrer -> ConstEvaluator
+     -> Monomorphizer -> NameResolver -> TypeInferrer
+     -> MirLowerer（传入 --cylib-dynamic 时在 forced_dynamic_session 内执行）
+     -> LLVMCodeGen -> optimize_ir()
+  -> link_support_into_module()（std.cylib provider IR + interface ABI + lljit.link_ir_modules()）
+  -> CylibLinkPlan.bind_jit_lifecycle() + load_dynamic_images()（动态 .cylib / .cyd）
+  -> execute_linked_ir()（lljit 原生 ORC LLJIT + 零成本 EH）
+```
+
+库打包与检查常用 CLI：
+
+```bash
+./cy build --emit cylib [--cylib-linkage static|dynamic] [--cylib-dynamic MODULE] [--no-std] foo.cy [-o foo.cylib]
+./cy inspect foo.cylib [--json]
+./cy inspect --emit-cyi foo.cylib [-o out.cyi]
+./cy inspect --check-cyi foo.cyi foo.cylib
 ```
 
 **前端**
@@ -56,9 +63,12 @@ def visitUnary(...)
 现在 `-16` 会折成 `HirLiteral(value=-16, kind='int')`，而不是 `HirUnaryOp('-', 16)`。
 
 **HIR 语义分析**
+- `cyc/hir/modules.py` 与 `cyc/hir/std_prelude.py`（从 `stdlib/std.cylib` 加载 prelude 与 `.cylib` 导入模板物化）
 - `cyc/hir/semantic_analysis/__init__.py`
 - `cyc/hir/semantic_analysis/monomorphize.py`
-- `cyc/hir/semantic_analysis/const_eval.py`
+- `cyc/hir/semantic_analysis/ptr_generic_intrinsics.py` 与 `ptr_intrinsic_calls.py`
+- `cyc/hir/semantic_analysis/protocol_sequence_iterators.py`
+- `cyc/hir/const_eval.py`
 - `cyc/hir/type_identity.py`
 - `cyc/hir/exception_effects.py`
 - `cyc/hir/symbol_identity.py`
@@ -112,7 +122,7 @@ post-inference 不再包含针对 Fibonacci 源码形态的 HIR rewrite。相邻
 
 **Print**
 - `builtins/print.cy`
-- `cyc/support.py`
+- `cyc/hir/modules.py` 与 `cyc/hir/module_load_setup.py`
 - `cyc/hir/semantic_analysis/monomorphize.py`
 - `cyc/mir/lower.py`
 - `cyc/grounding/grounding_space.py`
@@ -125,8 +135,8 @@ post-inference 不再包含针对 Fibonacci 源码形态的 HIR rewrite。相邻
 
 ```text
 compile_file()
-  -> _inject_builtins()
-  -> 注入 builtins/print.cy
+  -> load_semantic_hir()
+  -> inject_builtin_declarations()（注入 builtins/print.cy）
   -> Monomorphizer
   -> print(...) 静态展开成 varargs 实例并标记 VARIADIC_PRINT capability
   -> MirLowerer 正常 lower function call
@@ -348,70 +358,45 @@ fdiv ...
 
 O1+ 优化后，上面的 call 必须被展开成 LLVM 原生指令。注意：`Opcode.ADD/SUB/MUL/DIV` 仍然存在，但用途收窄为 compiler-internal 低级构造、inline builtin body 内部或明确标注的 legacy fallback。不要把新的用户 primitive operator 语义直接 lower 到这些 numeric opcode。
 
-**Runtime LLVM IR**
+**原生支持运行时、`.cylib` / `.cyd` 链接与 LLJIT**
 - `cyc/support.py`
-- `support/basic_types.hpp`
-- `support/basic_types.cpp`
-- `support/_print.cpp`
-- generated cache: `support/support.ll`
+- `cyc/support_runtime_policy.py`
+- `cyc/jit_backend.py`
+- `cyc/build_backend.py` 与 `cyc/support_artifacts.py`
+- `cyc/cylib/`（`archive.py`、`builder.py`、`cyd_cache.py`、`cyi_exporter.py`、`forced_truncation.py`、`link_plan.py`、`loader.py`）
+- `stdlib/`（`std.cylib`、`std.cyi`、`std.cy`、`slice.cy`、`str.cy`、`unicode_tables.cy`、`raw_containers.cy`、`iterators.cy`、`list.cy`、`dict.cy`、`set.cy`）与 `tools/build_stdlib.py`
+- `support/*.cpp` / `support/*.hpp`（直接编译内置于 `lljit`）
 
-support 编译在：
+支持层链接在：
 
 ```python
-main.ensure_support_ir()
+cyc.support.link_support_into_module(main_ir, ...)
 ```
 
-现在逻辑是：
+当前逻辑：
 
 ```text
-support_sources()
-  -> support/_print.cpp
-  -> support/basic_types.cpp
-
-生成临时 aggregate .cpp:
-  #include ".../support/_print.cpp"
-  #include ".../support/basic_types.cpp"
-
-clang -S -emit-llvm ...
-  -> support/support.ll
+main_ir + dependency_ir_modules + 静态 .cylib provider_ir
+  -> 若仍有未解析的 std__* 声明，自动附加 stdlib/std.cylib 的 provider_ir
+     （当 --cylib-dynamic std 将 std 切到 std.cyd 动态轨时跳过）
+  -> 校验并物化 @interface ABI 清单与查表
+  -> 检查 lljit 原生能力与 cy_support_runtime_symbols()（拒绝 support/support.ll 回退）
+  -> lljit.link_ir_modules(main_ir, linked_modules, opt_level=...)
+  -> validate_native_runtime_symbols() + assert_no_inline_primitive_calls()
 ```
 
-support 链接在：
+**JIT 与原生构建**
+- JIT：`cyc/support.py`（`execute_linked_ir`）-> `cyc/jit_backend.py`（`execute_linked_ir_with_lljit`）
+- 构建：`cyc/support_artifacts.py`（`compile_to_exe`、`compile_to_object`、`compile_to_static_archive`、`compile_to_shared_library`、`compile_to_cylib`）与 `cyc/build_backend.py`
 
-```python
-main.link_support_into_module(main_ir)
-```
-
-它用 llvmlite binding：
-
-```python
-main_mod = llvm.parse_assembly(main_ir)
-runtime_mod = llvm.parse_assembly(runtime_ir)
-main_mod.link_in(runtime_mod)
-```
-
-**JIT**
-- `cyc/support.py`
-
-重点读：
-
-```python
-_init_llvm()
-_jit_execute()
-```
-
-流程：
+JIT 流程：
 
 ```text
 linked LLVM IR
-  -> llvm.parse_assembly()
-  -> mod.verify()
-  -> Target.from_default_triple()
-  -> create_mcjit_compiler()
-  -> finalize_object()
-  -> get_function_address("main")
-  -> ctypes.CFUNCTYPE(ctypes.c_int64)
-  -> main()
+  -> CylibLinkPlan.bind_jit_lifecycle()   （在 @main 前后运行静态 .cylib 全局构造/析构）
+  -> CylibLinkPlan.load_dynamic_images()  （dlopen 动态 .cylib 与强制动态 .cyd 缓存）
+  -> lljit.run_ir()                       （ORC LLJIT + JITLink + 原生零成本 EH）
+  -> @main() 退出码
 ```
 
 所以当前 `run` 要求模块中存在：
@@ -422,32 +407,30 @@ def main() -> int64:
 ```
 
 **建议阅读顺序**
-1. `cyc/support.py`
-2. `cyc/hir/nodes.py`
-3. `cyc/hir/builder.py`
-4. `cyc/hir/semantic_analysis/__init__.py`
+1. `cyc/main.py` 与 `cyc/compiler.py`
+2. `cyc/hir/modules.py` 与 `cyc/hir/std_prelude.py`
+3. `cyc/hir/nodes.py` 与 `cyc/hir/builder.py`
+4. `cyc/hir/semantic_analysis/__init__.py` 与 `ptr_generic_intrinsics.py`
 5. `cyc/hir/semantic_analysis/monomorphize.py`
-6. `cyc/grounding/grounded.py`
-7. `cyc/grounding/grounding_space.py`
-8. `cyc/grounding/primitive_types.py`
-9. `cyc/mir/ir.py`
-10. `cyc/mir/lower.py`
-11. `cyc/codegen/llvm_gen.py`
-12. `support/basic_types.hpp`
-13. `support/basic_types.cpp`
-14. `cyc/codegen/inline_builtins.py`
-15. `support/_print.cpp`
-16. `generate_basictype_ops.py`
+6. `cyc/grounding/grounded.py`、`grounding_space.py` 与 `primitive_types.py`
+7. `cyc/mir/ir.py`、`cyc/mir/lower.py`、`cyc/mir/ptr_primitives.py` 与 `cyc/mir/std_container_literals.py`
+8. `cyc/codegen/llvm_gen.py`、`inline_builtins.py`、`ptr_primitives_codegen.py` 与 `type_descriptor_codegen.py`
+9. `cyc/cylib/archive.py`、`builder.py`、`loader.py`、`cyi_exporter.py`、`cyd_cache.py` 与 `link_plan.py`
+10. `cyc/support.py`、`cyc/support_runtime_policy.py`、`cyc/jit_backend.py` 与 `cyc/build_backend.py`
+11. `stdlib/*.cy` 与 `tools/build_stdlib.py`
+12. `support/basic_types.hpp`、`support/basic_types.cpp`、`support/_print.cpp` 与 `generate_basictype_ops.py`
 
 **你最可能要改的点**
 - 新增语法：改 `Cy.g4`、重新生成 ANTLR、改 `HirBuilder`。
 - 新增 HIR 节点：改 `cyc/hir/nodes.py`。
-- 新增类型规则：改 `TypeInferrer`。
+- 新增类型规则或泛型类协议：改 `TypeInferrer`（以及 `ptr_generic_intrinsics.py` / `protocol_sequence_iterators.py`）。
+- 修改 `slice`、`str`、`list`、`dict`、`set`、视图或迭代器：改 `stdlib/*.cy` 并运行 `python tools/build_stdlib.py` 重新生成 `stdlib/std.cylib` 与 `stdlib/std.cyi`（切勿手改 `stdlib/std.cyi`）。
+- 修改 `.cylib` 打包、`.cyi` 导出或 `.cyd` 缓存逻辑：改 `cyc/cylib/`。
 - 新增 primitive magic function：优先改 `generate_basictype_ops.py`，生成 `primitive_types.py`；若属于 inline primitive，同时在 `cyc/codegen/inline_builtins.py` 中补 LLVM body。
-- 新增 grounded support function：改 `grounding_space.py` 或 `primitive_types.py`，再改 `support/*.cpp`。
+- 新增 grounded support function：改 `grounding_space.py` 或 `primitive_types.py`，再改 `support/*.cpp` 并重新编译 `lljit`。
 - 改 print 行为：优先看 `builtins/print.cy` 和 `monomorphize.py`。
 - 改 operator lowering：看 `MirLowerer._lower_expr()` 和 `_primitive_binop_target()`。
-- 改 LLVM ABI/type mapping：看 `LLVMCodeGen._llvm_type_name()`、`_llvm_type()`、support `basic_types.hpp`。
+- 改 LLVM ABI/type mapping：看 `LLVMCodeGen._llvm_type_name()`、`_llvm_type()`、`type_descriptor_codegen.py` 与 `support/basic_types.hpp`。
 
 函数退出时的 cleanup 发射属于当前控制流路径，不得清空其他分支仍需使用的词法 cleanup 栈；已发射范围记录在后继基本块，以防离开作用域时重复清理。入口函数在局部清理后执行模块 finalizer 时，其正常和异常路径均不得再次清理这些局部值。函数退出清理在所有 active `finally` 与 `end_catch` 完成后执行，期间会屏蔽已结束的 `catch_cleanup_landing` 与函数内 `try` 区域（仅保留 `main_uncaught`），避免退出析构期间误入本函数处理器。
 

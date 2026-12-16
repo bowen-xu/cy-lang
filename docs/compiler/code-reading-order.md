@@ -13,6 +13,7 @@ Start by reading:
 - [`docs/language/grammar.md`](../language/grammar.md)
 - [`docs/compiler/architecture.md`](architecture.md)
 - [`docs/compiler/pipeline.md`](pipeline.md)
+- [`docs/compiler/cylib-and-stdlib.md`](cylib-and-stdlib.md)
 
 Keep these anti-regression rules in mind:
 
@@ -20,6 +21,7 @@ Keep these anti-regression rules in mind:
 - `class C(A, B, ...)` has full multi-base inheritance semantics and must not regress to the older "one class + multiple protocols" model.
 - Reference-capturing closures are allowed to escape; lifetime safety is the user's responsibility.
 - The exception mainline targets zero-cost EH; legacy hidden explicit state may exist only at explicitly marked unsupported/inventory boundaries and must never become a default fallback again.
+- `slice`, `str`, `list[T]`, `dict[K, V]`, `set[T]`, views, and iterators live in `stdlib/std.cylib` as ordinary Cy classes built on container-neutral primitives (`sizeof[T]`, `alignof[T]`, `ptr[T]`, `ptr_init[T]`, `ptr_destroy[T]`, `type_desc[T]`), not hardcoded compiler types.
 
 Read this section before diving into code so implementation details are not mistaken for language design.
 
@@ -28,23 +30,29 @@ Read this section before diving into code so implementation details are not mist
 Read:
 
 - `cyc/main.py`
+- `cyc/main_options.py`
+- `cyc/cylib/cli.py`
+- `cyc/cylib/link_plan.py`
 - `cyc/support.py`
+- `cyc/jit_backend.py`
 - `cyc/compiler.py`
 
 Reading goals:
 
-- Understand how the `run`, `build`, and `ir` CLI paths share argument parsing.
+- Understand how `run`, `build` (including `--emit cylib`, `--cylib-linkage`, `--cylib-dynamic`, and `--no-std`), `ir`, `inspect`, and `lljit-status` share argument parsing and dispatch.
 - Locate `compile_file()` and treat it as the master index for all subsequent reading.
-- Identify the stage boundaries inside `compile_file()`: semantic HIR, post-inference HIR, MIR lowering, LLVM codegen, and optimization.
-- Follow one JIT execution path in `cyc/support.py`: how main IR links with support IR and executes via llvmlite.
+- Identify the stage boundaries inside `compile_file()`: semantic HIR (including `std` prelude), post-inference HIR, MIR lowering, LLVM codegen, and optimization.
+- Follow one JIT execution path in `cyc/support.py` and `cyc/jit_backend.py`: how main IR links with `std.cylib` / dependency provider IRs via `lljit.link_ir_modules()`, validates native runtime symbols, opens dynamic `.cylib`/`.cyd` images if any, and executes via native ORC LLJIT.
 
 Recommended jump sequence:
 
 ```text
 cyc.main.main()
-  -> run_file() / build_file() / emit ir
+  -> run_file() / build_file() / emit_ir() / run_inspect()
+  -> discover_cylib_link_plan()
   -> cyc.compiler.compile_file()
   -> cyc.support.link_support_into_module()
+  -> cyc.support.execute_linked_ir() / cyc.support_artifacts.*
 ```
 
 ## 2. Frontend: How Source Becomes HIR
@@ -71,19 +79,23 @@ parse(source)
   -> HirModule / HirFunction / HirClass / HirExpression nodes
 ```
 
-## 3. Module Loading, Builtins, and Imports
+## 3. Module Loading, Stdlib Prelude, Builtins, and `.cylib` Imports
 
 Read:
 
 - `cyc/hir/modules.py`
+- `cyc/hir/std_prelude.py`
 - `cyc/hir/module_imports.py`
 - `cyc/hir/module_dependencies.py`
+- `cyc/cylib/loader.py`
 - `builtins/print.cy`
 - `builtins/range.cy`
+- `stdlib/std.cy` & `stdlib/std.cyi`
 
 Reading goals:
 
-- Understand why `load_semantic_hir()` builds HIR first, then injects builtins, `__name__`, and entrypoint declarations.
+- Understand why `load_semantic_hir()` builds HIR first, then injects `stdlib/std.cylib` prelude declarations (unless `--no-std`), builtins, `__name__`, and entrypoint declarations.
+- See how `.cylib` imports are cryptographically verified and rematerialized from the archive's `template` section (never reading `.cyi`), while `remap_hir_provenance_to_cyi()` rewrites HIR `SourceSpan`s to the sibling `.cyi` for LSP navigation.
 - See how recursive imports use a shared `compiled` cache to avoid cyclic loading.
 - Distinguish the entrypoint module from imported modules: the entrypoint injects `__name__ = "__main__"`, while imported modules do not execute their own `main`.
 - Understand why import dependency metadata continues to be consumed during MIR and codegen.
@@ -95,15 +107,18 @@ Read:
 - `cyc/hir/semantic_analysis/__init__.py`
 - `cyc/hir/semantic_analysis/name_resolution.py`
 - `cyc/hir/semantic_analysis/type_inference.py`
-- `cyc/hir/semantic_analysis/call_resolution.py`
+- `cyc/hir/call_resolution.py`
+- `cyc/hir/semantic_analysis/calls.py`
 - `cyc/hir/semantic_analysis/statements.py`
 - `cyc/hir/semantic_analysis/expressions.py`
 - `cyc/hir/semantic_analysis/classes.py`
+- `cyc/hir/semantic_analysis/ptr_generic_intrinsics.py`
+- `cyc/hir/semantic_analysis/protocol_sequence_iterators.py`
 
 Reading goals:
 
 - Understand the responsibility boundary between `NameResolver` and `TypeInferrer`: the former binds names, while the latter determines types and checks compatibility.
-- Trace variable declarations, function calls, method calls, class construction, `variant` boxing, and `isinstance` narrowing.
+- Trace variable declarations, function calls, method calls, class construction, `variant` boxing, `isinstance` narrowing, container-neutral pointer/layout intrinsics (`sizeof[T]`, `alignof[T]`, `ptr[T]`, `ptr_init[T]`, `ptr_destroy[T]`, `type_desc[T]`), and generic class protocols (`__len__`, `__contains__`, `Hashable`, `__for_iter__`/`__next_opt__`).
 - For every `resolved_*` field you encounter, check where MIR lowering consumes it.
 
 Recommended jump sequence:
@@ -119,7 +134,7 @@ HirNameRef / HirCall / HirMethodCall
 
 Read:
 
-- `cyc/hir/semantic_analysis/const_eval.py`
+- `cyc/hir/const_eval.py`
 - `cyc/hir/semantic_analysis/monomorphize.py`
 - `cyc/hir/type_identity.py`
 - `cyc/hir/exception_effects.py`
@@ -178,8 +193,8 @@ Reading goals:
 
 Read as needed:
 
-- Containers: there is no single `cyc/mir/containers*` module; container logic is split across list/dict/set/tuple/array mixins and codegen helpers. Start with `cyc/mir/list_*`, `dict_*`, `tuple_*`, and `array_*`.
-- References: `cyc/mir/lvalues.py` and `cyc/mir/refs.py`, with related semantics appearing across expression and lvalue helpers.
+- Standard library containers & container-neutral primitives: `slice`, `str`, `list[T]`, `dict[K, V]`, `set[T]`, views, and iterators are implemented in `stdlib/*.cy` (`raw_containers.cy`, `iterators.cy`, `list.cy`, `dict.cy`, `set.cy`, `str.cy`, `slice.cy`) and packaged into `stdlib/std.cylib`; compiler-side support consists of `cyc/mir/ptr_primitives.py`, `cyc/mir/std_container_literals.py`, `cyc/mir/iterator_loops.py`, `cyc/codegen/ptr_primitives_codegen.py`, and `cyc/codegen/type_descriptor_codegen.py`. Language-core aggregates live in `cyc/mir/tuples.py`, `cyc/mir/tuple_*`, and `cyc/mir/array_*`.
+- References: `cyc/mir/lvalues.py`, `cyc/mir/ref_owner_tracking.py`, and `cyc/mir/assignment_destructure_and_refs.py`, with related semantics appearing across expression and lvalue helpers.
 - Variants: `cyc/mir/variants.py`, `cyc/codegen/variant.py`.
 - Match and narrowing: `cyc/mir/match_control_flow.py`, `cyc/mir/match_pattern_lowering.py`, `cyc/hir/match_narrowing.py`.
 - Class and object lifecycle: `cyc/mir/constructors.py`, `cyc/mir/class_assign.py`, `cyc/codegen/classes.py`, `cyc/codegen/objects.py`.
@@ -196,27 +211,34 @@ Reading goals:
 Read:
 
 - `cyc/codegen/llvm_gen.py`
+- `cyc/codegen/native_ir_provider.py`
 - `cyc/codegen/types.py`
 - `cyc/codegen/functions.py`
 - `cyc/codegen/calls.py`
 - `cyc/codegen/memory.py`
 - `cyc/codegen/classes.py`
-- `cyc/codegen/containers.py`
+- `cyc/codegen/ptr_primitives_codegen.py`
+- `cyc/codegen/type_descriptor_codegen.py`
 - `cyc/codegen/eh.py`
 
 Reading goals:
 
-- Understand how MIR opcodes map to llvmlite IR builder calls.
+- Understand how MIR opcodes map to LLVM IR through the pluggable IR provider (`native_ir_provider.py`).
 - Focus on type lowering, function declaration/definition, `call`/`invoke`, `alloca`/`load`/`store`, and struct layout.
 - On exception paths, distinguish normal `call`, `invoke`, `landingpad`, `cleanup`, and `resume`.
-- On container paths, distinguish compiler-generated element cleanup/copy callbacks from support runtime raw-buffer operations.
+- On generic container paths, distinguish `type_desc[T]()` 48-byte descriptors (`__std_typedesc_*` / `__std_td_*`) emitted by `type_descriptor_codegen.py` from precompiled `@interface` `std_raw_*` cores in `stdlib/std.cylib`.
 
-## 10. Optimization, Support, and Testing
+## 10. Optimization, `.cylib` / `.cyd`, Support, and Testing
 
 Read:
 
 - `cyc/optimization.py`
 - `cyc/support.py`
+- `cyc/support_runtime_policy.py`
+- `cyc/jit_backend.py`
+- `cyc/build_backend.py`
+- `cyc/cylib/` (`container.py`, `archive.py`, `builder.py`, `cyi_exporter.py`, `cyd_cache.py`, `forced_truncation.py`, `link_plan.py`)
+- `tools/build_stdlib.py`
 - `tools/audit_exception_abi_residuals.py`
 - `tools/compiler_runtime_optimization_gate.py`
 - `tests/unit/*`
@@ -225,7 +247,7 @@ Read:
 Reading goals:
 
 - Understand the residual checks enforced after O1/O2/O3 (for example, no leftover inline primitive calls).
-- Understand support IR generation, caching, linking, and the JIT vs. build paths.
+- Understand native `lljit` runtime symbol validation, `stdlib/std.cylib` on-demand linking, `.cyd` incremental caching and convergence, and in-process native build linking.
 - Locate integration tests for each language feature and use them to verify design boundaries.
 
 ## 11. Recommended Hands-On Trace Sequence
@@ -258,5 +280,6 @@ Ask the same set of questions for every example:
 - For typing rule changes, have HIR produce explicit resolved metadata for MIR/codegen to consume rather than re-guessing in the backend.
 - For primitive changes, inspect the grounding registry and generator first.
 - For exception or callable ABI changes, review the relevant design docs and residual audits; never reintroduce legacy hidden-state fallbacks.
+- For standard library changes (`slice`, `str`, `list`, `dict`, `set`, views, iterators), edit `stdlib/*.cy` and regenerate `stdlib/std.cylib` + `stdlib/std.cyi` via `python tools/build_stdlib.py` (never hand-edit `.cyi`).
 - For container or class value changes, verify all five lifecycle paths: copy, destroy, assignment, return, and exception cleanup.
 - Finish by running the narrowest relevant tests, followed by audit tests covering residuals and gates.

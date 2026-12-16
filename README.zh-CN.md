@@ -39,6 +39,7 @@ Cy 致力于在保持接近 Python 的清晰缩进语法的同时，提供静态
 - **C++ 风格值语义与 RAII**：确定性构造（`__init__`）与析构（`__del__`）、运算符重载，以及覆盖正常返回和异常展开的作用域/动态清理。
 - **零成本异常处理**：基于 Itanium ABI 的 `invoke` / `landingpad` / `resume` 降低路径，并采用 Python 风格的不可外抛析构边界。
 - **LLVM / LLJIT 与原生构建**：支持通过 ORC LLJIT 直接运行（`./cy run`）、输出优化后的 LLVM IR（`./cy ir -O0..-O3`），或构建原生可执行文件与库（`./cy build`，支持 `-g` 生成 DWARF 调试信息）。
+- **统一 `.cylib` 库产物与标准库解耦**：支持将可复用库以静态或原生动态形态统一打包为 `.cylib`（`./cy build --emit cylib`），配套带指纹的只读 `.cyi` 存根（`./cy inspect`）与按需派生的本地 `.cyd` 动态缓存（`--cylib-dynamic`）。`slice`、`str`、`list[T]`、`dict[K, V]`、`set[T]`、字典视图与迭代器均作为普通 Cy 类封装在 `stdlib/std.cylib` 中。
 - **TypeFlow 类型推断引擎（开发中）**：计划用于 Cy 类型推断的流敏感分析工具，目前尚未完全融合到 `cyc` 编译器的主线类型推断机制中，现阶段以可选静态分析门禁（`--typeflow-return-gate off|audit|enforce|apply`）形式接入。
 - **完整 IDE 与调试生态**：配套官方 [LSP 语言服务器](https://github.com/bowen-xu/cy-lang-server)、[DAP 调试器](https://github.com/bowen-xu/cy-lang-dap) 与 [VS Code 扩展](https://github.com/bowen-xu/cy-vscode-extension)（均以 Git 子模块形式集成）。
 
@@ -171,6 +172,14 @@ def main() -> int64:
 ./demo
 
 ./cy build -g demo.cy -o demo_debug
+
+# 将库打包为统一 .cylib（自动导出只读 .cyi）并进行检查
+./cy build --emit cylib mylib.cy -o mylib.cylib
+./cy build --emit cylib --cylib-linkage dynamic mylib.cy -o mylib.cylib
+./cy run --cylib-dynamic mylib app.cy
+./cy inspect mylib.cylib
+./cy inspect --check-cyi mylib.cyi mylib.cylib
+./cy inspect --emit-cyi mylib.cylib
 ```
 
 ## IDE 与调试支持（LSP / DAP / VS Code）
@@ -226,10 +235,31 @@ code --install-extension cy-vscode-extension-*.vsix
 | [`cy-lang-dap`](https://github.com/bowen-xu/cy-lang-dap) | `dap/` | 基于 `cy build -g` 与 `lldb-dap` 的 Cy 调试适配器 |
 | [`cy-vscode-extension`](https://github.com/bowen-xu/cy-vscode-extension) | `vscode-extension/` | VS Code 插件（语法高亮、LSP、F5 源码级调试） |
 
+## 目录结构
+
+```text
+cy-lang/
+  cy                  # 命令行入口脚本
+  cyc/                # 编译器核心（语法、HIR、语义分析、MIR、LLVM 代码生成、cylib）
+  stdlib/             # 解耦后的 Cy 标准库（std.cylib、std.cyi 及 slice/str/list/dict/set 源码）
+  typeflow/           # 流敏感类型推断引擎（开发中，尚未完全接入 cyc 主线）
+  builtins/           # 内建 Cy 模块（print、range 等）
+  support/            # 内嵌于 lljit 的最小原生 C++ 支持运行时源码
+  lljit/              # 子模块：LLVM ORC LLJIT 绑定
+  lsp/                # 子模块：Cy 语言服务器（LSP）
+  dap/                # 子模块：Cy 调试适配器（DAP）
+  vscode-extension/   # 子模块：VS Code 插件
+  examples/           # 可运行 Cy 示例（算法、数据结构、设计模式）
+  benchmarks/         # 性能基准测试（如 Fibonacci 对比 C++ / Python）
+  tests/              # 单元测试与集成测试集
+  tools/              # 验证、标准库自举构建、审计与优化门禁脚本
+  docs/               # 用户指南、语言规范、编译器架构与研究报告
+```
+
 ## 文档导航
 
 - **入门与语言规范**：[用户指南](docs/user-guide.zh-CN.md) · [语法规范](docs/language/grammar.zh-CN.md) · [重载解析](docs/language/overload-resolution.zh-CN.md) · [类型推断](docs/language/type-inference.zh-CN.md)
-- **编译器内部设计**：[代码阅读顺序](docs/compiler/code-reading-order.zh-CN.md) · [架构总览](docs/compiler/architecture.zh-CN.md) · [编译流水线](docs/compiler/pipeline.zh-CN.md) · [HIR](docs/compiler/hir.zh-CN.md) · [MIR](docs/compiler/mir.zh-CN.md) · [模块加载](docs/compiler/load-semantic-hir.zh-CN.md) · [Interface ABI](docs/compiler/interface-abi.zh-CN.md) · [缓存设计](docs/compiler/caching.zh-CN.md)
+- **编译器内部设计**：[代码阅读顺序](docs/compiler/code-reading-order.zh-CN.md) · [架构总览](docs/compiler/architecture.zh-CN.md) · [编译流水线](docs/compiler/pipeline.zh-CN.md) · [统一 `.cylib` 产物与标准库](docs/compiler/cylib-and-stdlib.zh-CN.md) · [HIR](docs/compiler/hir.zh-CN.md) · [MIR](docs/compiler/mir.zh-CN.md) · [模块加载](docs/compiler/load-semantic-hir.zh-CN.md) · [Interface ABI](docs/compiler/interface-abi.zh-CN.md) · [缓存设计](docs/compiler/caching.zh-CN.md)
 - **运行时与工具链**：[原生支持库](docs/runtime/support-library.zh-CN.md) · [LSP / DAP / VS Code 架构](docs/tooling/lsp-dap-vscode-architecture.zh-CN.md) · [语法维护说明](cyc/grammar/definition/README.zh-CN.md)
 
 ## 运行测试
