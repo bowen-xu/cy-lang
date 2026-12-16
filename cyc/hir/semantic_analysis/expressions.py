@@ -87,6 +87,17 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         if not isinstance(expr, HirNameRef):
             return
         declaration = expr.resolved_def
+        if isinstance(declaration, HirFunction):
+            if (
+                declaration.is_local_function
+                and expr.scope is not None
+                and expr.scope.binding_scope().symbols.get(expr.name) is declaration
+                and expr.name not in self._assigned
+            ):
+                raise self._type_error_cls(
+                    f"Local function used before definition: {expr.name}"
+                )
+            return
         if not isinstance(declaration, HirVarDecl) or declaration.is_global:
             return
         if expr.name not in self._assigned:

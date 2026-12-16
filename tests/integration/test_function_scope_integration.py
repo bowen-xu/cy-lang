@@ -743,6 +743,90 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
         """
         _run_jit_and_native(self, source, "match_class_binding_loop_reentry", 42)
 
+    def test_local_function_in_control_flow_captures_outer_vars(self) -> None:
+        """Nested local functions inside while/if blocks capture outer variables cleanly."""
+
+        source = """
+            def main() -> int64:
+                x = 10
+                acc = 0
+                while x <= 11:
+                    def add(a: int64) -> int64:
+                        return a + x
+                    acc = acc + add(1)
+                    x = x + 1
+                if acc == 23:
+                    def finish(b: int64) -> int64:
+                        return b + x
+                    acc = acc + finish(7)
+                return acc
+        """
+        _run_jit_and_native(self, source, "local_fn_control_flow_capture", 42)
+
+    def test_local_function_defined_only_in_while_or_partial_if_rejected_after_block(
+        self,
+    ) -> None:
+        """Conditionally defined local functions fail definite-definition checks after the block."""
+
+        cases = (
+            (
+                "while_capture_call",
+                """
+                def main() -> int64:
+                    x = 10
+                    while x <= 10:
+                        def add(a: int64) -> int64:
+                            return a + x
+                        add(1)
+                        x = x + 1
+                    return add(32)
+                """,
+            ),
+            (
+                "while_no_capture_call",
+                """
+                def main() -> int64:
+                    x = 10
+                    while x <= 10:
+                        def add(a: int64) -> int64:
+                            return a + 1
+                        add(1)
+                        x = x + 1
+                    return add(32)
+                """,
+            ),
+            (
+                "while_value_ref",
+                """
+                def main() -> int64:
+                    x = 10
+                    while x <= 10:
+                        def add(a: int64) -> int64:
+                            return a + 1
+                        x = x + 1
+                    fn: callable[[int64], int64] = add
+                    return fn(32)
+                """,
+            ),
+            (
+                "if_without_else_call",
+                """
+                def main() -> int64:
+                    x = 10
+                    if x <= 10:
+                        def add(a: int64) -> int64:
+                            return a + x
+                        add(1)
+                    return add(32)
+                """,
+            ),
+        )
+        for label, source in cases:
+            with self.subTest(case=label):
+                with self.assertRaises((CompileError, ModuleLoadError)) as ctx:
+                    _ = compile_source(source)
+                self.assertIn("Local function used before definition: add", str(ctx.exception))
+
 
 if __name__ == "__main__":
     _ = unittest.main()

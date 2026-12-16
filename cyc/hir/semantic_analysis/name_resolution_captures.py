@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from cyc.hir.nodes import (
     HirAssign,
     HirAttr,
@@ -25,6 +27,7 @@ from cyc.hir.nodes import (
     HirReturn,
     HirSetLiteral,
     HirSlice,
+    HirStatement,
     HirSubscript,
     HirTernary,
     HirTry,
@@ -44,10 +47,34 @@ class CaptureNameResolutionMixin:
     """Collect outer variable captures for directly callable local functions."""
 
     def _collect_captures(self, func: HirFunction) -> None:
-        """Scan function body for nested functions and capture outer refs."""
-        for stmt in func.body:
+        """Scan function body (including control-flow blocks) for nested functions and capture outer refs."""
+        self._collect_captures_in_stmts(func.body, func)
+
+    def _collect_captures_in_stmts(
+        self,
+        stmts: Sequence[HirStatement],
+        enclosing: HirFunction,
+    ) -> None:
+        """Recursively find local function definitions inside control-flow blocks."""
+        for stmt in stmts:
             if isinstance(stmt, HirFunction):
-                self._find_outer_refs(stmt, func)
+                self._find_outer_refs(stmt, enclosing)
+            elif isinstance(stmt, HirIf):
+                self._collect_captures_in_stmts(stmt.then_body, enclosing)
+                for _, body in stmt.elif_clauses:
+                    self._collect_captures_in_stmts(body, enclosing)
+                if stmt.else_body:
+                    self._collect_captures_in_stmts(stmt.else_body, enclosing)
+            elif isinstance(stmt, (HirWhile, HirFor)):
+                self._collect_captures_in_stmts(stmt.body, enclosing)
+            elif isinstance(stmt, HirTry):
+                self._collect_captures_in_stmts(stmt.body, enclosing)
+                for _, _, body in stmt.except_clauses:
+                    self._collect_captures_in_stmts(body, enclosing)
+                self._collect_captures_in_stmts(stmt.finally_body, enclosing)
+            elif isinstance(stmt, HirMatch):
+                for case in stmt.cases:
+                    self._collect_captures_in_stmts(case.body, enclosing)
 
     def _find_outer_refs(self, nested: HirFunction, enclosing: HirFunction) -> None:
         """Find references to outer scope variables in a nested function."""
@@ -126,8 +153,6 @@ class CaptureNameResolutionMixin:
             for arg in node.args:
                 self._scan_for_outer(arg, nested_func, enclosing_func)
             for arg in node.kwargs.values():
-                self._scan_for_outer(arg, nested_func, enclosing_func)
-            for arg in node.kw_unpack_args:
                 self._scan_for_outer(arg, nested_func, enclosing_func)
             for arg in node.kw_unpack_args:
                 self._scan_for_outer(arg, nested_func, enclosing_func)

@@ -61,6 +61,16 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
             target = target.class_alias_target
             expr.callee.resolved_def = target
         if isinstance(target, HirFunction):
+            if (
+                target.is_local_function
+                and expr.callee.scope is not None
+                and expr.callee.scope.binding_scope().symbols.get(expr.callee.name)
+                is target
+                and expr.callee.name not in self._assigned
+            ):
+                raise self._type_error_cls(
+                    f"Local function used before definition: {expr.callee.name}"
+                )
             self._infer_function_call_expr(expr, target)
         elif isinstance(target, HirClass):
             if target.generic_params:

@@ -95,3 +95,8 @@ class SemanticScopeView[NodeT, FunctionT](ScopeOverloadView[FunctionT], Protocol
         """Look up an overload set along the scope chain."""
 
         ...
+
+    def binding_scope(self) -> SemanticScopeView[NodeT, FunctionT]:
+        """Return the enclosing function or module scope that owns ordinary bindings."""
+
+        ...

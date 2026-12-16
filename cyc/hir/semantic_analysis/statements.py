@@ -90,6 +90,7 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
         elif isinstance(stmt, (HirNonlocal, HirGlobal)):
             pass
         elif isinstance(stmt, HirFunction):
+            self._assigned.add(stmt.source_name or stmt.name)
             self._infer_function(stmt)
 
     @override
