@@ -10,7 +10,6 @@ from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.eh_codegen_contracts import EHIRValueLike
 from cyc.codegen.eh_codegen_host import EHCodegenHost
 from cyc.codegen.function_codegen_host import FunctionCodegenHost
-from cyc.codegen.list_container_host import ListContainerHost
 from cyc.codegen.memory_host import MemoryCodegenMixinBase
 from cyc.codegen.numeric_codegen_host import NumericCodegenHost
 from cyc.codegen.object_codegen_host import ObjectLifecycleCodegenHost
@@ -18,6 +17,7 @@ from cyc.codegen.ptr_primitives_codegen import (
     PtrPrimitivesCodegenHost,
     emit_ptr_primitive_instr,
 )
+from cyc.codegen.value_boundary_retain import ValueBoundaryRetainHost
 from cyc.codegen.value_codegen_host import ValueCodegenHost
 from cyc.codegen.variant_codegen_host import VariantCodegenHost
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
@@ -113,7 +113,7 @@ class LLVMInstructionDispatchOrchestrator:
             cast(ObjectLifecycleCodegenHost, cast(object, host))._emit_array_ctor_cleanup(instr)
 
         elif instr.opcode == Opcode.ARRAY_COPY:
-            cast(ListContainerHost, cast(object, host))._emit_array_copy(instr)
+            cast(ValueBoundaryRetainHost, cast(object, host))._emit_array_copy(instr)
 
         elif instr.opcode == Opcode.CLASS_COPY:
             cast(ContainerCleanupHost, cast(object, host))._emit_class_copy(instr)
@@ -149,15 +149,6 @@ class LLVMInstructionDispatchOrchestrator:
             instr
         ):
             pass
-
-        elif instr.opcode == Opcode.ITERATOR_COPY:
-            cast(ContainerCleanupHost, cast(object, host))._emit_iterator_copy(instr)
-
-        elif instr.opcode == Opcode.ITERATOR_FREE:
-            cast(ContainerCleanupHost, cast(object, host))._emit_iterator_free(instr)
-
-        elif instr.opcode == Opcode.DICT_VIEW_FREE:
-            cast(ContainerCleanupHost, cast(object, host))._emit_dict_view_free(instr)
 
         elif instr.opcode == Opcode.VARIANT_NEW:
             cast(VariantCodegenHost, cast(object, host))._emit_variant_new(instr)

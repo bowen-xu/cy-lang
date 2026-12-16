@@ -26,16 +26,16 @@ from cyc.codegen.container_runtime_contracts import (
     ir_value_type,
     optional_ir_pointer_pointee,
     resolve_class_callback_overload,
+    resolved_array_size,
     variant_member_callable_storage_abi,
     variant_member_callable_storage_abis,
 )
 from cyc.codegen.container_runtime_host import ContainerRuntimeHost
-from cyc.codegen.list_container_contracts import resolved_array_size
-from cyc.codegen.list_container_host import ListContainerHost
 from cyc.codegen.llvm_type_contracts import (
     LLVMArrayTypeLike,
     LLVMLiteralStructTypeLike,
 )
+from cyc.codegen.value_boundary_retain import ValueBoundaryRetainHost
 from cyc.codegen.variant_codegen_contracts import (
     normalize_variant_member_callable_storage_abis,
 )
@@ -480,9 +480,6 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
                 for member in target.members
             )
         if isinstance(target, HirUnresolvedType):
-            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
-            if cleanup_host._is_heap_iterator_type(target):
-                return True
             declaration = self._hir_class_map.get(target.name)
             if declaration is None or target.name in visiting:
                 return False
@@ -529,8 +526,6 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
             )
         if isinstance(target, HirUnresolvedType):
             cleanup_host = cast(ContainerCleanupHost, cast(object, self))
-            if cleanup_host._is_heap_iterator_type(target):
-                return True
             declaration = self._hir_class_map.get(target.name)
             if declaration is None or target.name in visiting:
                 return False
@@ -676,12 +671,12 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
             _ = self._store(self._coerce_value_to_type(copied, llvm_type), typed_dst)
             return
 
-        # Builtin containers (list/dict/set) and heap iterators reuse existing retain helpers.
-        list_host = cast(ListContainerHost, cast(object, self))
+        # Fallback for owned aggregate/class values reusing value-boundary retain.
+        retain_host = cast(ValueBoundaryRetainHost, cast(object, self))
         typed_dst = self._bitcast(dst_raw, self._ptr_to(llvm_type), name="copy_val_dst")
         typed_src = self._bitcast(src_raw, self._ptr_to(llvm_type), name="copy_val_src")
         src_val = self._load(typed_src, name="copy_val_load")
-        retained = list_host._retain_value_for_container_boundary(
+        retained = retain_host._retain_value_for_container_boundary(
             src_val,
             target,
             callable_storage_abi=storage_abi,

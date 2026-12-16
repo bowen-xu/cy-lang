@@ -10,10 +10,7 @@ from cyc.codegen.eh_codegen_contracts import (
 )
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
 )
@@ -21,7 +18,6 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import (
     MirCatchDispatchTerminator,
     MirCaughtExceptionField,
-    MirHashQueryInvokeTerminator,
     MirInvokeTerminator,
     MirReportUnraisableInstr,
     MirRethrowTerminator,
@@ -168,9 +164,6 @@ class EHCodegenHost(Protocol):
         self,
         terminator: MirCatchDispatchTerminator,
     ) -> None: ...
-    def _emit_hash_query_invoke(
-        self, terminator: MirHashQueryInvokeTerminator
-    ) -> None: ...
     def _emit_rethrow_invoke(self, terminator: MirRethrowTerminator) -> None: ...
     def _emit_throw_invoke(self, terminator: MirThrowTerminator) -> None: ...
     def _emit_throw(self, exception_object: EHIRValueLike | None = None) -> None: ...
@@ -286,24 +279,6 @@ class EHCodegenHost(Protocol):
         self,
         terminator: MirInvokeTerminator,
     ) -> tuple[EHIRValueLike, object, list[EHIRValueLike]]: ...
-    def _retain_list_for_value_boundary(
-        self,
-        list_ptr: EHIRValueLike,
-        list_type: HirListType,
-        source_var: MirVar | None = None,
-    ) -> EHIRValueLike: ...
-    def _retain_dict_for_value_boundary(
-        self,
-        dict_pointer: EHIRValueLike,
-        dict_type: HirDictType,
-        source_var: MirVar | None = None,
-    ) -> EHIRValueLike: ...
-    def _retain_set_for_value_boundary(
-        self,
-        set_pointer: EHIRValueLike,
-        set_type: HirSetType,
-        source_var: MirVar | None = None,
-    ) -> EHIRValueLike: ...
     def _retain_array_for_value_boundary(
         self,
         value: EHIRValueLike,

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import cast
-
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
@@ -19,8 +17,7 @@ from cyc.eh_abi import (
 )
 from cyc.hir.nodes import HirArrayType, HirType, HirUnresolvedType
 from cyc.mir.dynamic_cleanup import DynamicCleanupPushPayload
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
-from cyc.vref_abi import abi_identity_hash
+from cyc.mir.ir import MirInstr, MirOperand
 
 __all__: list[str] = ["DynamicCleanupCodegenMixin"]
 
@@ -61,55 +58,6 @@ class DynamicCleanupCodegenMixin:
         )
         _ = self._bind_mir_var(instr.dest, mark)
 
-    def _iterator_or_view_slot_dtor(
-        self: ContainerCleanupHost,
-        payload: DynamicCleanupPushPayload,
-    ) -> ContainerIRFunctionLike | None:
-        """Generate a cached ``void(i8*)`` release wrapper for an iterator or dict_view slot on the dynamic stack."""
-
-        if payload.hir_type is None:
-            return None
-        suffix = self._cleanup_variant_suffix()
-        key = f"{payload.kind}:{payload.hir_type!r}:{payload.callable_storage_abi!r}:{suffix}"
-        fn_name = f"__cy_dyn_{payload.kind}_dtor_{abi_identity_hash(key):016x}{suffix}"
-        existing = self._func_cache.get(fn_name)
-        if existing is not None:
-            return cast(ContainerIRFunctionLike, existing)
-        i8_ptr = self._ptr_to(self._int8)
-        wrapper = self._create_function(fn_name, self._void, [i8_ptr])
-        self._set_linkage(wrapper, "internal")
-        self._func_cache[fn_name] = wrapper
-        saved_builder = self._builder
-        try:
-            entry = self._append_basic_block(wrapper, "entry")
-            self._set_codegen_builder(self._ir_builder_at(entry))
-            raw_arg = self._function_args(wrapper)[0]
-            raw_arg.name = "slot_raw"
-            synthetic_var = MirVar(name="%dyn_iter_slot", type=payload.hir_type)
-            _ = self._bind_mir_var(synthetic_var, raw_arg)
-            metadata: dict[str, object] = {"type": payload.hir_type}
-            if payload.callable_storage_abi is not None:
-                metadata["callable_storage_abi"] = payload.callable_storage_abi
-            opcode = (
-                Opcode.ITERATOR_FREE
-                if payload.kind == "iterator"
-                else Opcode.DICT_VIEW_FREE
-            )
-            synthetic_instr = MirInstr(
-                opcode=opcode,
-                lhs=MirOperand(kind="var", value=synthetic_var),
-                rhs=MirOperand(kind="const", value=metadata),
-            )
-            if payload.kind == "iterator":
-                self._emit_iterator_free(synthetic_instr)
-            else:
-                self._emit_dict_view_free(synthetic_instr)
-            if not self._block_is_terminated():
-                _ = self._ret_void()
-        finally:
-            self._set_codegen_builder(saved_builder)
-        return wrapper
-
     def _resolve_dynamic_cleanup_dtor_pair(
         self: ContainerCleanupHost,
         payload: DynamicCleanupPushPayload,
@@ -118,16 +66,6 @@ class DynamicCleanupCodegenMixin:
 
         if payload.kind == "type_object_owned_result":
             dtor = self._get_global("cy_type_object_owned_result_destroy")
-            return dtor, dtor
-        if payload.kind == "iterator" and self._is_heap_iterator_type(payload.hir_type):
-            assert payload.hir_type is not None
-            dtor = self._iterator_dtor_for_type(
-                payload.hir_type,
-                callable_storage_abi=payload.callable_storage_abi,
-            )
-            return dtor, dtor
-        if payload.kind in {"iterator", "dict_view"}:
-            dtor = self._iterator_or_view_slot_dtor(payload)
             return dtor, dtor
         hir_type = payload.hir_type
         if hir_type is None and payload.class_name is not None:

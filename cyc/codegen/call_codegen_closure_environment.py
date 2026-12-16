@@ -7,19 +7,13 @@ from typing import cast
 from cyc.codegen.call_codegen_contracts import (
     CallableStorageAbi,
     ClosureCaptureMetadata,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
-    dict_value_callable_storage_abi,
     is_variant_family_type,
-    list_element_callable_storage_abi,
     resolved_capture_type,
-    set_element_callable_storage_abi,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
@@ -165,33 +159,6 @@ class CallCodegenClosureEnvironmentMixin:
             if cleanup_host._class_needs_owned_copy(hir_type):
                 return cleanup_host._retain_class_for_value_boundary(value, hir_type)
             return value
-        if isinstance(hir_type, HirListType):
-            return self._clone_list_with_retained_values(
-                value,
-                hir_type.inner,
-                "closure_capture_list",
-                callable_storage_abi=list_element_callable_storage_abi(
-                    callable_storage_abi
-                ),
-            )
-        if isinstance(hir_type, HirDictType):
-            return self._emit_dict_copy_value(
-                value,
-                hir_type,
-                "closure_capture_dict",
-                callable_storage_abi=dict_value_callable_storage_abi(
-                    callable_storage_abi
-                ),
-            )
-        if isinstance(hir_type, HirSetType):
-            return self._emit_set_copy_value(
-                value,
-                hir_type,
-                "closure_capture_set",
-                callable_storage_abi=set_element_callable_storage_abi(
-                    callable_storage_abi
-                ),
-            )
         if isinstance(hir_type, HirTupleType):
             if optional_ir_pointer_pointee(ir_value_type(value)) is not None:
                 value = self._load(value, name="closure_capture_tuple_value")

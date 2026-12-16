@@ -11,7 +11,7 @@ from cyc.codegen.container_runtime_contracts import (
     ir_value_type,
     optional_ir_pointer_pointee,
 )
-from cyc.codegen.list_container_host import ListContainerHost
+from cyc.codegen.value_boundary_retain import ValueBoundaryRetainHost
 from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import (
     HirArrayType,
@@ -302,7 +302,7 @@ class ClassValueCopyCodegenMixin:
                 _ = self._ret_void()
                 return wrapper
 
-            list_host = cast(ListContainerHost, cast(object, self))
+            retain_host = cast(ValueBoundaryRetainHost, cast(object, self))
             field_names = self._ordered_class_field_names(declaration)
             field_types = self._ordered_class_field_types(declaration)
             copied_cleanups: list[
@@ -361,7 +361,7 @@ class ClassValueCopyCodegenMixin:
                         _ = self._call(nested_copy, [dst_field_raw, src_field_raw])
                 else:
                     src_value = self._load(src_field, name=f"copy_owned_{index}")
-                    retained = list_host._retain_value_for_container_boundary(
+                    retained = retain_host._retain_value_for_container_boundary(
                         src_value,
                         field_type,
                         callable_storage_abi=field_storage_abi,

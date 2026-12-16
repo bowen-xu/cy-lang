@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Literal, cast
+from typing import cast
 
 from cyc.codegen.class_value_copy import class_has_unhandled_custom_assign
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
@@ -14,9 +14,7 @@ from cyc.codegen.container_runtime_contracts import (
 )
 from cyc.hir.nodes import (
     HirCrefType,
-    HirDictType,
     HirFunction,
-    HirListType,
     HirPrimitiveType,
     HirRefType,
     HirType,
@@ -24,7 +22,6 @@ from cyc.hir.nodes import (
     HirUrefType,
     HirVrefType,
 )
-from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 from cyc.vref_abi import abi_identity_hash
 
@@ -32,163 +29,7 @@ __all__: list[str] = ["ContainerCleanupElementDestructorsMixin"]
 
 
 class ContainerCleanupElementDestructorsMixin:
-    """Generate reverse-order destructor loops for list elements and dict values."""
-
-    def _emit_list_element_dtors(
-        self: ContainerCleanupHost,
-        list_ptr: object,
-        list_type: HirType,
-        *,
-        may_unwind: bool = True,
-        elem_callable_abi: str | None = None,
-        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        elem_list_elem_callable_abi: str | None = None,
-        elem_dict_value_callable_abi: str | None = None,
-        elem_dict_value_list_elem_callable_abi: str | None = None,
-        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-        | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> None:
-        """Destroy all elements currently owned by list runtime storage."""
-
-        if not isinstance(list_type, HirListType):
-            return
-
-        def element_dtor() -> ContainerIRFunctionLike | None:
-            return self._cleanup_fn_for_type(
-                list_type.inner,
-                callable_storage_abi=callable_storage_abi,
-                callable_abi=(
-                    elem_list_elem_callable_abi
-                    if isinstance(list_type.inner, HirListType)
-                    else elem_callable_abi
-                ),
-                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-                tuple_elem_list_elem_callable_abis=elem_tuple_elem_list_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
-                tuple_elem_dict_value_callable_abis=elem_tuple_elem_dict_value_callable_abis,
-                dict_value_callable_abi=elem_dict_value_callable_abi,
-                dict_value_list_elem_callable_abi=elem_dict_value_list_elem_callable_abi,
-                dict_value_tuple_elem_callable_abis=elem_dict_value_tuple_elem_callable_abis,
-                dict_value_tuple_elem_list_elem_callable_abis=(
-                    elem_dict_value_tuple_elem_list_elem_callable_abis
-                ),
-                dict_value_tuple_elem_tuple_elem_callable_abis=(
-                    elem_dict_value_tuple_elem_tuple_elem_callable_abis
-                ),
-                dict_value_tuple_elem_dict_value_callable_abis=(
-                    elem_dict_value_tuple_elem_dict_value_callable_abis
-                ),
-            )
-
-        dtor = element_dtor()
-        if dtor is None:
-            return
-        active_dtor = self._active_cleanup_variant(element_dtor) or dtor
-        len_fn = self._get_global("cy_list_len")
-        get_fn = self._get_global("cy_list_get_ref")
-        is_init_fn = self._get_global("cy_list_elem_is_initialized")
-        length = self._call(len_fn, [list_ptr], name="list_cleanup_len")
-        self._emit_indexed_cleanup_loop(
-            length,
-            lambda index: self._call(
-                get_fn, [list_ptr, index], name="list_cleanup_elem"
-            ),
-            dtor,
-            self._llvm_list_elem_type(
-                list_type.inner,
-                callable_storage_abi=callable_storage_abi,
-                clean_callable=elem_callable_abi == "clean",
-                tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
-            ),
-            "list_cleanup",
-            lambda _active: self._release_list_storage(list_ptr),
-            active_dtor=active_dtor,
-            may_unwind=may_unwind,
-            check_initialized=lambda index: self._icmp_unsigned(
-                "!=",
-                self._call(is_init_fn, [list_ptr, index], name="list_cleanup_state"),
-                self._const_i64(0),
-                name="list_cleanup_is_init",
-            ),
-        )
-
-    def _emit_dict_value_dtors(
-        self: ContainerCleanupHost,
-        dict_ptr: object,
-        dict_type: HirType,
-        *,
-        may_unwind: bool = True,
-        value_callable_abi: str | None = None,
-        value_list_elem_callable_abi: str | None = None,
-        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> None:
-        """Destroy all values currently owned by dict runtime storage."""
-
-        if not isinstance(dict_type, HirDictType):
-            return
-
-        def value_dtor() -> ContainerIRFunctionLike | None:
-            return self._cleanup_fn_for_type(
-                dict_type.value,
-                callable_storage_abi=callable_storage_abi,
-                callable_abi=(
-                    value_list_elem_callable_abi
-                    if isinstance(dict_type.value, (HirListType, HirDictType))
-                    else value_callable_abi
-                ),
-                tuple_elem_callable_abis=value_tuple_elem_callable_abis,
-                tuple_elem_list_elem_callable_abis=value_tuple_elem_list_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
-                tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
-            )
-
-        dtor = value_dtor()
-        if dtor is None:
-            return
-        active_dtor = self._active_cleanup_variant(value_dtor) or dtor
-        len_fn = self._get_global("cy_dict_len")
-        value_fn = self._get_global("cy_dict_value_ref")
-        length = self._call(len_fn, [dict_ptr], name="dict_cleanup_len")
-        self._emit_indexed_cleanup_loop(
-            length,
-            lambda index: self._call(
-                value_fn, [dict_ptr, index], name="dict_cleanup_value"
-            ),
-            dtor,
-            self._llvm_dict_value_type(
-                dict_type.value,
-                callable_storage_abi=callable_storage_abi,
-                clean_callable=value_callable_abi == "clean",
-                tuple_elem_callable_abis=value_tuple_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
-            ),
-            "dict_cleanup",
-            lambda active: self._release_hash_storage(dict_ptr, "dict", active=active),
-            active_dtor=active_dtor,
-            may_unwind=may_unwind,
-        )
+    """Generate reverse-order destructor loops and class value destructor wrappers."""
 
     def _emit_indexed_cleanup_loop(
         self: ContainerCleanupHost,
@@ -242,28 +83,6 @@ class ContainerCleanupElementDestructorsMixin:
         self._call_cleanup(dtor, [dtor_arg])
         _ = self._branch(cond_block)
         self._position_at_end(done_block)
-
-    def _release_list_storage(self: ContainerCleanupHost, list_ptr: object) -> None:
-        """Free list runtime storage; element ownership is already handled by the caller."""
-
-        free = self._get_global("cy_list_free")
-        _ = self._call(
-            free, [self._coerce_value_to_type(list_ptr, self._ptr_to(self._int8))]
-        )
-
-    def _release_hash_storage(
-        self: ContainerCleanupHost,
-        container_ptr: object,
-        kind: Literal["dict", "set"],
-        *,
-        active: bool,
-    ) -> None:
-        """Free dict/set storage and let the runtime destroy held keys/elements."""
-
-        _ = active
-        raw_ptr = self._coerce_value_to_type(container_ptr, self._ptr_to(self._int8))
-        free = self._get_global(f"cy_{kind}_free")
-        _ = self._call(free, [raw_ptr])
 
     def _class_dtor_for_type(
         self: ContainerCleanupHost,

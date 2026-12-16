@@ -92,18 +92,6 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
                 cleanup_host._call_cleanup(destructor, [destructor_arg])
             return
 
-        if is_heap_iterator_type(member_type) and not callable_only:
-            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
-            destructor = cleanup_host._iterator_dtor_for_type(
-                member_type,
-                callable_storage_abi=callable_storage_abi,
-            )
-            destructor_arg = self._coerce_value_to_type(
-                typed_ptr, self._function_arg_types(destructor)[0]
-            )
-            cleanup_host._call_cleanup(destructor, [destructor_arg])
-            return
-
         if isinstance(member_type, (HirTupleType, HirArrayType)) and not callable_only:
             cleanup_host = cast(ContainerCleanupHost, cast(object, self))
             destructor = cleanup_host._cleanup_fn_for_type(
@@ -118,40 +106,9 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
                 cleanup_host._call_cleanup(destructor, [destructor_arg])
             return
 
+        _ = (list_elem_callable_abi, dict_value_callable_abi)
         value = self._load(typed_ptr, name="variant_destroy_owned_value")
-        if isinstance(member_type, HirListType):
-            self._emit_container_free_value(
-                value,
-                "list",
-                member_type,
-                callable_storage_abi=(
-                    callable_storage_abi
-                    if callable_storage_abi is not None
-                    and callable_storage_abi.kind == "list"
-                    else None
-                ),
-                elem_callable_abi=list_elem_callable_abi,
-            )
-        elif isinstance(member_type, HirDictType):
-            self._emit_dict_cleanup(
-                value,
-                member_type,
-                callable_storage_abi=callable_storage_abi,
-                dict_value_callable_abi=dict_value_callable_abi,
-            )
-        elif isinstance(member_type, HirSetType):
-            self._emit_container_free_value(
-                value,
-                "set",
-                member_type,
-                callable_storage_abi=(
-                    callable_storage_abi
-                    if callable_storage_abi is not None
-                    and callable_storage_abi.kind == "set"
-                    else None
-                ),
-            )
-        elif isinstance(member_type, HirFuncType):
+        if isinstance(member_type, HirFuncType):
             self._emit_callable_free_value(
                 value,
                 member_type,
@@ -192,68 +149,6 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
                 self._array_static_size(member_type),
                 array_metadata,
             )
-
-    @override
-    def _emit_dict_cleanup(
-        self,
-        value: ContainerIRValueLike,
-        member_type: HirDictType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None,
-        dict_value_callable_abi: str | None,
-    ) -> None:
-        """Generate recursive value cleanup metadata for a dict variant member."""
-
-        value_type = member_type.value
-        self._emit_container_free_value(
-            value,
-            "dict",
-            member_type,
-            callable_storage_abi=(
-                callable_storage_abi
-                if callable_storage_abi is not None
-                and callable_storage_abi.kind == "dict_value"
-                else None
-            ),
-            value_callable_abi=(
-                dict_value_callable_abi if isinstance(value_type, HirFuncType) else None
-            ),
-            value_list_elem_callable_abi=(
-                dict_value_callable_abi
-                if isinstance(value_type, (HirListType, HirDictType))
-                else None
-            ),
-            value_tuple_elem_callable_abis=(
-                self._dict_value_tuple_callable_abis_for_clean_signature(member_type)
-                if dict_value_callable_abi == "clean"
-                and isinstance(value_type, HirTupleType)
-                else None
-            ),
-            value_tuple_elem_list_elem_callable_abis=(
-                self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-                    member_type
-                )
-                if dict_value_callable_abi == "clean"
-                and isinstance(value_type, HirTupleType)
-                else None
-            ),
-            value_tuple_elem_tuple_elem_callable_abis=(
-                self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-                    member_type
-                )
-                if dict_value_callable_abi == "clean"
-                and isinstance(value_type, HirTupleType)
-                else None
-            ),
-            value_tuple_elem_dict_value_callable_abis=(
-                self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-                    member_type
-                )
-                if dict_value_callable_abi == "clean"
-                and isinstance(value_type, HirTupleType)
-                else None
-            ),
-        )
 
     @override
     def _owned_value_cleanup_metadata(

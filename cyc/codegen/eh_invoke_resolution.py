@@ -18,10 +18,7 @@ from cyc.codegen.owned_result_destroy_wrapper import owned_result_destroy_wrappe
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
@@ -130,24 +127,6 @@ class EHInvokeResolutionMixin:
                     argument_type,
                     clean=True,
                 )
-        elif isinstance(argument_type, HirListType):
-            value = self._retain_list_for_value_boundary(
-                value,
-                argument_type,
-                argument,
-            )
-        elif isinstance(argument_type, HirDictType):
-            value = self._retain_dict_for_value_boundary(
-                value,
-                argument_type,
-                argument,
-            )
-        elif isinstance(argument_type, HirSetType):
-            value = self._retain_set_for_value_boundary(
-                value,
-                argument_type,
-                argument,
-            )
         elif isinstance(argument_type, HirArrayType):
             value = self._retain_array_for_value_boundary(
                 value,

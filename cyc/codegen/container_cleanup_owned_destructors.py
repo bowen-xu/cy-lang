@@ -335,7 +335,7 @@ class ContainerCleanupOwnedDestructorsMixin:
                     name="del_array_elem_raw",
                 ),
                 dtor,
-                self._llvm_list_elem_type(
+                self._llvm_container_storage_type(
                     hir_type.inner,
                     callable_storage_abi=element_abi,
                 ),
@@ -409,80 +409,3 @@ class ContainerCleanupOwnedDestructorsMixin:
             self._call_cleanup(dtor, [arg])
             _ = self._branch(skip_block)
             self._position_at_end(skip_block)
-
-    def _emit_dict_value_dtor_if_present(
-        self: ContainerCleanupHost,
-        dict_ptr: object,
-        key_ptr: object,
-        value_hir_type: HirType,
-        name: str,
-        *,
-        value_callable_abi: str | None = None,
-        value_list_elem_callable_abi: str | None = None,
-        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> None:
-        """Destroy a dict value about to be overwritten or deleted only when the key already exists."""
-
-        dtor = self._cleanup_fn_for_type(
-            value_hir_type,
-            callable_storage_abi=callable_storage_abi,
-            callable_abi=(
-                value_list_elem_callable_abi
-                if isinstance(value_hir_type, HirListType)
-                else value_callable_abi
-            ),
-            tuple_elem_callable_abis=value_tuple_elem_callable_abis,
-            tuple_elem_list_elem_callable_abis=value_tuple_elem_list_elem_callable_abis,
-            tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
-            tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
-        )
-        if dtor is None:
-            return
-        contains = self._get_global("cy_dict_contains")
-        has_value_i64 = self._call(
-            contains,
-            [dict_ptr, key_ptr],
-            name=f"{name}_has_value",
-        )
-        has_value = self._icmp_unsigned(
-            "!=",
-            has_value_i64,
-            self._const_i64(0),
-            name=f"{name}_has_value_i1",
-        )
-        current_func = self._current_function()
-        dtor_block = self._append_basic_block(current_func, f"{name}_dtor")
-        done_block = self._append_basic_block(current_func, f"{name}_done")
-        _ = self._cbranch(has_value, dtor_block, done_block)
-
-        self._position_at_end(dtor_block)
-        get_ref = self._get_global("cy_dict_get_ref")
-        raw = self._call(get_ref, [dict_ptr, key_ptr], name=f"{name}_value_raw")
-        value_ptr = self._bitcast(
-            raw,
-            self._ptr_to(
-                self._llvm_dict_value_type(
-                    value_hir_type,
-                    callable_storage_abi=callable_storage_abi,
-                    clean_callable=value_callable_abi == "clean",
-                    tuple_elem_callable_abis=value_tuple_elem_callable_abis,
-                    tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
-                )
-            ),
-            name=f"{name}_value",
-        )
-        dtor_arg_type = self._function_arg_types(dtor)[0]
-        dtor_arg = raw if dtor_arg_type == self._ptr_to(self._int8) else value_ptr
-        if ir_value_type(dtor_arg) != dtor_arg_type:
-            dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
-        _ = self._call(dtor, [dtor_arg])
-        _ = self._branch(done_block)
-
-        self._position_at_end(done_block)

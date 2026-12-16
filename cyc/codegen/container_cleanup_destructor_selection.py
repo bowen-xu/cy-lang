@@ -4,15 +4,7 @@ from __future__ import annotations
 
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import ContainerIRFunctionLike
-from cyc.hir.nodes import (
-    HirArrayType,
-    HirDictType,
-    HirFuncType,
-    HirListType,
-    HirSetType,
-    HirTupleType,
-    HirType,
-)
+from cyc.hir.nodes import HirArrayType, HirFuncType, HirTupleType, HirType
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
@@ -47,39 +39,20 @@ class ContainerCleanupDestructorSelectionMixin:
     ) -> ContainerIRFunctionLike | None:
         """Return a destructor matching the HIR storage layout and callable ABI."""
 
+        _ = (
+            dict_value_callable_abi,
+            dict_value_list_elem_callable_abi,
+            dict_value_tuple_elem_callable_abis,
+            dict_value_tuple_elem_list_elem_callable_abis,
+            dict_value_tuple_elem_tuple_elem_callable_abis,
+            dict_value_tuple_elem_dict_value_callable_abis,
+        )
         if isinstance(hir_type, HirFuncType):
             return self._callable_dtor_for_type(
                 hir_type,
                 clean=self._callable_metadata_uses_clean_abi(
                     callable_abi=callable_abi,
                     callable_storage_abi=callable_storage_abi,
-                ),
-            )
-        if self._is_heap_iterator_type(hir_type):
-            return self._iterator_dtor_for_type(
-                hir_type,
-                callable_storage_abi=callable_storage_abi,
-            )
-        if isinstance(hir_type, (HirListType, HirDictType, HirSetType)):
-            return self._container_dtor_for_type(
-                hir_type,
-                callable_storage_abi=callable_storage_abi,
-                elem_callable_abi=callable_abi,
-                tuple_elem_callable_abis=tuple_elem_callable_abis,
-                tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-                tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
-                elem_dict_value_callable_abi=dict_value_callable_abi,
-                elem_dict_value_list_elem_callable_abi=dict_value_list_elem_callable_abi,
-                elem_dict_value_tuple_elem_callable_abis=dict_value_tuple_elem_callable_abis,
-                elem_dict_value_tuple_elem_list_elem_callable_abis=(
-                    dict_value_tuple_elem_list_elem_callable_abis
-                ),
-                elem_dict_value_tuple_elem_tuple_elem_callable_abis=(
-                    dict_value_tuple_elem_tuple_elem_callable_abis
-                ),
-                elem_dict_value_tuple_elem_dict_value_callable_abis=(
-                    dict_value_tuple_elem_dict_value_callable_abis
                 ),
             )
         if isinstance(

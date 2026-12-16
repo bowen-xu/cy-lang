@@ -91,9 +91,6 @@ def declare_externs(host: ExternDeclCodegenHost) -> None:
             [llvm_type_name(host, t) for t in grounded.params],
         )
     _declare_memory_externs(host)
-    _declare_list_externs(host)
-    _declare_dict_externs(host)
-    _declare_set_externs(host)
     _declare_eh_externs(host)
     if "cy_panic_null_ref" not in declared_symbols:
         _ = declare_runtime_function(host, "cy_panic_null_ref", host._void)
@@ -120,111 +117,6 @@ def _declare_memory_externs(host: ExternDeclCodegenHost) -> None:
         host._void,
         [host._ptr_to(host._type_object_owned_result_type)],
     )
-
-
-def _declare_list_externs(host: ExternDeclCodegenHost) -> None:
-    i8_ptr = host._ptr_to(host._int8)
-    _ = declare_runtime_function(host, "cy_list_create", i8_ptr, [host._int64])
-    _ = declare_runtime_function(host, "cy_list_free", host._void, [i8_ptr])
-    _ = declare_runtime_function(host, "cy_list_append", host._void, [i8_ptr, i8_ptr])
-    _ = declare_runtime_function(host, "cy_list_get_ref", i8_ptr, [i8_ptr, host._int64])
-    _ = declare_runtime_function(host, "cy_list_len", host._int64, [i8_ptr])
-    _ = declare_runtime_function(
-        host,
-        "cy_list_slice",
-        i8_ptr,
-        [i8_ptr, host._int64, host._int64, host._int64, host._int64, host._int64],
-    )
-    _ = declare_runtime_function(
-        host,
-        "cy_list_set_slice",
-        host._void,
-        [
-            i8_ptr,
-            host._int64,
-            host._int64,
-            host._int64,
-            host._int64,
-            host._int64,
-            i8_ptr,
-        ],
-    )
-    _ = declare_runtime_function(
-        host,
-        "cy_list_elem_is_initialized",
-        host._int64,
-        [i8_ptr, host._int64],
-    )
-    _ = declare_runtime_function(
-        host,
-        "cy_list_elem_set_initialized",
-        host._void,
-        [i8_ptr, host._int64, host._int64],
-    )
-    _ = declare_runtime_function(
-        host,
-        "cy_list_elem_begin_destroy",
-        host._int64,
-        [i8_ptr, host._int64],
-    )
-
-
-def _declare_dict_externs(host: ExternDeclCodegenHost) -> None:
-    i8_ptr = host._ptr_to(host._int8)
-    hash_fn = host._fn_ptr_type(host._int64, [i8_ptr])
-    eq_fn = host._fn_ptr_type(host._int64, [i8_ptr, i8_ptr])
-    dtor_fn = host._fn_ptr_type(host._void, [i8_ptr])
-    _ = declare_runtime_function(
-        host,
-        "cy_dict_create",
-        i8_ptr,
-        [host._int64, host._int64, host._int64, hash_fn, eq_fn, dtor_fn],
-    )
-    _ = declare_runtime_function(host, "cy_dict_free", host._void, [i8_ptr])
-    _ = declare_runtime_function(
-        host,
-        "cy_dict_create_ex",
-        i8_ptr,
-        [host._int64, host._int64, host._int64, hash_fn, eq_fn, dtor_fn, dtor_fn],
-    )
-    _ = declare_runtime_function(
-        host, "cy_dict_free_ex", host._void, [i8_ptr, host._int64]
-    )
-    _ = declare_runtime_function(host, "cy_dict_set", host._void, [i8_ptr, i8_ptr, i8_ptr])
-    _ = declare_runtime_function(host, "cy_dict_get_ref", i8_ptr, [i8_ptr, i8_ptr])
-    _ = declare_runtime_function(host, "cy_dict_key_ref", i8_ptr, [i8_ptr, host._int64])
-    _ = declare_runtime_function(host, "cy_dict_value_ref", i8_ptr, [i8_ptr, host._int64])
-    _ = declare_runtime_function(host, "cy_dict_contains", host._int64, [i8_ptr, i8_ptr])
-    _ = declare_runtime_function(host, "cy_dict_remove", host._int64, [i8_ptr, i8_ptr])
-    _ = declare_runtime_function(host, "cy_dict_len", host._int64, [i8_ptr])
-
-
-def _declare_set_externs(host: ExternDeclCodegenHost) -> None:
-    i8_ptr = host._ptr_to(host._int8)
-    hash_fn = host._fn_ptr_type(host._int64, [i8_ptr])
-    eq_fn = host._fn_ptr_type(host._int64, [i8_ptr, i8_ptr])
-    dtor_fn = host._fn_ptr_type(host._void, [i8_ptr])
-    _ = declare_runtime_function(
-        host,
-        "cy_set_create",
-        i8_ptr,
-        [host._int64, host._int64, hash_fn, eq_fn, dtor_fn],
-    )
-    _ = declare_runtime_function(host, "cy_set_free", host._void, [i8_ptr])
-    _ = declare_runtime_function(
-        host,
-        "cy_set_create_ex",
-        i8_ptr,
-        [host._int64, host._int64, hash_fn, eq_fn, dtor_fn, dtor_fn],
-    )
-    _ = declare_runtime_function(
-        host, "cy_set_free_ex", host._void, [i8_ptr, host._int64]
-    )
-    _ = declare_runtime_function(host, "cy_set_add", host._void, [i8_ptr, i8_ptr])
-    _ = declare_runtime_function(host, "cy_set_elem_ref", i8_ptr, [i8_ptr, host._int64])
-    _ = declare_runtime_function(host, "cy_set_contains", host._int64, [i8_ptr, i8_ptr])
-    _ = declare_runtime_function(host, "cy_set_remove", host._int64, [i8_ptr, i8_ptr])
-    _ = declare_runtime_function(host, "cy_set_len", host._int64, [i8_ptr])
 
 
 def _declare_eh_externs(host: ExternDeclCodegenHost) -> None:

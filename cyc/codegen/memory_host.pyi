@@ -6,10 +6,7 @@ from typing import Protocol
 from cyc.codegen.memory_contracts import IRValueLike
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
 )
@@ -199,30 +196,6 @@ class MemoryCodegenMixinBase(Protocol):
         *,
         clean: bool,
     ) -> IRValueLike: ...
-    def _retain_list_for_value_boundary(
-        self,
-        list_ptr: IRValueLike,
-        list_type: HirListType,
-        source_var: MirVar | None = None,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> IRValueLike: ...
-    def _retain_dict_for_value_boundary(
-        self,
-        dict_pointer: IRValueLike,
-        dict_type: HirDictType,
-        source_var: MirVar | None = None,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> IRValueLike: ...
-    def _retain_set_for_value_boundary(
-        self,
-        set_pointer: IRValueLike,
-        set_type: HirSetType,
-        source_var: MirVar | None = None,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> IRValueLike: ...
     def _retain_array_for_value_boundary(
         self,
         value: IRValueLike,
@@ -239,57 +212,6 @@ class MemoryCodegenMixinBase(Protocol):
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> IRValueLike: ...
-    def _emit_list_copy_value(
-        self,
-        value: object,
-        list_type: HirListType,
-        name: str,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abi: str | None = None,
-    ) -> IRValueLike: ...
-    def _emit_dict_copy_value(
-        self,
-        value: object,
-        dict_type: HirDictType,
-        name: str,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        value_callable_abi: str | None = None,
-        value_list_elem_callable_abi: str | None = None,
-        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> IRValueLike: ...
-    def _emit_set_copy_value(
-        self,
-        value: object,
-        set_type: HirSetType,
-        name: str,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> IRValueLike: ...
-    def _dict_value_tuple_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[tuple[str | None, ...] | None, ...] | None: ...
-    def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
     def _emit_tuple_copy_value(
         self,
         tuple_value: IRValueLike,
@@ -316,12 +238,4 @@ class MemoryCodegenMixinBase(Protocol):
         list_elem_callable_abi: str | None = None,
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,
-    ) -> IRValueLike: ...
-    def _copy_dict_element(
-        self,
-        element: IRValueLike,
-        dict_type: HirDictType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None,
-        dict_value_callable_abi: str | None,
     ) -> IRValueLike: ...

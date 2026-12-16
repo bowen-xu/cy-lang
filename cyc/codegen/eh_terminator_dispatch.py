@@ -4,15 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
-from cyc.codegen.container_cleanup_contracts import optional_container_cleanup_metadata
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
-from cyc.codegen.dict_container_contracts import (
-    DictContainerMetadata,
-    mir_variable_operand,
-    projected_dict_container_metadata,
-    required_key_type,
-)
-from cyc.codegen.dict_container_host import DictContainerHost
 from cyc.codegen.eh_codegen_contracts import (
     EHIRValueLike,
     constant_callee_name,
@@ -20,29 +12,20 @@ from cyc.codegen.eh_codegen_contracts import (
     mir_var_type,
 )
 from cyc.codegen.eh_codegen_host import EHCodegenHost
-from cyc.codegen.list_container_host import ListContainerHost
 from cyc.codegen.object_codegen_host import ObjectLifecycleCodegenHost
-from cyc.codegen.set_container_contracts import (
-    SetContainerMetadata,
-    projected_set_container_metadata,
-)
-from cyc.codegen.set_container_host import SetContainerHost
 from cyc.eh_abi import EH_RETHROW_SYMBOL, EH_THROW_SYMBOL
 from cyc.hir.nodes import HirFuncType, HirType
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirAggregateFreeInvokeTerminator,
     MirCatchDispatchTerminator,
-    MirContainerFreeInvokeTerminator,
-    MirHashQueryInvokeTerminator,
     MirHeapDeleteInvokeTerminator,
     MirInvokeTerminator,
-    MirListSliceInvokeTerminator,
     MirResumeTerminator,
     MirRethrowTerminator,
     MirThrowTerminator,
 )
-from cyc.mir.ir import MirFunction, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirFunction, MirOperand, MirVar
 
 __all__: list[str] = ["EHTerminatorDispatchMixin"]
 
@@ -51,9 +34,6 @@ class EHTerminatorDispatchMixin:
     """Emit normal/unwind edges and catch dispatch for EH terminators."""
 
     def _translate_eh_terminator(self: EHCodegenHost, terminator: object) -> bool:
-        if isinstance(terminator, MirHashQueryInvokeTerminator):
-            self._emit_hash_query_invoke(terminator)
-            return True
         if isinstance(terminator, MirHeapDeleteInvokeTerminator):
             host = cast(ObjectLifecycleCodegenHost, cast(object, self))
             host._emit_heap_delete_invoke(terminator)
@@ -64,25 +44,6 @@ class EHTerminatorDispatchMixin:
             arg = host._aggregate_cleanup_address(
                 MirOperand(kind="var", value=terminator.slot)
             )
-            _ = self._invoke(
-                wrapper,
-                [arg],
-                self._block_cache[terminator.normal_label],
-                self._block_cache[terminator.unwind_label],
-            )
-            return True
-        if isinstance(terminator, MirListSliceInvokeTerminator):
-            host = cast(ListContainerHost, cast(object, self))
-            host._emit_list_slice_invoke(terminator)
-            return True
-        if isinstance(terminator, MirContainerFreeInvokeTerminator):
-            host = cast(ContainerCleanupHost, cast(object, self))
-            metadata = optional_container_cleanup_metadata(
-                terminator.payload.as_metadata()
-            )
-            wrapper = host._container_free_slot_wrapper(metadata)
-            slot = host._get_operand(MirOperand(kind="var", value=terminator.slot))
-            arg = self._coerce_value_to_type(slot, self._ptr_to(self._int8))
             _ = self._invoke(
                 wrapper,
                 [arg],
@@ -103,80 +64,6 @@ class EHTerminatorDispatchMixin:
             return False
         self._emit_invoke_terminator(terminator)
         return True
-
-    def _emit_hash_query_invoke(
-        self: EHCodegenHost, terminator: MirHashQueryInvokeTerminator
-    ) -> None:
-        instruction = terminator.instruction
-        destination = instruction.dest
-        if destination is None or instruction.lhs is None or instruction.rhs is None:
-            raise TypeError("hash query requires a destination, container and metadata")
-        raw_metadata = instruction.rhs.value
-        if not isinstance(raw_metadata, dict):
-            raise TypeError("hash query requires container metadata")
-        container = self._get_operand(instruction.lhs)
-        dict_host = cast(DictContainerHost, cast(object, self))
-        set_host = cast(SetContainerHost, cast(object, self))
-        dict_metadata: DictContainerMetadata | None = None
-        if instruction.opcode in (Opcode.DICT_GET_ADDR, Opcode.DICT_CONTAINS):
-            dict_metadata = projected_dict_container_metadata(
-                cast(DictContainerMetadata, cast(object, raw_metadata))
-            )
-            key = dict_host._get_operand(
-                mir_variable_operand(dict_metadata.get("key"), "key")
-            )
-            key_pointer = dict_host._emit_temp_ptr(
-                key,
-                dict_host._llvm_type(required_key_type(dict_metadata)),
-                "hash_query_key",
-            )
-            function_name = (
-                "cy_dict_get_ref"
-                if instruction.opcode == Opcode.DICT_GET_ADDR
-                else "cy_dict_contains"
-            )
-        elif instruction.opcode == Opcode.SET_CONTAINS:
-            set_metadata = projected_set_container_metadata(
-                cast(SetContainerMetadata, cast(object, raw_metadata))
-            )
-            key = set_host._get_operand(
-                mir_variable_operand(set_metadata.get("value"), "value")
-            )
-            key_pointer = set_host._emit_temp_ptr(
-                key,
-                set_host._llvm_set_elem_type_from_meta(set_metadata),
-                "hash_query_value",
-            )
-            function_name = "cy_set_contains"
-        else:
-            raise TypeError("unsupported hash query invoke opcode")
-
-        normal = dict_host._append_basic_block(
-            self._current_function(), "hash_query_result"
-        )
-        result = self._invoke(
-            self._get_global(function_name),
-            [container, key_pointer],
-            normal,
-            self._block_cache[terminator.unwind_label],
-            name="hash_query_raw",
-        )
-        dict_host._position_at_end(normal)
-        if instruction.opcode == Opcode.DICT_GET_ADDR:
-            if dict_metadata is None:
-                raise TypeError("dictionary lookup requires dictionary metadata")
-            dict_host._bind_dict_value_metadata_from_meta(destination, dict_metadata)
-            result = dict_host._bitcast(
-                result,
-                dict_host._ptr_to(
-                    dict_host._llvm_dict_value_type_from_meta(dict_metadata)
-                ),
-                name=destination.name.strip("%"),
-            )
-        else:
-            result = dict_host._bool_from_i64(result, destination.name)
-        _ = self._bind_mir_var(destination, result)
-        _ = dict_host._branch(self._block_cache[terminator.normal_label])
 
     def _emit_invoke_terminator(
         self: EHCodegenHost, terminator: MirInvokeTerminator

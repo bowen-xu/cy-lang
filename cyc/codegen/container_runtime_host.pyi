@@ -281,59 +281,16 @@ class ContainerRuntimeHost(Protocol):
         target_type: object,
         name: str,
     ) -> ContainerIRValueLike: ...
-    def _coerce_index_to_i64(
-        self,
-        value: ContainerIRValueLike,
-    ) -> ContainerIRValueLike: ...
     def _bool_from_i64(
         self,
         value: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike: ...
-    def _hash_key_kind(self, hir_type: HirType) -> int: ...
-    def _hash_callbacks_for_type(
-        self,
-        hir_type: HirType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> tuple[ContainerIRFunctionLike, ContainerIRFunctionLike]: ...
-    def _hash_lifecycle_callbacks_for_type(
-        self,
-        hir_type: HirType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-    ) -> tuple[
-        ContainerIRFunctionLike,
-        ContainerIRFunctionLike,
-        ContainerIRFunctionLike,
-    ]: ...
-    def _hashable_class_name(self, hir_type: HirType) -> str | None: ...
     def _hash_type_key(self, hir_type: HirType) -> str: ...
     def _variant_member_abi_suffix(
         self,
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None,
     ) -> str: ...
-    def _hash_wrapper_for_variant(
-        self,
-        variant_type: HirVariantType | HirUnionType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> ContainerIRFunctionLike: ...
-    def _eq_wrapper_for_variant(
-        self,
-        variant_type: HirVariantType | HirUnionType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> ContainerIRFunctionLike: ...
     def _dtor_wrapper_for_variant(
         self,
         variant_type: HirVariantType | HirUnionType,
@@ -353,29 +310,6 @@ class ContainerRuntimeHost(Protocol):
         name: str,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> ContainerIRValueLike: ...
-    def _emit_hash_from_i8_ptr(
-        self,
-        raw_ptr: object,
-        hir_type: HirType,
-        name: str,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> ContainerIRValueLike: ...
-    def _emit_eq_from_i8_ptr(
-        self,
-        left_raw: object,
-        right_raw: object,
-        hir_type: HirType,
-        name: str,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> ContainerIRValueLike: ...
-    def _emit_fnv_hash_bytes(
-        self,
-        data: object,
-        length: object,
-        name: str,
     ) -> ContainerIRValueLike: ...
     def _emit_bytes_equal(
         self,

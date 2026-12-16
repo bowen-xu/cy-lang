@@ -8,10 +8,7 @@ from cyc.codegen.call_codegen_contracts import (
     CallArgument,
     GroundedFunction,
     HirArrayType,
-    HirDictType,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     MirInstr,
     MirOperand,
@@ -145,12 +142,6 @@ class CallCodegenDirectInvocationMixin:
                 reject_legacy_callable_value_generation("direct callable argument")
             if not argument.consume_callable_environment_ownership():
                 value = self._emit_callable_copy_value(value, hir_type, clean=True)
-        elif isinstance(hir_type, HirListType):
-            value = self._retain_list_for_value_boundary(value, hir_type, argument)
-        elif isinstance(hir_type, HirDictType):
-            value = self._retain_dict_for_value_boundary(value, hir_type, argument)
-        elif isinstance(hir_type, HirSetType):
-            value = self._retain_set_for_value_boundary(value, hir_type, argument)
         elif isinstance(hir_type, HirArrayType):
             value = self._retain_array_for_value_boundary(
                 value,
@@ -162,12 +153,6 @@ class CallCodegenDirectInvocationMixin:
             value = self._retain_tuple_for_value_boundary(value, hir_type, argument)
         elif hir_type is not None and is_variant_family_type(hir_type):
             value = self._retain_variant_for_value_boundary(value, hir_type, argument)
-        elif hir_type is not None:
-            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
-            if cleanup_host._is_heap_iterator_type(hir_type):
-                value = cleanup_host._retain_iterator_for_value_boundary(
-                    value, hir_type, argument
-                )
         return value
 
     def _mark_return_value_owned(self: CallCodegenHost, destination: MirVar) -> None:
@@ -176,17 +161,9 @@ class CallCodegenDirectInvocationMixin:
         hir_type = mir_var_hir_type(destination)
         if isinstance(hir_type, HirFuncType):
             destination.mark_callable_environment_owned()
-        elif isinstance(hir_type, HirListType):
-            destination.mark_cleanup_resource_owned("list")
-        elif isinstance(hir_type, HirDictType):
-            destination.mark_cleanup_resource_owned("dict")
-        elif isinstance(hir_type, HirSetType):
-            destination.mark_cleanup_resource_owned("set")
         elif isinstance(hir_type, HirTupleType):
             destination.mark_tuple_environment_owned()
         elif hir_type is not None:
             cleanup_host = cast(ContainerCleanupHost, cast(object, self))
-            if cleanup_host._is_heap_iterator_type(hir_type):
-                destination.mark_cleanup_resource_owned("iterator")
-            elif cleanup_host._class_needs_owned_copy(hir_type):
+            if cleanup_host._class_needs_owned_copy(hir_type):
                 destination.mark_cleanup_resource_owned("class")

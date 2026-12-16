@@ -6,9 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol, TypedDict, cast
 
-from cyc.hir.nodes import HirFunction, HirType
+from cyc.hir.nodes import HirArrayType, HirFunction, HirLiteral, HirType
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
+    clean_callable_storage_abi_for_type,
     project_callable_storage_fields_for_abi,
 )
 
@@ -18,11 +19,14 @@ __all__: list[str] = [
     "ContainerIRPhiLike",
     "ContainerIRValueLike",
     "ContainerLifecycleCallableMetadata",
+    "array_element_llvm_type",
+    "array_element_storage_abi",
     "container_lifecycle_callable_metadata",
     "ir_integer_width",
     "ir_value_type",
     "optional_ir_pointer_pointee",
     "resolve_class_callback_overload",
+    "resolved_array_size",
     "variant_member_callable_storage_abi",
     "variant_member_callable_storage_abis",
 ]
@@ -58,6 +62,12 @@ class _ContainerIRPointerTypeLike(Protocol):
     """Declare optional pointee metadata propagated by a provider."""
 
     pointee: object
+
+
+class _ArrayLLVMTypeLike(Protocol):
+    """Declare element metadata on an LLVM array type handle."""
+
+    element: object
 
 
 class _ClassCallbackOverloadsLike(Protocol):
@@ -192,3 +202,30 @@ def variant_member_callable_storage_abi(
     if member_abis is None or index < 0 or index >= len(member_abis):
         return None
     return member_abis[index]
+
+
+def resolved_array_size(array_type: HirArrayType) -> int:
+    """Return the concrete length of a fixed-size HIR array type."""
+
+    size = array_type.size
+    if isinstance(size, int):
+        return size
+    if isinstance(size, HirLiteral) and isinstance(size.value, int):
+        return size.value
+    raise TypeError(f"Cannot copy array value without concrete size: {array_type}")
+
+
+def array_element_llvm_type(array_type: object) -> object:
+    """Return the element LLVM type of a provider array type handle."""
+
+    return cast(_ArrayLLVMTypeLike, array_type).element
+
+
+def array_element_storage_abi(
+    array_type: HirArrayType,
+    storage_abi: CallableStorageAbi | None,
+) -> CallableStorageAbi | None:
+    """Return the element callable ABI of fixed-size array storage."""
+
+    resolved_abi = storage_abi or clean_callable_storage_abi_for_type(array_type)
+    return resolved_abi.child("array") if resolved_abi is not None else None

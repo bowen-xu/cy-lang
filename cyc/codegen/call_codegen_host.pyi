@@ -17,18 +17,14 @@ from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.callable_dispatch import CallableUnionDispatch, CallableUnionDispatchCase
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirVariantType,
 )
 from cyc.hir.statement_nodes import HirVarDecl
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.cleanup_contract import CleanupContainerKind
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar
 
 __all__: list[str] = ["CallCodegenHost"]
@@ -281,121 +277,10 @@ class CallCodegenHost(Protocol):
     ) -> bool: ...
     def _callable_value_uses_clean_abi(self, value: MirVar | None) -> bool: ...
     def _class_destructor_function(self, class_name: str) -> object | None: ...
-    def _clone_list_with_retained_values(
-        self,
-        list_ptr: ContainerIRValueLike,
-        elem_hir_type: HirType,
-        name: str,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abi: str | None = None,
-        elem_list_elem_callable_abi: str | None = None,
-        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_callable_abi: str | None = None,
-        elem_dict_value_list_elem_callable_abi: str | None = None,
-        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-        | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
-    ) -> ContainerIRValueLike: ...
     def _define_inline_builtin(
         self,
         grounded: GroundedFunction,
     ) -> ContainerIRFunctionLike: ...
-    def _emit_container_free_value(
-        self,
-        ptr: object,
-        kind: CleanupContainerKind,
-        container_type: HirType,
-        *,
-        elem_callable_abi: str | None = None,
-        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        elem_list_elem_callable_abi: str | None = None,
-        elem_dict_value_callable_abi: str | None = None,
-        elem_dict_value_list_elem_callable_abi: str | None = None,
-        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-        | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
-        value_callable_abi: str | None = None,
-        value_list_elem_callable_abi: str | None = None,
-        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> None: ...
-    def _emit_dict_copy_value(
-        self,
-        dict_pointer: ContainerIRValueLike,
-        dict_type: HirDictType,
-        name: str,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        value_callable_abi: str | None = None,
-        value_list_elem_callable_abi: str | None = None,
-        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
-    ) -> ContainerIRValueLike: ...
-    def _emit_set_copy_value(
-        self,
-        set_pointer: ContainerIRValueLike,
-        set_type: HirSetType,
-        name: str,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abi: str | None = None,
-        elem_list_elem_callable_abi: str | None = None,
-        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_callable_abi: str | None = None,
-        elem_dict_value_list_elem_callable_abi: str | None = None,
-        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-        | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
-    ) -> ContainerIRValueLike: ...
     def _emit_variant_copy_value(
         self,
         value: ContainerIRValueLike,
@@ -457,24 +342,6 @@ class CallCodegenHost(Protocol):
         source_var: MirVar | None = None,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> ContainerIRValueLike: ...
-    def _retain_dict_for_value_boundary(
-        self,
-        dict_pointer: ContainerIRValueLike,
-        dict_type: HirDictType,
-        source_var: MirVar | None = None,
-    ) -> ContainerIRValueLike: ...
-    def _retain_list_for_value_boundary(
-        self,
-        list_ptr: ContainerIRValueLike,
-        list_type: HirListType,
-        source_var: MirVar | None = None,
-    ) -> ContainerIRValueLike: ...
-    def _retain_set_for_value_boundary(
-        self,
-        set_pointer: ContainerIRValueLike,
-        set_type: HirSetType,
-        source_var: MirVar | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_tuple_for_value_boundary(
         self,

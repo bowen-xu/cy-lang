@@ -20,11 +20,8 @@ from cyc.codegen.memory_host import MemoryCodegenMixinBase
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
-    HirListType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUrefType,
@@ -137,10 +134,6 @@ class MemoryCodegenStoreAndRetainMixin:
         """Perform retain/move at the store value boundary by source HIR type."""
 
         source_hir_type = cast(HirType | None, source_variable.type)
-        is_borrowed_container_slot = (
-            destination_variable is not None
-            and destination_variable.borrowed_container_slot
-        )
         is_reference_destination = isinstance(
             destination_hir_type,
             (HirRefType, HirCrefType, HirUrefType),
@@ -157,42 +150,6 @@ class MemoryCodegenStoreAndRetainMixin:
                 source,
                 source_hir_type,
                 clean=True,
-            )
-        if isinstance(source_hir_type, HirListType) and not is_borrowed_container_slot:
-            source_storage = _list_element_storage_abi(
-                _callable_storage_abi(source_variable)
-            )
-            destination_storage = _list_element_storage_abi(
-                _callable_storage_abi(destination_variable)
-            )
-            return self._retain_list_for_value_boundary(
-                source,
-                source_hir_type,
-                source_variable,
-                callable_storage_abi=source_storage or destination_storage,
-            )
-        if isinstance(source_hir_type, HirDictType) and not is_borrowed_container_slot:
-            source_storage = _dict_value_storage_abi(
-                _callable_storage_abi(source_variable)
-            )
-            destination_storage = _dict_value_storage_abi(
-                _callable_storage_abi(destination_variable)
-            )
-            return self._retain_dict_for_value_boundary(
-                source,
-                source_hir_type,
-                source_variable,
-                callable_storage_abi=source_storage or destination_storage,
-            )
-        if isinstance(source_hir_type, HirSetType) and not is_borrowed_container_slot:
-            return self._retain_set_for_value_boundary(
-                source,
-                source_hir_type,
-                source_variable,
-                callable_storage_abi=_preferred_storage_abi(
-                    source_variable,
-                    destination_variable,
-                ),
             )
         if (
             isinstance(source_hir_type, HirArrayType)
@@ -243,12 +200,6 @@ class MemoryCodegenStoreAndRetainMixin:
             )
         if source_hir_type is not None and not is_reference_destination:
             cleanup_host = cast(ContainerCleanupHost, cast(object, self))
-            if cleanup_host._is_heap_iterator_type(source_hir_type):
-                return cleanup_host._retain_iterator_for_value_boundary(
-                    source,
-                    source_hir_type,
-                    source_variable,
-                )
             if (
                 not source_variable.is_address_value
                 and not self._store_is_pointer_value(source, destination)

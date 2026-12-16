@@ -7,11 +7,8 @@ from typing import cast
 from cyc.codegen.call_codegen_contracts import (
     CallableStorageAbi,
     ClosureCaptureMetadata,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -135,8 +132,6 @@ class CallCodegenClosureCaptureReleaseMixin:
 
         if isinstance(hir_type, HirFuncType):
             return True
-        if isinstance(hir_type, (HirListType, HirDictType, HirSetType)):
-            return True
         if is_variant_family_type(hir_type):
             return self._variant_member_type_needs_cleanup(hir_type)
         if isinstance(hir_type, HirTupleType):
@@ -167,6 +162,7 @@ class CallCodegenClosureCaptureReleaseMixin:
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,
     ) -> None:
+        _ = (list_elem_callable_abi, dict_value_callable_abi)
         if isinstance(hir_type, HirFuncType):
             captured = self._load(slot, name="callable_capture_value")
             self._emit_callable_free_value(
@@ -176,54 +172,6 @@ class CallCodegenClosureCaptureReleaseMixin:
                     callable_abi=callable_abi,
                     callable_storage_abi=callable_storage_abi,
                 ),
-            )
-            return
-        if isinstance(hir_type, HirListType):
-            captured = self._load(slot, name="callable_capture_list")
-            self._emit_container_free_value(
-                captured,
-                "list",
-                hir_type,
-                callable_storage_abi=callable_storage_abi
-                if callable_storage_abi is not None
-                and callable_storage_abi.kind == "list"
-                else None,
-                elem_callable_abi=list_elem_callable_abi
-                if isinstance(hir_type.inner, HirFuncType)
-                else None,
-                elem_tuple_elem_callable_abis=tuple_elem_callable_abis
-                if isinstance(hir_type.inner, HirTupleType)
-                else None,
-            )
-            return
-        if isinstance(hir_type, HirDictType):
-            captured = self._load(slot, name="callable_capture_dict")
-            self._emit_container_free_value(
-                captured,
-                "dict",
-                hir_type,
-                callable_storage_abi=callable_storage_abi
-                if callable_storage_abi is not None
-                and callable_storage_abi.kind == "dict_value"
-                else None,
-                value_callable_abi=dict_value_callable_abi
-                if isinstance(hir_type.value, HirFuncType)
-                else None,
-                value_tuple_elem_callable_abis=tuple_elem_callable_abis
-                if isinstance(hir_type.value, HirTupleType)
-                else None,
-            )
-            return
-        if isinstance(hir_type, HirSetType):
-            captured = self._load(slot, name="callable_capture_set")
-            self._emit_container_free_value(
-                captured,
-                "set",
-                hir_type,
-                callable_storage_abi=callable_storage_abi
-                if callable_storage_abi is not None
-                and callable_storage_abi.kind == "set"
-                else None,
             )
             return
         if is_variant_family_type(hir_type):

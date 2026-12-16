@@ -7,18 +7,12 @@ from typing import cast
 from cyc.codegen.call_codegen_contracts import (
     CallableStorageAbi,
     ClosureCaptureMetadata,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
-    dict_value_callable_storage_abi,
     is_variant_family_type,
-    list_element_callable_storage_abi,
     resolved_capture_type,
-    set_element_callable_storage_abi,
     tuple_child_capture_metadata,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
@@ -162,6 +156,7 @@ class CallCodegenClosureCaptureLifecycleMixin:
     ) -> ContainerIRValueLike:
         """Deep-copy a callable, container, tuple, or variant according to the capture type."""
 
+        _ = (list_elem_callable_abi, dict_value_callable_abi)
         if isinstance(hir_type, HirFuncType):
             return self._emit_callable_copy_value(
                 captured,
@@ -169,45 +164,6 @@ class CallCodegenClosureCaptureLifecycleMixin:
                 clean=self._callable_metadata_uses_clean_abi(
                     callable_abi=callable_abi,
                     callable_storage_abi=callable_storage_abi,
-                ),
-            )
-        if isinstance(hir_type, HirListType):
-            return self._clone_list_with_retained_values(
-                captured,
-                hir_type.inner,
-                f"{name}_list",
-                callable_storage_abi=list_element_callable_storage_abi(
-                    callable_storage_abi
-                ),
-                elem_callable_abi=list_elem_callable_abi
-                if isinstance(hir_type.inner, HirFuncType)
-                else None,
-                elem_tuple_elem_callable_abis=tuple_elem_callable_abis
-                if isinstance(hir_type.inner, HirTupleType)
-                else None,
-            )
-        if isinstance(hir_type, HirDictType):
-            return self._emit_dict_copy_value(
-                captured,
-                hir_type,
-                f"{name}_dict",
-                callable_storage_abi=dict_value_callable_storage_abi(
-                    callable_storage_abi
-                ),
-                value_callable_abi=dict_value_callable_abi
-                if isinstance(hir_type.value, HirFuncType)
-                else None,
-                value_tuple_elem_callable_abis=tuple_elem_callable_abis
-                if isinstance(hir_type.value, HirTupleType)
-                else None,
-            )
-        if isinstance(hir_type, HirSetType):
-            return self._emit_set_copy_value(
-                captured,
-                hir_type,
-                f"{name}_set",
-                callable_storage_abi=set_element_callable_storage_abi(
-                    callable_storage_abi
                 ),
             )
         if isinstance(hir_type, HirTupleType):

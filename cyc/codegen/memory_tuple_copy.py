@@ -16,10 +16,7 @@ from cyc.codegen.memory_contracts import (
 from cyc.codegen.memory_host import MemoryCodegenMixinBase
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
 )
@@ -126,6 +123,7 @@ class MemoryCodegenTupleCopyMixin:
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,
     ) -> IRValueLike:
+        _ = (list_elem_callable_abi, dict_value_callable_abi)
         if isinstance(element_type, HirFuncType):
             is_clean_callable = self._callable_metadata_uses_clean_abi(
                 callable_abi=callable_abi,
@@ -142,61 +140,6 @@ class MemoryCodegenTupleCopyMixin:
                 element,
                 element_type,
                 clean=True,
-            )
-            return self._insert_value(
-                tuple_value,
-                copied,
-                index,
-                name="tuple_copy_value",
-            )
-        if isinstance(element_type, HirListType):
-            element = self._extract_value(
-                tuple_value,
-                index,
-                name="tuple_copy_list",
-            )
-            copied = self._emit_list_copy_value(
-                element,
-                element_type,
-                "tuple_copy_list",
-                callable_storage_abi=_list_element_storage_abi(callable_storage_abi),
-                elem_callable_abi=list_elem_callable_abi,
-            )
-            return self._insert_value(
-                tuple_value,
-                copied,
-                index,
-                name="tuple_copy_value",
-            )
-        if isinstance(element_type, HirDictType):
-            element = self._extract_value(
-                tuple_value,
-                index,
-                name="tuple_copy_dict",
-            )
-            copied = self._copy_dict_element(
-                element,
-                element_type,
-                callable_storage_abi=callable_storage_abi,
-                dict_value_callable_abi=dict_value_callable_abi,
-            )
-            return self._insert_value(
-                tuple_value,
-                copied,
-                index,
-                name="tuple_copy_value",
-            )
-        if isinstance(element_type, HirSetType):
-            element = self._extract_value(
-                tuple_value,
-                index,
-                name="tuple_copy_set",
-            )
-            copied = self._emit_set_copy_value(
-                element,
-                element_type,
-                "tuple_copy_set",
-                callable_storage_abi=_set_element_storage_abi(callable_storage_abi),
             )
             return self._insert_value(
                 tuple_value,
@@ -291,75 +234,4 @@ class MemoryCodegenTupleCopyMixin:
                 index,
                 name="tuple_copy_value",
             )
-        if cleanup_host._is_heap_iterator_type(element_type):
-            element = self._extract_value(
-                tuple_value,
-                index,
-                name="tuple_copy_iterator",
-            )
-            copied = cleanup_host._emit_iterator_retain_value(
-                element,
-                element_type,
-            )
-            return self._insert_value(
-                tuple_value,
-                copied,
-                index,
-                name="tuple_copy_value",
-            )
         return tuple_value
-
-    def _copy_dict_element(
-        self: MemoryCodegenMixinBase,
-        element: IRValueLike,
-        dict_type: HirDictType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None,
-        dict_value_callable_abi: str | None,
-    ) -> IRValueLike:
-        """Copy a dict inside a tuple and propagate its value's recursive callable metadata."""
-
-        value_type = dict_type.value
-        tuple_metadata_enabled = dict_value_callable_abi == "clean" and isinstance(
-            value_type, HirTupleType
-        )
-        return self._emit_dict_copy_value(
-            element,
-            dict_type,
-            "tuple_copy_dict",
-            callable_storage_abi=_dict_value_storage_abi(callable_storage_abi),
-            value_callable_abi=(
-                dict_value_callable_abi if isinstance(value_type, HirFuncType) else None
-            ),
-            value_list_elem_callable_abi=(
-                dict_value_callable_abi
-                if isinstance(value_type, (HirListType, HirDictType))
-                else None
-            ),
-            value_tuple_elem_callable_abis=(
-                self._dict_value_tuple_callable_abis_for_clean_signature(dict_type)
-                if tuple_metadata_enabled
-                else None
-            ),
-            value_tuple_elem_list_elem_callable_abis=(
-                self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-                    dict_type
-                )
-                if tuple_metadata_enabled
-                else None
-            ),
-            value_tuple_elem_tuple_elem_callable_abis=(
-                self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-                    dict_type
-                )
-                if tuple_metadata_enabled
-                else None
-            ),
-            value_tuple_elem_dict_value_callable_abis=(
-                self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-                    dict_type
-                )
-                if tuple_metadata_enabled
-                else None
-            ),
-        )

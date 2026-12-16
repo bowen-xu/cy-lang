@@ -14,7 +14,6 @@ from cyc.eh_abi import EH_PERSONALITY_SYMBOL
 from cyc.hir.nodes import HirPrimitiveType, HirType, HirUrefType, PrimitiveKind
 from cyc.mir.cleanup_models import (
     ArrayCleanupPayload,
-    ContainerFreePayload,
     TupleCleanupPayload,
     VariantCleanupPayload,
 )
@@ -43,15 +42,12 @@ __all__: list[str] = [
     "MirCaughtExceptionFieldInstr",
     "MirCleanupAction",
     "MirCleanupKind",
-    "MirContainerFreeInvokeTerminator",
     "MirEHRegion",
     "MirEndCatchInstr",
-    "MirHashQueryInvokeTerminator",
     "MirHeapDeleteInvokeTerminator",
     "MirInvokeTerminator",
     "MirIteratorNextEHLayout",
     "MirLandingPad",
-    "MirListSliceInvokeTerminator",
     "MirReportUnraisableInstr",
     "MirResumeTerminator",
     "MirRethrowTerminator",
@@ -161,39 +157,11 @@ class MirHeapDeleteInvokeTerminator(MirTerminator):
 
 
 @dataclass(frozen=True)
-class MirHashQueryInvokeTerminator(MirTerminator):
-    """Hash lookup borrows the container, and user callbacks may exit along an exception edge."""
-
-    instruction: MirInstr
-    normal_label: str
-    unwind_label: str
-
-
-@dataclass(frozen=True)
-class MirListSliceInvokeTerminator(MirTerminator):
-    """A list slice replacement with explicit normal and unwind edges."""
-
-    instruction: MirInstr
-    normal_label: str
-    unwind_label: str
-
-
-@dataclass(frozen=True)
 class MirAggregateFreeInvokeTerminator(MirTerminator):
     """An aggregate cleanup with explicit normal and unwind edges."""
 
     slot: MirVar
     payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload
-    normal_label: str
-    unwind_label: str
-
-
-@dataclass(frozen=True)
-class MirContainerFreeInvokeTerminator(MirTerminator):
-    """A container owner cleanup with normal and exception control-flow edges."""
-
-    slot: MirVar
-    payload: ContainerFreePayload
     normal_label: str
     unwind_label: str
 
