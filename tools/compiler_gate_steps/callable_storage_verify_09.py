@@ -12,9 +12,9 @@ __all__: list[str] = []
 
 
 class _TupleRefBoundValue(Protocol):
-    """Tuple probe value exposing projected ref-inner metadata."""
+    """Tuple probe value exposing recursive callable-storage ABI."""
 
-    tuple_elem_ref_inner_callable_abis: tuple[str | None, ...]
+    callable_storage_abi: CallableStorageAbi | None
 
 
 class _ArrayBoundValue(Protocol):
@@ -62,7 +62,6 @@ class _CallableStorageVerifyState(Protocol):
     projected_tuple_array_ref_inner_storage_metadata_is_applied: bool
     dict_items_preserves_value_ref_inner_metadata: bool
     representative_shapes: dict[str, str]
-    dict_dict_fields: dict[str, object]
     tuple_ref_bound_value: _TupleRefBoundValue
     array_bound_value: _ArrayBoundValue
     abis: dict[str, CallableStorageAbi | None]
@@ -80,9 +79,6 @@ class _CallableStorageVerifyState(Protocol):
     variant_selected_member_value_abis: list[str]
     checks: dict[str, bool]
     all_representative_abis_present: bool
-    list_fields: dict[str, object]
-    set_fields: dict[str, object]
-    ref_fields: dict[str, object]
     array_callable_layout: str
     array_lifecycle_abis: list[str]
     array_read_lowering_ok: bool
@@ -157,15 +153,24 @@ def run(state: _CallableStorageVerifyState) -> object:
     _value_32 = state.projected_child_ref_inner_storage_metadata_is_applied
     _value_33 = state.projected_tuple_array_ref_inner_storage_metadata_is_applied
     _value_34 = state.dict_items_preserves_value_ref_inner_metadata
+    dict_dict_desc = "fields(__values=ref(fields(__values=ref(callable(clean)))))"
+    variant_desc = "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))"
     _entry_00 = (
-        state.representative_shapes.get("dict_dict") == "dict_value(dict_value(callable(clean)))"
-        and state.dict_dict_fields == {}
+        state.representative_shapes.get("dict_dict") == dict_dict_desc
+        and state.abis["dict_dict"] is not None
+        and state.abis["dict_dict"].field("__values") is not None
     )
-    _entry_01 = (
-        state.representative_shapes.get("cref_dict_dict")
-        == "ref(dict_value(dict_value(callable(clean))))"
+    _entry_01 = state.representative_shapes.get("cref_dict_dict") == f"ref({dict_dict_desc})"
+    tuple_ref_abi = state.tuple_ref_bound_value.callable_storage_abi
+    tuple_ref_elem0 = (
+        tuple_ref_abi.child_at("tuple", 0) if tuple_ref_abi is not None else None
     )
-    _entry_02 = state.tuple_ref_bound_value.tuple_elem_ref_inner_callable_abis == ("clean", None)
+    _entry_02 = (
+        tuple_ref_abi is not None
+        and tuple_ref_elem0 is not None
+        and tuple_ref_elem0.describe() == "ref(callable(clean))"
+        and tuple_ref_abi.child_at("tuple", 1) is None
+    )
     _entry_03 = state.array_bound_value.callable_storage_abi is state.abis["array_callable"]
     source_without_comments = re.sub(r"(?m)#.*$", "", state.mir_lifetimes_source)
     source_without_comments = re.sub(r"\s+", " ", source_without_comments)
@@ -198,9 +203,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         )
     )
     _entry_07 = state.function_array_signature_abis.count("array(tuple(callable(clean)))") >= 2
-    _entry_08 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))" in state.seen_layout_variant_abis
-    )
+    _entry_08 = variant_desc in state.seen_layout_variant_abis
     _entry_09 = not state.exception_scanner_context_omissions
     _entry_10 = (
         state.ref_literal_storage_abi_source_guard
@@ -214,6 +217,29 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.variant_selected_member_source_guard
         and "callable(clean)" in state.variant_selected_member_value_abis
     )
+    list_tuple_abi = state.abis["list_tuple"]
+    set_tuple_abi = state.abis["set_tuple"]
+    ref_tuple_abi = state.abis["ref_tuple"]
+    user_box_abi = state.abis["user_box"]
+    self_ref_node_abi = state.abis["self_ref_node"]
+    representative_fields_ok = (
+        list_tuple_abi is not None
+        and (list_data := list_tuple_abi.field("__data")) is not None
+        and list_data.describe() == "ref(tuple(tuple(callable(clean))))"
+        and set_tuple_abi is not None
+        and (set_elems := set_tuple_abi.field("__elems")) is not None
+        and set_elems.describe() == "ref(tuple(tuple(callable(clean))))"
+        and ref_tuple_abi is not None
+        and (ref_inner := ref_tuple_abi.child("ref")) is not None
+        and ref_inner.describe() == "tuple(callable(clean))"
+        and user_box_abi is not None
+        and user_box_abi.describe() == "fields(callback=callable(clean))"
+        and self_ref_node_abi is not None
+        and self_ref_node_abi.describe() == "fields(callback=callable(clean))"
+    )
+    match_storage_source = state.method_source(
+        state.mir_functions_source, "_expr_matches_clean_callable_storage"
+    )
     state.checks.update(
         {
             "recursive_model_present": state.all_representative_abis_present,
@@ -221,20 +247,16 @@ def run(state: _CallableStorageVerifyState) -> object:
             and state.abis["deep"].legacy_field_depth() >= 6
             and (
                 state.representative_shapes.get("deep")
-                == "dict_value(tuple(dict_value(tuple(tuple(tuple(callable(clean)))))))"
+                == "fields(__values=ref(tuple(fields(__values=ref(tuple(tuple(tuple(callable(clean)))))))))"
             ),
             "nested_dict_shape_stays_recursive_without_fixed_projection": _entry_00,
             "cref_nested_dict_shape_preserves_recursive_inner_storage_abi": _entry_01,
             "ref_deref_storage_scanner_consumes_recursive_abi": _value_00,
-            "representative_projection_fields": state.list_fields.get(
-                "elem_tuple_elem_tuple_elem_callable_abis"
-            )
-            == (("clean",),)
-            and state.set_fields.get("elem_tuple_elem_tuple_elem_callable_abis") == (("clean",),)
-            and (state.ref_fields.get("ref_inner_tuple_elem_callable_abis") == ("clean",)),
+            "representative_projection_fields": representative_fields_ok,
             "tuple_ref_inner_metadata_binding_preserves_recursive_abi": _entry_02,
-            "variant_model_retains_clean_children": state.representative_shapes.get("variant")
-            == "variant(tuple(callable(clean)), list(callable(clean)))",
+            "variant_model_retains_clean_children": (
+                state.representative_shapes.get("variant") == variant_desc
+            ),
             "array_layout_consumes_recursive_element_abi": state.representative_shapes.get(
                 "array_callable"
             )
@@ -259,8 +281,9 @@ def run(state: _CallableStorageVerifyState) -> object:
             in state.emit_store_source
             and ("return self._retain_array_for_value_boundary(" in state.emit_store_source),
             "array_ref_deref_iterator_uses_ref_inner_storage_abi": (
-                'self._expr_is_clean_ref_callable_storage_deref(expr, "array")'
-                in state.clean_array_value_source
+                "self._expr_is_clean_ref_callable_storage_deref(expr, expected.kind)"
+                in match_storage_source
+                and "self._expr_matches_clean_callable_storage(" in state.clean_array_value_source
             )
             and "or self._is_ref_array_iterator_source_expr(array_expr)"
             in state.array_iter_lowering_source
@@ -288,36 +311,22 @@ def run(state: _CallableStorageVerifyState) -> object:
                 token in state.callable_storage_match_source
                 for token in (
                     "self._vref_dynamic_call_can_use_clean_abi(expr)",
-                    "expr).resolved_type",
+                    "expr.resolved_type",
                     "self._function_returns_clean_callable_storage_value(target)",
                     "target_abi.describe() == expected.describe()",
                 )
             )
             and "self._call_returns_clean_callable_storage_matching(expr, expected)"
-            in state.method_source(
-                state.mir_functions_source, "_expr_matches_clean_callable_storage"
-            )
-            and (
-                "self._call_returns_clean_callable_storage_matching(expr, expected)"
-                in state.method_source(
-                    state.mir_functions_source, "_expr_is_clean_callable_tuple_value"
+            in match_storage_source
+            and all(
+                "self._expr_matches_clean_callable_storage("
+                in state.method_source(state.mir_functions_source, helper_name)
+                for helper_name in (
+                    "_expr_is_clean_callable_tuple_value",
+                    "_expr_is_clean_callable_list_value",
+                    "_expr_is_clean_callable_dict_value",
+                    "_expr_is_clean_callable_array_value",
                 )
-            )
-            and (
-                "self._call_returns_clean_callable_storage_matching(expr, expected)"
-                in state.method_source(
-                    state.mir_functions_source, "_expr_is_clean_callable_list_value"
-                )
-            )
-            and (
-                "self._call_returns_clean_callable_storage_matching(expr, expected)"
-                in state.method_source(
-                    state.mir_functions_source, "_expr_is_clean_callable_dict_value"
-                )
-            )
-            and (
-                "self._call_returns_clean_callable_storage_matching(expr, expected)"
-                in state.clean_array_value_source
             ),
             "array_constructor_and_assignment_lowering_consumes_recursive_abi": _value_01,
             "local_var_decl_initializes_recursive_storage_abi": (
@@ -388,7 +397,7 @@ def run(state: _CallableStorageVerifyState) -> object:
                 "self._mark_ref_inner_clean_callable_storage_abi(result, result_type)"
             )
             in state.method_source(state.mir_attr_vref_source, "_lower_vref_method_call")
-            and "isinstance(ref_type, (HirRefType, HirCrefType))"
+            and "isinstance(ref_type, (HirRefType, HirCrefType, HirPtrType))"
             in state.method_source(
                 state.mir_expr_utils_source,
                 "_mark_ref_inner_clean_callable_storage_abi",
@@ -426,13 +435,13 @@ def run(state: _CallableStorageVerifyState) -> object:
             "legacy_signature_variant_precedes_generic_type_fallback": _value_27,
             "ref_variant_layout_consumes_recursive_abi": _entry_08,
             "tuple_variant_layout_consumes_recursive_abi": state.seen_layout_variant_abis.count(
-                "variant(tuple(callable(clean)), list(callable(clean)))"
+                variant_desc
             )
             >= 2,
             "callable_thunk_variant_member_selection_uses_hir_key": _value_28,
             "callable_thunk_variant_return_consumes_recursive_abi": (
                 "tuple(callable(clean))",
-                "list(callable(clean))",
+                "fields(__data=ref(callable(clean)))",
             )
             in state.callable_thunk_return_layout_member_abis
             and "tuple(callable(clean))" in state.callable_thunk_return_member_value_abis,

@@ -33,7 +33,6 @@ _CODEGEN_FUNCTION_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "function_codegen_terminators.py",
 )
 _CONSTRUCTOR_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
-    "constructor_expression_callable_abi_collections.py",
     "constructor_expression_callable_abi_tuples.py",
     "constructor_expression_container_literals.py",
     "constructor_expression_reference_addresses.py",
@@ -100,8 +99,6 @@ _EXCEPTION_ANALYSIS_IMPLEMENTATION_FILES: tuple[str, ...] = (
 )
 _EXPRESSION_HELPER_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "expression_callable_child_projection.py",
-    "expression_container_metadata_application.py",
-    "expression_container_signature_metadata.py",
     "expression_projected_metadata.py",
     "expression_result_storage.py",
     "expression_scalar_operators.py",

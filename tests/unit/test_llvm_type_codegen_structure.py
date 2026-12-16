@@ -20,7 +20,6 @@ _FRAGMENT_FILES: Final[tuple[str, ...]] = (
     "llvm_type_callable_and_aggregate_abi.py",
     "llvm_type_general_mapping.py",
     "llvm_type_mir_values.py",
-    "llvm_type_recursive_callable_metadata.py",
 )
 _FRAGMENT_EXPORTS: Final[dict[str, str]] = {
     "llvm_type_callable_and_aggregate_abi.py": (
@@ -28,9 +27,6 @@ _FRAGMENT_EXPORTS: Final[dict[str, str]] = {
     ),
     "llvm_type_general_mapping.py": ("LLVMTypeCodegenGeneralTypeMappingMixin"),
     "llvm_type_mir_values.py": "LLVMTypeCodegenMirValueTypesMixin",
-    "llvm_type_recursive_callable_metadata.py": (
-        "LLVMTypeCodegenRecursiveCallableMetadataMixin"
-    ),
 }
 _FAMILY_MODULES: Final[frozenset[str]] = frozenset(
     {
@@ -40,12 +36,10 @@ _FAMILY_MODULES: Final[frozenset[str]] = frozenset(
         "cyc.codegen.llvm_type_general_mapping",
         _HOST_MODULE,
         "cyc.codegen.llvm_type_mir_values",
-        "cyc.codegen.llvm_type_recursive_callable_metadata",
     }
 )
 _EXPECTED_RUNTIME_FRAGMENT_ORDER: Final[tuple[str, ...]] = (
     "LLVMTypeCodegenCallableAndAggregateAbiMixin",
-    "LLVMTypeCodegenRecursiveCallableMetadataMixin",
     "LLVMTypeCodegenMirValueTypesMixin",
     "LLVMTypeCodegenGeneralTypeMappingMixin",
 )
@@ -142,7 +136,7 @@ class LLVMTypeCodegenStructureTests(unittest.TestCase):
         self.assertEqual(set(), runtime_capabilities)
         self.assertIs(
             LLVMTypeCodegenHost,
-            LLVMTypeCodegenMixin.__mro__[5],
+            LLVMTypeCodegenMixin.__mro__[4],
         )
 
     def test_host_stub_declares_static_capabilities_only(self) -> None:
@@ -164,7 +158,7 @@ class LLVMTypeCodegenStructureTests(unittest.TestCase):
         """Verify that the responsibility mixin order on the facade remains unchanged."""
 
         self.assertEqual(
-            tuple(base.__name__ for base in LLVMTypeCodegenMixin.__mro__[1:5]),
+            tuple(base.__name__ for base in LLVMTypeCodegenMixin.__mro__[1:4]),
             _EXPECTED_RUNTIME_FRAGMENT_ORDER,
         )
 

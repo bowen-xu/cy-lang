@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Protocol, cast
 
-from cyc.hir.declaration_nodes import HirFunction, HirParam
+from cyc.hir.declaration_nodes import HirClass, HirFunction, HirParam
 from cyc.hir.expression_nodes import (
     HirArrayConsExpr,
     HirNameRef,
@@ -193,7 +193,8 @@ class _CallableStorageVerifyState(Protocol):
     HirParam: type[HirParam]
     HirReturn: type[HirReturn]
     HirModule: type[HirModule]
-    clean_callable_storage_abi_for_type: Callable[[HirType], CallableStorageAbi | None]
+    classes: dict[str, HirClass]
+    clean_callable_storage_abi_for_type: Callable[..., CallableStorageAbi | None]
     errors: list[str]
     int64_type: HirType
     callable_int: HirType
@@ -322,7 +323,8 @@ def run(state: _CallableStorageVerifyState) -> object:
         inner=state.HirTupleType(elements=[state.callable_int]), size=1
     )
     state.array_signature_abi = state.clean_callable_storage_abi_for_type(
-        state.array_signature_type
+        state.array_signature_type,
+        classes=state.classes,
     )
     if state.array_signature_abi is not None:
         state.array_param = state.MirVar(name="%array_value", type=state.array_signature_type)
@@ -465,7 +467,10 @@ def run(state: _CallableStorageVerifyState) -> object:
                 body=[state.HirReturn(value=value_ref)],
             )
             lowered = state.MirLowerer().lower_module(
-                state.HirModule(name=f"{func_name}_module", declarations=[func])
+                state.HirModule(
+                    name=f"{func_name}_module",
+                    declarations=[*state.classes.values(), func],
+                )
             )
             lowered_func = next(item for item in lowered.functions if item.name == func_name)
             copy_instr = next(
@@ -499,31 +504,21 @@ def run(state: _CallableStorageVerifyState) -> object:
                 "callable_storage_abi_gate_variant_return_copy",
             ),
         }
+        expected_tuple_desc = (
+            "tuple("
+            + "fields(__data=ref(tuple(tuple(callable(clean))))), "
+            + "fields(__values=ref(tuple(tuple(callable(clean))))), "
+            + "fields(__elems=ref(tuple(tuple(callable(clean))))), "
+            + "array(tuple(callable(clean))), "
+            + "variant(tuple(callable(clean)), fields(__data=ref(callable(clean)))))"
+        )
+        expected_variant_desc = (
+            "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))"
+        )
         state.return_copy_boundary_ok = (
-            state.return_copy_results["tuple"]
-            == (
-                (
-                    "tuple(list(tuple(tuple(callable(clean)))), "
-                    + "dict_value(tuple(tuple(callable(clean)))), "
-                    + "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
-                    + "variant(tuple(callable(clean)), "
-                    + "list(callable(clean))))"
-                ),
-                (
-                    "tuple(list(tuple(tuple(callable(clean)))), "
-                    + "dict_value(tuple(tuple(callable(clean)))), "
-                    + "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
-                    + "variant(tuple(callable(clean)), "
-                    + "list(callable(clean))))"
-                ),
-            )
-            and (
-                state.return_copy_results["variant"]
-                == (
-                    "variant(tuple(callable(clean)), list(callable(clean)))",
-                    "variant(tuple(callable(clean)), list(callable(clean)))",
-                )
-            )
+            state.return_copy_results["tuple"] == (expected_tuple_desc, expected_tuple_desc)
+            and state.return_copy_results["variant"]
+            == (expected_variant_desc, expected_variant_desc)
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(

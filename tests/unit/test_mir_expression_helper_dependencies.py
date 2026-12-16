@@ -24,8 +24,6 @@ _FRAGMENTS: Final[tuple[str, ...]] = (
     "cyc.mir.expression_callable_child_projection",
     "cyc.mir.expression_projected_metadata",
     "cyc.mir.expression_signature_metadata",
-    "cyc.mir.expression_container_metadata_application",
-    "cyc.mir.expression_container_signature_metadata",
     "cyc.mir.expression_value_context",
     "cyc.mir.expression_scalar_operators",
 )
@@ -34,8 +32,6 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "ExpressionCallableChildProjectionMixin",
     "ExpressionProjectedMetadataMixin",
     "ExpressionSignatureMetadataMixin",
-    "ExpressionContainerMetadataApplicationMixin",
-    "ExpressionContainerSignatureMetadataMixin",
     "ExpressionValueContextMixin",
     "ExpressionScalarOperatorMixin",
 )
@@ -48,6 +44,8 @@ _LEGACY_MODULES: Final[tuple[str, ...]] = (
     "_expression_helper_container_metadata_02.py",
     "_expression_helper_lowering_context_01.py",
     "_expression_helper_scalar_and_operator_01.py",
+    "expression_container_metadata_application.py",
+    "expression_container_signature_metadata.py",
 )
 
 

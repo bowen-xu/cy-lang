@@ -198,7 +198,10 @@ class ContainerCleanupStructureTests(unittest.TestCase):
             gate_sources,
         )
         self.assertNotIn("_container_cleanup_codegen_*.py", gate_sources)
-        self.assertIn("abi_parts = [callable_storage_abi.describe()]", cleanup_prepare_source)
+        self.assertIn(
+            '"callable_storage_abi.describe()" in state.tuple_owned_dtor_source',
+            cleanup_prepare_source,
+        )
         _ = iterator_prepare_source
 
     def test_family_has_no_python_standard_findings(self) -> None:

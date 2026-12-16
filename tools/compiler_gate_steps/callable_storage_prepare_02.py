@@ -95,16 +95,9 @@ def run(state: _CallableStoragePrepareState) -> object:
     state.tuple_owned_dtor_source = state.method_source(
         state.codegen_container_cleanup_source, "_tuple_owned_dtor_for_type"
     )
-    recursive_tuple_abi_key = (
-        "if callable_storage_abi is not None:\n"
-        + "            abi_parts = [callable_storage_abi.describe()]"
-    )
     state.cleanup_wrapper_key_prefers_recursive_abi = (
-        recursive_tuple_abi_key in state.tuple_owned_dtor_source
-        and (
-            state.tuple_owned_dtor_source.find(recursive_tuple_abi_key)
-            < state.tuple_owned_dtor_source.find('else:\n            abi_parts = [abi or "legacy"')
-        )
+        "callable_storage_abi.describe()" in state.tuple_owned_dtor_source
+        and "tuple_elem_callable_abis" not in state.tuple_owned_dtor_source
     )
     state.closure_lifecycle_suffix_source = state.method_source(
         state.codegen_calls_source, "_closure_capture_lifecycle_suffix"
@@ -166,9 +159,9 @@ def run(state: _CallableStoragePrepareState) -> object:
         state.codegen_types_source, "_llvm_tuple_type_for_abi"
     )
     state.tuple_child_storage_abi_precedes_legacy_fallback = (
-        "elif element_storage_abi is not None:" in state.llvm_tuple_type_source
+        "if element_storage_abi is not None:" in state.llvm_tuple_type_source
         and "self._llvm_type_for_callable_storage_abi(" in state.llvm_tuple_type_source
-        and state.llvm_tuple_type_source.find("elif element_storage_abi is not None:") >= 0
+        and state.llvm_tuple_type_source.find("if element_storage_abi is not None:") >= 0
         and (
             state.llvm_tuple_type_source.find(
                 "element_types.append(self._llvm_legacy_signature_type(element_type))"
@@ -176,7 +169,7 @@ def run(state: _CallableStoragePrepareState) -> object:
             >= 0
         )
         and (
-            state.llvm_tuple_type_source.find("elif element_storage_abi is not None:")
+            state.llvm_tuple_type_source.find("if element_storage_abi is not None:")
             < state.llvm_tuple_type_source.find(
                 "element_types.append(self._llvm_legacy_signature_type(element_type))"
             )
@@ -207,8 +200,12 @@ def run(state: _CallableStoragePrepareState) -> object:
     state.runtime_callable_scanner_resolved_param_type_fallback = all(
         "params[param_index].type_annotation"
         in state.method_source(state.mir_functions_source, method_name)
-        and "params[param_index]).resolved_type"
-        in state.method_source(state.mir_functions_source, method_name)
+        and (
+            "params[param_index].resolved_type"
+            in state.method_source(state.mir_functions_source, method_name)
+            or "params[param_index]).resolved_type"
+            in state.method_source(state.mir_functions_source, method_name)
+        )
         for method_name in (
             "_collect_legacy_callable_storage_target_names_from_call_target",
             "_collect_legacy_callable_storage_target_names_from_vref_call",
@@ -225,15 +222,13 @@ def run(state: _CallableStoragePrepareState) -> object:
         and "interface_method.params[index].type_annotation"
         in state.vref_callable_param_metadata_source
     )
+    vref_text = (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8")
     state.vref_dispatch_param_retain_consumes_clean_callable_storage_abi = (
-        "clean_callable_storage_abi_for_type(param_type)"
-        in (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8")
-        and "callable_storage_abi=callable_storage_abi"
-        in (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8")
-        and (
-            "clean_callable=clean_callable_param"
-            in (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8")
-        )
+        "clean_callable_storage_abi_for_type(" in vref_text
+        and "param_type" in vref_text
+        and "classes=self._hir_class_map" in vref_text
+        and "callable_storage_abi=callable_storage_abi" in vref_text
+        and "clean_callable=clean_callable_param" in vref_text
     )
     state.for_stmt_support_source = state.method_source(
         state.mir_functions_source, "_function_stmt_supports_zero_cost_fast_path"

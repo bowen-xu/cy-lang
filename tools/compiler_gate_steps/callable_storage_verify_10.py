@@ -140,11 +140,11 @@ def run(state: _CallableStorageVerifyState) -> object:
     _value_14 = state.function_ref_signature_uses_recursive_inner_storage_abi
     _entry_00 = state.container_array_value_type_abis.count("array(tuple(callable(clean)))") >= 1
     _entry_01 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))"
         in state.constructor_result_variant_abis
     )
     _entry_02 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))"
         in state.type_object_static_return_variant_abis
     )
     _entry_03 = all(
@@ -167,49 +167,49 @@ def run(state: _CallableStorageVerifyState) -> object:
     )
     _entry_09 = (
         state.function_variant_signature_abis.count(
-            "variant(tuple(callable(clean)), list(callable(clean)))"
+            "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))"
         )
         >= 2
     )
     _entry_10 = (
         state.function_union_signature_abis.count(
-            "variant(tuple(callable(clean)), list(callable(clean)))"
+            "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))"
         )
         >= 2
     )
     _entry_11 = (
         state.function_ref_variant_signature_abis.count(
-            "variant(tuple(callable(clean)), list(callable(clean)))"
+            "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))"
         )
         >= 2
     )
     _entry_12 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))" in state.vref_wrapper_variant_abis
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))" in state.vref_wrapper_variant_abis
     )
     _entry_13 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))" in state.vref_extract_variant_abis
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))" in state.vref_extract_variant_abis
     )
     _entry_14 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))" in state.ptr_add_variant_abis
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))" in state.ptr_add_variant_abis
     )
     _entry_15 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))" in state.raw_alloc_variant_abis
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))" in state.raw_alloc_variant_abis
     )
     _entry_16 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))" in state.global_variant_abis
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))" in state.global_variant_abis
     )
     _entry_17 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))" in state.class_field_variant_abis
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))" in state.class_field_variant_abis
     )
     _entry_18 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))"
         in state.inherited_field_offset_variant_abis
     )
     _entry_19 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))" in state.closure_variant_abis
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))" in state.closure_variant_abis
     )
     _entry_20 = (
-        "variant(tuple(callable(clean)), list(callable(clean)))"
+        "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))"
         in state.closure_by_ref_variant_abis
     )
     state.checks.update(
@@ -244,7 +244,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             "type_object_constructor_result_consumes_recursive_abi": _entry_01,
             "type_object_constructor_call_result_binds_recursive_abi": any(
                 (
-                    storage_abi == "variant(tuple(callable(clean)), list(callable(clean)))"
+                    storage_abi == "variant(tuple(callable(clean)), fields(__data=ref(callable(clean))))"
                     and "{i32, [2 x i8]}" not in value_type
                     for storage_abi, value_type in state.type_object_constructor_result_bindings
                 )
@@ -436,17 +436,17 @@ def run(state: _CallableStorageVerifyState) -> object:
             "closure_by_ref_variant_capture_consumes_recursive_ref_abi": _entry_20,
             "closure_variant_capture_copy_consumes_member_recursive_abi": (
                 "tuple(callable(clean))",
-                "list(callable(clean))",
+                "fields(__data=ref(callable(clean)))",
             )
             in state.closure_copy_member_abis,
             "closure_variant_capture_release_consumes_member_recursive_abi": (
                 "tuple(callable(clean))",
-                "list(callable(clean))",
+                "fields(__data=ref(callable(clean)))",
             )
             in state.closure_release_member_abis,
             "variant_value_retain_consumes_member_recursive_abi": (
                 "tuple(callable(clean))",
-                "list(callable(clean))",
+                "fields(__data=ref(callable(clean)))",
             )
             in state.variant_value_retain_member_abis,
         }

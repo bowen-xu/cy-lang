@@ -23,13 +23,6 @@ def _field_storage_metadata(
     return ClassCallableFieldStorageMetadata(
         clean_field_names=frozenset(),
         field_storage_abis={field_name: storage_abi},
-        tuple_field_abis={},
-        list_field_abis={},
-        nested_list_field_abis={},
-        list_tuple_field_abis={},
-        dict_field_abis={},
-        dict_list_field_abis={},
-        dict_tuple_field_abis={},
     )
 
 

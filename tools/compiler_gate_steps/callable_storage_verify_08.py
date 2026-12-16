@@ -6,7 +6,9 @@ from collections.abc import Callable
 from typing import Protocol, cast, override
 
 from cyc.hir.nodes import (
+    HirClass,
     HirExpression,
+    HirFuncType,
     HirNameRef,
     HirTupleLiteral,
     HirType,
@@ -15,6 +17,7 @@ from cyc.hir.nodes import (
     HirVariantType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 __all__: list[str] = []
@@ -85,6 +88,10 @@ class _LlHelpers(Protocol):
         ...
 
 
+class _CallableAbiMetadata(Protocol):
+    class_callable_field_storage: dict[str, ClassCallableFieldStorageMetadata]
+
+
 class _CodeGen:
     """Minimal codegen capability consumed by this gate fragment."""
 
@@ -92,6 +99,7 @@ class _CodeGen:
     _void: object
     _builder: _Builder
     _llvm_type: Callable[[HirType | None], object]
+    _callable_abi_metadata: _CallableAbiMetadata
 
     def __init__(self, name: str) -> None:
         """Describe the constructor shape of the test codegen fixture."""
@@ -167,6 +175,18 @@ class _CodeGen:
         _ = (variant_value, member_type)
         raise NotImplementedError
 
+    def register_hir_classes(self, classes: list[HirClass]) -> None:
+        """Register HIR classes on the codegen probe."""
+
+        _ = classes
+        raise NotImplementedError
+
+    def _declare_class_type(self, cls: HirClass) -> None:
+        """Declare an HIR class LLVM struct type."""
+
+        _ = cls
+        raise NotImplementedError
+
     def _variant_contains_runtime_callable_storage(self, hir_type: HirType) -> bool:
         """Check whether a variant contains runtime callable storage."""
 
@@ -175,6 +195,8 @@ class _CodeGen:
 
 
 class _Lowerer(Protocol):
+    _classes: dict[str, HirClass]
+
     def _expr_matches_clean_callable_storage(
         self,
         expression: HirExpression,
@@ -217,7 +239,8 @@ class _CallableStorageVerifyState(Protocol):
     HirNameRef: Callable[..., HirNameRef]
     HirTupleLiteral: Callable[..., HirTupleLiteral]
     HirVariantConsExpr: Callable[..., HirVariantConsExpr]
-    clean_callable_storage_abi_for_type: Callable[[HirType | None], CallableStorageAbi | None]
+    classes: dict[str, HirClass]
+    clean_callable_storage_abi_for_type: Callable[..., CallableStorageAbi | None]
     MirLowerer: Callable[[], _Lowerer]
     exception_scanner_clean_context_omissions: Callable[[], list[str]]
     checks: dict[str, bool]
@@ -312,7 +335,30 @@ def run(state: _CallableStorageVerifyState) -> object:
             return super()._llvm_type_for_callable_storage_abi(hir_type, callable_storage_abi)
 
     union_codegen = UnionExtractRecordingCodeGen("callable_storage_abi_gate_union_extract")
-    union_abi = state.clean_callable_storage_abi_for_type(union_type)
+    union_codegen.register_hir_classes(list(state.classes.values()))
+    for cls in state.classes.values():
+        field_abis: dict[str, CallableStorageAbi] = {}
+        clean_fields: set[str] = set()
+        for field_name, field_type in cls.field_types.items():
+            field_abi = state.clean_callable_storage_abi_for_type(
+                field_type, classes=state.classes
+            )
+            if field_abi is not None:
+                field_abis[field_name] = field_abi
+                if isinstance(field_type, HirFuncType):
+                    clean_fields.add(field_name)
+        if field_abis or clean_fields:
+            # gate probe registers class callable storage metadata  # gate cross-object contract
+            union_codegen._callable_abi_metadata.class_callable_field_storage[  # pyright: ignore[reportPrivateUsage]
+                cls.name
+            ] = ClassCallableFieldStorageMetadata(
+                clean_field_names=frozenset(clean_fields),
+                field_storage_abis=field_abis,
+            )
+    for cls in state.classes.values():
+        # gate probe declares class layouts  # gate cross-object contract
+        union_codegen._declare_class_type(cls)  # pyright: ignore[reportPrivateUsage]
+    union_abi = state.clean_callable_storage_abi_for_type(union_type, classes=state.classes)
     if union_abi is None:
         state.errors.append("union callable storage ABI was not inferred")
     else:
@@ -351,8 +397,11 @@ def run(state: _CallableStorageVerifyState) -> object:
             selected_index=0,
         )
         union_constructor.resolved_type = union_type
+        union_lowerer = state.MirLowerer()
+        # gate probe registers classes on MIR lowerer  # gate cross-object contract
+        union_lowerer._classes.update(state.classes)  # pyright: ignore[reportPrivateUsage]
         # gate probe inspects MIR matcher  # gate cross-object contract
-        union_constructor_match_ok = state.MirLowerer()._expr_matches_clean_callable_storage(  # pyright: ignore[reportPrivateUsage]
+        union_constructor_match_ok = union_lowerer._expr_matches_clean_callable_storage(  # pyright: ignore[reportPrivateUsage]
             union_constructor, union_type, union_abi, {"f"}
         )
     except compiler_gate_probe_errors() as exc:
@@ -360,12 +409,14 @@ def run(state: _CallableStorageVerifyState) -> object:
             "union variant constructor recursive storage probe failed: "
             + f"{type(exc).__name__}: {exc}"
         )
+    runtime_storage_codegen = UnionExtractRecordingCodeGen(
+        "callable_storage_abi_gate_union_runtime_callable_storage"
+    )
+    runtime_storage_codegen.register_hir_classes(list(state.classes.values()))
     union_runtime_callable_storage_ok = (
         union_abi is not None
-        and UnionExtractRecordingCodeGen(
-            "callable_storage_abi_gate_union_runtime_callable_storage"
         # gate probe inspects variant storage capability  # gate cross-object contract
-        )._variant_contains_runtime_callable_storage(union_type)  # pyright: ignore[reportPrivateUsage]
+        and runtime_storage_codegen._variant_contains_runtime_callable_storage(union_type)  # pyright: ignore[reportPrivateUsage]
     )
     state.union_extract_abis = union_extract_abis
     state.union_constructor_match_ok = union_constructor_match_ok

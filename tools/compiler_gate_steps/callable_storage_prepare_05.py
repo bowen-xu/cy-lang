@@ -7,14 +7,16 @@ from typing import Protocol
 
 from cyc.hir.nodes import (
     HirArrayType,
+    HirClass,
     HirCrefType,
-    HirDictType,
     HirFuncType,
-    HirListType,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
-    HirSetType,
     HirTupleType,
+    HirType,
+    HirUnresolvedType,
+    HirVarDecl,
     HirVariantType,
     PrimitiveKind,
 )
@@ -40,16 +42,18 @@ class _CallableStoragePrepareState(Protocol):
     codegen_container_list_text: str
     recursive_child_accessor_external_violations: Sequence[object]
     HirArrayType: type[HirArrayType]
+    HirClass: type[HirClass]
     HirCrefType: type[HirCrefType]
-    HirDictType: type[HirDictType]
     HirFuncType: type[HirFuncType]
-    HirListType: type[HirListType]
     HirPrimitiveType: type[HirPrimitiveType]
+    HirPtrType: type[HirPtrType]
     HirRefType: type[HirRefType]
-    HirSetType: type[HirSetType]
     HirTupleType: type[HirTupleType]
+    HirUnresolvedType: type[HirUnresolvedType]
+    HirVarDecl: type[HirVarDecl]
     HirVariantType: type[HirVariantType]
     PrimitiveKind: type[PrimitiveKind]
+    classes: dict[str, HirClass]
     codegen_helper_symbols_use_stable_abi_hash: bool
     codegen_ref_array_child_metadata_uses_shared_helpers: bool
     variant_member_value_type_methods: tuple[str, ...]
@@ -64,15 +68,15 @@ class _CallableStoragePrepareState(Protocol):
     tuple_projection_direct_patterns: tuple[str, ...]
     int64_type: HirPrimitiveType
     callable_int: HirFuncType
-    deep_type: HirDictType
-    list_tuple_type: HirListType
-    set_tuple_type: HirSetType
-    dict_tuple_type: HirDictType
-    dict_dict_type: HirDictType
+    deep_type: HirUnresolvedType
+    list_tuple_type: HirUnresolvedType
+    set_tuple_type: HirUnresolvedType
+    dict_tuple_type: HirUnresolvedType
+    dict_dict_type: HirUnresolvedType
     ref_dict_dict_type: HirRefType
     cref_dict_dict_type: HirCrefType
-    list_ref_dict_dict_type: HirListType
-    dict_cref_dict_dict_type: HirDictType
+    list_ref_dict_dict_type: HirUnresolvedType
+    dict_cref_dict_dict_type: HirUnresolvedType
     tuple_ref_dict_dict_type: HirTupleType
     array_ref_dict_dict_type: HirArrayType
     ref_tuple_type: HirRefType
@@ -83,7 +87,9 @@ class _CallableStoragePrepareState(Protocol):
     tuple_variant_type: HirTupleType
     array_callable_type: HirArrayType
     array_tuple_type: HirArrayType
-    set_array_type: HirSetType
+    set_array_type: HirUnresolvedType
+    user_box_type: HirUnresolvedType
+    self_ref_node_type: HirUnresolvedType
     tuple_value_type: HirTupleType
     errors: list[str]
     type_object_static_return_isinstance_ir_checks: dict[str, bool]
@@ -227,42 +233,68 @@ def run(state: _CallableStoragePrepareState) -> object:
     )
     state.int64_type = state.HirPrimitiveType(kind=state.PrimitiveKind.INT64)
     state.callable_int = state.HirFuncType(params=[state.int64_type], return_type=state.int64_type)
-    state.deep_type = state.HirDictType(
-        key=state.int64_type,
-        value=state.HirTupleType(
-            elements=[
-                state.HirDictType(
-                    key=state.int64_type,
-                    value=state.HirTupleType(
-                        elements=[
-                            state.HirTupleType(
-                                elements=[state.HirTupleType(elements=[state.callable_int])]
-                            )
-                        ]
-                    ),
-                )
-            ]
-        ),
+
+    classes: dict[str, HirClass] = {}
+
+    def register_class(name: str, fields: list[tuple[str, HirType]]) -> HirUnresolvedType:
+        members: list[HirVarDecl] = []
+        field_types: dict[str, HirType] = {}
+        for field_name, field_type in fields:
+            decl = state.HirVarDecl(name=field_name, type_annotation=field_type)
+            decl.resolved_type = field_type
+            members.append(decl)
+            field_types[field_name] = field_type
+        cls = state.HirClass(name=name, members=members)
+        cls.direct_field_types = dict(field_types)
+        cls.field_types = dict(field_types)
+        classes[name] = cls
+        return state.HirUnresolvedType(name=name)
+
+    nested_tup2_fn = state.HirTupleType(
+        elements=[state.HirTupleType(elements=[state.callable_int])]
     )
-    state.list_tuple_type = state.HirListType(
-        inner=state.HirTupleType(elements=[state.HirTupleType(elements=[state.callable_int])])
+    nested_tup3_fn = state.HirTupleType(elements=[nested_tup2_fn])
+    list_fn_type = register_class(
+        "std_list__fn",
+        [("__data", state.HirPtrType(inner=state.callable_int))],
     )
-    state.set_tuple_type = state.HirSetType(
-        inner=state.HirTupleType(elements=[state.HirTupleType(elements=[state.callable_int])])
+    dict_fn_type = register_class(
+        "std_dict__i64_fn",
+        [("__values", state.HirPtrType(inner=state.callable_int))],
     )
-    state.dict_tuple_type = state.HirDictType(
-        key=state.int64_type,
-        value=state.HirTupleType(elements=[state.HirTupleType(elements=[state.callable_int])]),
+    dict_tup3_type = register_class(
+        "std_dict__i64_tup3_fn",
+        [("__values", state.HirPtrType(inner=nested_tup3_fn))],
     )
-    state.dict_dict_type = state.HirDictType(
-        key=state.int64_type,
-        value=state.HirDictType(key=state.int64_type, value=state.callable_int),
+    state.deep_type = register_class(
+        "std_dict__i64_deep",
+        [("__values", state.HirPtrType(inner=state.HirTupleType(elements=[dict_tup3_type])))],
+    )
+    state.list_tuple_type = register_class(
+        "std_list__tup2_fn",
+        [("__data", state.HirPtrType(inner=nested_tup2_fn))],
+    )
+    state.set_tuple_type = register_class(
+        "std_set__tup2_fn",
+        [("__elems", state.HirPtrType(inner=nested_tup2_fn))],
+    )
+    state.dict_tuple_type = register_class(
+        "std_dict__i64_tup2_fn",
+        [("__values", state.HirPtrType(inner=nested_tup2_fn))],
+    )
+    state.dict_dict_type = register_class(
+        "std_dict__i64_dict_fn",
+        [("__values", state.HirPtrType(inner=dict_fn_type))],
     )
     state.ref_dict_dict_type = state.HirRefType(inner=state.dict_dict_type)
     state.cref_dict_dict_type = state.HirCrefType(inner=state.dict_dict_type)
-    state.list_ref_dict_dict_type = state.HirListType(inner=state.ref_dict_dict_type)
-    state.dict_cref_dict_dict_type = state.HirDictType(
-        key=state.int64_type, value=state.cref_dict_dict_type
+    state.list_ref_dict_dict_type = register_class(
+        "std_list__ref_dict_dict",
+        [("__data", state.HirPtrType(inner=state.ref_dict_dict_type))],
+    )
+    state.dict_cref_dict_dict_type = register_class(
+        "std_dict__i64_cref_dict_dict",
+        [("__values", state.HirPtrType(inner=state.cref_dict_dict_type))],
     )
     state.tuple_ref_dict_dict_type = state.HirTupleType(
         elements=[state.ref_dict_dict_type, state.int64_type]
@@ -272,7 +304,7 @@ def run(state: _CallableStoragePrepareState) -> object:
     state.ref_nested_variant_type = state.HirRefType(
         inner=state.HirVariantType(
             members=[
-                state.HirTupleType(elements=[state.HirTupleType(elements=[state.callable_int])]),
+                nested_tup2_fn,
                 state.int64_type,
             ]
         )
@@ -280,12 +312,12 @@ def run(state: _CallableStoragePrepareState) -> object:
     state.variant_type = state.HirVariantType(
         members=[
             state.HirTupleType(elements=[state.callable_int]),
-            state.HirListType(inner=state.callable_int),
+            list_fn_type,
         ]
     )
     state.lifecycle_variant_type = state.HirVariantType(
         members=[
-            state.HirTupleType(elements=[state.HirTupleType(elements=[state.callable_int])]),
+            nested_tup2_fn,
             state.int64_type,
         ]
     )
@@ -295,7 +327,22 @@ def run(state: _CallableStoragePrepareState) -> object:
     state.array_tuple_type = state.HirArrayType(
         inner=state.HirTupleType(elements=[state.callable_int]), size=1
     )
-    state.set_array_type = state.HirSetType(inner=state.array_tuple_type)
+    state.set_array_type = register_class(
+        "std_set__arr_tup_fn",
+        [("__elems", state.HirPtrType(inner=state.array_tuple_type))],
+    )
+    state.user_box_type = register_class(
+        "UserBox__fn",
+        [("callback", state.callable_int)],
+    )
+    state.self_ref_node_type = register_class(
+        "SelfRefNode__fn",
+        [
+            ("next", state.HirPtrType(inner=state.HirUnresolvedType(name="SelfRefNode__fn"))),
+            ("callback", state.callable_int),
+        ],
+    )
+    state.classes = classes
     state.tuple_value_type = state.HirTupleType(
         elements=[
             state.list_tuple_type,

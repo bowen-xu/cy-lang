@@ -239,9 +239,22 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.set_arg.callable_storage_abi = state.abis["set_tuple"]
         state.array_arg = state.MirVar(name="%call_array", type=state.array_tuple_type)
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
-        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+        for arg, arg_type, arg_abi in (
+            (state.list_arg, state.list_tuple_type, state.abis["list_tuple"]),
+            (state.dict_arg, state.dict_tuple_type, state.abis["dict_tuple"]),
+            (state.set_arg, state.set_tuple_type, state.abis["set_tuple"]),
+        ):
             # gate cross-object contract
-            state.layout_codegen._bind_mir_var(arg, state.container_ptr)  # pyright: ignore[reportPrivateUsage]
+            state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage]
+                arg,
+                state.ll.create_constant(
+                    # gate cross-object contract
+                    state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                        arg_type, arg_abi
+                    ),
+                    None,
+                ),
+            )
         # gate cross-object contract
         state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage]
             state.array_arg,
@@ -265,11 +278,17 @@ def run(state: _CallableStorageVerifyState) -> object:
                         state.variant_type, state.abis["variant"]
                     ),
                     # gate cross-object contract
-                    state.ll.create_pointer_type(state.layout_codegen._int8),  # pyright: ignore[reportPrivateUsage]
+                    state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                        state.list_tuple_type, state.abis["list_tuple"]
+                    ),
                     # gate cross-object contract
-                    state.ll.create_pointer_type(state.layout_codegen._int8),  # pyright: ignore[reportPrivateUsage]
+                    state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                        state.dict_tuple_type, state.abis["dict_tuple"]
+                    ),
                     # gate cross-object contract
-                    state.ll.create_pointer_type(state.layout_codegen._int8),  # pyright: ignore[reportPrivateUsage]
+                    state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                        state.set_tuple_type, state.abis["set_tuple"]
+                    ),
                     # gate cross-object contract
                     state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
                         state.array_tuple_type, state.abis["array_tuple"]
@@ -333,9 +352,22 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.set_arg.callable_storage_abi = state.abis["set_tuple"]
         state.array_arg = state.MirVar(name="%invoke_array", type=state.array_tuple_type)
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
-        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+        for arg, arg_type, arg_abi in (
+            (state.list_arg, state.list_tuple_type, state.abis["list_tuple"]),
+            (state.dict_arg, state.dict_tuple_type, state.abis["dict_tuple"]),
+            (state.set_arg, state.set_tuple_type, state.abis["set_tuple"]),
+        ):
             # gate cross-object contract
-            state.layout_codegen._bind_mir_var(arg, state.container_ptr)  # pyright: ignore[reportPrivateUsage]
+            state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage]
+                arg,
+                state.ll.create_constant(
+                    # gate cross-object contract
+                    state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                        arg_type, arg_abi
+                    ),
+                    None,
+                ),
+            )
         # gate cross-object contract
         state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage]
             state.array_arg,
@@ -355,12 +387,18 @@ def run(state: _CallableStorageVerifyState) -> object:
                 state.variant_type, state.abis["variant"]
             ),
         )
-        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+        for arg, arg_type, arg_abi in (
+            (state.list_arg, state.list_tuple_type, state.abis["list_tuple"]),
+            (state.dict_arg, state.dict_tuple_type, state.abis["dict_tuple"]),
+            (state.set_arg, state.set_tuple_type, state.abis["set_tuple"]),
+        ):
             # gate cross-object contract
             state.layout_codegen._get_invoke_arg(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
                 arg,
                 # gate cross-object contract
-                target_type=state.ll.create_pointer_type(state.layout_codegen._int8),  # pyright: ignore[reportPrivateUsage]
+                target_type=state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                    arg_type, arg_abi
+                ),
             )
         # gate cross-object contract
         state.layout_codegen._get_invoke_arg(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
@@ -413,9 +451,22 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.set_arg.callable_storage_abi = state.abis["set_tuple"]
         state.array_arg = state.MirVar(name="%vref_call_array", type=state.array_tuple_type)
         state.array_arg.callable_storage_abi = state.abis["array_tuple"]
-        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+        for arg, arg_type, arg_abi in (
+            (state.list_arg, state.list_tuple_type, state.abis["list_tuple"]),
+            (state.dict_arg, state.dict_tuple_type, state.abis["dict_tuple"]),
+            (state.set_arg, state.set_tuple_type, state.abis["set_tuple"]),
+        ):
             # gate cross-object contract
-            state.layout_codegen._bind_mir_var(arg, state.container_ptr)  # pyright: ignore[reportPrivateUsage]
+            state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage]
+                arg,
+                state.ll.create_constant(
+                    # gate cross-object contract
+                    state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                        arg_type, arg_abi
+                    ),
+                    None,
+                ),
+            )
         # gate cross-object contract
         state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage]
             state.array_arg,

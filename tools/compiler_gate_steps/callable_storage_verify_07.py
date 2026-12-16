@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Protocol, cast
 
+from cyc.hir.declaration_nodes import HirClass
 from cyc.hir.type_nodes import HirArrayType, HirTupleType, HirType, HirVariantType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -137,7 +138,8 @@ class _CallableStorageVerifyState(Protocol):
     HirArrayType: type[HirArrayType]
     HirTupleType: type[HirTupleType]
     HirVariantType: type[HirVariantType]
-    clean_callable_storage_abi_for_type: Callable[[HirType], CallableStorageAbi | None]
+    classes: dict[str, HirClass]
+    clean_callable_storage_abi_for_type: Callable[..., CallableStorageAbi | None]
     callable_int: HirType
     int64_type: HirType
     variant_type: HirType
@@ -237,10 +239,21 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.list_arg = state.MirVar(name="%array_list", type=state.list_tuple_type)
         state.dict_arg = state.MirVar(name="%array_dict", type=state.dict_tuple_type)
         state.set_arg = state.MirVar(name="%array_set", type=state.set_tuple_type)
-        for arg in (state.list_arg, state.dict_arg, state.set_arg):
+        for arg, arg_type, arg_abi in (
+            (state.list_arg, state.list_tuple_type, state.abis["list_tuple"]),
+            (state.dict_arg, state.dict_tuple_type, state.abis["dict_tuple"]),
+            (state.set_arg, state.set_tuple_type, state.abis["set_tuple"]),
+        ):
             # Cross-object gate contract
             state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
-                arg, state.container_ptr
+                arg,
+                state.ll.create_constant(
+                    # Cross-object gate contract
+                    state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                        arg_type, arg_abi
+                    ),
+                    None,
+                ),
             )
         for index, arg in enumerate(
             (state.variant_arg, state.list_arg, state.dict_arg, state.set_arg)
@@ -249,7 +262,9 @@ def run(state: _CallableStorageVerifyState) -> object:
                 inner=cast(HirType, arg.type),
                 size=1,
             )
-            array_abi = state.clean_callable_storage_abi_for_type(array_type)
+            array_abi = state.clean_callable_storage_abi_for_type(
+                array_type, classes=state.classes
+            )
             array_dest = state.MirVar(name=f"%array_initializer_dest_{index}", type=array_type)
             # Cross-object gate contract
             state.layout_codegen._emit_new_array(  # pyright: ignore[reportPrivateUsage]
@@ -309,10 +324,21 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.dict_source.callable_storage_abi = state.abis["dict_tuple"]
         state.set_source = state.MirVar(name="%variant_new_set", type=state.set_tuple_type)
         state.set_source.callable_storage_abi = state.abis["set_tuple"]
-        for source in (state.list_source, state.dict_source, state.set_source):
+        for source, source_type, source_abi in (
+            (state.list_source, state.list_tuple_type, state.abis["list_tuple"]),
+            (state.dict_source, state.dict_tuple_type, state.abis["dict_tuple"]),
+            (state.set_source, state.set_tuple_type, state.abis["set_tuple"]),
+        ):
             # Cross-object gate contract
             state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
-                source, state.container_ptr
+                source,
+                state.ll.create_constant(
+                    # Cross-object gate contract
+                    state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                        source_type, source_abi
+                    ),
+                    None,
+                ),
             )
         for index, (source, source_abi) in enumerate(
             (
@@ -457,28 +483,11 @@ def run(state: _CallableStorageVerifyState) -> object:
             source = state.MirVar(name=f"%store_{label}", type=source_type)
             source.callable_storage_abi = source_abi
             target = state.MirVar(name=f"%store_{label}_target", type=source_type)
-            source_value = (
-                state.ll.create_constant(
-                    # Cross-object gate contract
-                    state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
-                        source_type, source_abi
-                    ),
-                    None,
-                )
-                if isinstance(source_type, state.HirArrayType)
-                else state.container_ptr
+            # Cross-object gate contract
+            target_type = state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                source_type, source_abi
             )
-            target_type = (
-                # Cross-object gate contract
-                state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
-                    source_type, source_abi
-                )
-                if isinstance(source_type, state.HirArrayType)
-                else state.ll.create_pointer_type(
-                    # Cross-object gate contract
-                    state.layout_codegen._int8,  # pyright: ignore[reportPrivateUsage]
-                )
-            )
+            source_value = state.ll.create_constant(target_type, None)
             # Cross-object gate contract
             state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
                 source, source_value
@@ -534,7 +543,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         tuple_source_type = cast(HirType, state.tuple_source.type)
         state.tuple_target = state.MirVar(name="%store_target_tuple_target", type=tuple_source_type)
         state.tuple_target.callable_storage_abi = state.clean_callable_storage_abi_for_type(
-            tuple_source_type
+            tuple_source_type, classes=state.classes
         )
         # gate cross-object contract
         state.tuple_llvm_type = state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
@@ -592,57 +601,20 @@ def run(state: _CallableStorageVerifyState) -> object:
                 rhs=state.MirOperand(kind="var", value=state.variant_target),
             )
         )
-        for (
-            label,
-            source_type,
-            target_abi,
-            target_llvm_type,
-        ) in (
-            (
-                "list",
-                state.list_tuple_type,
-                state.abis["list_tuple"],
-                state.ll.create_pointer_type(
-                    # gate cross-object contract
-                    state.layout_codegen._int8,  # pyright: ignore[reportPrivateUsage]
-                ),
-            ),
-            (
-                "dict",
-                state.dict_tuple_type,
-                state.abis["dict_tuple"],
-                state.ll.create_pointer_type(
-                    # gate cross-object contract
-                    state.layout_codegen._int8,  # pyright: ignore[reportPrivateUsage]
-                ),
-            ),
-            (
-                "set",
-                state.set_tuple_type,
-                state.abis["set_tuple"],
-                state.ll.create_pointer_type(
-                    # gate cross-object contract
-                    state.layout_codegen._int8,  # pyright: ignore[reportPrivateUsage]
-                ),
-            ),
-            (
-                "array",
-                state.array_tuple_type,
-                state.abis["array_tuple"],
-                # gate cross-object contract
-                state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
-                    state.array_tuple_type, state.abis["array_tuple"]
-                ),
-            ),
+        for label, source_type, target_abi in (
+            ("list", state.list_tuple_type, state.abis["list_tuple"]),
+            ("dict", state.dict_tuple_type, state.abis["dict_tuple"]),
+            ("set", state.set_tuple_type, state.abis["set_tuple"]),
+            ("array", state.array_tuple_type, state.abis["array_tuple"]),
         ):
+            # gate cross-object contract
+            target_llvm_type = state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+                source_type, target_abi
+            )
             source = state.MirVar(name=f"%store_target_{label}_source", type=source_type)
             target = state.MirVar(name=f"%store_target_{label}_target", type=source_type)
             target.callable_storage_abi = target_abi
-            source_value = (
-                state.ll.create_constant(target_llvm_type, None)
-                if isinstance(source_type, state.HirArrayType)
-                else state.container_ptr
-            )
+            source_value = state.ll.create_constant(target_llvm_type, None)
             # gate cross-object contract
             state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
                 source, source_value

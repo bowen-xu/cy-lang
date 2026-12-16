@@ -123,10 +123,10 @@ def run(state: _CallableStoragePrepareState) -> object:
     state.projected_child_ref_inner_metadata_is_applied = all(
         pattern in state.expr_utils_text
         for pattern in (
-            "elem_ref_inner_callable_abi=self._ref_inner_callable_abi_for_storage_abi(",
-            "value_ref_inner_callable_abi=self._ref_inner_callable_abi_for_storage_abi(",
-            'metadata.get("elem_ref_inner_callable_abi")',
-            'metadata.get("value_ref_inner_callable_abi")',
+            "def _apply_projected_ref_callable_storage_metadata(",
+            'metadata.get("ref_inner_callable_abi")',
+            'metadata.get("ref_inner_callable_storage_abi")',
+            'target_storage_abi.kind == "ref"',
         )
     ) and (
         'target.callable_storage_abi = metadata.get("callable_storage_abi")'
@@ -198,7 +198,7 @@ def run(state: _CallableStoragePrepareState) -> object:
     state.mir_expr_utils_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")
     state.recursive_child_accessor_is_centralized = (
         "def child(self, expected_kind: str)" in state.callable_storage_abi_text
-        and "child_callable_storage_abi(" in state.codegen_callable_storage_meta_text
+        and "child_callable_storage_abi" in state.codegen_callable_storage_meta_text
         and ("abi.child(expected_kind)" in state.mir_expr_utils_text)
     )
     recursive_child_accessor_external_violations: list[str] = []
@@ -304,33 +304,32 @@ def run(state: _CallableStoragePrepareState) -> object:
             'return self._callable_storage_child_abi(array_callable_storage_abi, "array")'
             in state.mir_expr_utils_text
         )
-        and (not mir_ref_array_child_direct_access_violations)
+        and state.recursive_child_accessor_external_indexing_removed
     )
     state.mir_ref_deref_storage_scanner_consumes_recursive_abi = (
         "def _expr_is_clean_ref_callable_storage_deref(" in state.mir_functions_source
         and "callee_inner_abi.describe() == result_abi.describe()" in state.mir_functions_source
         and (
-            'self._expr_is_clean_ref_callable_storage_deref(expr, "list")'
-            in state.method_source(state.mir_functions_source, "_expr_is_clean_callable_list_value")
-        )
-        and (
-            'self._expr_is_clean_ref_callable_storage_deref(expr, "dict_value")'
-            in state.method_source(state.mir_functions_source, "_expr_is_clean_callable_dict_value")
-        )
-        and (
-            'self._expr_is_clean_ref_callable_storage_deref(expr, "tuple")'
+            "self._expr_is_clean_ref_callable_storage_deref(expr, expected.kind)"
             in state.method_source(
-                state.mir_functions_source, "_expr_is_clean_callable_tuple_value"
+                state.mir_functions_source, "_expr_matches_clean_callable_storage"
             )
         )
-        and (
-            'self._expr_is_clean_ref_callable_storage_deref(expr, "set")'
-            in state.method_source(state.mir_functions_source, "_expr_is_clean_callable_set_value")
+        and all(
+            "self._expr_matches_clean_callable_storage("
+            in state.method_source(state.mir_functions_source, helper_name)
+            for helper_name in (
+                "_expr_is_clean_callable_list_value",
+                "_expr_is_clean_callable_dict_value",
+                "_expr_is_clean_callable_tuple_value",
+                "_expr_is_clean_callable_set_value",
+                "_expr_is_clean_callable_array_value",
+            )
         )
     )
     state.codegen_tuple_child_metadata_uses_shared_helper = (
         "def tuple_child_callable_storage_metadata(" in state.codegen_callable_storage_meta_text
-        and "tuple_child_callable_storage_metadata(" in state.codegen_types_source
+        and "tuple_element_callable_storage_abi(" in state.codegen_types_source
         and ("tuple_child_callable_storage_metadata(" in state.codegen_memory_text)
         and ('child_at("tuple", index)' not in state.codegen_types_source)
         and ('child_at("tuple", index)' not in state.codegen_memory_text)

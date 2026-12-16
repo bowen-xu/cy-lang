@@ -17,7 +17,6 @@ __all__: list[str] = ["MirConstructorExpressionDependencyTests"]
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _FACADE: Final[str] = "cyc.mir.expression_constructors"
-_CONTRACT: Final[str] = "cyc.mir.constructor_expression_contract"
 _HOST: Final[str] = "cyc.mir.constructor_expression_host"
 _FRAGMENTS: Final[tuple[str, ...]] = (
     "cyc.mir.constructor_expression_container_literals",
@@ -25,7 +24,6 @@ _FRAGMENTS: Final[tuple[str, ...]] = (
     "cyc.mir.constructor_expression_set_array_literals",
     "cyc.mir.constructor_expression_variant_references",
     "cyc.mir.constructor_expression_callable_abi_tuples",
-    "cyc.mir.constructor_expression_callable_abi_collections",
     "cyc.mir.constructor_expression_reference_addresses",
 )
 _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
@@ -34,7 +32,6 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "ConstructorSetArrayLiteralMixin",
     "ConstructorVariantReferenceMixin",
     "ConstructorCallableAbiTupleMixin",
-    "ConstructorCallableAbiCollectionMixin",
     "ConstructorReferenceAddressMixin",
 )
 _LEGACY_MODULES: Final[tuple[str, ...]] = (
@@ -47,8 +44,10 @@ _LEGACY_MODULES: Final[tuple[str, ...]] = (
     "_constructor_expression_lowering_tuple_set_array_01.py",
     "_constructor_expression_lowering_tuple_set_array_02.py",
     "_constructor_expression_lowering_variant_reference_vref_01.py",
+    "constructor_expression_callable_abi_collections.py",
     "constructor_expression_container_metadata_candidates.py",
     "constructor_expression_container_metadata_consensus.py",
+    "constructor_expression_contract.py",
 )
 
 
@@ -87,7 +86,7 @@ class MirConstructorExpressionDependencyTests(unittest.TestCase):
         """No module in the constructor family may belong to a non-trivial SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
-        family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
+        family = {_FACADE, _HOST, *_FRAGMENTS}
         offenders = [
             scc.members for scc in result.sccs if family.intersection(scc.members)
         ]
@@ -153,7 +152,7 @@ class MirConstructorExpressionDependencyTests(unittest.TestCase):
         """Responsibility modules must not reintroduce dynamic field probing or broad ``Any``."""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
-        for module in (_CONTRACT, _HOST, *_FRAGMENTS):
+        for module in (_HOST, *_FRAGMENTS):
             with self.subTest(module=module):
                 names = {
                     node.id
@@ -166,7 +165,7 @@ class MirConstructorExpressionDependencyTests(unittest.TestCase):
         """The constructor family must pass the current Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
-        family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
+        family = {_FACADE, _HOST, *_FRAGMENTS}
         findings = {
             finding: count
             for finding, count in result.findings.items()

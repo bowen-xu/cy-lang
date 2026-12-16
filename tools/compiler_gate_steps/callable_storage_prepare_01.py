@@ -41,20 +41,18 @@ def run(state: CompilerGateState) -> object:
         HirClass,
         HirCrefExpr,
         HirCrefType,
-        HirDictType,
         HirFor,
         HirFunction,
         HirFuncType,
-        HirListType,
         HirLiteral,
         HirModule,
         HirNameRef,
         HirParam,
         HirPrimitiveType,
+        HirPtrType,
         HirRefExpr,
         HirRefType,
         HirReturn,
-        HirSetType,
         HirSubscript,
         HirTupleLiteral,
         HirTupleType,
@@ -71,23 +69,21 @@ def run(state: CompilerGateState) -> object:
     state.HirAssign = HirAssign
     state.HirBinOp = HirBinOp
     state.HirCall = HirCall
-    state.HirDictType = HirDictType
     state.HirClass = HirClass
     state.HirCrefType = HirCrefType
     state.HirFuncType = HirFuncType
     state.HirFunction = HirFunction
     state.HirFor = HirFor
     state.HirLiteral = HirLiteral
-    state.HirListType = HirListType
     state.HirModule = HirModule
     state.HirNameRef = HirNameRef
     state.HirParam = HirParam
     state.HirPrimitiveType = HirPrimitiveType
+    state.HirPtrType = HirPtrType
     state.HirCrefExpr = HirCrefExpr
     state.HirRefType = HirRefType
     state.HirRefExpr = HirRefExpr
     state.HirReturn = HirReturn
-    state.HirSetType = HirSetType
     state.HirSubscript = HirSubscript
     state.HirTupleType = HirTupleType
     state.HirTupleLiteral = HirTupleLiteral
@@ -97,13 +93,9 @@ def run(state: CompilerGateState) -> object:
     state.HirVariantConsExpr = HirVariantConsExpr
     state.HirVariantType = HirVariantType
     state.PrimitiveKind = PrimitiveKind
-    from cyc.mir.callable_storage_abi import (
-        clean_callable_storage_abi_for_type,
-        project_callable_storage_fields_for_abi,
-    )
+    from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 
     state.clean_callable_storage_abi_for_type = clean_callable_storage_abi_for_type
-    state.project_callable_storage_fields_for_abi = project_callable_storage_fields_for_abi
     from cyc.mir.ir import (
         MirFunction,
         MirGlobalVar,
@@ -377,7 +369,8 @@ def run(state: CompilerGateState) -> object:
                 "clean_callable=clean_callable",
                 "callable_param_storage_abis[arg_index]",
                 "arg_callable_storage_abis[arg_index]",
-                "clean_callable_storage_abi_for_type(hir_type)",
+                "clean_callable_storage_abi_for_type(",
+                "classes=self._hir_class_map",
             )
         )
     )

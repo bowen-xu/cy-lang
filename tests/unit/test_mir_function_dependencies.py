@@ -30,9 +30,6 @@ _FRAGMENTS: Final[tuple[str, ...]] = (
     "cyc.mir.function_callable_return_analysis",
     "cyc.mir.function_callable_storage_returns",
     "cyc.mir.function_callable_reference_analysis",
-    "cyc.mir.function_callable_list_analysis",
-    "cyc.mir.function_callable_mapping_analysis",
-    "cyc.mir.function_callable_tuple_analysis",
     "cyc.mir.function_callable_container_analysis",
     "cyc.mir.function_callable_type_queries",
     "cyc.mir.function_declaration_lowering",
@@ -67,9 +64,6 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "FunctionCallableReturnAnalysisMixin",
     "FunctionCallableStorageReturnMixin",
     "FunctionCallableReferenceAnalysisMixin",
-    "FunctionCallableListAnalysisMixin",
-    "FunctionCallableMappingAnalysisMixin",
-    "FunctionCallableTupleAnalysisMixin",
     "FunctionCallableContainerAnalysisMixin",
     "FunctionCallableTypeQueryMixin",
     "FunctionDeclarationLoweringMixin",
@@ -96,11 +90,11 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
 )
 _EXPECTED_EXPORTS: Final[tuple[tuple[str, ...], ...]] = (
     ("FunctionModuleOrchestrationMixin", "MirModuleLoweringOrchestrator"),
-    *((mixin,) for mixin in _PUBLIC_MIXINS[1:16]),
+    *((mixin,) for mixin in _PUBLIC_MIXINS[1:13]),
     ("FunctionZeroCostCacheMixin", "FunctionZeroCostCacheOrchestrator"),
-    *((mixin,) for mixin in _PUBLIC_MIXINS[17:18]),
+    *((mixin,) for mixin in _PUBLIC_MIXINS[14:15]),
     ("FunctionZeroCostStatementMixin", "FunctionZeroCostStatementOrchestrator"),
-    *((mixin,) for mixin in _PUBLIC_MIXINS[19:33]),
+    *((mixin,) for mixin in _PUBLIC_MIXINS[16:30]),
     ("FunctionModuleGlobalAbiMixin", "FunctionModuleGlobalAbiOrchestrator"),
     ("FunctionModuleLifecycleMixin", "FunctionModuleLifecycleOrchestrator"),
 )
@@ -213,7 +207,7 @@ class MirFunctionDependencyTests(unittest.TestCase):
         self.assertNotIn(FunctionLoweringHost, FunctionLoweringMixin.__mro__)
         self.assertEqual(
             _FRAGMENTS,
-            tuple(base.__module__ for base in FunctionLoweringMixin.__mro__[1:36]),
+            tuple(base.__module__ for base in FunctionLoweringMixin.__mro__[1:33]),
         )
 
     def test_family_has_no_dynamic_probes_any_or_suppression(self) -> None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Protocol, cast
 
-from cyc.hir.declaration_nodes import HirFunction, HirParam
+from cyc.hir.declaration_nodes import HirClass, HirFunction, HirParam
 from cyc.hir.expression_nodes import (
     HirArrayConsExpr,
     HirLiteral,
@@ -194,7 +194,8 @@ class _CallableStorageVerifyState(Protocol):
     HirReturn: type[HirReturn]
     HirModule: type[HirModule]
     HirFuncType: type[HirFuncType]
-    clean_callable_storage_abi_for_type: Callable[[HirType], CallableStorageAbi | None]
+    classes: dict[str, HirClass]
+    clean_callable_storage_abi_for_type: Callable[..., CallableStorageAbi | None]
     errors: list[str]
     int64_type: HirType
     callable_int: HirType
@@ -596,7 +597,9 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.block = state.thunk_return_fn.append_basic_block("entry")
         state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
         state.source_return = state.variant_type.members[0]
-        state.source_abi = state.clean_callable_storage_abi_for_type(state.source_return)
+        state.source_abi = state.clean_callable_storage_abi_for_type(
+            state.source_return, classes=state.classes
+        )
         state.value = state.ll.create_constant(
             # Gate cross-object contract
             state.layout_codegen._llvm_tuple_type_for_abi(  # pyright: ignore[reportPrivateUsage]
@@ -641,7 +644,8 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.function_union_signature_seen_offset = len(state.seen_layout_variant_abis)
     state.union_signature_type = state.HirUnionType(members=list(state.variant_type.members))
     state.union_signature_abi = state.clean_callable_storage_abi_for_type(
-        state.union_signature_type
+        state.union_signature_type,
+        classes=state.classes,
     )
     if state.union_signature_abi is not None:
         state.union_param = state.MirVar(name="%union_value", type=state.union_signature_type)
@@ -658,6 +662,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.function_union_signature_seen_offset :
     ]
     state.support_probe = state.MirLowerer()
+    state.support_probe._classes = dict(state.classes)  # pyright: ignore[reportPrivateUsage]
     # Gate cross-object contract
     state.union_support_fast_path_ok = state.support_probe._type_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]
         state.union_signature_type

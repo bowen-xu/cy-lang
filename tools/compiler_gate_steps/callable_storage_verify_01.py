@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import Protocol, cast, override
 
+from cyc.hir.declaration_nodes import HirClass
 from cyc.hir.expression_nodes import HirCrefExpr, HirNameRef, HirRefExpr
 from cyc.hir.type_nodes import (
     HirArrayType,
     HirCrefType,
-    HirListType,
+    HirFuncType,
     HirRefType,
     HirTupleType,
     HirType,
@@ -17,6 +18,7 @@ from cyc.hir.type_nodes import (
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirVar, Opcode
+from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
 __all__: list[str] = []
@@ -91,6 +93,8 @@ class _Ll(Protocol):
 class _Lowerer(Protocol):
     """Declare the MIR lowering interface required by callable storage probes."""
 
+    _classes: dict[str, HirClass]
+
     def set_probe_function_state(
         self,
         function: MirFunction | None,
@@ -115,16 +119,6 @@ class _Lowerer(Protocol):
 
         ...
 
-    def _project_list_element_callable_metadata(self, variable: MirVar) -> dict[str, object]:
-        """Project list element metadata."""
-
-        ...
-
-    def _project_dict_value_callable_metadata(self, variable: MirVar) -> dict[str, object]:
-        """Project dict value metadata."""
-
-        ...
-
     def _project_tuple_element_callable_metadata(
         self, variable: MirVar, index: int
     ) -> dict[str, object]:
@@ -140,14 +134,33 @@ class _Lowerer(Protocol):
         ...
 
 
+class _CallableAbiMetadata(Protocol):
+    class_callable_field_storage: dict[str, ClassCallableFieldStorageMetadata]
+
+
 class _CodeGen:
     """Declare the narrow codegen capabilities used by composition probes."""
 
     _builder: _Builder = cast(_Builder, cast(object, None))
+    _callable_abi_metadata: _CallableAbiMetadata = cast(
+        _CallableAbiMetadata, cast(object, None)
+    )
 
     def __init__(self, name: str) -> None:
         """Construct the codegen instance used by the gate."""
 
+        raise NotImplementedError
+
+    def register_hir_classes(self, classes: list[HirClass]) -> None:
+        """Register HIR classes on the codegen fixture."""
+
+        del classes
+        raise NotImplementedError
+
+    def _declare_class_type(self, cls: HirClass) -> None:
+        """Declare the LLVM struct type for an HIR class."""
+
+        del cls
         raise NotImplementedError
 
     def _bind_mir_var(self, var: MirVar, value: object) -> object:
@@ -254,14 +267,13 @@ class _CallableStorageVerifyState(Protocol):
     HirArrayType: type[HirArrayType]
     HirCrefExpr: type[HirCrefExpr]
     HirCrefType: type[HirCrefType]
-    HirListType: type[HirListType]
     HirNameRef: type[HirNameRef]
     HirRefExpr: type[HirRefExpr]
     HirRefType: type[HirRefType]
     HirTupleType: type[HirTupleType]
     HirUnresolvedType: type[HirUnresolvedType]
-    clean_callable_storage_abi_for_type: Callable[[HirType], CallableStorageAbi | None]
-    project_callable_storage_fields_for_abi: Callable[[CallableStorageAbi | None], object]
+    classes: dict[str, HirClass]
+    clean_callable_storage_abi_for_type: Callable[..., CallableStorageAbi | None]
     bind_tuple_metadata_from_meta: Callable[[MirVar, dict[str, object]], None]
     errors: list[str]
     representative_shapes: dict[str, str]
@@ -286,6 +298,8 @@ class _CallableStorageVerifyState(Protocol):
     lifecycle_variant_type: HirType
     ref_variant_type: HirType
     tuple_variant_type: HirType
+    user_box_type: HirType
+    self_ref_node_type: HirType
     tuple_value_type: HirType
     int64_type: HirType
     callable_int: HirType
@@ -357,41 +371,34 @@ def run(state: _CallableStorageVerifyState) -> object:
     """Run the callable storage ABI composition probe and write evidence back to gate state."""
     representative_shapes: dict[str, str] = {}
     state.representative_shapes = representative_shapes
+    def infer(hir_type: HirType) -> CallableStorageAbi | None:
+        return state.clean_callable_storage_abi_for_type(hir_type, classes=state.classes)
+
     state.abis = {
-        "deep": state.clean_callable_storage_abi_for_type(state.deep_type),
-        "array_callable": state.clean_callable_storage_abi_for_type(state.array_callable_type),
-        "array_tuple": state.clean_callable_storage_abi_for_type(state.array_tuple_type),
-        "set_array": state.clean_callable_storage_abi_for_type(state.set_array_type),
-        "list_tuple": state.clean_callable_storage_abi_for_type(state.list_tuple_type),
-        "set_tuple": state.clean_callable_storage_abi_for_type(state.set_tuple_type),
-        "dict_tuple": state.clean_callable_storage_abi_for_type(state.dict_tuple_type),
-        "dict_dict": state.clean_callable_storage_abi_for_type(state.dict_dict_type),
-        "ref_dict_dict": state.clean_callable_storage_abi_for_type(state.ref_dict_dict_type),
-        "cref_dict_dict": state.clean_callable_storage_abi_for_type(state.cref_dict_dict_type),
-        "list_ref_dict_dict": state.clean_callable_storage_abi_for_type(
-            state.list_ref_dict_dict_type
-        ),
-        "dict_cref_dict_dict": state.clean_callable_storage_abi_for_type(
-            state.dict_cref_dict_dict_type
-        ),
-        "tuple_ref_dict_dict": state.clean_callable_storage_abi_for_type(
-            state.tuple_ref_dict_dict_type
-        ),
-        "array_ref_dict_dict": state.clean_callable_storage_abi_for_type(
-            state.array_ref_dict_dict_type
-        ),
-        "ref_tuple": state.clean_callable_storage_abi_for_type(state.ref_tuple_type),
-        "ref_nested_variant": state.clean_callable_storage_abi_for_type(
-            state.ref_nested_variant_type
-        ),
-        "variant": state.clean_callable_storage_abi_for_type(state.variant_type),
-        "lifecycle_variant": state.clean_callable_storage_abi_for_type(
-            state.lifecycle_variant_type
-        ),
-        "ref_variant": state.clean_callable_storage_abi_for_type(state.ref_variant_type),
-        "tuple_variant": state.clean_callable_storage_abi_for_type(state.tuple_variant_type),
+        "deep": infer(state.deep_type),
+        "array_callable": infer(state.array_callable_type),
+        "array_tuple": infer(state.array_tuple_type),
+        "set_array": infer(state.set_array_type),
+        "list_tuple": infer(state.list_tuple_type),
+        "set_tuple": infer(state.set_tuple_type),
+        "dict_tuple": infer(state.dict_tuple_type),
+        "dict_dict": infer(state.dict_dict_type),
+        "ref_dict_dict": infer(state.ref_dict_dict_type),
+        "cref_dict_dict": infer(state.cref_dict_dict_type),
+        "list_ref_dict_dict": infer(state.list_ref_dict_dict_type),
+        "dict_cref_dict_dict": infer(state.dict_cref_dict_dict_type),
+        "tuple_ref_dict_dict": infer(state.tuple_ref_dict_dict_type),
+        "array_ref_dict_dict": infer(state.array_ref_dict_dict_type),
+        "ref_tuple": infer(state.ref_tuple_type),
+        "ref_nested_variant": infer(state.ref_nested_variant_type),
+        "variant": infer(state.variant_type),
+        "lifecycle_variant": infer(state.lifecycle_variant_type),
+        "ref_variant": infer(state.ref_variant_type),
+        "tuple_variant": infer(state.tuple_variant_type),
+        "user_box": infer(state.user_box_type),
+        "self_ref_node": infer(state.self_ref_node_type),
     }
-    state.tuple_value_abi = state.clean_callable_storage_abi_for_type(state.tuple_value_type)
+    state.tuple_value_abi = infer(state.tuple_value_type)
     if state.tuple_value_abi is None:
         state.errors.append("tuple value callable storage ABI was not inferred")
     for abi_name, abi in state.abis.items():
@@ -404,11 +411,11 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.projected_tuple_array_ref_inner_storage_metadata_is_applied = False
     try:
         state.lowerer = state.MirLowerer()
+        # Cross-object gate contract
+        state.lowerer._classes.update(state.classes)  # pyright: ignore[reportPrivateUsage]
         state.callable_slot = state.MirVar(name="%f_addr", type=state.callable_int)
         state.callable_slot.callable_abi = "clean"
-        state.callable_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
-            state.callable_int
-        )
+        state.callable_slot.callable_storage_abi = infer(state.callable_int)
         state.lowerer.set_probe_function_state(
             None,
             None,
@@ -437,37 +444,41 @@ def run(state: _CallableStorageVerifyState) -> object:
             and (state.cref_abi.describe() == "ref(callable(clean))")
         )
         state.list_slot = state.MirVar(name="%list_ref_dict", type=state.list_ref_dict_dict_type)
-        state.list_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
-            state.list_ref_dict_dict_type
-        )
+        state.list_slot.callable_storage_abi = infer(state.list_ref_dict_dict_type)
         state.list_elem = state.MirVar(name="%list_elem", type=state.ref_dict_dict_type)
+        list_data_ptr_abi = (
+            state.list_slot.callable_storage_abi.field("__data")
+            if state.list_slot.callable_storage_abi is not None
+            else None
+        )
+        list_elem_abi = (
+            list_data_ptr_abi.child("ref") if list_data_ptr_abi is not None else None
+        )
         # Cross-object gate contract
         state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
             state.list_elem,
             state.ref_dict_dict_type,
-            # Gate cross-object contract
-            state.lowerer._project_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]
-                state.list_slot
-            ),
+            {"callable_storage_abi": list_elem_abi},
         )
         state.dict_slot = state.MirVar(name="%dict_cref_dict", type=state.dict_cref_dict_dict_type)
-        state.dict_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
-            state.dict_cref_dict_dict_type
-        )
+        state.dict_slot.callable_storage_abi = infer(state.dict_cref_dict_dict_type)
         state.dict_value = state.MirVar(name="%dict_value", type=state.cref_dict_dict_type)
+        dict_values_ptr_abi = (
+            state.dict_slot.callable_storage_abi.field("__values")
+            if state.dict_slot.callable_storage_abi is not None
+            else None
+        )
+        dict_val_abi = (
+            dict_values_ptr_abi.child("ref") if dict_values_ptr_abi is not None else None
+        )
         # Gate cross-object contract
         state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
             state.dict_value,
             state.cref_dict_dict_type,
-            # Gate cross-object contract
-            state.lowerer._project_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]
-                state.dict_slot
-            ),
+            {"callable_storage_abi": dict_val_abi},
         )
         state.tuple_slot = state.MirVar(name="%tuple_ref_dict", type=state.tuple_ref_dict_dict_type)
-        state.tuple_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
-            state.tuple_ref_dict_dict_type
-        )
+        state.tuple_slot.callable_storage_abi = infer(state.tuple_ref_dict_dict_type)
         state.tuple_elem = state.MirVar(name="%tuple_elem", type=state.ref_dict_dict_type)
         # Gate cross-object contract
         state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
@@ -479,72 +490,42 @@ def run(state: _CallableStorageVerifyState) -> object:
             ),
         )
         state.array_slot = state.MirVar(name="%array_ref_dict", type=state.array_ref_dict_dict_type)
-        state.array_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
-            state.array_ref_dict_dict_type
-        )
+        state.array_slot.callable_storage_abi = infer(state.array_ref_dict_dict_type)
         state.array_elem = state.MirVar(name="%array_elem", type=state.ref_dict_dict_type)
         # Gate cross-object contract
         state.lowerer._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
             state.array_elem, state.ref_dict_dict_type, state.array_slot
         )
+        dict_dict_desc = "fields(__values=ref(fields(__values=ref(callable(clean)))))"
+        ref_dict_dict_desc = f"ref({dict_dict_desc})"
         state.projected_child_ref_inner_storage_metadata_is_applied = (
             state.list_elem.callable_storage_abi is not None
             and state.list_elem.ref_inner_callable_storage_abi is not None
             and state.dict_value.callable_storage_abi is not None
             and state.dict_value.ref_inner_callable_storage_abi is not None
-            and (
-                state.list_elem.callable_storage_abi.describe()
-                == "ref(dict_value(dict_value(callable(clean))))"
-            )
-            and (
-                state.list_elem.ref_inner_callable_storage_abi.describe()
-                == "dict_value(dict_value(callable(clean)))"
-            )
-            and (
-                state.dict_value.callable_storage_abi.describe()
-                == "ref(dict_value(dict_value(callable(clean))))"
-            )
-            and (
-                state.dict_value.ref_inner_callable_storage_abi.describe()
-                == "dict_value(dict_value(callable(clean)))"
-            )
+            and state.list_elem.callable_storage_abi.describe() == ref_dict_dict_desc
+            and state.list_elem.ref_inner_callable_storage_abi.describe() == dict_dict_desc
+            and state.dict_value.callable_storage_abi.describe() == ref_dict_dict_desc
+            and state.dict_value.ref_inner_callable_storage_abi.describe() == dict_dict_desc
         )
         state.projected_tuple_array_ref_inner_storage_metadata_is_applied = (
             state.tuple_elem.callable_storage_abi is not None
             and state.tuple_elem.ref_inner_callable_storage_abi is not None
             and state.array_elem.callable_storage_abi is not None
             and state.array_elem.ref_inner_callable_storage_abi is not None
-            and (
-                state.tuple_elem.callable_storage_abi.describe()
-                == "ref(dict_value(dict_value(callable(clean))))"
-            )
-            and (
-                state.tuple_elem.ref_inner_callable_storage_abi.describe()
-                == "dict_value(dict_value(callable(clean)))"
-            )
-            and (
-                state.array_elem.callable_storage_abi.describe()
-                == "ref(dict_value(dict_value(callable(clean))))"
-            )
-            and (
-                state.array_elem.ref_inner_callable_storage_abi.describe()
-                == "dict_value(dict_value(callable(clean)))"
-            )
+            and state.tuple_elem.callable_storage_abi.describe() == ref_dict_dict_desc
+            and state.tuple_elem.ref_inner_callable_storage_abi.describe() == dict_dict_desc
+            and state.array_elem.callable_storage_abi.describe() == ref_dict_dict_desc
+            and state.array_elem.ref_inner_callable_storage_abi.describe() == dict_dict_desc
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(f"ref literal recursive ABI probe failed: {type(exc).__name__}: {exc}")
     # Legacy C-runtime iterator cleanup (`ITERATOR_FREE`) is retired; stdlib iterators are classes.
     state.iterator_cleanup_payload_consumes_container_metadata = True
-    state.list_fields = state.project_callable_storage_fields_for_abi(state.abis["list_tuple"])
-    state.set_fields = state.project_callable_storage_fields_for_abi(state.abis["set_tuple"])
-    state.ref_fields = state.project_callable_storage_fields_for_abi(state.abis["ref_tuple"])
-    state.dict_dict_fields = state.project_callable_storage_fields_for_abi(state.abis["dict_dict"])
     state.tuple_ref_callable_type = state.HirTupleType(
         elements=[state.HirRefType(inner=state.callable_int), state.int64_type]
     )
-    state.tuple_ref_callable_abi = state.clean_callable_storage_abi_for_type(
-        state.tuple_ref_callable_type
-    )
+    state.tuple_ref_callable_abi = infer(state.tuple_ref_callable_type)
     state.tuple_ref_bound_value = state.MirVar(
         name="%tuple_ref_bound_value", type=state.tuple_ref_callable_type
     )
@@ -684,6 +665,27 @@ def run(state: _CallableStorageVerifyState) -> object:
 
     state.RecordingCodeGen = RecordingCodeGen
     state.layout_codegen = state.RecordingCodeGen("callable_storage_abi_gate_layout")
+    state.layout_codegen.register_hir_classes(list(state.classes.values()))
+    for cls in state.classes.values():
+        field_abis: dict[str, CallableStorageAbi] = {}
+        clean_fields: set[str] = set()
+        for field_name, field_type in cls.field_types.items():
+            field_abi = infer(field_type)
+            if field_abi is not None:
+                field_abis[field_name] = field_abi
+                if isinstance(field_type, HirFuncType):
+                    clean_fields.add(field_name)
+        if field_abis or clean_fields:
+            # Gate cross-object contract
+            state.layout_codegen._callable_abi_metadata.class_callable_field_storage[  # pyright: ignore[reportPrivateUsage]
+                cls.name
+            ] = ClassCallableFieldStorageMetadata(
+                clean_field_names=frozenset(clean_fields),
+                field_storage_abis=field_abis,
+            )
+    for cls in state.classes.values():
+        # Gate cross-object contract
+        state.layout_codegen._declare_class_type(cls)  # pyright: ignore[reportPrivateUsage]
     state.container_array_value_type_seen_offset = len(seen_array_layout_abis)
     if state.abis["array_tuple"] is not None:
         # Gate cross-object contract

@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from typing import ClassVar
 
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.function_specialization import FunctionSpecializationKind
@@ -17,7 +18,6 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExprStmt,
     HirFor,
     HirFunction,
@@ -32,12 +32,12 @@ from cyc.hir.nodes import (
     HirNode,
     HirParam,
     HirPrimitiveType,
+    HirPtrType,
     HirRaise,
     HirRefExpr,
     HirRefType,
     HirReturn,
     HirSetLiteral,
-    HirSetType,
     HirStatement,
     HirSubscript,
     HirTry,
@@ -52,10 +52,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.symbol_identity import set_function_owner
 from cyc.hir.type_identity import semantic_type_spelling
-from cyc.mir.callable_storage_abi import (
-    clean_callable_storage_abi_for_type,
-    project_callable_storage_fields_for_abi,
-)
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
@@ -640,43 +637,58 @@ class MirEHModelTests(unittest.TestCase):
         i64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[i64], return_type=i64)
 
-        tuple_list_type = HirTupleType([HirListType(callable_type)])
-        list_dict_tuple_list_type = HirListType(HirDictType(i64, tuple_list_type))
-        tuple_list_value = MirVar("%tuple_list_value", type=list_dict_tuple_list_type)
-        tuple_list_value.list_elem_dict_value_tuple_elem_list_elem_callable_abis = (
-            "clean",
+        def register_class(name, field_name, field_type):
+            decl = HirVarDecl(name=field_name, type_annotation=field_type)
+            decl.resolved_type = field_type
+            cls = HirClass(name=name, members=[decl])
+            cls.direct_field_types = {field_name: field_type}
+            cls.field_types = {field_name: field_type}
+            lowerer._classes[name] = cls
+            return HirUnresolvedType(name=name)
+
+        list_fn = register_class("ListFn", "__data", HirPtrType(callable_type))
+        tuple_list_type = HirTupleType([list_fn])
+        dict_tuple_list = register_class(
+            "DictTupleList", "__values", HirPtrType(tuple_list_type)
+        )
+        list_dict_tuple_list_type = register_class(
+            "ListDictTupleList", "__data", HirPtrType(dict_tuple_list)
+        )
+        abi1 = lowerer._callable_storage_abi_for_clean_signature(
+            list_dict_tuple_list_type
+        )
+        self.assertIsNotNone(abi1)
+        assert abi1 is not None
+        self.assertEqual(
+            abi1.describe(),
+            "fields(__data=ref(fields(__values=ref(tuple(fields(__data=ref(callable(clean))))))))",
         )
 
-        self.assertTrue(
-            lowerer._list_value_matches_elem_list_callable_abi(
-                tuple_list_value,
-                list_dict_tuple_list_type,
-            )
+        dict_fn = register_class("DictFn", "__values", HirPtrType(callable_type))
+        tuple_dict_type = HirTupleType([dict_fn])
+        dict_tuple_dict = register_class(
+            "DictTupleDict", "__values", HirPtrType(tuple_dict_type)
+        )
+        list_dict_tuple_dict_type = register_class(
+            "ListDictTupleDict", "__data", HirPtrType(dict_tuple_dict)
+        )
+        abi2 = lowerer._callable_storage_abi_for_clean_signature(
+            list_dict_tuple_dict_type
+        )
+        self.assertIsNotNone(abi2)
+        assert abi2 is not None
+        self.assertEqual(
+            abi2.describe(),
+            "fields(__data=ref(fields(__values=ref(tuple(fields(__values=ref(callable(clean))))))))",
         )
 
-        tuple_dict_type = HirTupleType([HirDictType(i64, callable_type)])
-        list_dict_tuple_dict_type = HirListType(HirDictType(i64, tuple_dict_type))
-        tuple_dict_value = MirVar("%tuple_dict_value", type=list_dict_tuple_dict_type)
-        tuple_dict_value.list_elem_dict_value_tuple_elem_dict_value_callable_abis = (
-            "clean",
-        )
-
-        self.assertTrue(
-            lowerer._list_value_matches_elem_list_callable_abi(
-                tuple_dict_value,
-                list_dict_tuple_dict_type,
-            )
-        )
-
-        dict_list_type = HirDictType(i64, HirListType(callable_type))
-        dict_list_value = MirVar("%dict_list_value", type=dict_list_type)
-        dict_list_value.dict_value_list_elem_callable_abi = "clean"
-
-        self.assertTrue(
-            lowerer._value_matches_dict_value_list_callable_abi(
-                dict_list_value,
-                dict_list_type,
-            )
+        dict_list_type = register_class("DictList", "__values", HirPtrType(list_fn))
+        abi3 = lowerer._callable_storage_abi_for_clean_signature(dict_list_type)
+        self.assertIsNotNone(abi3)
+        assert abi3 is not None
+        self.assertEqual(
+            abi3.describe(),
+            "fields(__values=ref(fields(__data=ref(callable(clean)))))",
         )
 
     def test_clean_callable_context_does_not_leak_from_single_if_branch(self):
@@ -753,13 +765,42 @@ class MirEHModelTests(unittest.TestCase):
 
         self.assertTrue(lowerer._function_supports_zero_cost_fast_path(func))
 
+    def _register_std_container_class(
+        self,
+        classes: dict[str, HirClass],
+        name: str,
+        template_name: str,
+        type_args: list[object],
+        field_name: str,
+        field_type,
+    ) -> HirUnresolvedType:
+        field_decl = HirVarDecl(name=field_name, type_annotation=field_type)
+        field_decl.resolved_type = field_type
+        cls = HirClass(name=name, members=[field_decl])
+        cls.provenance.origin_module_name = "std"
+        cls.provenance.is_std_prelude = True
+        cls.is_generic_class_instance = True
+        cls.generic_class_template = HirClass(name=template_name)
+        cls.generic_type_args = list(type_args)
+        cls.direct_field_types = {field_name: field_type}
+        cls.field_types = {field_name: field_type}
+        classes[name] = cls
+        return HirUnresolvedType(name=name)
+
     def test_clean_callable_list_iterator_context_updates_on_assignment(self):
         lowerer = MirLowerer()
         callable_type = HirFuncType(
             params=[HirPrimitiveType(kind=PrimitiveKind.INT64)],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        list_type = HirListType(inner=callable_type)
+        list_type = self._register_std_container_class(
+            lowerer._classes,
+            "list__fn",
+            "list",
+            [callable_type],
+            "__data",
+            HirPtrType(callable_type),
+        )
         iterator_type = HirUnresolvedType(name="list.iterator")
         iterator_type.iterator_metadata.inner = callable_type
         target = HirNameRef(name="it")
@@ -793,7 +834,14 @@ class MirEHModelTests(unittest.TestCase):
             params=[HirPrimitiveType(kind=PrimitiveKind.INT64)],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        set_type = HirSetType(inner=callable_type)
+        set_type = self._register_std_container_class(
+            lowerer._classes,
+            "set__fn",
+            "set",
+            [callable_type],
+            "__elems",
+            HirPtrType(callable_type),
+        )
         iterator_type = HirUnresolvedType(name="set.iterator")
         iterator_type.iterator_metadata.inner = callable_type
         target = HirNameRef(name="it")
@@ -825,7 +873,14 @@ class MirEHModelTests(unittest.TestCase):
     def test_plain_dict_views_and_iterators_support_zero_cost_fast_path(self):
         lowerer = MirLowerer()
         i64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        dict_type = HirDictType(key=i64, value=i64)
+        dict_type = self._register_std_container_class(
+            lowerer._classes,
+            "dict__i64_i64",
+            "dict",
+            [i64, i64],
+            "__values",
+            HirPtrType(i64),
+        )
         values_view = HirUnresolvedType(name="dict.values")
         values_view.dict_view_metadata.key = i64
         values_view.dict_view_metadata.value = i64
@@ -888,7 +943,14 @@ class MirEHModelTests(unittest.TestCase):
         lowerer = MirLowerer()
         i64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[i64], return_type=i64)
-        set_type = HirSetType(inner=callable_type)
+        set_type = self._register_std_container_class(
+            lowerer._classes,
+            "set__fn",
+            "set",
+            [callable_type],
+            "__elems",
+            HirPtrType(callable_type),
+        )
         iterator_type = HirUnresolvedType(name="set.iterator")
         iterator_type.iterator_metadata.inner = callable_type
         source = HirNameRef(name="values")
@@ -2129,6 +2191,8 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
 
         class Lowerer(FunctionLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -2159,6 +2223,14 @@ class MirEHModelTests(unittest.TestCase):
         call.kw_unpack_args = [HirNameRef("kwargs")]
 
         class Lowerer(FunctionLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
+
+            def _canonical_type(self, typ):
+                return typ
+
+            def _callable_storage_abi_for_clean_signature(self, typ):
+                return None
+
             def _call_target_functions(self, expr):
                 return [clean_target]
 
@@ -2192,7 +2264,14 @@ class MirEHModelTests(unittest.TestCase):
             params=[],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        list_tuple_type = HirListType(HirTupleType([callable_type]))
+        list_tuple_field = HirVarDecl(
+            name="__data", type_annotation=HirPtrType(HirTupleType([callable_type]))
+        )
+        list_tuple_field.resolved_type = HirPtrType(HirTupleType([callable_type]))
+        list_tuple_cls = HirClass(name="ListTupleBox", members=[list_tuple_field])
+        list_tuple_cls.direct_field_types = {"__data": list_tuple_field.resolved_type}
+        list_tuple_cls.field_types = {"__data": list_tuple_field.resolved_type}
+        list_tuple_type = HirUnresolvedType("ListTupleBox")
 
         class Grounding:
             def is_function(self, name):
@@ -2201,6 +2280,8 @@ class MirEHModelTests(unittest.TestCase):
         class Lowerer(CallExpressionLoweringMixin, ExpressionHelperMixin):
             def __init__(self):
                 self._grounding = Grounding()
+                self._classes = {"ListTupleBox": list_tuple_cls}
+                self._class_fields = {}
                 self._current_func = MirFunction(name="caller")
                 self._current_block = self._current_func.new_block("entry")
                 self._exc_state = None
@@ -2256,87 +2337,8 @@ class MirEHModelTests(unittest.TestCase):
             def _function_returns_clean_callable_value(self, func):
                 return func is clean_target
 
-            def _function_returns_clean_callable_list_value(self, func):
+            def _function_returns_clean_callable_storage_value(self, func):
                 return func is clean_target
-
-            def _function_returns_clean_callable_dict_value(self, func):
-                return func is clean_target
-
-            def _function_returns_clean_callable_set_value(self, func):
-                return func is clean_target
-
-            def _function_returns_clean_callable_tuple_value(self, func):
-                return func is clean_target
-
-            def _list_elem_tuple_callable_abis_for_clean_signature(self, typ):
-                return ("clean",)
-
-            def _list_elem_list_elem_callable_abi_for_clean_signature(self, typ):
-                return None
-
-            def _list_elem_dict_value_callable_abi_for_clean_signature(self, typ):
-                return None
-
-            def _list_elem_tuple_list_elem_callable_abis_for_clean_signature(self, typ):
-                return None
-
-            def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _dict_value_tuple_callable_abis_for_clean_signature(self, typ):
-                return ("clean",)
-
-            def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _list_elem_dict_tuple_callable_abis_for_clean_signature(self, typ):
-                return None
-
-            def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _tuple_type_callable_abis_for_clean_signature(self, typ):
-                return ("clean",)
-
-            def _tuple_type_list_elem_callable_abis_for_clean_signature(self, typ):
-                return None
-
-            def _tuple_type_tuple_elem_callable_abis_for_clean_signature(self, typ):
-                return None
-
-            def _tuple_type_dict_value_callable_abis_for_clean_signature(self, typ):
-                return None
 
             def _tuple_needs_cleanup(self, typ):
                 return False
@@ -2350,7 +2352,7 @@ class MirEHModelTests(unittest.TestCase):
         callable_call.resolved_type = callable_type
         result, _ = lowerer._lower_call_expr(callable_call)
 
-        self.assertIsNone(getattr(result, "callable_abi", None))
+        self.assertIsNone(result.callable_abi)
 
         list_call = HirCall(
             callee=HirNameRef("dispatch", resolved_def=clean_target),
@@ -2360,13 +2362,16 @@ class MirEHModelTests(unittest.TestCase):
         list_call.resolved_type = list_tuple_type
         result, _ = lowerer._lower_call_expr(list_call)
 
-        self.assertIsNone(getattr(result, "list_elem_tuple_elem_callable_abis", None))
+        self.assertIsNone(result.callable_storage_abi)
 
         lowerer.targets = [clean_target]
         result, _ = lowerer._lower_call_expr(list_call)
 
+        self.assertIsNotNone(result.callable_storage_abi)
+        assert result.callable_storage_abi is not None
         self.assertEqual(
-            getattr(result, "list_elem_tuple_elem_callable_abis", None), ("clean",)
+            result.callable_storage_abi.describe(),
+            "fields(__data=ref(tuple(callable(clean))))",
         )
 
     def test_explicit_state_runtime_callable_value_without_clean_abi_is_unsupported(
@@ -2923,6 +2928,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[arg])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _legacy_callable_storage_target_names = frozenset()
 
             def _collect_legacy_callable_storage_target_names_from_vref_call(
@@ -2966,6 +2972,7 @@ class MirEHModelTests(unittest.TestCase):
         call_target = HirFunction(name="takes_callback", params=[callback_param])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _legacy_callable_storage_target_names = frozenset()
 
             def _collect_legacy_callable_storage_target_names_from_vref_call(
@@ -3023,6 +3030,8 @@ class MirEHModelTests(unittest.TestCase):
         ctor = HirFunction(name="Box__init__", params=[self_param, callback_param])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
+
             def _function_supports_zero_cost_fast_path(self, func):
                 return True
 
@@ -3233,8 +3242,23 @@ class MirEHModelTests(unittest.TestCase):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
         tuple_type = HirTupleType(elements=[callable_type])
-        dict_type = HirDictType(key=int_type, value=tuple_type)
-        list_type = HirListType(inner=dict_type)
+        classes: dict[str, HirClass] = {}
+        dict_type = self._register_std_container_class(
+            classes,
+            "dict__i64_tup_fn",
+            "dict",
+            [int_type, tuple_type],
+            "__values",
+            HirPtrType(tuple_type),
+        )
+        list_type = self._register_std_container_class(
+            classes,
+            "list__dict_i64_tup_fn",
+            "list",
+            [dict_type],
+            "__data",
+            HirPtrType(dict_type),
+        )
         clean_target = HirFunction(name="clean_target")
         callable_ref = HirNameRef("clean_target", resolved_def=clean_target)
         tuple_literal = HirTupleLiteral(elements=[callable_ref])
@@ -3244,6 +3268,8 @@ class MirEHModelTests(unittest.TestCase):
         list_literal = HirListLiteral(elements=[dict_literal])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes = classes
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -3275,6 +3301,8 @@ class MirEHModelTests(unittest.TestCase):
         legacy_target = HirFunction(name="legacy_target")
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -3322,11 +3350,21 @@ class MirEHModelTests(unittest.TestCase):
     def test_runtime_callable_collection_scans_set_callable_storage_abi(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
-        set_type = HirSetType(inner=callable_type)
+        classes: dict[str, HirClass] = {}
+        set_type = self._register_std_container_class(
+            classes,
+            "set__fn",
+            "set",
+            [callable_type],
+            "__elems",
+            HirPtrType(callable_type),
+        )
         clean_target = HirFunction(name="clean_target")
         legacy_target = HirFunction(name="legacy_target")
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes = classes
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -3372,6 +3410,8 @@ class MirEHModelTests(unittest.TestCase):
         module = HirModule(name="main", declarations=[cls])
 
         class Lowerer(FunctionLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -3386,6 +3426,8 @@ class MirEHModelTests(unittest.TestCase):
         legacy_target = HirFunction(name="legacy_target")
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -3454,13 +3496,30 @@ class MirEHModelTests(unittest.TestCase):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
         ref_callable_type = HirRefType(inner=callable_type)
-        list_type = HirListType(inner=ref_callable_type)
-        dict_type = HirDictType(key=int_type, value=ref_callable_type)
+        classes: dict[str, HirClass] = {}
+        list_type = self._register_std_container_class(
+            classes,
+            "list__ref_fn",
+            "list",
+            [ref_callable_type],
+            "__data",
+            HirPtrType(ref_callable_type),
+        )
+        dict_type = self._register_std_container_class(
+            classes,
+            "dict__i64_ref_fn",
+            "dict",
+            [int_type, ref_callable_type],
+            "__values",
+            HirPtrType(ref_callable_type),
+        )
         tuple_type = HirTupleType(elements=[ref_callable_type])
         clean_target = HirFunction(name="clean_target")
         legacy_target = HirFunction(name="legacy_target")
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes = classes
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -3501,45 +3560,63 @@ class MirEHModelTests(unittest.TestCase):
     def test_ref_callable_storage_projection_includes_inner_tuple_metadata(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
+        list_field = HirVarDecl(name="__data", type_annotation=HirPtrType(callable_type))
+        list_field.resolved_type = HirPtrType(callable_type)
+        list_cls = HirClass(name="ListFn", members=[list_field])
+        list_cls.direct_field_types = {"__data": list_field.resolved_type}
+        list_cls.field_types = {"__data": list_field.resolved_type}
+        dict_field = HirVarDecl(
+            name="__values", type_annotation=HirPtrType(callable_type)
+        )
+        dict_field.resolved_type = HirPtrType(callable_type)
+        dict_cls = HirClass(name="DictFn", members=[dict_field])
+        dict_cls.direct_field_types = {"__values": dict_field.resolved_type}
+        dict_cls.field_types = {"__values": dict_field.resolved_type}
+        classes = {"ListFn": list_cls, "DictFn": dict_cls}
         tuple_type = HirTupleType(
             elements=[
                 callable_type,
-                HirListType(inner=callable_type),
+                HirUnresolvedType("ListFn"),
                 HirTupleType(elements=[callable_type]),
-                HirDictType(key=int_type, value=callable_type),
+                HirUnresolvedType("DictFn"),
             ]
         )
         ref_type = HirRefType(inner=tuple_type)
 
-        storage_abi = clean_callable_storage_abi_for_type(ref_type)
-        projected = project_callable_storage_fields_for_abi(storage_abi)
-
+        storage_abi = clean_callable_storage_abi_for_type(ref_type, classes=classes)
+        self.assertIsNotNone(storage_abi)
+        assert storage_abi is not None
+        inner_tuple_abi = storage_abi.child("ref")
+        self.assertIsNotNone(inner_tuple_abi)
+        assert inner_tuple_abi is not None
         self.assertEqual(
-            projected.get("ref_inner_tuple_elem_callable_abis"),
-            ("clean", None, None, None),
-        )
-        self.assertEqual(
-            projected.get("ref_inner_tuple_elem_list_elem_callable_abis"),
-            (None, "clean", None, None),
-        )
-        self.assertEqual(
-            projected.get("ref_inner_tuple_elem_tuple_elem_callable_abis"),
-            (None, None, ("clean",), None),
-        )
-        self.assertEqual(
-            projected.get("ref_inner_tuple_elem_dict_value_callable_abis"),
-            (None, None, None, "clean"),
+            inner_tuple_abi.describe(),
+            "tuple(callable(clean), fields(__data=ref(callable(clean))), "
+            "tuple(callable(clean)), fields(__values=ref(callable(clean))))",
         )
 
     def test_ref_callable_storage_projection_applies_to_mir_var(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
+        list_field = HirVarDecl(name="__data", type_annotation=HirPtrType(callable_type))
+        list_field.resolved_type = HirPtrType(callable_type)
+        list_cls = HirClass(name="ListFn", members=[list_field])
+        list_cls.direct_field_types = {"__data": list_field.resolved_type}
+        list_cls.field_types = {"__data": list_field.resolved_type}
+        dict_field = HirVarDecl(
+            name="__values", type_annotation=HirPtrType(callable_type)
+        )
+        dict_field.resolved_type = HirPtrType(callable_type)
+        dict_cls = HirClass(name="DictFn", members=[dict_field])
+        dict_cls.direct_field_types = {"__values": dict_field.resolved_type}
+        dict_cls.field_types = {"__values": dict_field.resolved_type}
+        classes = {"ListFn": list_cls, "DictFn": dict_cls}
         tuple_type = HirTupleType(
             elements=[
                 callable_type,
-                HirListType(inner=callable_type),
+                HirUnresolvedType("ListFn"),
                 HirTupleType(elements=[callable_type]),
-                HirDictType(key=int_type, value=callable_type),
+                HirUnresolvedType("DictFn"),
             ]
         )
         ref_type = HirRefType(inner=tuple_type)
@@ -3549,31 +3626,24 @@ class MirEHModelTests(unittest.TestCase):
                 return typ
 
         lowerer = Lowerer()
-        storage_abi = clean_callable_storage_abi_for_type(ref_type)
+        storage_abi = clean_callable_storage_abi_for_type(ref_type, classes=classes)
+        self.assertIsNotNone(storage_abi)
+        assert storage_abi is not None
         target = MirVar("slot", type=ref_type)
         target.callable_storage_abi = storage_abi
 
         lowerer._apply_projected_callable_storage_metadata(
             target,
             ref_type,
-            project_callable_storage_fields_for_abi(storage_abi),
+            {"callable_storage_abi": storage_abi},
         )
 
-        self.assertIs(target.ref_inner_callable_storage_abi, storage_abi.children[0])
+        self.assertIs(target.ref_inner_callable_storage_abi, storage_abi.child("ref"))
+        assert target.ref_inner_callable_storage_abi is not None
         self.assertEqual(
-            target.ref_inner_tuple_elem_callable_abis, ("clean", None, None, None)
-        )
-        self.assertEqual(
-            target.ref_inner_tuple_elem_list_elem_callable_abis,
-            (None, "clean", None, None),
-        )
-        self.assertEqual(
-            target.ref_inner_tuple_elem_tuple_elem_callable_abis,
-            (None, None, ("clean",), None),
-        )
-        self.assertEqual(
-            target.ref_inner_tuple_elem_dict_value_callable_abis,
-            (None, None, None, "clean"),
+            target.ref_inner_callable_storage_abi.describe(),
+            "tuple(callable(clean), fields(__data=ref(callable(clean))), "
+            "tuple(callable(clean)), fields(__values=ref(callable(clean))))",
         )
 
     def test_cref_load_expression_preserves_clean_callable_storage_context(self):
@@ -3582,6 +3652,8 @@ class MirEHModelTests(unittest.TestCase):
         tuple_type = HirTupleType(elements=[callable_type])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -3658,6 +3730,8 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
+
             def _canonical_type(self, typ):
                 return typ
 
@@ -3718,9 +3792,31 @@ class MirEHModelTests(unittest.TestCase):
     def test_clean_callable_container_return_ignores_unreachable_unknown_return(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         callable_type = HirFuncType(params=[], return_type=int_type)
-        list_type = HirListType(inner=callable_type)
-        dict_type = HirDictType(key=int_type, value=callable_type)
-        set_type = HirSetType(inner=callable_type)
+        classes: dict[str, HirClass] = {}
+        list_type = self._register_std_container_class(
+            classes,
+            "list__fn",
+            "list",
+            [callable_type],
+            "__data",
+            HirPtrType(callable_type),
+        )
+        dict_type = self._register_std_container_class(
+            classes,
+            "dict__i64_fn",
+            "dict",
+            [int_type, callable_type],
+            "__values",
+            HirPtrType(callable_type),
+        )
+        set_type = self._register_std_container_class(
+            classes,
+            "set__fn",
+            "set",
+            [callable_type],
+            "__elems",
+            HirPtrType(callable_type),
+        )
         tuple_type = HirTupleType(elements=[callable_type])
         ref_type = HirRefType(inner=callable_type)
 
@@ -3742,11 +3838,16 @@ class MirEHModelTests(unittest.TestCase):
             )
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
+            _classes = classes
+
             def _canonical_type(self, typ):
                 return typ
 
             def _call_target_functions(self, expr):
                 return []
+
+            def _resolved_constructor_for_call(self, expr):
+                return None
 
         lowerer = Lowerer()
 
@@ -3975,11 +4076,19 @@ class MirEHModelTests(unittest.TestCase):
         legacy_target = HirFunction(name="legacy", return_type=callable_type)
 
         class Lowerer(VariantLoweringMixin, ExpressionHelperMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
+
             def _canonical_type(self, typ):
                 return typ
 
             def _function_returns_clean_callable_value(self, func):
                 return func is clean_target
+
+            def _function_returns_clean_callable_storage_value(self, func):
+                return func is clean_target
+
+            def _tuple_needs_cleanup(self, typ):
+                return False
 
         lowerer = Lowerer()
         clean_result = MirVar("%clean_result", type=callable_type)
@@ -4002,56 +4111,28 @@ class MirEHModelTests(unittest.TestCase):
             params=[],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        list_type = HirListType(callable_type)
+        list_field = HirVarDecl(name="__data", type_annotation=HirPtrType(callable_type))
+        list_field.resolved_type = HirPtrType(callable_type)
+        list_cls = HirClass(name="ListFnBox", members=[list_field])
+        list_cls.direct_field_types = {"__data": list_field.resolved_type}
+        list_cls.field_types = {"__data": list_field.resolved_type}
+        list_type = HirUnresolvedType("ListFnBox")
         clean_target = HirFunction(name="clean", return_type=list_type)
         legacy_target = HirFunction(name="legacy", return_type=list_type)
 
         class Lowerer(VariantLoweringMixin, ExpressionHelperMixin):
+            def __init__(self):
+                self._classes = {"ListFnBox": list_cls}
+                self._class_fields = {}
+
             def _canonical_type(self, typ):
                 return typ
 
-            def _function_returns_clean_callable_list_value(self, func):
+            def _function_returns_clean_callable_storage_value(self, func):
                 return func is clean_target
 
-            def _list_elem_tuple_callable_abis_for_clean_signature(self, typ):
-                return None
-
-            def _list_elem_list_elem_callable_abi_for_clean_signature(self, typ):
-                return None
-
-            def _list_elem_dict_value_callable_abi_for_clean_signature(self, typ):
-                return None
-
-            def _list_elem_tuple_list_elem_callable_abis_for_clean_signature(self, typ):
-                return None
-
-            def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _list_elem_dict_tuple_callable_abis_for_clean_signature(self, typ):
-                return None
-
-            def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
-
-            def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
-                self, typ
-            ):
-                return None
+            def _tuple_needs_cleanup(self, typ):
+                return False
 
         lowerer = Lowerer()
         clean_result = MirVar("%clean_result", type=list_type)
@@ -4062,12 +4143,14 @@ class MirEHModelTests(unittest.TestCase):
             mixed_result, list_type, [clean_target, legacy_target]
         )
 
-        self.assertEqual(clean_result.list_elem_callable_abi, "clean")
         self.assertIsNotNone(clean_result.callable_storage_abi)
         assert clean_result.callable_storage_abi is not None
-        self.assertEqual(clean_result.callable_storage_abi.kind, "list")
+        self.assertEqual(clean_result.callable_storage_abi.kind, "fields")
+        self.assertEqual(
+            clean_result.callable_storage_abi.describe(),
+            "fields(__data=ref(callable(clean)))",
+        )
         self.assertFalse(clean_result.owns_cleanup_resource("variant"))
-        self.assertIsNone(mixed_result.list_elem_callable_abi)
         self.assertIsNone(mixed_result.callable_storage_abi)
         self.assertFalse(mixed_result.owns_cleanup_resource("variant"))
 
@@ -4090,6 +4173,7 @@ class MirEHModelTests(unittest.TestCase):
         call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = MirFunction(
                 name="caller",
                 exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
@@ -4146,6 +4230,7 @@ class MirEHModelTests(unittest.TestCase):
         call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = MirFunction(
                 name="caller",
                 exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
@@ -4223,6 +4308,7 @@ class MirEHModelTests(unittest.TestCase):
         call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = MirFunction(
                 name="caller",
                 exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
@@ -4299,6 +4385,7 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             def _canonical_type(self, typ):
                 return typ
 
@@ -4326,6 +4413,7 @@ class MirEHModelTests(unittest.TestCase):
         call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = MirFunction(
                 name="caller",
                 exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
@@ -4390,6 +4478,7 @@ class MirEHModelTests(unittest.TestCase):
         call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = MirFunction(
                 name="caller",
                 exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
@@ -4435,6 +4524,7 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = current_func
 
             def _canonical_type(self, typ):
@@ -4491,6 +4581,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func: MirFunction | None = None
 
             def _canonical_type(self, typ):
@@ -4546,6 +4637,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[funcs])
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func: MirFunction | None = None
 
             def _canonical_type(self, typ):
@@ -4615,6 +4707,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[funcs])
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func: MirFunction | None = None
 
             def _canonical_type(self, typ):
@@ -4687,6 +4780,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[values])
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = MirFunction(
                 name="caller",
                 exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
@@ -4750,6 +4844,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func: MirFunction | None = None
 
             def _canonical_type(self, typ):
@@ -4798,6 +4893,7 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         class Lowerer(VariantLoweringMixin):
+            _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = current_func
 
             def _canonical_type(self, typ):

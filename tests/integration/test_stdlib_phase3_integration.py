@@ -270,8 +270,9 @@ class StdlibPhase3IRAndABITests(unittest.TestCase):
                 encoding="utf-8",
             )
             ir, manifest = compile_file_with_debug_manifest(str(src_path))
-            self.assertIn('name: "cy_str_t"', ir)
-            self.assertIn('name: "ptr"', ir)
+            self.assertIn('name: "str"', ir)
+            self.assertIn('name: "data"', ir)
+            self.assertIn('name: "len"', ir)
             self.assertIn('name: "slice"', ir)
             self.assertEqual(list(manifest.classes), ["UserBox"])
 
