@@ -13,6 +13,7 @@ from cyc.compiler import compile_file
 from cyc.hir.modules import load_semantic_hir
 from cyc.hir.nodes import (
     HirArrayConsExpr,
+    HirArrayIteratorType,
     HirArrayType,
     HirAssign,
     HirAttr,
@@ -33,6 +34,7 @@ from cyc.hir.nodes import (
     HirRefType,
     HirReturn,
     HirSubscript,
+    HirTupleIteratorType,
     HirTupleLiteral,
     HirTupleType,
     HirType,
@@ -1946,9 +1948,10 @@ def handle() -> int64:
 
         values_ref = HirNameRef(name="values")
         values_ref.resolved_type = tuple_type
-        iter_type = HirUnresolvedType(name="tuple.iterator")
-        iter_type.iterator_metadata.elements = tuple(tuple_type.elements)
-        iter_type.iterator_metadata.value_type = tuple_child
+        iter_type = HirTupleIteratorType(
+            elements=tuple(tuple_type.elements),
+            value_type=tuple_child,
+        )
         iter_call = HirCall(callee=HirNameRef(name="iter"), args=[values_ref])
         iter_call.resolved_type = iter_type
         iter_decl = HirVarDecl(name="it", type_annotation=iter_type, initializer=iter_call)
@@ -2024,8 +2027,11 @@ def handle() -> int64:
 
     def test_codegen_tuple_iterator_type_uses_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])
-        iter_storage_type = HirUnresolvedType(name="tuple.iterator.storage")
-        iter_storage_type.iterator_metadata.elements = tuple(tuple_type.elements)
+        iter_storage_type = HirTupleIteratorType(
+            elements=tuple(tuple_type.elements),
+            value_type=tuple_type.elements[0],
+            is_storage=True,
+        )
         abi = clean_callable_storage_abi_for_type(tuple_type)
         var = MirVar(name="%it_storage", type=iter_storage_type)
         var.callable_storage_abi = abi
@@ -2038,9 +2044,11 @@ def handle() -> int64:
 
     def test_codegen_array_iterator_type_uses_recursive_storage_metadata(self):
         array_type = HirArrayType(inner=HirTupleType(elements=[CALLABLE_INT]), size=2)
-        iter_storage_type = HirUnresolvedType(name="array.iterator.storage")
-        iter_storage_type.iterator_metadata.inner = array_type.inner
-        iter_storage_type.iterator_metadata.array_size = array_type.size
+        iter_storage_type = HirArrayIteratorType(
+            inner=array_type.inner,
+            array_size=cast(int, array_type.size),
+            is_storage=True,
+        )
         abi = clean_callable_storage_abi_for_type(array_type)
         var = MirVar(name="%it_storage", type=iter_storage_type)
         var.callable_storage_abi = abi
@@ -2275,9 +2283,7 @@ def handle() -> int64:
     def test_saved_array_iterator_projects_recursive_element_metadata(self):
         element_type = HirTupleType(elements=[CALLABLE_INT])
         array_type = HirArrayType(inner=element_type, size=2)
-        iter_type = HirUnresolvedType(name="array.iterator")
-        iter_type.iterator_metadata.inner = element_type
-        iter_type.iterator_metadata.array_size = 2
+        iter_type = HirArrayIteratorType(inner=element_type, array_size=2)
         values_ref = HirNameRef(name="values")
         values_ref.resolved_type = array_type
         iter_call = HirCall(callee=HirNameRef(name="iter"), args=[values_ref])
@@ -2304,8 +2310,8 @@ def handle() -> int64:
             for block in handle.blocks.values()
             for instr in block.instructions
             if instr.dest is not None and instr.dest.name.startswith("%array_iter")
-            and getattr(instr.dest, "type", None) is not None
-            and getattr(instr.dest.type, "name", None) == "array.iterator.storage"
+            and isinstance(getattr(instr.dest, "type", None), HirArrayIteratorType)
+            and instr.dest.type.is_storage
         )
         array_slot = next(
             instr.dest

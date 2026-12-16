@@ -8,14 +8,12 @@ from typing import Protocol
 
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
+    HirClass,
     HirFunction,
-    HirListType,
     HirModule,
     HirNode,
     HirParam,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -57,12 +55,44 @@ class _OriginProbeHost:
         return decl.provenance.imported_dependency
 
 
+def _make_std_container_class(
+    name: str, template_name: str, type_args: list[HirType]
+) -> tuple[HirClass, HirUnresolvedType]:
+    """Create a synthetic stdlib container specialization class for provenance analysis."""
+
+    template = HirClass(name=template_name)
+    template.provenance.is_std_prelude = True
+    cls = HirClass(name=name)
+    cls.provenance.is_std_prelude = True
+    cls.is_generic_class_instance = True
+    cls.generic_class_template = template
+    cls.generic_type_args = tuple(type_args)
+    return cls, HirUnresolvedType(name)
+
+
 def external_origin_runtime_container_only() -> bool:
     """Verify that provenance analysis collects only named value types inside external runtime containers.
 
     Returns:
         True when the provenance set matches all positive and negative expectations.
     """
+
+    container_classes: list[HirClass] = []
+
+    def std_list(inner: HirType, suffix: str) -> HirUnresolvedType:
+        cls, ref = _make_std_container_class(f"std_list__{suffix}", "list", [inner])
+        container_classes.append(cls)
+        return ref
+
+    def std_dict(key: HirType, value: HirType, suffix: str) -> HirUnresolvedType:
+        cls, ref = _make_std_container_class(f"std_dict__{suffix}", "dict", [key, value])
+        container_classes.append(cls)
+        return ref
+
+    def std_set(inner: HirType, suffix: str) -> HirUnresolvedType:
+        cls, ref = _make_std_container_class(f"std_set__{suffix}", "set", [inner])
+        container_classes.append(cls)
+        return ref
 
     external = HirFunction(
         name="external",
@@ -72,31 +102,38 @@ def external_origin_runtime_container_only() -> bool:
                 HirRefType(HirUnresolvedType("BareRef")),
                 HirArrayType(HirUnresolvedType("BareArray"), 1),
                 HirVariantType([HirUnresolvedType("BareVariant")]),
-                HirListType(HirUnresolvedType("ListItem")),
-                HirDictType(
-                    HirUnresolvedType("DictKey"), HirUnresolvedType("DictValue")
+                std_list(HirUnresolvedType("ListItem"), "list_item"),
+                std_dict(
+                    HirUnresolvedType("DictKey"),
+                    HirUnresolvedType("DictValue"),
+                    "dict_kv",
                 ),
-                HirSetType(HirRefType(HirUnresolvedType("SetItem"))),
-                HirListType(
-                    HirTupleType([HirArrayType(HirUnresolvedType("Nested"), 1)])
+                std_set(HirRefType(HirUnresolvedType("SetItem")), "set_item"),
+                std_list(
+                    HirTupleType([HirArrayType(HirUnresolvedType("Nested"), 1)]),
+                    "nested",
                 ),
-                HirListType(HirUnresolvedType("int64")),
-                HirListType(HirUnresolvedType("other.External")),
+                std_list(HirUnresolvedType("int64"), "int64"),
+                std_list(HirUnresolvedType("other.External"), "other_external"),
             ]
         ),
-        params=[HirParam("values", HirListType(HirUnresolvedType("Parameter")))],
+        params=[HirParam("values", std_list(HirUnresolvedType("Parameter"), "param"))],
     )
     external.provenance.origin_module_name = "freight"
     external.provenance.imported_dependency = True
     local = HirFunction(
-        name="local", return_type=HirListType(HirUnresolvedType("Local"))
+        name="local", return_type=std_list(HirUnresolvedType("Local"), "local")
     )
     local.provenance.origin_module_name = "local_module"
     missing_origin = HirFunction(
-        name="missing_origin", return_type=HirListType(HirUnresolvedType("Unknown"))
+        name="missing_origin",
+        return_type=std_list(HirUnresolvedType("Unknown"), "unknown"),
     )
     missing_origin.provenance.imported_dependency = True
-    module = HirModule(name="probe", declarations=[external, local, missing_origin])
+    module = HirModule(
+        name="probe",
+        declarations=[*container_classes, external, local, missing_origin],
+    )
     expected = {
         name: "freight"
         for name in (

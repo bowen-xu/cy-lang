@@ -34,6 +34,7 @@ def run(state: CompilerGateState) -> object:
     state.LLVMCodeGen = LLVMCodeGen
     from cyc.hir.nodes import (
         HirArrayConsExpr,
+        HirArrayIteratorType,
         HirArrayType,
         HirAssign,
         HirBinOp,
@@ -65,6 +66,7 @@ def run(state: CompilerGateState) -> object:
     )
 
     state.HirArrayConsExpr = HirArrayConsExpr
+    state.HirArrayIteratorType = HirArrayIteratorType
     state.HirArrayType = HirArrayType
     state.HirAssign = HirAssign
     state.HirBinOp = HirBinOp

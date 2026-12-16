@@ -18,11 +18,11 @@ from cyc.hir.expression_nodes import (
 from cyc.hir.module_nodes import HirModule
 from cyc.hir.statement_nodes import HirAssign, HirFor, HirReturn, HirVarDecl
 from cyc.hir.type_nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirPrimitiveType,
     HirTupleType,
     HirType,
-    HirUnresolvedType,
     PrimitiveKind,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -170,9 +170,9 @@ class _CallableStorageVerifyState(Protocol):
     MirInstr: type[MirInstr]
     MirOperand: type[MirOperand]
     Opcode: type[Opcode]
+    HirArrayIteratorType: type[HirArrayIteratorType]
     HirArrayType: type[HirArrayType]
     HirTupleType: type[HirTupleType]
-    HirUnresolvedType: type[HirUnresolvedType]
     HirNameRef: type[HirNameRef]
     HirLiteral: type[HirLiteral]
     HirSubscript: type[HirSubscript]
@@ -204,7 +204,7 @@ class _CallableStorageVerifyState(Protocol):
     array_iterator_layout_abis: list[str]
     array_iterator_layout_seen_offset: int
     seen_array_layout_abis: list[str]
-    array_iterator_layout_type: HirUnresolvedType
+    array_iterator_layout_type: HirArrayIteratorType
     array_iterator_layout_var: MirVar
     array_iterator_shapes: list[str]
     array_lifecycle_abis: list[str]
@@ -223,7 +223,7 @@ class _CallableStorageVerifyState(Protocol):
     item_decl: HirVarDecl
     loop_values_ref: HirNameRef
     loop: HirFor
-    iter_type: HirUnresolvedType
+    iter_type: HirArrayIteratorType
     saved_values_ref: HirNameRef
     iter_call: HirCall
     iter_decl: HirVarDecl
@@ -404,10 +404,10 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
     state.array_lifecycle_abis = state.seen_array_layout_abis[state.array_lifecycle_seen_offset :]
     state.array_iterator_layout_seen_offset = len(state.seen_array_layout_abis)
-    state.array_iterator_layout_type = state.HirUnresolvedType(name="array.iterator.storage")
-    state.array_iterator_layout_type.iterator_metadata.inner = state.array_callable_type.inner
-    state.array_iterator_layout_type.iterator_metadata.array_size = cast(
-        int, state.array_callable_type.size
+    state.array_iterator_layout_type = state.HirArrayIteratorType(
+        inner=state.array_callable_type.inner,
+        array_size=cast(int, state.array_callable_type.size),
+        is_storage=True,
     )
     state.array_iterator_layout_var = state.MirVar(
         name="%array_iterator_layout", type=state.array_iterator_layout_type
@@ -445,9 +445,10 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.loop_values_ref = state.HirNameRef(name="values")
         state.loop_values_ref.resolved_type = state.array_read_type
         state.loop = state.HirFor(target="loop_item", iterable=state.loop_values_ref, body=[])
-        state.iter_type = state.HirUnresolvedType(name="array.iterator")
-        state.iter_type.iterator_metadata.inner = state.array_read_elem_type
-        state.iter_type.iterator_metadata.array_size = 2
+        state.iter_type = state.HirArrayIteratorType(
+            inner=state.array_read_elem_type,
+            array_size=2,
+        )
         state.saved_values_ref = state.HirNameRef(name="values")
         state.saved_values_ref.resolved_type = state.array_read_type
         state.iter_call = state.HirCall(

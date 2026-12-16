@@ -30,6 +30,7 @@ from cyc.cylib.manifest import (
     Linkage,
     ParamSignature,
 )
+from cyc.cylib.manifest_extract import ManifestExtractor
 from cyc.cylib.source_template import (
     SEALED_BODY_STATEMENT,
     find_declaration_header,
@@ -37,6 +38,7 @@ from cyc.cylib.source_template import (
     parse_function_header,
     seal_function_bodies,
 )
+from cyc.hir.modules import load_semantic_hir
 from cyc.main_options import parse_common_args
 
 
@@ -259,6 +261,51 @@ class SourceTemplateSealingTests(unittest.TestCase):
         self.assertEqual(cls.name, "Table")
         self.assertEqual(cls.generic_params, ("K: Hashable", "V"))
         self.assertEqual(cls.bases, ("Base", "Iterable[K]"))
+
+    def test_ilist_param_roundtrips_through_manifest_json_extractor_and_cyi(self) -> None:
+        parsed = parse_function_header(
+            "def take(items: ilist[int64], plain: list[int64]) -> int64"
+        )
+        self.assertTrue(parsed.params[0].literal_list_only)
+        self.assertFalse(parsed.params[1].literal_list_only)
+        self.assertEqual(parsed.params[0].render(), "items: ilist[int64]")
+        self.assertEqual(parsed.params[1].render(), "plain: list[int64]")
+
+        # Verify ParamSignature renders ilist[...] even when annotation stores list[...].
+        from_storage = ParamSignature(
+            name="items", annotation="list[int64]", literal_list_only=True
+        )
+        self.assertEqual(from_storage.render(), "items: ilist[int64]")
+
+        source = (
+            "def take(items: ilist[int64]) -> int64:\n"
+            "    return len(items)\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            src_path = Path(tmp) / "lit_mod.cy"
+            _ = src_path.write_text(source, encoding="utf-8")
+            module = load_semantic_hir(str(src_path), search_paths=[tmp])
+        extracted = ManifestExtractor(
+            module, source, frozenset({"lit_mod__take"})
+        ).extract()
+        self.assertEqual(len(extracted.functions), 1)
+        fn_sig = extracted.functions[0]
+        self.assertTrue(fn_sig.params[0].literal_list_only)
+        self.assertEqual(fn_sig.params[0].render(), "items: ilist[int64]")
+
+        manifest = CylibManifest(
+            module_name="lit_mod",
+            linkage=Linkage.STATIC,
+            source_digest="a" * 64,
+            target_triple="arm64-apple-darwin25.0.0",
+            opt_level=0,
+            functions=extracted.functions,
+        )
+        restored = CylibManifest.from_json_bytes(manifest.to_json_bytes())
+        self.assertEqual(restored, manifest)
+        self.assertTrue(restored.functions[0].params[0].literal_list_only)
+        rendered_cyi = render_cyi(restored, fingerprint="0" * 64)
+        self.assertIn("def take(items: ilist[int64]) -> int64:", rendered_cyi.text)
 
     def test_seals_multiline_interface_bodies_while_preserving_subsequent_lines(self) -> None:
         source = """\

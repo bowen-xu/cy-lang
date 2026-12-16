@@ -10,13 +10,10 @@ from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.hir.nodes import (
     HirArrayType,
     HirClass,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirPrimitiveType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -32,18 +29,40 @@ class _ClassLayoutProbe:
         self._func_cache: dict[str, object] = {}
         self._hir_class_map: dict[str, HirClass] = {
             name: HirClass(name=name)
-            for name in ("Plain", "Owned", "Nested", "Cycle", "Custom", "Derived")
+            for name in (
+                "Plain",
+                "Owned",
+                "Nested",
+                "Cycle",
+                "Custom",
+                "Derived",
+                "StdListInt",
+                "StdDictPlainOwned",
+                "StdSetPlain",
+                "StdListCustom",
+                "StdDictPlainCustom",
+                "StdSetCustom",
+            )
         }
         self._hir_class_map["Custom"].members.append(HirFunction(name="__assign__"))
         self._hir_class_map["Derived"].base_type = HirUnresolvedType(name="Custom")
         integer = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        plain = HirUnresolvedType(name="Plain")
+        owned = HirUnresolvedType(name="Owned")
+        custom = HirUnresolvedType(name="Custom")
         self.fields: dict[str, list[HirType | None]] = {
             "Plain": [integer],
-            "Owned": [HirListType(inner=integer)],
-            "Nested": [HirUnresolvedType(name="Owned")],
+            "Owned": [HirUnresolvedType(name="StdListInt")],
+            "Nested": [owned],
             "Cycle": [HirUnresolvedType(name="Cycle")],
             "Custom": [HirRefType(inner=integer)],
             "Derived": [integer],
+            "StdListInt": [integer],
+            "StdDictPlainOwned": [plain, owned],
+            "StdSetPlain": [plain],
+            "StdListCustom": [custom],
+            "StdDictPlainCustom": [plain, custom],
+            "StdSetCustom": [custom],
         }
 
     def _ordered_class_field_types(self, cls: HirClass) -> list[HirType | None]:
@@ -67,8 +86,8 @@ class ClassOwnedCopyBoundaryTests(unittest.TestCase):
             owned,
             nested,
             HirRefType(inner=custom),
-            HirDictType(key=plain, value=owned),
-            HirSetType(inner=plain),
+            HirUnresolvedType(name="StdDictPlainOwned"),
+            HirUnresolvedType(name="StdSetPlain"),
             HirFuncType(params=[], return_type=plain),
             HirTupleType(elements=[plain, owned]),
             HirArrayType(inner=owned, size=2),
@@ -82,9 +101,9 @@ class ClassOwnedCopyBoundaryTests(unittest.TestCase):
         for unhandled in (
             custom,
             derived,
-            HirListType(inner=custom),
-            HirDictType(key=plain, value=custom),
-            HirSetType(inner=custom),
+            HirUnresolvedType(name="StdListCustom"),
+            HirUnresolvedType(name="StdDictPlainCustom"),
+            HirUnresolvedType(name="StdSetCustom"),
             HirTupleType(elements=[plain, derived]),
             HirArrayType(inner=custom, size=2),
             HirVariantType(members=[plain, derived]),

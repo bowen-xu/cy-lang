@@ -2282,7 +2282,12 @@ class CyHIRAdapterTests(unittest.TestCase):
         function = hir.HirFunction(
             name="first",
             generic_params=[hir.HirGenericParam("T")],
-            params=[hir.HirParam("items", hir.HirListType(hir.HirUnresolvedType("T")))],
+            params=[
+                hir.HirParam(
+                    "items",
+                    hir.HirGenericClassType("list", [hir.HirUnresolvedType("T")]),
+                )
+            ],
             return_type=hir.HirUnresolvedType("T"),
             body=[
                 hir.HirReturn(
@@ -3244,17 +3249,40 @@ class CyHIRAdapterTests(unittest.TestCase):
 
     def test_adapts_ilist_type_without_collapsing_to_list(self):
         adapter = CyHIRAdapter()
+        list_int64 = hir.HirGenericClassType(
+            "list", [hir.HirPrimitiveType(hir.PrimitiveKind.INT64)]
+        )
 
         self.assertEqual(
-            adapter.adapt_type(hir.HirIListType(hir.HirPrimitiveType(hir.PrimitiveKind.INT64))),
+            adapter.adapt_param(
+                hir.HirParam("items", list_int64, literal_list_only=True)
+            ).annotation,
+            "ilist[int64]",
+        )
+        self.assertEqual(
+            adapter.adapt_param(
+                hir.HirParam(
+                    "items",
+                    hir.HirCrefType(list_int64),
+                    literal_list_only=True,
+                )
+            ).annotation,
             "ilist[int64]",
         )
 
     def test_adapts_nested_type_syntax_with_unknown_child_fallbacks(self):
         adapter = CyHIRAdapter()
 
-        self.assertEqual(adapter.adapt_type(hir.HirListType(None)), "list[unknown]")
-        self.assertEqual(adapter.adapt_type(hir.HirDictType(None, hir.HirUnresolvedType("str"))), "dict[unknown, str]")
+        self.assertEqual(
+            adapter.adapt_type(hir.HirGenericClassType("list", [None])),
+            "list[unknown]",
+        )
+        self.assertEqual(
+            adapter.adapt_type(
+                hir.HirGenericClassType("dict", [None, hir.HirUnresolvedType("str")])
+            ),
+            "dict[unknown, str]",
+        )
         self.assertEqual(adapter.adapt_type(hir.HirTupleType([None, hir.HirPrimitiveType(hir.PrimitiveKind.INT64)])), "tuple[unknown, int64]")
         self.assertEqual(adapter.adapt_type(hir.HirVariantType([None, hir.HirPrimitiveType(hir.PrimitiveKind.BOOL)])), "variant[unknown, bool]")
         self.assertEqual(adapter.adapt_type(hir.HirUnionType([None, hir.HirUnresolvedType("str")])), "unknown | str")
@@ -4944,7 +4972,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                 hir.HirAssign(hir.HirAttr(hir.HirNameRef("box"), "value"), hir.HirLiteral(0, "int")),
                 hir.HirVarDecl(
                     "xs",
-                    hir.HirListType(variant_type),
+                    hir.HirGenericClassType("list", [variant_type]),
                     initializer=hir.HirListLiteral([hir.HirLiteral(0, "int"), hir.HirLiteral(1, "int")]),
                 ),
                 hir.HirVarDecl("x", variant_type, initializer=hir.HirLiteral(0, "int")),
@@ -5788,7 +5816,7 @@ class CyHIRAdapterTests(unittest.TestCase):
             params=[
                 hir.HirParam(
                     "items",
-                    hir.HirListType(hir.HirUnresolvedType("str")),
+                    hir.HirGenericClassType("list", [hir.HirUnresolvedType("str")]),
                 ),
                 hir.HirParam("idx", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
             ],
@@ -5808,7 +5836,7 @@ class CyHIRAdapterTests(unittest.TestCase):
             params=[
                 hir.HirParam(
                     "items",
-                    hir.HirListType(hir.HirUnresolvedType("str")),
+                    hir.HirGenericClassType("list", [hir.HirUnresolvedType("str")]),
                 ),
             ],
             return_type=hir.HirUnresolvedType("str"),
@@ -6052,7 +6080,10 @@ class CyHIRAdapterTests(unittest.TestCase):
         read_index = hir.HirFunction(
             name="read_index",
             params=[
-                hir.HirParam("items", hir.HirListType(hir.HirUnresolvedType("Box"))),
+                hir.HirParam(
+                    "items",
+                    hir.HirGenericClassType("list", [hir.HirUnresolvedType("Box")]),
+                ),
                 hir.HirParam("idx", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
             ],
             return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),

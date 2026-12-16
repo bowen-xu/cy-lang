@@ -7,20 +7,20 @@ import sys
 import unittest
 from unittest import mock
 
+from cyc.hir.interface_keys import interface_param_signature_key
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirAssociatedTypeRef,
-    HirConstType,
     HirConstrainedProtocolType,
+    HirConstType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
+    HirParam,
     HirPrimitiveType,
     HirRefType,
-    HirSetType,
+    HirTupleIteratorType,
     HirTupleType,
     HirTypeObjectType,
     HirUnionType,
@@ -39,7 +39,6 @@ from cyc.hir.type_identity import (
     storage_abi_types_equal,
 )
 
-
 I64 = HirPrimitiveType(PrimitiveKind.INT64)
 BOOL = HirPrimitiveType(PrimitiveKind.BOOL)
 
@@ -48,11 +47,12 @@ class HirTypeIdentityTests(unittest.TestCase):
     """Verify semantic/storage rules and cross-process stability."""
 
     def test_semantic_identity_does_not_depend_on_repr(self) -> None:
-        before = semantic_type_key(HirListType(I64))
-        spelling_before = semantic_type_spelling(HirListType(I64))
+        list_type = HirGenericClassType("list", [I64])
+        before = semantic_type_key(list_type)
+        spelling_before = semantic_type_spelling(list_type)
         with mock.patch.object(HirPrimitiveType, "__repr__", return_value="changed-display"):
-            after = semantic_type_key(HirListType(I64))
-            spelling_after = semantic_type_spelling(HirListType(I64))
+            after = semantic_type_key(list_type)
+            spelling_after = semantic_type_spelling(list_type)
 
         self.assertEqual(before, after)
         self.assertEqual(spelling_before, spelling_after)
@@ -73,13 +73,15 @@ class HirTypeIdentityTests(unittest.TestCase):
             semantic_type_key(I64),
         )
         self.assertEqual(storage_abi_type_key(HirConstType(I64)), storage_abi_type_key(I64))
-        self.assertNotEqual(
-            semantic_type_key(HirIListType(I64)),
-            semantic_type_key(HirListType(I64)),
+        ilist_param = HirParam(
+            "items",
+            HirGenericClassType("list", [I64]),
+            literal_list_only=True,
         )
-        self.assertEqual(
-            storage_abi_type_key(HirIListType(I64)),
-            storage_abi_type_key(HirListType(I64)),
+        list_param = HirParam("items", HirGenericClassType("list", [I64]))
+        self.assertNotEqual(
+            interface_param_signature_key(ilist_param),
+            interface_param_signature_key(list_param),
         )
         self.assertFalse(semantic_types_equal(HirConstType(I64), I64))
         self.assertTrue(storage_abi_types_equal(HirConstType(I64), I64))
@@ -97,10 +99,12 @@ class HirTypeIdentityTests(unittest.TestCase):
             HirUrefType(),
             HirVrefType(I64),
             HirTypeObjectType(I64),
-            HirDictType(I64, BOOL),
-            HirSetType(I64),
+            HirGenericClassType("dict", [I64, BOOL]),
+            HirGenericClassType("set", [I64]),
             HirTupleType([I64, BOOL]),
             HirArrayType(I64, 4),
+            HirArrayIteratorType(I64, 4),
+            HirTupleIteratorType((I64, BOOL), HirVariantType([I64, BOOL])),
             HirAssociatedTypeRef("Iterator", "Item"),
             HirGenericClassType("Box", [I64]),
         )

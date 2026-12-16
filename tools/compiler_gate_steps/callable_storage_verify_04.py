@@ -264,13 +264,6 @@ def run(state: _CallableStorageVerifyState) -> object:
     Returns:
         The updated gate state.
     """
-    state.dict_iterator_type.iterator_metadata.value = state.int64_type
-    state.dict_values_iterator_type = state.HirUnresolvedType(name="dict.values.iterator")
-    state.dict_values_iterator_type.iterator_metadata.key = state.int64_type
-    state.dict_values_iterator_type.iterator_metadata.value = state.int64_type
-    state.dict_items_iterator_type = state.HirUnresolvedType(name="dict.items.iterator")
-    state.dict_items_iterator_type.iterator_metadata.key = state.int64_type
-    state.dict_items_iterator_type.iterator_metadata.value = state.int64_type
     state.plain_dict_view_and_iterator_support_fast_path = (
         # Cross-object gate contract
         state.support_probe._type_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]

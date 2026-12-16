@@ -293,14 +293,17 @@ class TypeFlowEngineTests(unittest.TestCase):
                 hir.HirFuncType(
                     params=[
                         hir.HirRefType(hir.HirUnresolvedType("Box")),
-                        hir.HirIListType(hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
+                        hir.HirGenericClassType(
+                            "list",
+                            [hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
+                        ),
                     ],
                     return_type=hir.HirTypeObjectType(
                         hir.HirGenericClassType("Pair", [hir.HirUnresolvedType("str")])
                     ),
                 )
             ),
-            "callable[[ref[Box], ilist[int64]], type[Pair[str]]]",
+            "callable[[ref[Box], list[int64]], type[Pair[str]]]",
         )
         self.assertEqual(
             hir_type_to_typeflow_type(

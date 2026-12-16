@@ -4,7 +4,7 @@ import textwrap
 import unittest
 
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
-from cyc.hir.nodes import HirFunction, HirVarDecl
+from cyc.hir.nodes import HirFunction, HirPrimitiveType, HirTupleIteratorType, HirVarDecl, PrimitiveKind
 from cyc.support import jit_execute, link_support_into_module, reset_jit_state
 from tests.integration.ref_model_helpers import ROOT, compile_source, function
 
@@ -554,7 +554,15 @@ class TupleIntegrationTests(unittest.TestCase):
 
         main = function(module, "main")
         iter_decl = next(stmt for stmt in main.body if isinstance(stmt, HirVarDecl) and stmt.name == "it")
-        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(tuple.iterator)")
+        self.assertIsInstance(iter_decl.resolved_type, HirTupleIteratorType)
+        self.assertEqual(
+            iter_decl.resolved_type.elements,
+            (
+                HirPrimitiveType(PrimitiveKind.INT64),
+                HirPrimitiveType(PrimitiveKind.INT64),
+                HirPrimitiveType(PrimitiveKind.INT64),
+            ),
+        )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "tuple_iterator_saved"), 12)
         self.assertIn("for_tuple_iter_cond", ir)

@@ -7,6 +7,7 @@ from functools import partial
 from cyc.compiler import CompileError
 from cyc.compiler import compile_file as _compile_file
 from cyc.hir.modules import ModuleLoadError
+from cyc.hir.nodes import HirArrayIteratorType, HirPrimitiveType, PrimitiveKind
 from cyc.support import jit_execute, link_support_into_module
 from tests.integration.lljit_execution_helpers import run_linked_main_result
 from tests.integration.ref_model_helpers import compile_source as _compile_source
@@ -1408,7 +1409,9 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
 
         main_func = function(module, "main")
         iter_decl = next(stmt for stmt in main_func.body if getattr(stmt, "name", None) == "it")
-        self.assertEqual(repr(iter_decl.resolved_type), "Unresolved(array.iterator)")
+        self.assertIsInstance(iter_decl.resolved_type, HirArrayIteratorType)
+        self.assertEqual(iter_decl.resolved_type.inner, HirPrimitiveType(PrimitiveKind.INT64))
+        self.assertEqual(iter_decl.resolved_type.array_size, 3)
         self.assertIn("for_array_iter_cond", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "array_iterator_saved"), 6)

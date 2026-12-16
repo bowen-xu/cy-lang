@@ -143,6 +143,8 @@ class _LoweredModule(Protocol):
 
 
 class _Lowerer(Protocol):
+    _classes: dict[str, HirClass]
+
     def lower_module(self, module: HirModule) -> _LoweredModule:
         """Lower an HIR module to the MIR view required by the gate probe."""
 
@@ -272,6 +274,8 @@ class _CallableStorageVerifyState(Protocol):
     dict_values_view_type: HirUnresolvedType
     dict_items_view_type: HirUnresolvedType
     dict_iterator_type: HirUnresolvedType
+    dict_values_iterator_type: HirUnresolvedType
+    dict_items_iterator_type: HirUnresolvedType
     TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION: int
 
 
@@ -662,7 +666,21 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.function_union_signature_seen_offset :
     ]
     state.support_probe = state.MirLowerer()
-    state.support_probe._classes = dict(state.classes)  # pyright: ignore[reportPrivateUsage]
+    probe_classes = dict(state.classes)
+    for synthetic_name in (
+        "std_dict_values__i64_i64",
+        "std_dict_items__i64_i64",
+        "std_dict_key_iterator__i64_i64",
+        "std_dict_value_iterator__i64_i64",
+        "std_dict_item_iterator__i64_i64",
+    ):
+        synthetic_field = state.HirVarDecl(name="__index", type_annotation=state.int64_type)
+        synthetic_field.resolved_type = state.int64_type
+        synthetic_cls = HirClass(name=synthetic_name, members=[synthetic_field])
+        synthetic_cls.direct_field_types = {"__index": state.int64_type}
+        synthetic_cls.field_types = {"__index": state.int64_type}
+        probe_classes[synthetic_name] = synthetic_cls
+    state.support_probe._classes = probe_classes  # pyright: ignore[reportPrivateUsage]
     # Gate cross-object contract
     state.union_support_fast_path_ok = state.support_probe._type_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]
         state.union_signature_type
@@ -670,11 +688,12 @@ def run(state: _CallableStorageVerifyState) -> object:
     ) and state.support_probe._runtime_container_element_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]
         state.union_signature_type
     )
-    state.dict_values_view_type = state.HirUnresolvedType(name="dict.values")
-    state.dict_values_view_type.dict_view_metadata.key = state.int64_type
-    state.dict_values_view_type.dict_view_metadata.value = state.int64_type
-    state.dict_items_view_type = state.HirUnresolvedType(name="dict.items")
-    state.dict_items_view_type.dict_view_metadata.key = state.int64_type
-    state.dict_items_view_type.dict_view_metadata.value = state.int64_type
-    state.dict_iterator_type = state.HirUnresolvedType(name="dict.iterator")
-    state.dict_iterator_type.iterator_metadata.key = state.int64_type
+    state.dict_values_view_type = state.HirUnresolvedType(name="std_dict_values__i64_i64")
+    state.dict_items_view_type = state.HirUnresolvedType(name="std_dict_items__i64_i64")
+    state.dict_iterator_type = state.HirUnresolvedType(name="std_dict_key_iterator__i64_i64")
+    state.dict_values_iterator_type = state.HirUnresolvedType(
+        name="std_dict_value_iterator__i64_i64"
+    )
+    state.dict_items_iterator_type = state.HirUnresolvedType(
+        name="std_dict_item_iterator__i64_i64"
+    )

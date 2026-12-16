@@ -127,14 +127,20 @@ class CyTypeFlowBridgeTests(unittest.TestCase):
         )
         self.assertEqual(
             cy_hir_type_from_typeflow_type("dict[str, list[Box[int64]]]"),
-            hir.HirDictType(
-                hir.HirUnresolvedType("str"),
-                hir.HirListType(
+            hir.HirGenericClassType(
+                "dict",
+                [
+                    hir.HirUnresolvedType("str"),
                     hir.HirGenericClassType(
-                        "Box",
-                        [hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
-                    )
-                ),
+                        "list",
+                        [
+                            hir.HirGenericClassType(
+                                "Box",
+                                [hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
+                            )
+                        ],
+                    ),
+                ],
             ),
         )
         self.assertEqual(

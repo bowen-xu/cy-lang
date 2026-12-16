@@ -24,7 +24,6 @@ from cyc.hir.nodes import (
     HirFuncType,
     HirIf,
     HirListLiteral,
-    HirListType,
     HirLiteral,
     HirModule,
     HirNameRef,
@@ -801,8 +800,14 @@ class MirEHModelTests(unittest.TestCase):
             "__data",
             HirPtrType(callable_type),
         )
-        iterator_type = HirUnresolvedType(name="list.iterator")
-        iterator_type.iterator_metadata.inner = callable_type
+        iterator_type = self._register_std_container_class(
+            lowerer._classes,
+            "list_iterator__fn",
+            "list_iterator",
+            [callable_type],
+            "__list",
+            HirPtrType(list_type),
+        )
         target = HirNameRef(name="it")
         target.resolved_type = iterator_type
         source = HirNameRef(name="values")
@@ -842,8 +847,14 @@ class MirEHModelTests(unittest.TestCase):
             "__elems",
             HirPtrType(callable_type),
         )
-        iterator_type = HirUnresolvedType(name="set.iterator")
-        iterator_type.iterator_metadata.inner = callable_type
+        iterator_type = self._register_std_container_class(
+            lowerer._classes,
+            "set_iterator__fn",
+            "set_iterator",
+            [callable_type],
+            "__set",
+            HirPtrType(set_type),
+        )
         target = HirNameRef(name="it")
         target.resolved_type = iterator_type
         source = HirNameRef(name="values")
@@ -881,21 +892,46 @@ class MirEHModelTests(unittest.TestCase):
             "__values",
             HirPtrType(i64),
         )
-        values_view = HirUnresolvedType(name="dict.values")
-        values_view.dict_view_metadata.key = i64
-        values_view.dict_view_metadata.value = i64
-        items_view = HirUnresolvedType(name="dict.items")
-        items_view.dict_view_metadata.key = i64
-        items_view.dict_view_metadata.value = i64
-        dict_iterator = HirUnresolvedType(name="dict.iterator")
-        dict_iterator.iterator_metadata.key = i64
-        dict_iterator.iterator_metadata.value = i64
-        values_iterator = HirUnresolvedType(name="dict.values.iterator")
-        values_iterator.iterator_metadata.key = i64
-        values_iterator.iterator_metadata.value = i64
-        items_iterator = HirUnresolvedType(name="dict.items.iterator")
-        items_iterator.iterator_metadata.key = i64
-        items_iterator.iterator_metadata.value = i64
+        values_view = self._register_std_container_class(
+            lowerer._classes,
+            "dict_values__i64_i64",
+            "dict_values",
+            [i64, i64],
+            "__dict",
+            HirPtrType(dict_type),
+        )
+        items_view = self._register_std_container_class(
+            lowerer._classes,
+            "dict_items__i64_i64",
+            "dict_items",
+            [i64, i64],
+            "__dict",
+            HirPtrType(dict_type),
+        )
+        dict_iterator = self._register_std_container_class(
+            lowerer._classes,
+            "dict_key_iterator__i64_i64",
+            "dict_key_iterator",
+            [i64, i64],
+            "__dict",
+            HirPtrType(dict_type),
+        )
+        values_iterator = self._register_std_container_class(
+            lowerer._classes,
+            "dict_value_iterator__i64_i64",
+            "dict_value_iterator",
+            [i64, i64],
+            "__dict",
+            HirPtrType(dict_type),
+        )
+        items_iterator = self._register_std_container_class(
+            lowerer._classes,
+            "dict_item_iterator__i64_i64",
+            "dict_item_iterator",
+            [i64, i64],
+            "__dict",
+            HirPtrType(dict_type),
+        )
 
         self.assertTrue(lowerer._type_supports_zero_cost_fast_path(dict_type))
         self.assertTrue(lowerer._type_supports_zero_cost_fast_path(values_view))
@@ -910,8 +946,14 @@ class MirEHModelTests(unittest.TestCase):
             params=[HirPrimitiveType(kind=PrimitiveKind.INT64)],
             return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
         )
-        iterator_type = HirUnresolvedType(name="set.iterator")
-        iterator_type.iterator_metadata.inner = callable_type
+        iterator_type = self._register_std_container_class(
+            lowerer._classes,
+            "set_iterator__fn",
+            "set_iterator",
+            [callable_type],
+            "__elems",
+            HirPtrType(callable_type),
+        )
         iterable = HirNameRef(name="it")
         iterable.resolved_type = iterator_type
         target_decl = HirVarDecl(name="f", type_annotation=callable_type)
@@ -951,8 +993,14 @@ class MirEHModelTests(unittest.TestCase):
             "__elems",
             HirPtrType(callable_type),
         )
-        iterator_type = HirUnresolvedType(name="set.iterator")
-        iterator_type.iterator_metadata.inner = callable_type
+        iterator_type = self._register_std_container_class(
+            lowerer._classes,
+            "set_iterator__fn",
+            "set_iterator",
+            [callable_type],
+            "__set",
+            HirPtrType(set_type),
+        )
         source = HirNameRef(name="values")
         source.resolved_type = set_type
         iter_call = HirCall(callee=HirNameRef(name="iter"), args=[source])
@@ -1010,7 +1058,14 @@ class MirEHModelTests(unittest.TestCase):
         callable_type = HirFuncType(
             params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64)
         )
-        list_type = HirListType(inner=callable_type)
+        list_type = self._register_std_container_class(
+            lowerer._classes,
+            "list__fn",
+            "list",
+            [callable_type],
+            "__data",
+            HirPtrType(callable_type),
+        )
         clean_target = HirFunction(
             name="clean",
             params=[],
@@ -4398,22 +4453,26 @@ class MirEHModelTests(unittest.TestCase):
     def test_type_object_static_table_call_allows_zero_cost_cleanup_invoke_boundary(
         self,
     ):
-        list_type = HirListType(inner=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        i64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        classes: dict[str, HirClass] = {}
+        list_type = self._register_std_container_class(
+            classes, "list__i64", "list", [i64], "__data", HirPtrType(i64)
+        )
         requirement = HirFunction(
             name="run",
             params=[HirParam("values", type_annotation=list_type)],
-            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            return_type=i64,
         )
         method = HirFunction(
             name="Impl__run",
             params=[HirParam("values", type_annotation=list_type)],
-            return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
+            return_type=i64,
         )
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
         call.runtime_dispatch.type_object_static_requirement = requirement
 
         class Lowerer(VariantLoweringMixin):
-            _classes: ClassVar[dict[str, HirClass]] = {}
+            _classes: ClassVar[dict[str, HirClass]] = classes
             _current_func = MirFunction(
                 name="caller",
                 exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,
@@ -4765,7 +4824,11 @@ class MirEHModelTests(unittest.TestCase):
     def test_type_object_constructor_table_call_allows_zero_cost_cleanup_invoke_boundary(
         self,
     ):
-        list_type = HirListType(inner=HirPrimitiveType(kind=PrimitiveKind.INT64))
+        i64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        classes: dict[str, HirClass] = {}
+        list_type = self._register_std_container_class(
+            classes, "list__i64", "list", [i64], "__data", HirPtrType(i64)
+        )
         ctor = HirFunction(
             name="Box__init__",
             params=[
@@ -4780,7 +4843,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[values])
 
         class Lowerer(VariantLoweringMixin):
-            _classes: ClassVar[dict[str, HirClass]] = {}
+            _classes: ClassVar[dict[str, HirClass]] = classes
             _current_func = MirFunction(
                 name="caller",
                 exception_lowering_mode=ExceptionLoweringMode.ZERO_COST,

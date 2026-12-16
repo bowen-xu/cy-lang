@@ -30,9 +30,15 @@ from typeflow.value_metadata import UNKNOWN_CONST
         (
             hir.HirParam(
                 "kwargs",
-                hir.HirDictType(
-                    hir.HirUnresolvedType("str"),
-                    hir.HirListType(hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
+                hir.HirGenericClassType(
+                    "dict",
+                    [
+                        hir.HirUnresolvedType("str"),
+                        hir.HirGenericClassType(
+                            "list",
+                            [hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
+                        ),
+                    ],
                 ),
                 is_kwargs=True,
             ),
