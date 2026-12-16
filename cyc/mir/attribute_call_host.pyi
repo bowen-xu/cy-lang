@@ -4,12 +4,14 @@ from collections.abc import Sequence
 from typing import Literal, Protocol, overload
 
 from cyc.hir.nodes import (
+    HirArrayType,
     HirCall,
     HirClass,
     HirExpression,
     HirFunction,
     HirParam,
     HirSubscript,
+    HirTupleType,
     HirType,
 )
 from cyc.mir.attribute_call_contract import AttributeCallResult
@@ -196,6 +198,18 @@ class AttributeCallLoweringContext(Protocol):
         obj: HirExpression,
         method_name: str,
     ) -> AttributeCallResult | None: ...
+    def _lower_array_membership(
+        self,
+        array_expr: HirExpression,
+        needle_expr: HirExpression,
+        array_type: HirArrayType,
+    ) -> MirVar: ...
+    def _lower_tuple_membership(
+        self,
+        tuple_expr: HirExpression,
+        needle_expr: HirExpression,
+        tuple_type: HirTupleType,
+    ) -> MirVar: ...
     def _lower_class_method_call(
         self,
         expr: HirCall,

@@ -5,11 +5,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 from cyc.hir.nodes import (
+    HirArrayType,
     HirAttr,
     HirCall,
     HirClass,
+    HirExpression,
     HirModule,
     HirNameRef,
+    HirTupleType,
     HirUnresolvedType,
     HirVarDecl,
     HirVrefType,
@@ -29,6 +32,9 @@ if TYPE_CHECKING:
         """Declare internal module-call collaboration capabilities for the dispatch fragment."""
 
         def _lower_module_attr_call(self, expr: HirCall) -> AttributeCallResult: ...
+        def _lower_sequence_contains_method_call(
+            self, expr: HirCall, obj: HirExpression
+        ) -> AttributeCallResult | None: ...
 
 
 def _attribute_method_name(expr: HirCall) -> str:
@@ -89,7 +95,37 @@ class AttributeCallDispatchAndStaticLoweringMixin:
         if primitive_call is not None:
             return primitive_call
 
+        if method_name == "contains" and expr.args:
+            sequence_contains = self._lower_sequence_contains_method_call(  # pyright: ignore[reportPrivateUsage]
+                expr, obj
+            )
+            if sequence_contains is not None:
+                return sequence_contains
+
         return self._lower_class_method_call(expr, obj, method_name)
+
+    def _lower_sequence_contains_method_call(
+        self: _AttributeCallDispatchHost,
+        expr: HirCall,
+        obj: HirExpression,
+    ) -> AttributeCallResult | None:
+        """Lower built-in `.contains(...)` calls on value-type arrays and tuples."""
+
+        collection_type = self._canonical_type(obj.resolved_type)
+        if not isinstance(collection_type, (HirArrayType, HirTupleType)):
+            return None
+        result_type = expr.resolved_type
+        if result_type is None:
+            raise TypeError("contains call requires a resolved result type")
+        if isinstance(collection_type, HirArrayType):
+            return (
+                self._lower_array_membership(obj, expr.args[0], collection_type),
+                result_type,
+            )
+        return (
+            self._lower_tuple_membership(obj, expr.args[0], collection_type),
+            result_type,
+        )
 
     def _lower_module_attr_call(
         self: _AttributeCallDispatchHost, expr: HirCall
