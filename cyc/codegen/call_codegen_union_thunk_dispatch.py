@@ -237,7 +237,10 @@ class CallCodegenUnionThunkDispatchMixin(  # pyright: ignore[reportImplicitAbstr
             return self._zero_llvm_constant(self._llvm_param_type(member_type))
         llvm_member_type = self._llvm_type_for_callable_storage_abi(
             member_type,
-            clean_callable_storage_abi_for_type(member_type),
+            clean_callable_storage_abi_for_type(
+                member_type,
+                classes=self._hir_class_map,
+            ),
         )
         data = self._extract_value(variant_value, 1, name="callable_union_data")
         data_slot = self._alloca(

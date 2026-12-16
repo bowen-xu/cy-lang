@@ -39,9 +39,6 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
         callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
         ref_inner_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
-        | None = None,
     ) -> object:
         """Resolve the LLVM storage type of an element using the callable-storage ABI."""
 
@@ -66,25 +63,14 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
             )
         ):
             return self._ptr_to(self._llvm_clean_callable_type(hir_type.inner))
-        if isinstance(hir_type, HirTupleType) and (
-            tuple_elem_callable_abis is not None
-            or tuple_elem_tuple_elem_callable_abis is not None
-            or (
-                callable_storage_abi is not None
-                and callable_storage_abi.kind == "tuple"
-            )
+        if (
+            isinstance(hir_type, HirTupleType)
+            and callable_storage_abi is not None
+            and callable_storage_abi.kind == "tuple"
         ):
-            tuple_storage_abi = (
-                callable_storage_abi
-                if callable_storage_abi is not None
-                and callable_storage_abi.kind == "tuple"
-                else None
-            )
             return self._llvm_tuple_type_for_abi(
                 hir_type,
-                callable_storage_abi=tuple_storage_abi,
-                elem_callable_abis=tuple_elem_callable_abis,
-                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
+                callable_storage_abi=callable_storage_abi,
             )
         if (
             isinstance(hir_type, HirArrayType)

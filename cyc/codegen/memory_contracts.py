@@ -69,9 +69,6 @@ class TupleChildCallableMetadata(TypedDict):
 
     callable_storage_abi: CallableStorageAbi | None
     callable_abi: str | None
-    list_elem_callable_abi: str | None
-    tuple_elem_callable_abis: tuple[str | None, ...] | None
-    dict_value_callable_abi: str | None
     ref_inner_callable_abi: str | None
 
 

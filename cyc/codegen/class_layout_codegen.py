@@ -113,15 +113,6 @@ def llvm_class_field_type(
         and field_name in metadata.clean_field_names
     ):
         return host._llvm_clean_callable_type(field_type)
-    if (
-        isinstance(field_type, HirTupleType)
-        and metadata is not None
-        and field_name in metadata.tuple_field_abis
-    ):
-        return host._llvm_tuple_type_for_abi(
-            field_type,
-            elem_callable_abis=metadata.tuple_field_abis[field_name],
-        )
     return host._llvm_type(field_type)
 
 
@@ -152,7 +143,6 @@ def class_field_callable_storage_metadata(
         if metadata is not None and (
             field_name in metadata.field_storage_abis
             or field_name in metadata.clean_field_names
-            or field_name in metadata.tuple_field_abis
         ):
             return metadata
     return None

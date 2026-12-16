@@ -575,7 +575,10 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
                 parameter = method.params[param_index]
                 param_type = parameter.type_annotation or parameter.resolved_type
             callable_storage_abi = (
-                clean_callable_storage_abi_for_type(param_type)
+                clean_callable_storage_abi_for_type(
+                    param_type,
+                    classes=self._hir_class_map,
+                )
                 if clean_callable_param
                 else None
             )

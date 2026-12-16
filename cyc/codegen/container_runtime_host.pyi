@@ -184,13 +184,6 @@ class ContainerRuntimeHost(Protocol):
         hir_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
     ) -> object: ...
     def _llvm_variant_type(
         self,
@@ -216,28 +209,12 @@ class ContainerRuntimeHost(Protocol):
         hir_type: HirType,
         *,
         callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike | None: ...
     def _tuple_owned_dtor_for_type(
         self,
         hir_type: HirTupleType,
         *,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike | None: ...
     def _callable_dtor_for_type(
@@ -268,12 +245,6 @@ class ContainerRuntimeHost(Protocol):
         callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
         ref_inner_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
     ) -> object: ...
     def _emit_temp_ptr(
         self,

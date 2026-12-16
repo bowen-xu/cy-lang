@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import cast
 
-from cyc.codegen import callable_storage_meta
 from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.memory_contracts import (
@@ -31,21 +29,6 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirVar
 
 __all__: list[str] = ["MemoryCodegenStoreAndRetainMixin"]
-
-
-type _StorageAbiProjection = Callable[
-    [CallableStorageAbi | None],
-    CallableStorageAbi | None,
-]
-
-_dict_value_storage_abi = cast(
-    _StorageAbiProjection,
-    callable_storage_meta.dict_value_callable_storage_abi,
-)
-_list_element_storage_abi = cast(
-    _StorageAbiProjection,
-    callable_storage_meta.list_element_callable_storage_abi,
-)
 
 
 def _callable_storage_abi(variable: MirVar | None) -> CallableStorageAbi | None:
@@ -219,14 +202,6 @@ class MemoryCodegenStoreAndRetainMixin:
         source_var: MirVar | None = None,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> IRValueLike:
         """Transfer ownership or copy recursive resources at a tuple value boundary."""
 
@@ -239,38 +214,6 @@ class MemoryCodegenStoreAndRetainMixin:
             tuple_type,
             callable_storage_abi=(
                 callable_storage_abi or _callable_storage_abi(source_var)
-            ),
-            tuple_elem_callable_abis=(
-                tuple_elem_callable_abis
-                or (
-                    source_var.tuple_elem_callable_abis
-                    if source_var is not None
-                    else None
-                )
-            ),
-            tuple_elem_list_elem_callable_abis=(
-                tuple_elem_list_elem_callable_abis
-                or (
-                    source_var.tuple_elem_list_elem_callable_abis
-                    if source_var is not None
-                    else None
-                )
-            ),
-            tuple_elem_tuple_elem_callable_abis=(
-                tuple_elem_tuple_elem_callable_abis
-                or (
-                    source_var.tuple_elem_tuple_elem_callable_abis
-                    if source_var is not None
-                    else None
-                )
-            ),
-            tuple_elem_dict_value_callable_abis=(
-                tuple_elem_dict_value_callable_abis
-                or (
-                    source_var.tuple_elem_dict_value_callable_abis
-                    if source_var is not None
-                    else None
-                )
             ),
         )
 

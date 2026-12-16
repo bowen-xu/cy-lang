@@ -70,9 +70,6 @@ class LLVMTypeCodegenMirValueTypesMixin:
             return self._llvm_tuple_type_for_abi(
                 hir_type,
                 callable_storage_abi=callable_storage_abi,
-                elem_callable_abis=variable.tuple_elem_callable_abis,
-                elem_tuple_elem_callable_abis=variable.tuple_elem_tuple_elem_callable_abis,
-                elem_ref_inner_callable_abis=variable.tuple_elem_ref_inner_callable_abis,
             )
         if is_variant_family_type(hir_type) and callable_storage_abi is not None:
             return self._llvm_variant_type(
@@ -91,13 +88,6 @@ class LLVMTypeCodegenMirValueTypesMixin:
                         self._llvm_tuple_type_for_abi(
                             tuple_type,
                             callable_storage_abi=callable_storage_abi,
-                            elem_callable_abis=variable.tuple_elem_callable_abis,
-                            elem_tuple_elem_callable_abis=(
-                                variable.tuple_elem_tuple_elem_callable_abis
-                            ),
-                            elem_ref_inner_callable_abis=(
-                                variable.tuple_elem_ref_inner_callable_abis
-                            ),
                         )
                     ),
                     self._int64,

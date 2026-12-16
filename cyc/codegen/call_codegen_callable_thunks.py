@@ -297,7 +297,10 @@ class CallCodegenCallableThunksMixin:
         selected_index = self._variant_return_member_index(variant_type, source_return)
         if selected_index is None:
             return value
-        variant_storage_abi = clean_callable_storage_abi_for_type(variant_type)
+        variant_storage_abi = clean_callable_storage_abi_for_type(
+            variant_type,
+            classes=self._hir_class_map,
+        )
         member_storage_abis = self._variant_member_callable_storage_abis(
             variant_type,
             callable_storage_abi=variant_storage_abi,

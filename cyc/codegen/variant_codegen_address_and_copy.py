@@ -19,14 +19,7 @@ from cyc.codegen.variant_codegen_contracts import (
     variant_members,
 )
 from cyc.codegen.variant_codegen_host import VariantCodegenHost
-from cyc.hir.nodes import (
-    HirDictType,
-    HirFuncType,
-    HirListType,
-    HirSetType,
-    HirTupleType,
-    HirType,
-)
+from cyc.hir.nodes import HirType
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
@@ -204,7 +197,10 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
         member_abis = variant_member_callable_storage_abis(callable_storage_abi)
         if member_abis is None:
             member_abis = tuple(
-                clean_callable_storage_abi_for_type(member)
+                clean_callable_storage_abi_for_type(
+                    member,
+                    classes=self._hir_class_map,
+                )
                 for member in normalized_type.members
             )
         return member_abis if any(abi is not None for abi in member_abis) else None
@@ -235,26 +231,13 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
     ) -> bool:
         """Determine whether a type recursively contains callable runtime storage."""
 
-        if isinstance(variant_type, HirFuncType):
-            return True
-        if isinstance(variant_type, (HirListType, HirSetType)):
-            return self._variant_contains_runtime_callable_storage(variant_type.inner)
-        if isinstance(variant_type, HirDictType):
-            return self._variant_contains_runtime_callable_storage(
-                variant_type.key
-            ) or self._variant_contains_runtime_callable_storage(variant_type.value)
-        if isinstance(variant_type, HirTupleType):
-            return any(
-                self._variant_contains_runtime_callable_storage(element)
-                for element in variant_type.elements
+        return (
+            clean_callable_storage_abi_for_type(
+                variant_type,
+                classes=self._hir_class_map,
             )
-        if is_variant_family_type(variant_type):
-            normalized_type = normalize_variant_type(variant_type)
-            return any(
-                self._variant_contains_runtime_callable_storage(member)
-                for member in normalized_type.members
-            )
-        return False
+            is not None
+        )
 
     @override
     def _emit_variant_copy_value(

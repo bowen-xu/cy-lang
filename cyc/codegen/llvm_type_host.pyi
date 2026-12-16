@@ -5,6 +5,7 @@ from typing import Protocol
 
 from cyc.codegen.variant_codegen_contracts import VariantInstructionMetadata
 from cyc.hir.nodes import (
+    HirClass,
     HirFuncType,
     HirTupleType,
     HirType,
@@ -32,6 +33,8 @@ class LLVMTypeCodegenHost(Protocol):
     _type_object_owned_result_type: object
     @property
     def _class_types(self) -> dict[str, object]: ...
+    @property
+    def _hir_class_map(self) -> dict[str, HirClass]: ...
 
     def _struct_type(self, elements: Iterable[object]) -> object: ...
     def _ptr_to(self, typ: object) -> object: ...
@@ -63,13 +66,6 @@ class LLVMTypeCodegenHost(Protocol):
         hir_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
     ) -> object: ...
     def _llvm_variant_type(
         self,
@@ -85,12 +81,6 @@ class LLVMTypeCodegenHost(Protocol):
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
     ) -> object: ...
     def _llvm_variant_member_value_type_from_meta(
         self,
@@ -132,67 +122,3 @@ class LLVMTypeCodegenHost(Protocol):
     ) -> bool: ...
     def _callable_value_uses_clean_abi(self, value: MirVar | None) -> bool: ...
     def _zero_constant_for_type(self, hir_type: HirType | None) -> object: ...
-    def _dict_value_callable_abi_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> str | None: ...
-    def _dict_value_list_elem_callable_abi_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> str | None: ...
-    def _list_elem_list_elem_callable_abi_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> str | None: ...
-    def _list_elem_dict_value_callable_abi_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> str | None: ...
-    def _tuple_type_callable_abis_for_clean_signature(
-        self,
-        tuple_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _tuple_type_list_elem_callable_abis_for_clean_signature(
-        self,
-        tuple_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _tuple_type_dict_value_callable_abis_for_clean_signature(
-        self,
-        tuple_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _tuple_type_tuple_elem_callable_abis_for_clean_signature(
-        self,
-        tuple_type: HirType | None,
-    ) -> tuple[tuple[str | None, ...] | None, ...] | None: ...
-    def _list_elem_tuple_callable_abis_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _list_elem_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> tuple[tuple[str | None, ...] | None, ...] | None: ...
-    def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _dict_value_tuple_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[tuple[str | None, ...] | None, ...] | None: ...
-    def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...

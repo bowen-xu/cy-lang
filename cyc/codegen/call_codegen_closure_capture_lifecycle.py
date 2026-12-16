@@ -76,24 +76,6 @@ class CallCodegenClosureCaptureLifecycleMixin:
             )
             captured = self._load(slot, name="closure_copy_capture")
             if id(captured_decl) not in by_ref_ids:
-                tuple_list_abis = (
-                    self._closure_capture_tuple_elem_list_elem_callable_abis(
-                        metadata,
-                        idx,
-                    )
-                )
-                tuple_tuple_abis = (
-                    self._closure_capture_tuple_elem_tuple_elem_callable_abis(
-                        metadata,
-                        idx,
-                    )
-                )
-                tuple_dict_abis = (
-                    self._closure_capture_tuple_elem_dict_value_callable_abis(
-                        metadata,
-                        idx,
-                    )
-                )
                 captured = self._closure_capture_copy_value(
                     captured,
                     resolved_capture_type(captured_decl),
@@ -101,12 +83,6 @@ class CallCodegenClosureCaptureLifecycleMixin:
                         metadata, idx
                     ),
                     callable_abi=self._closure_capture_callable_abi(metadata, idx),
-                    tuple_elem_callable_abis=self._closure_capture_tuple_elem_callable_abis(
-                        metadata, idx
-                    ),
-                    tuple_elem_list_elem_callable_abis=tuple_list_abis,
-                    tuple_elem_tuple_elem_callable_abis=tuple_tuple_abis,
-                    tuple_elem_dict_value_callable_abis=tuple_dict_abis,
                 )
             dst_slot = self._gep(
                 dst, [zero, self._const_i32(idx + 2)], name="closure_copy_dst_slot"
@@ -146,17 +122,9 @@ class CallCodegenClosureCaptureLifecycleMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        list_elem_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_callable_abi: str | None = None,
     ) -> ContainerIRValueLike:
-        """Deep-copy a callable, container, tuple, or variant according to the capture type."""
+        """Deep-copy a callable, tuple, variant, or owned class according to the capture type."""
 
-        _ = (list_elem_callable_abi, dict_value_callable_abi)
         if isinstance(hir_type, HirFuncType):
             return self._emit_callable_copy_value(
                 captured,
@@ -175,10 +143,6 @@ class CallCodegenClosureCaptureLifecycleMixin:
                 if callable_storage_abi is not None
                 and callable_storage_abi.kind == "tuple"
                 else None,
-                elem_callable_abis=tuple_elem_callable_abis,
-                elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
-                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-                elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
             )
         if is_variant_family_type(hir_type):
             return self._emit_variant_copy_value(
@@ -204,11 +168,6 @@ class CallCodegenClosureCaptureLifecycleMixin:
         name: str,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
-        | None = None,
-        elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike:
         """Recursively copy tuple capture members that require lifecycle management."""
 
@@ -217,10 +176,6 @@ class CallCodegenClosureCaptureLifecycleMixin:
             elem_meta = tuple_child_capture_metadata(
                 index,
                 callable_storage_abi=callable_storage_abi,
-                elem_callable_abis=elem_callable_abis,
-                elem_list_elem_callable_abis=elem_list_elem_callable_abis,
-                elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-                elem_dict_value_callable_abis=elem_dict_value_callable_abis,
             )
             if not self._closure_capture_needs_release(element_type):
                 continue
@@ -231,9 +186,6 @@ class CallCodegenClosureCaptureLifecycleMixin:
                 f"{name}_elem_{index}",
                 callable_storage_abi=elem_meta.callable_storage_abi,
                 callable_abi=elem_meta.callable_abi,
-                list_elem_callable_abi=elem_meta.list_elem_callable_abi,
-                tuple_elem_callable_abis=elem_meta.tuple_elem_callable_abis,
-                dict_value_callable_abi=elem_meta.dict_value_callable_abi,
             )
             copied = self._insert_value(copied, retained, index, name=f"{name}_value")
         return copied
@@ -244,11 +196,6 @@ class CallCodegenClosureCaptureLifecycleMixin:
         tuple_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
-        | None = None,
-        elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         """Release tuple capture members with lifecycle ownership in reverse order."""
 
@@ -256,10 +203,6 @@ class CallCodegenClosureCaptureLifecycleMixin:
             elem_meta = tuple_child_capture_metadata(
                 index,
                 callable_storage_abi=callable_storage_abi,
-                elem_callable_abis=elem_callable_abis,
-                elem_list_elem_callable_abis=elem_list_elem_callable_abis,
-                elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-                elem_dict_value_callable_abis=elem_dict_value_callable_abis,
             )
             if not self._closure_capture_needs_release(element_type):
                 continue
@@ -273,7 +216,4 @@ class CallCodegenClosureCaptureLifecycleMixin:
                 element_type,
                 callable_storage_abi=elem_meta.callable_storage_abi,
                 callable_abi=elem_meta.callable_abi,
-                list_elem_callable_abi=elem_meta.list_elem_callable_abi,
-                tuple_elem_callable_abis=elem_meta.tuple_elem_callable_abis,
-                dict_value_callable_abi=elem_meta.dict_value_callable_abi,
             )

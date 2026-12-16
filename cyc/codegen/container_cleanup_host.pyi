@@ -279,12 +279,6 @@ class ContainerCleanupHost(Protocol):
         callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
         ref_inner_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
     ) -> object: ...
     def _llvm_clean_callable_type(self, hir_type: HirFuncType) -> object: ...
     def _llvm_tuple_type_for_abi(
@@ -292,13 +286,6 @@ class ContainerCleanupHost(Protocol):
         hir_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
     ) -> object: ...
     def _llvm_array_storage_type(
         self,
@@ -327,14 +314,6 @@ class ContainerCleanupHost(Protocol):
         *,
         callable_only: bool = False,
         callable_storage_abi: CallableStorageAbi | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None: ...
     def _emit_indexed_cleanup_loop(
         self,
@@ -364,26 +343,6 @@ class ContainerCleanupHost(Protocol):
         hir_type: HirType,
         *,
         callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_callable_abi: str | None = None,
-        dict_value_list_elem_callable_abi: str | None = None,
-        dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-        | None = None,
-        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike | None: ...
     def _callable_dtor_for_type(
@@ -396,14 +355,6 @@ class ContainerCleanupHost(Protocol):
         self,
         hir_type: HirTupleType,
         *,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike: ...
     def _array_owned_dtor_for_type(

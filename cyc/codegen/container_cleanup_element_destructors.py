@@ -180,11 +180,6 @@ class ContainerCleanupElementDestructorsMixin:
                             and field_name in metadata.clean_field_names
                             else None
                         ),
-                        tuple_elem_callable_abis=(
-                            metadata.tuple_field_abis.get(field_name)
-                            if metadata is not None
-                            else None
-                        ),
                     )
 
                 child = field_dtor()
@@ -316,11 +311,6 @@ class ContainerCleanupElementDestructorsMixin:
                             "clean"
                             if metadata is not None
                             and field_name in metadata.clean_field_names
-                            else None
-                        ),
-                        tuple_elem_callable_abis=(
-                            metadata.tuple_field_abis.get(field_name)
-                            if metadata is not None
                             else None
                         ),
                     )

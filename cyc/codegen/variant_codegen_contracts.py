@@ -13,10 +13,7 @@ from cyc.hir.type_normalization import (
     is_variant_family_type,
     normalize_variant_family_type,
 )
-from cyc.mir.callable_storage_abi import (
-    CallableStorageAbi,
-    project_callable_storage_fields_for_abi,
-)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar
 
 __all__: list[str] = [
@@ -38,9 +35,6 @@ __all__: list[str] = [
     "variant_members",
 ]
 
-_NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
-
-
 class VariantInstructionMetadata(TypedDict, total=False):
     """Describe the fixed payload and callable ABI carried by variant/tuple MIR instructions."""
 
@@ -57,39 +51,22 @@ class VariantInstructionMetadata(TypedDict, total=False):
     callable_storage_abi: CallableStorageAbi
     member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
     callable_abi: str
-    list_elem_callable_abi: str
-    tuple_elem_callable_abis: tuple[str | None, ...]
-    tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-    tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
-    tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-    dict_value_callable_abi: str
 
 
 class VariantCleanupMetadata(TypedDict):
-    """Describe the full keyword arguments for recursive owned-value cleanup."""
+    """Describe the keyword arguments for recursive owned-value cleanup."""
 
     callable_storage_abi: CallableStorageAbi | None
     callable_abi: str | None
-    list_elem_callable_abi: str | None
-    tuple_elem_callable_abis: tuple[str | None, ...] | None
-    dict_value_callable_abi: str | None
 
 
 def variant_instruction_metadata(instr: MirInstr) -> VariantInstructionMetadata:
-    """Parse MIR instruction metadata and project recursive callable ABI fields."""
+    """Parse MIR instruction metadata for variant and tuple codegen."""
 
     raw = instr.rhs.value if instr.rhs is not None else None
     if not isinstance(raw, dict):
         return VariantInstructionMetadata()
-    metadata = cast(VariantInstructionMetadata, cast(object, raw))
-    abi = metadata.get("callable_storage_abi")
-    if abi is None:
-        return metadata
-    expanded = dict(cast(dict[str, object], cast(object, metadata)))
-    for key, value in project_callable_storage_fields_for_abi(abi).items():
-        if value is not None:
-            expanded[key] = value
-    return cast(VariantInstructionMetadata, cast(object, expanded))
+    return cast(VariantInstructionMetadata, cast(object, raw))
 
 
 def required_destination(instr: MirInstr) -> MirVar:
@@ -221,15 +198,8 @@ def tuple_child_cleanup_metadata(
     index: int,
     *,
     callable_storage_abi: CallableStorageAbi | None = None,
-    elem_callable_abis: tuple[str | None, ...] | None = None,
-    elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-    elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
-    elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
 ) -> VariantInstructionMetadata:
     """Construct recursive cleanup metadata for the specified tuple member."""
-
-    def at[T](values: tuple[T, ...] | None) -> T | None:
-        return values[index] if values is not None and index < len(values) else None
 
     metadata = VariantInstructionMetadata()
     child_abi = (
@@ -237,20 +207,10 @@ def tuple_child_cleanup_metadata(
         if callable_storage_abi is not None
         else None
     )
-    callable_abi = at(elem_callable_abis)
-    list_elem_callable_abi = at(elem_list_elem_callable_abis)
-    tuple_elem_callable_abis = at(elem_tuple_elem_callable_abis)
-    dict_value_callable_abi = at(elem_dict_value_callable_abis)
     if child_abi is not None:
         metadata["callable_storage_abi"] = child_abi
-    if callable_abi is not None:
-        metadata["callable_abi"] = callable_abi
-    if list_elem_callable_abi is not None:
-        metadata["list_elem_callable_abi"] = list_elem_callable_abi
-    if tuple_elem_callable_abis is not None:
-        metadata["tuple_elem_callable_abis"] = tuple_elem_callable_abis
-    if dict_value_callable_abi is not None:
-        metadata["dict_value_callable_abi"] = dict_value_callable_abi
+        if child_abi.kind == "callable":
+            metadata["callable_abi"] = "clean"
     return metadata
 
 

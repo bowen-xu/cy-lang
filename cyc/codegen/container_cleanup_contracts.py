@@ -6,24 +6,16 @@ from dataclasses import dataclass
 from typing import TypedDict, cast
 
 from cyc.hir.nodes import HirType, HirUnresolvedType
-from cyc.mir.callable_storage_abi import (
-    CallableStorageAbi,
-    project_callable_storage_fields_for_abi,
-)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupContainerKind
 from cyc.mir.ir import MirOperand, MirVar
 
 __all__: list[str] = [
     "HEAP_ITERATOR_STORAGE_NAMES",
     "HEAP_ITERATOR_TYPE_NAMES",
-    "ContainerCleanupCallableProjection",
     "ContainerCleanupIteratorType",
     "ContainerCleanupMetadata",
-    "ContainerFreeKeywordArguments",
     "OwnedArrayDestructorMetadata",
-    "container_child_callable_storage_abi",
-    "container_cleanup_callable_projection",
-    "container_free_keyword_arguments",
     "container_kind",
     "container_type",
     "is_heap_iterator_type",
@@ -54,9 +46,6 @@ def is_heap_iterator_type(hir_type: HirType | None) -> bool:
     )
 
 
-_NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
-
-
 class ContainerCleanupMetadata(TypedDict, total=False):
     """Describe the fixed fields consumed by codegen from a MIR cleanup payload."""
 
@@ -65,49 +54,6 @@ class ContainerCleanupMetadata(TypedDict, total=False):
     may_unwind: bool
     active_unwind: bool
     callable_storage_abi: CallableStorageAbi
-    elem_callable_abi: str
-    elem_tuple_elem_callable_abis: tuple[str | None, ...]
-    elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-    elem_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
-    elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-    elem_list_elem_callable_abi: str
-    elem_dict_value_callable_abi: str
-    elem_dict_value_list_elem_callable_abi: str
-    elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...]
-    elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-    elem_dict_value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
-    elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-    value_callable_abi: str
-    value_list_elem_callable_abi: str
-    value_tuple_elem_callable_abis: tuple[str | None, ...]
-    value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-    value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
-    value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-
-
-class ContainerFreeKeywordArguments(TypedDict):
-    """Describe the full keyword arguments for ``_emit_container_free_value``."""
-
-    may_unwind: bool
-    callable_storage_abi: CallableStorageAbi | None
-    elem_callable_abi: str | None
-    elem_tuple_elem_callable_abis: tuple[str | None, ...] | None
-    elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None
-    elem_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None
-    elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None
-    elem_list_elem_callable_abi: str | None
-    elem_dict_value_callable_abi: str | None
-    elem_dict_value_list_elem_callable_abi: str | None
-    elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None
-    elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None
-    elem_dict_value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None
-    elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None
-    value_callable_abi: str | None
-    value_list_elem_callable_abi: str | None
-    value_tuple_elem_callable_abis: tuple[str | None, ...] | None
-    value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None
-    value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None
-    value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None
 
 
 class OwnedArrayDestructorMetadata(TypedDict):
@@ -115,59 +61,6 @@ class OwnedArrayDestructorMetadata(TypedDict):
 
     array_type: HirType
     callable_storage_abi: CallableStorageAbi | None
-
-
-class _ProjectedContainerCallableFields(TypedDict, total=False):
-    """Describe the existing fixed-depth projection of the recursive callable ABI."""
-
-    elem_callable_abi: str
-    elem_list_elem_callable_abi: str
-    elem_tuple_elem_callable_abis: tuple[str | None, ...]
-    elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-    elem_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
-    elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-    elem_dict_value_callable_abi: str
-    elem_dict_value_list_elem_callable_abi: str
-    elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...]
-    elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-    elem_dict_value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
-    elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-    value_callable_abi: str
-    value_list_elem_callable_abi: str
-    value_tuple_elem_callable_abis: tuple[str | None, ...]
-    value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-    value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis
-    value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class ContainerCleanupCallableProjection:
-    """Hold the fixed callable ABI projection used by container cleanup."""
-
-    elem_callable_abi: str | None = None
-    elem_list_elem_callable_abi: str | None = None
-    elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
-    elem_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None
-    elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
-    elem_dict_value_callable_abi: str | None = None
-    elem_dict_value_list_elem_callable_abi: str | None = None
-    elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    elem_dict_value_tuple_elem_list_elem_callable_abis: (
-        tuple[str | None, ...] | None
-    ) = None
-    elem_dict_value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = (
-        None
-    )
-    elem_dict_value_tuple_elem_dict_value_callable_abis: (
-        tuple[str | None, ...] | None
-    ) = None
-    value_callable_abi: str | None = None
-    value_list_elem_callable_abi: str | None = None
-    value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
-    value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None
-    value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
 
 
 @dataclass
@@ -222,122 +115,6 @@ def container_type(metadata: ContainerCleanupMetadata) -> HirType:
     if hir_type is None:
         raise TypeError("container cleanup metadata requires type")
     return hir_type
-
-
-def container_free_keyword_arguments(
-    metadata: ContainerCleanupMetadata,
-) -> ContainerFreeKeywordArguments:
-    """Return the full strongly typed keyword arguments for the container free emitter."""
-
-    return ContainerFreeKeywordArguments(
-        may_unwind=metadata.get("may_unwind", True),
-        callable_storage_abi=metadata.get("callable_storage_abi"),
-        elem_callable_abi=metadata.get("elem_callable_abi"),
-        elem_tuple_elem_callable_abis=metadata.get("elem_tuple_elem_callable_abis"),
-        elem_tuple_elem_list_elem_callable_abis=metadata.get(
-            "elem_tuple_elem_list_elem_callable_abis"
-        ),
-        elem_tuple_elem_tuple_elem_callable_abis=metadata.get(
-            "elem_tuple_elem_tuple_elem_callable_abis"
-        ),
-        elem_tuple_elem_dict_value_callable_abis=metadata.get(
-            "elem_tuple_elem_dict_value_callable_abis"
-        ),
-        elem_list_elem_callable_abi=metadata.get("elem_list_elem_callable_abi"),
-        elem_dict_value_callable_abi=metadata.get("elem_dict_value_callable_abi"),
-        elem_dict_value_list_elem_callable_abi=metadata.get(
-            "elem_dict_value_list_elem_callable_abi"
-        ),
-        elem_dict_value_tuple_elem_callable_abis=metadata.get(
-            "elem_dict_value_tuple_elem_callable_abis"
-        ),
-        elem_dict_value_tuple_elem_list_elem_callable_abis=metadata.get(
-            "elem_dict_value_tuple_elem_list_elem_callable_abis"
-        ),
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis=metadata.get(
-            "elem_dict_value_tuple_elem_tuple_elem_callable_abis"
-        ),
-        elem_dict_value_tuple_elem_dict_value_callable_abis=metadata.get(
-            "elem_dict_value_tuple_elem_dict_value_callable_abis"
-        ),
-        value_callable_abi=metadata.get("value_callable_abi"),
-        value_list_elem_callable_abi=metadata.get("value_list_elem_callable_abi"),
-        value_tuple_elem_callable_abis=metadata.get("value_tuple_elem_callable_abis"),
-        value_tuple_elem_list_elem_callable_abis=metadata.get(
-            "value_tuple_elem_list_elem_callable_abis"
-        ),
-        value_tuple_elem_tuple_elem_callable_abis=metadata.get(
-            "value_tuple_elem_tuple_elem_callable_abis"
-        ),
-        value_tuple_elem_dict_value_callable_abis=metadata.get(
-            "value_tuple_elem_dict_value_callable_abis"
-        ),
-    )
-
-
-def container_child_callable_storage_abi(
-    abi: CallableStorageAbi | None,
-    kind: CleanupContainerKind,
-) -> CallableStorageAbi | None:
-    """Return the recursive child ABI for the specified container runtime storage."""
-
-    if abi is None:
-        return None
-    expected_kind = "dict_value" if kind == "dict" else kind
-    return abi.child(expected_kind)
-
-
-def container_cleanup_callable_projection(
-    abi: CallableStorageAbi | None,
-) -> ContainerCleanupCallableProjection:
-    """Project a recursive container ABI into the existing fixed cleanup arguments."""
-
-    projected = cast(
-        _ProjectedContainerCallableFields,
-        cast(object, project_callable_storage_fields_for_abi(abi)),
-    )
-    return ContainerCleanupCallableProjection(
-        elem_callable_abi=projected.get("elem_callable_abi"),
-        elem_list_elem_callable_abi=projected.get("elem_list_elem_callable_abi"),
-        elem_tuple_elem_callable_abis=projected.get("elem_tuple_elem_callable_abis"),
-        elem_tuple_elem_list_elem_callable_abis=projected.get(
-            "elem_tuple_elem_list_elem_callable_abis"
-        ),
-        elem_tuple_elem_tuple_elem_callable_abis=projected.get(
-            "elem_tuple_elem_tuple_elem_callable_abis"
-        ),
-        elem_tuple_elem_dict_value_callable_abis=projected.get(
-            "elem_tuple_elem_dict_value_callable_abis"
-        ),
-        elem_dict_value_callable_abi=projected.get("elem_dict_value_callable_abi"),
-        elem_dict_value_list_elem_callable_abi=projected.get(
-            "elem_dict_value_list_elem_callable_abi"
-        ),
-        elem_dict_value_tuple_elem_callable_abis=projected.get(
-            "elem_dict_value_tuple_elem_callable_abis"
-        ),
-        elem_dict_value_tuple_elem_list_elem_callable_abis=projected.get(
-            "elem_dict_value_tuple_elem_list_elem_callable_abis"
-        ),
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis=projected.get(
-            "elem_dict_value_tuple_elem_tuple_elem_callable_abis"
-        ),
-        elem_dict_value_tuple_elem_dict_value_callable_abis=projected.get(
-            "elem_dict_value_tuple_elem_dict_value_callable_abis"
-        ),
-        value_callable_abi=projected.get("value_callable_abi"),
-        value_list_elem_callable_abi=projected.get("value_list_elem_callable_abi"),
-        value_tuple_elem_callable_abis=projected.get("value_tuple_elem_callable_abis"),
-        value_tuple_elem_list_elem_callable_abis=projected.get(
-            "value_tuple_elem_list_elem_callable_abis"
-        ),
-        value_tuple_elem_tuple_elem_callable_abis=projected.get(
-            "value_tuple_elem_tuple_elem_callable_abis"
-        ),
-        value_tuple_elem_dict_value_callable_abis=projected.get(
-            "value_tuple_elem_dict_value_callable_abis"
-        ),
-    )
 
 
 def iterator_type_layout(hir_type: HirType) -> ContainerCleanupIteratorType:

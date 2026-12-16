@@ -46,15 +46,11 @@ from cyc.hir.nodes import (
     HirClass,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirIListType,
-    HirListType,
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnionType,
@@ -464,7 +460,7 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
             ),
         ):
             return False
-        if isinstance(target, (HirFuncType, HirListType, HirIListType, HirDictType, HirSetType)):
+        if isinstance(target, HirFuncType):
             return True
         if isinstance(target, HirArrayType):
             return _TypeDescriptorEmitter.type_needs_copy_init(self, target.inner, visiting)
@@ -509,7 +505,7 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
             ),
         ):
             return False
-        if isinstance(target, (HirFuncType, HirListType, HirDictType, HirSetType)):
+        if isinstance(target, HirFuncType):
             return True
         if isinstance(target, HirArrayType):
             return _TypeDescriptorEmitter.type_needs_drop(self, target.inner, visiting)
@@ -639,7 +635,7 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
                 _ = self._call(assign_fn, [dst_arg, src_arg])
                 return
             _TypeDescriptorEmitter._emit_class_fields_copy_init(
-                self, wrapper, declaration, dst_ptr, src_ptr
+                self, wrapper, declaration, dst_ptr, src_ptr, storage_abi
             )
             return
 
@@ -720,13 +716,14 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
         declaration: HirClass,
         dst_ptr: ContainerIRValueLike,
         src_ptr: ContainerIRValueLike,
+        storage_abi: CallableStorageAbi | None = None,
     ) -> None:
         i8_ptr = self._ptr_to(self._int8)
         field_names = self._ordered_class_field_names(declaration)
         field_types = self._ordered_class_field_types(declaration)
         cleanups: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]] = []
 
-        for index, (_field_name, field_type) in enumerate(
+        for index, (field_name, field_type) in enumerate(
             zip(field_names, field_types, strict=True)
         ):
             src_field = self._gep(
@@ -740,7 +737,13 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
             ):
                 _ = self._store(self._load(src_field, name=f"td_fplain_{index}"), dst_field)
                 continue
-            field_abi = clean_callable_storage_abi_for_type(field_type)
+            field_abi = (
+                storage_abi.field(field_name)
+                if storage_abi is not None and storage_abi.kind == "fields"
+                else clean_callable_storage_abi_for_type(
+                    field_type, classes=self._hir_class_map
+                )
+            )
             field_key = _TypeDescriptorEmitter.type_key(self, field_type, field_abi)
             child_copy = _TypeDescriptorEmitter.copy_init_callback(
                 self, field_type, field_abi, field_key
@@ -779,9 +782,11 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
                 dst_ptr, [self._const_i32(0), self._const_i32(index)], name=f"td_tdst_{index}"
             )
             elem_abi = (
-                storage_abi.child(f"tuple:{index}")
+                storage_abi.child_at("tuple", index)
                 if storage_abi is not None and storage_abi.kind == "tuple"
-                else clean_callable_storage_abi_for_type(elem_type)
+                else clean_callable_storage_abi_for_type(
+                    elem_type, classes=self._hir_class_map
+                )
             )
             if not _TypeDescriptorEmitter.type_needs_copy_init(self, elem_type, set()):
                 _ = self._store(self._load(src_elem, name=f"td_tplain_{index}"), dst_elem)
@@ -815,7 +820,9 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
         elem_abi = (
             storage_abi.child("array")
             if storage_abi is not None and storage_abi.kind == "array"
-            else clean_callable_storage_abi_for_type(elem_type)
+            else clean_callable_storage_abi_for_type(
+                elem_type, classes=self._hir_class_map
+            )
         )
         elem_key = _TypeDescriptorEmitter.type_key(self, elem_type, elem_abi)
         child_copy = _TypeDescriptorEmitter.copy_init_callback(self, elem_type, elem_abi, elem_key)
@@ -1233,9 +1240,11 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
         elem_callbacks: list[ContainerIRFunctionLike] = []
         for index, elem_type in enumerate(tuple_type.elements):
             elem_abi = (
-                storage_abi.child(f"tuple:{index}")
+                storage_abi.child_at("tuple", index)
                 if storage_abi is not None and storage_abi.kind == "tuple"
-                else clean_callable_storage_abi_for_type(elem_type)
+                else clean_callable_storage_abi_for_type(
+                    elem_type, classes=self._hir_class_map
+                )
             )
             elem_key = _TypeDescriptorEmitter.type_key(self, elem_type, elem_abi)
             elem_hash = _TypeDescriptorEmitter.hash_callback(self, elem_type, elem_abi, elem_key)
@@ -1522,9 +1531,11 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
         elem_callbacks: list[ContainerIRFunctionLike] = []
         for index, elem_type in enumerate(tuple_type.elements):
             elem_abi = (
-                storage_abi.child(f"tuple:{index}")
+                storage_abi.child_at("tuple", index)
                 if storage_abi is not None and storage_abi.kind == "tuple"
-                else clean_callable_storage_abi_for_type(elem_type)
+                else clean_callable_storage_abi_for_type(
+                    elem_type, classes=self._hir_class_map
+                )
             )
             elem_key = _TypeDescriptorEmitter.type_key(self, elem_type, elem_abi)
             elem_eq = _TypeDescriptorEmitter.eq_callback(self, elem_type, elem_abi, elem_key)
@@ -1573,7 +1584,9 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
         elem_abi = (
             storage_abi.child("array")
             if storage_abi is not None and storage_abi.kind == "array"
-            else clean_callable_storage_abi_for_type(array_type.inner)
+            else clean_callable_storage_abi_for_type(
+                array_type.inner, classes=self._hir_class_map
+            )
         )
         elem_key = _TypeDescriptorEmitter.type_key(self, array_type.inner, elem_abi)
         elem_eq = _TypeDescriptorEmitter.eq_callback(self, array_type.inner, elem_abi, elem_key)

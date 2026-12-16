@@ -11,7 +11,7 @@ from cyc.codegen.variant_codegen_contracts import (
     VariantCleanupMetadata,
     VariantInstructionMetadata,
 )
-from cyc.hir.nodes import HirFuncType, HirTupleType, HirType
+from cyc.hir.nodes import HirClass, HirFuncType, HirTupleType, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar
 
@@ -22,6 +22,8 @@ class VariantCodegenHost(Protocol):
 
     @property
     def _class_types(self) -> dict[str, object]: ...
+    @property
+    def _hir_class_map(self) -> dict[str, HirClass]: ...
     @property
     def _external_dependency_value_type_origins(self) -> dict[str, str]: ...
     _int64: object
@@ -116,13 +118,6 @@ class VariantCodegenHost(Protocol):
         hir_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
     ) -> object: ...
     def _callable_metadata_uses_clean_abi(
         self,
@@ -138,26 +133,6 @@ class VariantCodegenHost(Protocol):
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
-        list_elem_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_callable_abi: str | None = None,
-        dict_value_list_elem_callable_abi: str | None = None,
-        dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-        | None = None,
-        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
     ) -> ContainerIRValueLike: ...
     def _emit_tuple_copy_value(
         self,
@@ -165,14 +140,6 @@ class VariantCodegenHost(Protocol):
         tuple_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike: ...
     def _class_destructor_function(self, class_name: str) -> object | None: ...
     def _external_dependency_class_destructor_function(
@@ -188,22 +155,6 @@ class VariantCodegenHost(Protocol):
         *,
         clean: bool,
     ) -> None: ...
-    def _dict_value_tuple_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
-    def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[tuple[str | None, ...] | None, ...] | None: ...
-    def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> tuple[str | None, ...] | None: ...
     def _array_static_size(self, hir_type: HirType) -> int: ...
     def _emit_array_element_dtors_prefix(
         self,
@@ -219,12 +170,6 @@ class VariantCodegenHost(Protocol):
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
     ) -> object: ...
     def _llvm_variant_member_value_type_from_meta(
         self,
@@ -292,14 +237,6 @@ class VariantCodegenHost(Protocol):
         *,
         callable_only: bool = False,
         callable_storage_abi: CallableStorageAbi | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None: ...
     def _tuple_member_needs_callable_cleanup(self, member_type: HirType) -> bool: ...
     def _tuple_member_needs_owned_cleanup(self, member_type: HirType) -> bool: ...
@@ -332,9 +269,6 @@ class VariantCodegenHost(Protocol):
         callable_only: bool = False,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        list_elem_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_callable_abi: str | None = None,
     ) -> None: ...
     def _owned_value_cleanup_metadata(
         self,

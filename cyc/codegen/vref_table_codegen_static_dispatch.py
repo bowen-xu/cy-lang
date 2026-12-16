@@ -365,7 +365,8 @@ class VrefTableCodegenStaticDispatchMixin:
 
         if callable_storage_abi is not None or callable_abi == "clean":
             storage_abi = callable_storage_abi or clean_callable_storage_abi_for_type(
-                hir_type
+                hir_type,
+                classes=self._hir_class_map,
             )
             if storage_abi is not None:
                 return self._llvm_type_for_callable_storage_abi(hir_type, storage_abi)
@@ -380,7 +381,11 @@ class VrefTableCodegenStaticDispatchMixin:
 
         return self._llvm_type_for_callable_storage_abi(
             hir_type,
-            callable_storage_abi or clean_callable_storage_abi_for_type(hir_type),
+            callable_storage_abi
+            or clean_callable_storage_abi_for_type(
+                hir_type,
+                classes=self._hir_class_map,
+            ),
         )
 
     def _llvm_type_object_constructor_result_type(
@@ -391,5 +396,8 @@ class VrefTableCodegenStaticDispatchMixin:
 
         return self._llvm_type_for_callable_storage_abi(
             hir_type,
-            clean_callable_storage_abi_for_type(hir_type),
+            clean_callable_storage_abi_for_type(
+                hir_type,
+                classes=self._hir_class_map,
+            ),
         )

@@ -6,7 +6,7 @@ from typing import cast
 
 from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
 from cyc.codegen.global_codegen_host import GlobalCodegenHost
-from cyc.hir.nodes import HirFuncType, HirTupleType, HirType
+from cyc.hir.nodes import HirFuncType, HirType
 from cyc.mir.ir import MirGlobalVar
 
 __all__: list[str] = ["GlobalCodegenMixin"]
@@ -54,23 +54,6 @@ class GlobalCodegenMixin:
             llvm_type = self._llvm_type_for_callable_storage_abi(
                 cast(HirType | None, global_var.type),
                 global_var.callable_storage_abi,
-            )
-        elif isinstance(global_var.type, HirTupleType) and (
-            global_var.tuple_elem_callable_abis is not None
-            or (
-                global_var.callable_storage_abi is not None
-                and global_var.callable_storage_abi.kind == "tuple"
-            )
-        ):
-            storage_abi = global_var.callable_storage_abi
-            llvm_type = self._llvm_tuple_type_for_abi(
-                global_var.type,
-                callable_storage_abi=(
-                    storage_abi
-                    if storage_abi is not None and storage_abi.kind == "tuple"
-                    else None
-                ),
-                elem_callable_abis=global_var.tuple_elem_callable_abis,
             )
         else:
             llvm_type = self._llvm_type(cast(HirType | None, global_var.type))

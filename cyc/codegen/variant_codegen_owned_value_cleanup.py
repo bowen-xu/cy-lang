@@ -14,10 +14,7 @@ from cyc.codegen.variant_codegen_contracts import (
 from cyc.codegen.variant_codegen_host import VariantCodegenHost
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnionType,
@@ -46,7 +43,7 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
             return True
         if is_heap_iterator_type(member_type):
             return True
-        if isinstance(member_type, (HirListType, HirDictType, HirSetType, HirFuncType)):
+        if isinstance(member_type, HirFuncType):
             return True
         if isinstance(member_type, (HirVariantType, HirUnionType)):
             return any(
@@ -71,9 +68,6 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
         callable_only: bool = False,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        list_elem_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_callable_abi: str | None = None,
     ) -> None:
         """Emit ownership cleanup for a member address according to its HIR type."""
 
@@ -97,7 +91,6 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
             destructor = cleanup_host._cleanup_fn_for_type(
                 member_type,
                 callable_storage_abi=callable_storage_abi,
-                tuple_elem_callable_abis=tuple_elem_callable_abis,
             )
             if destructor is not None:
                 destructor_arg = self._coerce_value_to_type(
@@ -106,7 +99,6 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
                 cleanup_host._call_cleanup(destructor, [destructor_arg])
             return
 
-        _ = (list_elem_callable_abi, dict_value_callable_abi)
         value = self._load(typed_ptr, name="variant_destroy_owned_value")
         if isinstance(member_type, HirFuncType):
             self._emit_callable_free_value(
@@ -137,7 +129,6 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
                     and callable_storage_abi.kind == "tuple"
                     else None
                 ),
-                tuple_elem_callable_abis=tuple_elem_callable_abis,
             )
         elif isinstance(member_type, HirArrayType):
             array_metadata = VariantInstructionMetadata(array_type=member_type)
@@ -160,9 +151,6 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
         return VariantCleanupMetadata(
             callable_storage_abi=metadata.get("callable_storage_abi"),
             callable_abi=metadata.get("callable_abi"),
-            list_elem_callable_abi=metadata.get("list_elem_callable_abi"),
-            tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
-            dict_value_callable_abi=metadata.get("dict_value_callable_abi"),
         )
 
     @override
@@ -183,7 +171,4 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
             callable_only=callable_only,
             callable_storage_abi=cleanup["callable_storage_abi"],
             callable_abi=cleanup["callable_abi"],
-            list_elem_callable_abi=cleanup["list_elem_callable_abi"],
-            tuple_elem_callable_abis=cleanup["tuple_elem_callable_abis"],
-            dict_value_callable_abi=cleanup["dict_value_callable_abi"],
         )

@@ -17,6 +17,7 @@ from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.callable_dispatch import CallableUnionDispatch, CallableUnionDispatchCase
 from cyc.hir.nodes import (
     HirArrayType,
+    HirClass,
     HirFunction,
     HirFuncType,
     HirTupleType,
@@ -35,6 +36,8 @@ class CallCodegenHost(Protocol):
     _builder: object
     @property
     def _class_types(self) -> dict[str, object]: ...
+    @property
+    def _hir_class_map(self) -> dict[str, HirClass]: ...
     @property
     def _func_cache(self) -> dict[str, object]: ...
     @property
@@ -306,13 +309,6 @@ class CallCodegenHost(Protocol):
         hir_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
     ) -> object: ...
     def _llvm_type(self, hir_type: HirType | None) -> object: ...
     def _llvm_type_for_callable_storage_abi(
@@ -478,14 +474,6 @@ class CallCodegenHost(Protocol):
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike: ...
     def _closure_capture_copy_value(
         self,
@@ -495,16 +483,6 @@ class CallCodegenHost(Protocol):
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        list_elem_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_callable_abi: str | None = None,
     ) -> ContainerIRValueLike: ...
     def _emit_callable_union_case_call(
         self,
@@ -545,26 +523,6 @@ class CallCodegenHost(Protocol):
         metadata: ClosureCaptureMetadata,
         index: int,
     ) -> CallableStorageAbi | None: ...
-    def _closure_capture_tuple_elem_callable_abis(
-        self,
-        metadata: ClosureCaptureMetadata,
-        index: int,
-    ) -> tuple[str | None, ...] | None: ...
-    def _closure_capture_tuple_elem_list_elem_callable_abis(
-        self,
-        metadata: ClosureCaptureMetadata,
-        index: int,
-    ) -> tuple[str | None, ...] | None: ...
-    def _closure_capture_tuple_elem_tuple_elem_callable_abis(
-        self,
-        metadata: ClosureCaptureMetadata,
-        index: int,
-    ) -> tuple[tuple[str | None, ...] | None, ...] | None: ...
-    def _closure_capture_tuple_elem_dict_value_callable_abis(
-        self,
-        metadata: ClosureCaptureMetadata,
-        index: int,
-    ) -> tuple[str | None, ...] | None: ...
     def _closure_capture_lifecycle_suffix(
         self,
         hir_func: HirFunction,
@@ -610,16 +568,6 @@ class CallCodegenHost(Protocol):
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        list_elem_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_callable_abi: str | None = None,
     ) -> None: ...
     def _emit_closure_tuple_capture_copy(
         self,
@@ -628,14 +576,6 @@ class CallCodegenHost(Protocol):
         name: str,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike: ...
     def _emit_closure_tuple_capture_release_from_slot(
         self,
@@ -643,14 +583,6 @@ class CallCodegenHost(Protocol):
         tuple_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
-        elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None: ...
     def _closure_capture_call_arg(
         self,

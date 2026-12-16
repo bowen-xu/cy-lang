@@ -96,20 +96,6 @@ class CallCodegenClosureCaptureReleaseMixin:
                 [zero, self._const_i32(idx + 2)],
                 name="callable_capture_slot",
             )
-            tuple_list_abis = self._closure_capture_tuple_elem_list_elem_callable_abis(
-                metadata,
-                idx,
-            )
-            tuple_tuple_abis = (
-                self._closure_capture_tuple_elem_tuple_elem_callable_abis(
-                    metadata,
-                    idx,
-                )
-            )
-            tuple_dict_abis = self._closure_capture_tuple_elem_dict_value_callable_abis(
-                metadata,
-                idx,
-            )
             self._emit_closure_capture_release_from_slot(
                 slot,
                 resolved_capture_type(captured_decl),
@@ -117,12 +103,6 @@ class CallCodegenClosureCaptureReleaseMixin:
                     metadata, idx
                 ),
                 callable_abi=self._closure_capture_callable_abi(metadata, idx),
-                tuple_elem_callable_abis=self._closure_capture_tuple_elem_callable_abis(
-                    metadata, idx
-                ),
-                tuple_elem_list_elem_callable_abis=tuple_list_abis,
-                tuple_elem_tuple_elem_callable_abis=tuple_tuple_abis,
-                tuple_elem_dict_value_callable_abis=tuple_dict_abis,
             )
 
     def _closure_capture_needs_release(
@@ -154,15 +134,7 @@ class CallCodegenClosureCaptureReleaseMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        list_elem_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_callable_abi: str | None = None,
     ) -> None:
-        _ = (list_elem_callable_abi, dict_value_callable_abi)
         if isinstance(hir_type, HirFuncType):
             captured = self._load(slot, name="callable_capture_value")
             self._emit_callable_free_value(
@@ -195,10 +167,6 @@ class CallCodegenClosureCaptureReleaseMixin:
                 if callable_storage_abi is not None
                 and callable_storage_abi.kind == "tuple"
                 else None,
-                elem_callable_abis=tuple_elem_callable_abis,
-                elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
-                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-                elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
             )
             return
         if (

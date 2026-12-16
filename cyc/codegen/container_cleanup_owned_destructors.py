@@ -17,7 +17,7 @@ from cyc.codegen.variant_codegen_contracts import (
     VariantInstructionMetadata,
     tuple_child_cleanup_metadata,
 )
-from cyc.hir.nodes import HirArrayType, HirFuncType, HirListType, HirTupleType, HirType
+from cyc.hir.nodes import HirArrayType, HirFuncType, HirTupleType, HirType
 from cyc.hir.type_identity import storage_abi_type_key
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_models import (
@@ -61,16 +61,6 @@ class ContainerCleanupOwnedDestructorsMixin:
             return self._tuple_owned_dtor_for_type(
                 payload["tuple_type"],
                 callable_storage_abi=payload["callable_storage_abi"],
-                tuple_elem_callable_abis=payload["tuple_elem_callable_abis"],
-                tuple_elem_list_elem_callable_abis=payload[
-                    "tuple_elem_list_elem_callable_abis"
-                ],
-                tuple_elem_tuple_elem_callable_abis=payload[
-                    "tuple_elem_tuple_elem_callable_abis"
-                ],
-                tuple_elem_dict_value_callable_abis=payload[
-                    "tuple_elem_dict_value_callable_abis"
-                ],
             )
         if "array_type" in payload:
             return self._array_owned_dtor_for_type(
@@ -127,32 +117,13 @@ class ContainerCleanupOwnedDestructorsMixin:
         self: ContainerCleanupHost,
         hir_type: HirTupleType,
         *,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike:
         """Return the destructor wrapper matching the tuple recursive callable ABI."""
 
-        if callable_storage_abi is not None:
-            abi_parts = [callable_storage_abi.describe()]
-        else:
-            abi_parts = [abi or "legacy" for abi in tuple_elem_callable_abis or ()]
-            abi_parts.extend(
-                f"list_{abi or 'legacy'}"
-                for abi in tuple_elem_list_elem_callable_abis or ()
-            )
-            for inner_abis in tuple_elem_tuple_elem_callable_abis or ():
-                abi_parts.append(
-                    "tuple_" + "_".join(abi or "legacy" for abi in (inner_abis or ()))
-                )
-            abi_parts.extend(
-                f"dict_{abi or 'legacy'}"
-                for abi in tuple_elem_dict_value_callable_abis or ()
-            )
-        abi_key = "_".join(abi_parts)
+        abi_key = (
+            callable_storage_abi.describe() if callable_storage_abi is not None else ""
+        )
         suffix = f"_{abi_key}" if abi_key else ""
         identity = storage_abi_type_key(hir_type).stable_text() + suffix
         name = (
@@ -178,8 +149,6 @@ class ContainerCleanupOwnedDestructorsMixin:
                 self._llvm_tuple_type_for_abi(
                     hir_type,
                     callable_storage_abi=callable_storage_abi,
-                    elem_callable_abis=tuple_elem_callable_abis,
-                    elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
                 )
             ),
             name="tuple_ptr",
@@ -192,10 +161,6 @@ class ContainerCleanupOwnedDestructorsMixin:
             metadata = tuple_child_cleanup_metadata(
                 index,
                 callable_storage_abi=callable_storage_abi,
-                elem_callable_abis=tuple_elem_callable_abis,
-                elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
-                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-                elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
             )
 
             def element_dtor(
@@ -205,13 +170,7 @@ class ContainerCleanupOwnedDestructorsMixin:
                 return self._cleanup_fn_for_type(
                     element_type,
                     callable_storage_abi=metadata.get("callable_storage_abi"),
-                    callable_abi=(
-                        metadata.get("list_elem_callable_abi")
-                        if isinstance(element_type, HirListType)
-                        else metadata.get("callable_abi")
-                    ),
-                    tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
-                    dict_value_callable_abi=metadata.get("dict_value_callable_abi"),
+                    callable_abi=metadata.get("callable_abi"),
                 )
 
             dtor = element_dtor()
@@ -272,7 +231,11 @@ class ContainerCleanupOwnedDestructorsMixin:
         )
         llvm_array_type = self._llvm_array_storage_type(hir_type, metadata)
         count = self._array_static_size(hir_type)
-        element_abi = array_element_callable_storage_abi(hir_type, callable_storage_abi)
+        element_abi = array_element_callable_storage_abi(
+            hir_type,
+            callable_storage_abi,
+            classes=self._hir_class_map,
+        )
 
         def element_dtor() -> ContainerIRFunctionLike | None:
             return self._cleanup_fn_for_type(

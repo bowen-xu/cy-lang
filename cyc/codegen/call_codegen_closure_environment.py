@@ -85,24 +85,6 @@ class CallCodegenClosureEnvironmentMixin:
                 else None
             )
             if captured_decl is not None and id(captured_decl) not in by_ref_ids:
-                tuple_list_abis = (
-                    self._closure_capture_tuple_elem_list_elem_callable_abis(
-                        metadata,
-                        idx,
-                    )
-                )
-                tuple_tuple_abis = (
-                    self._closure_capture_tuple_elem_tuple_elem_callable_abis(
-                        metadata,
-                        idx,
-                    )
-                )
-                tuple_dict_abis = (
-                    self._closure_capture_tuple_elem_dict_value_callable_abis(
-                        metadata,
-                        idx,
-                    )
-                )
                 value = self._closure_capture_store_value(
                     value,
                     resolved_capture_type(captured_decl),
@@ -111,12 +93,6 @@ class CallCodegenClosureEnvironmentMixin:
                         metadata, idx
                     ),
                     callable_abi=self._closure_capture_callable_abi(metadata, idx),
-                    tuple_elem_callable_abis=self._closure_capture_tuple_elem_callable_abis(
-                        metadata, idx
-                    ),
-                    tuple_elem_list_elem_callable_abis=tuple_list_abis,
-                    tuple_elem_tuple_elem_callable_abis=tuple_tuple_abis,
-                    tuple_elem_dict_value_callable_abis=tuple_dict_abis,
                 )
             _ = self._store(self._coerce_value_to_type(value, capture_types[idx]), slot)
         return raw
@@ -129,11 +105,6 @@ class CallCodegenClosureEnvironmentMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike:
         """Copy a value according to the capture type and convert it to the environment field layout."""
 
@@ -170,10 +141,6 @@ class CallCodegenClosureEnvironmentMixin:
                 if callable_storage_abi is not None
                 and callable_storage_abi.kind == "tuple"
                 else None,
-                elem_callable_abis=tuple_elem_callable_abis,
-                elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
-                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-                elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
             )
         if is_variant_family_type(hir_type):
             if optional_ir_pointer_pointee(ir_value_type(value)) is not None:

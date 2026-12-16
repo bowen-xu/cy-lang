@@ -49,7 +49,8 @@ class VariantCodegenConstructionAndAccessMixin:
             and metadata.get("callable_abi") == "clean"
         ):
             selected_member_storage_abi = clean_callable_storage_abi_for_type(
-                value_type
+                value_type,
+                classes=self._hir_class_map,
             )
         member_callable_storage_abis = (
             self._variant_member_callable_storage_abis_for_selected_member(
@@ -105,10 +106,6 @@ class VariantCodegenConstructionAndAccessMixin:
                 mir_var_operand_value(lhs),
                 callable_storage_abi=selected_member_storage_abi,
                 clean_callable=metadata.get("callable_abi") == "clean",
-                tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
-                tuple_elem_tuple_elem_callable_abis=metadata.get(
-                    "tuple_elem_tuple_elem_callable_abis"
-                ),
             )
             value = self._coerce_value_to_type(value, llvm_value_type)
             _ = self._store(value, typed_data_ptr)

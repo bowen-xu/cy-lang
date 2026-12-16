@@ -21,8 +21,6 @@ from cyc.mir.ir import (
 
 __all__: list[str] = ["FunctionCodegenHost"]
 
-type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
-
 class FunctionCodegenHost(Protocol):
     """Declare provider, EH, and value capabilities consumed by fragments from composite codegen."""
 
@@ -107,9 +105,6 @@ class FunctionCodegenHost(Protocol):
         hir_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
-        elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
     ) -> object: ...
     def _llvm_type(self, hir_type: HirType | None) -> object: ...
     def _llvm_param_type(self, hir_type: HirType) -> object: ...

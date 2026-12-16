@@ -90,10 +90,6 @@ class DynamicCleanupCodegenMixin:
             hir_type,
             callable_abi=payload.callable_abi,
             callable_storage_abi=payload.callable_storage_abi,
-            tuple_elem_callable_abis=payload.tuple_elem_callable_abis,
-            tuple_elem_list_elem_callable_abis=payload.tuple_elem_list_elem_callable_abis,
-            tuple_elem_tuple_elem_callable_abis=payload.tuple_elem_tuple_elem_callable_abis,
-            tuple_elem_dict_value_callable_abis=payload.tuple_elem_dict_value_callable_abis,
         )
         return dtor, dtor
 

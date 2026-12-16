@@ -5,6 +5,7 @@ from typing import Protocol
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.hir.nodes import (
     HirArrayType,
+    HirClass,
     HirFuncType,
     HirTupleType,
     HirType,
@@ -20,6 +21,8 @@ __all__: list[str] = ["ValueBoundaryRetainHost"]
 class ValueBoundaryRetainHost(Protocol):
     """Declare the narrow LLVMCodeGen host contract needed for value-boundary retain and array copy."""
 
+    @property
+    def _hir_class_map(self) -> dict[str, HirClass]: ...
     def _get_operand(self, operand: MirOperand) -> ContainerIRValueLike: ...
     def _bind_mir_var(self, var: MirVar, value: object) -> ContainerIRValueLike: ...
     def _llvm_type(self, hir_type: HirType) -> object: ...
@@ -73,13 +76,6 @@ class ValueBoundaryRetainHost(Protocol):
         source_var: MirVar | None = None,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike: ...
     def _class_needs_owned_copy(self, hir_type: HirType) -> bool: ...
     def _retain_class_for_value_boundary(
@@ -96,13 +92,6 @@ class ValueBoundaryRetainHost(Protocol):
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike: ...
     def _retain_array_for_value_boundary(
         self,

@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Protocol, TypedDict, cast
+from collections.abc import Callable, Mapping
+from typing import Protocol, cast
 
-from cyc.hir.nodes import HirArrayType, HirFunction, HirLiteral, HirType
+from cyc.hir.nodes import HirArrayType, HirClass, HirFunction, HirLiteral, HirType
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
     clean_callable_storage_abi_for_type,
-    project_callable_storage_fields_for_abi,
 )
 
 __all__: list[str] = [
@@ -18,10 +16,8 @@ __all__: list[str] = [
     "ContainerIRIntegerTypeLike",
     "ContainerIRPhiLike",
     "ContainerIRValueLike",
-    "ContainerLifecycleCallableMetadata",
     "array_element_llvm_type",
     "array_element_storage_abi",
-    "container_lifecycle_callable_metadata",
     "ir_integer_width",
     "ir_value_type",
     "optional_ir_pointer_pointee",
@@ -87,36 +83,6 @@ class _ClassCallbackOverloadsLike(Protocol):
         ...
 
 
-class _ProjectedCallableStorageFields(TypedDict, total=False):
-    """Describe the compatibility projection from recursive ABI to fixed cleanup parameters."""
-
-    callable_abi: str
-    tuple_elem_callable_abis: tuple[str | None, ...]
-    tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-    tuple_elem_tuple_elem_callable_abis: tuple[
-        tuple[str | None, ...] | None,
-        ...,
-    ]
-    tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class ContainerLifecycleCallableMetadata:
-    """Store fixed callable metadata used by container lifecycle callbacks."""
-
-    callable_abi: str | None = None
-    tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
-    tuple_elem_tuple_elem_callable_abis: (
-        tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None
-    ) = None
-    tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
-
-
 def ir_value_type(value: ContainerIRValueLike) -> object:
     """Return the LLVM type handle of a backend value."""
 
@@ -156,30 +122,6 @@ def resolve_class_callback_overload(
         resolve_type=lambda typ: typ,
         check_assignable=check_assignable,
         skip_self=True,
-    )
-
-
-def container_lifecycle_callable_metadata(
-    abi: CallableStorageAbi,
-) -> ContainerLifecycleCallableMetadata:
-    """Project a recursive callable ABI to fixed parameters for a cleanup callback."""
-
-    projected = cast(
-        _ProjectedCallableStorageFields,
-        cast(object, project_callable_storage_fields_for_abi(abi)),
-    )
-    return ContainerLifecycleCallableMetadata(
-        callable_abi=projected.get("callable_abi"),
-        tuple_elem_callable_abis=projected.get("tuple_elem_callable_abis"),
-        tuple_elem_list_elem_callable_abis=projected.get(
-            "tuple_elem_list_elem_callable_abis"
-        ),
-        tuple_elem_tuple_elem_callable_abis=projected.get(
-            "tuple_elem_tuple_elem_callable_abis"
-        ),
-        tuple_elem_dict_value_callable_abis=projected.get(
-            "tuple_elem_dict_value_callable_abis"
-        ),
     )
 
 
@@ -224,8 +166,13 @@ def array_element_llvm_type(array_type: object) -> object:
 def array_element_storage_abi(
     array_type: HirArrayType,
     storage_abi: CallableStorageAbi | None,
+    *,
+    classes: Mapping[str, HirClass] | None = None,
 ) -> CallableStorageAbi | None:
     """Return the element callable ABI of fixed-size array storage."""
 
-    resolved_abi = storage_abi or clean_callable_storage_abi_for_type(array_type)
+    resolved_abi = storage_abi or clean_callable_storage_abi_for_type(
+        array_type,
+        classes=classes,
+    )
     return resolved_abi.child("array") if resolved_abi is not None else None

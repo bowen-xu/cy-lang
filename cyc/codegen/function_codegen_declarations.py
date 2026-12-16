@@ -2,16 +2,12 @@
 
 from __future__ import annotations
 
-from cyc.codegen.function_codegen_contracts import (
-    mir_variable_type,
-    tuple_callable_storage_abi,
-)
+from cyc.codegen.function_codegen_contracts import mir_variable_type
 from cyc.codegen.function_codegen_host import FunctionCodegenHost
 from cyc.hir.nodes import (
     HirCrefType,
     HirFuncType,
     HirRefType,
-    HirTupleType,
     HirType,
     HirUnresolvedType,
 )
@@ -63,20 +59,6 @@ class FunctionCodegenDeclarationsMixin:
             return self._llvm_type_for_callable_storage_abi(
                 return_hir_type,
                 function.return_callable_storage_abi,
-            )
-        if isinstance(return_hir_type, HirTupleType) and (
-            function.return_tuple_elem_callable_abis is not None
-            or function.return_tuple_elem_ref_inner_callable_abis is not None
-        ):
-            return self._llvm_tuple_type_for_abi(
-                return_hir_type,
-                callable_storage_abi=tuple_callable_storage_abi(
-                    function.return_callable_storage_abi
-                ),
-                elem_callable_abis=function.return_tuple_elem_callable_abis,
-                elem_ref_inner_callable_abis=(
-                    function.return_tuple_elem_ref_inner_callable_abis
-                ),
             )
         return self._llvm_type(return_hir_type)
 
@@ -186,20 +168,6 @@ class FunctionCodegenDeclarationsMixin:
             self._callable_value_uses_clean_abi(parameter)
         ):
             return self._llvm_clean_callable_type(parameter_type)
-        if isinstance(parameter_type, HirTupleType) and (
-            parameter.tuple_elem_callable_abis is not None
-            or parameter.tuple_elem_ref_inner_callable_abis is not None
-        ):
-            return self._llvm_tuple_type_for_abi(
-                parameter_type,
-                callable_storage_abi=tuple_callable_storage_abi(
-                    parameter.callable_storage_abi
-                ),
-                elem_callable_abis=parameter.tuple_elem_callable_abis,
-                elem_ref_inner_callable_abis=(
-                    parameter.tuple_elem_ref_inner_callable_abis
-                ),
-            )
         return self._llvm_param_type(parameter_type)
 
     def _reference_parameter_type(

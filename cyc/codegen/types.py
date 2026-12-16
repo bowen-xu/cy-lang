@@ -13,9 +13,6 @@ from cyc.codegen.llvm_type_general_mapping import (
 )
 from cyc.codegen.llvm_type_host import LLVMTypeCodegenHost
 from cyc.codegen.llvm_type_mir_values import LLVMTypeCodegenMirValueTypesMixin
-from cyc.codegen.llvm_type_recursive_callable_metadata import (
-    LLVMTypeCodegenRecursiveCallableMetadataMixin,
-)
 from cyc.codegen.values import LLVMValueCodegenMixin
 
 if TYPE_CHECKING:
@@ -31,11 +28,10 @@ __all__: list[str] = ["LLVMTypeCodegenMixin"]
 
 class LLVMTypeCodegenMixin(
     LLVMTypeCodegenCallableAndAggregateAbiMixin,
-    LLVMTypeCodegenRecursiveCallableMetadataMixin,
     LLVMTypeCodegenMirValueTypesMixin,
     LLVMTypeCodegenGeneralTypeMappingMixin,
     _LLVMTypeCodegenHostBase,
     LLVMIRFactoryMixin,
     LLVMValueCodegenMixin,
 ):
-    """Combine callable ABI, recursive metadata, and general LLVM type mapping."""
+    """Combine callable ABI and general LLVM type mapping."""

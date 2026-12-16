@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import ClassVar, cast
 
-from cyc.codegen.callable_storage_meta import with_projected_callable_storage_fields
 from cyc.codegen.container_cleanup_contracts import required_cleanup_operand
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_utils import ContainerRuntimeUtilsMixin
@@ -39,7 +38,6 @@ class ContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
             if instr.rhs is not None and isinstance(instr.rhs.value, dict)
             else {}
         )
-        meta = with_projected_callable_storage_fields(meta)
         if instr.opcode == Opcode.AGGREGATE_FREE_SLOT:
             host = cast(ContainerCleanupHost, cast(object, self))
             payload = cast(

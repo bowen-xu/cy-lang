@@ -8,13 +8,10 @@ from typing import NoReturn, Protocol, cast, runtime_checkable
 from cyc.grounding.grounded import GroundedFunction, is_supported_inline_primitive
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirPrimitiveType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnionType,
@@ -42,13 +39,10 @@ __all__: list[str] = [
     "GroundedFunction",
     "GroundingRegistryLike",
     "HirArrayType",
-    "HirDictType",
     "HirFuncType",
     "HirFunction",
-    "HirListType",
     "HirPrimitiveType",
     "HirRefType",
-    "HirSetType",
     "HirTupleType",
     "HirType",
     "HirUnionType",
@@ -63,11 +57,9 @@ __all__: list[str] = [
     "call_instruction_arguments",
     "call_target_name",
     "clean_callable_storage_abi_for_type",
-    "dict_value_callable_storage_abi",
     "instruction_callable_type",
     "is_supported_inline_primitive",
     "is_variant_family_type",
-    "list_element_callable_storage_abi",
     "mir_var_hir_type",
     "normalize_variant_family_type",
     "operand_hir_type",
@@ -77,12 +69,10 @@ __all__: list[str] = [
     "required_lhs",
     "required_rhs",
     "resolved_capture_type",
-    "set_element_callable_storage_abi",
     "tuple_child_capture_metadata",
 ]
 
 type CallArgument = MirOperand | MirVar | HirFunction | GroundedFunction | str | bytes
-type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
 def reject_legacy_callable_value_generation(context: str) -> NoReturn:
@@ -117,20 +107,13 @@ class CaptureCallableMetadata:
 
     callable_storage_abi: CallableStorageAbi | None = None
     callable_abi: str | None = None
-    list_elem_callable_abi: str | None = None
-    tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    dict_value_callable_abi: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class ClosureCaptureMetadata:
-    """Hold the recursive callable ABI projection for all captures of a closure."""
+    """Hold the recursive callable ABI for all captures of a closure."""
 
     callable_abis: tuple[str | None, ...] = ()
-    tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] = ()
-    tuple_elem_list_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...] = ()
-    tuple_elem_tuple_elem_callable_abis: tuple[_NestedCallableAbis | None, ...] = ()
-    tuple_elem_dict_value_callable_abis: tuple[tuple[str | None, ...] | None, ...] = ()
     callable_storage_abis: tuple[CallableStorageAbi | None, ...] = ()
 
 
@@ -241,52 +224,17 @@ def tuple_child_capture_metadata(
     index: int,
     *,
     callable_storage_abi: CallableStorageAbi | None = None,
-    elem_callable_abis: tuple[str | None, ...] | None = None,
-    elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-    elem_tuple_elem_callable_abis: tuple[
-        tuple[str | None, ...] | None,
-        ...,
-    ]
-    | None = None,
-    elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
 ) -> CaptureCallableMetadata:
-    """Project fixed lifecycle metadata for a tuple capture child."""
+    """Project recursive lifecycle metadata for a tuple capture child."""
 
-    def at[T](values: tuple[T | None, ...] | None) -> T | None:
-        return values[index] if values is not None and index < len(values) else None
-
-    return CaptureCallableMetadata(
-        callable_storage_abi=(
-            callable_storage_abi.child_at("tuple", index)
-            if callable_storage_abi is not None
-            else None
-        ),
-        callable_abi=at(elem_callable_abis),
-        list_elem_callable_abi=at(elem_list_elem_callable_abis),
-        tuple_elem_callable_abis=at(elem_tuple_elem_callable_abis),
-        dict_value_callable_abi=at(elem_dict_value_callable_abis),
+    child_abi = (
+        callable_storage_abi.child_at("tuple", index)
+        if callable_storage_abi is not None
+        else None
     )
-
-
-def list_element_callable_storage_abi(
-    abi: CallableStorageAbi | None,
-) -> CallableStorageAbi | None:
-    """Return the element callable ABI of list storage."""
-
-    return abi.child("list") if abi is not None else None
-
-
-def dict_value_callable_storage_abi(
-    abi: CallableStorageAbi | None,
-) -> CallableStorageAbi | None:
-    """Return the value callable ABI of dict storage."""
-
-    return abi.child("dict_value") if abi is not None else None
-
-
-def set_element_callable_storage_abi(
-    abi: CallableStorageAbi | None,
-) -> CallableStorageAbi | None:
-    """Return the element callable ABI of set storage."""
-
-    return abi.child("set") if abi is not None else None
+    return CaptureCallableMetadata(
+        callable_storage_abi=child_abi,
+        callable_abi=(
+            "clean" if child_abi is not None and child_abi.kind == "callable" else None
+        ),
+    )

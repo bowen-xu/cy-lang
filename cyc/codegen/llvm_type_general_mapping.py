@@ -17,13 +17,10 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
-    HirListType,
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -81,7 +78,7 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
         if isinstance(hir_type, HirPtrType):
             inner_abi = clean_callable_storage_abi_for_type(
                 hir_type.inner,
-                classes=getattr(self, "_hir_class_map", None),
+                classes=self._hir_class_map,
             )
             inner = self._llvm_type_for_callable_storage_abi(hir_type.inner, inner_abi)
             if self._is_void_type(inner):
@@ -96,10 +93,6 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
             return self._ptr_to(self._int8)
         if isinstance(hir_type, HirVrefType):
             return self._vref_type
-        if isinstance(hir_type, HirListType):
-            return self._ptr_to(self._int8)
-        if isinstance(hir_type, (HirDictType, HirSetType)):
-            return self._ptr_to(self._int8)
         if isinstance(hir_type, HirConstType):
             return self._llvm_type(hir_type.inner)
         if isinstance(hir_type, HirTypeObjectType):

@@ -35,7 +35,6 @@ class GlobalCodegenHost(Protocol):
         hir_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
     ) -> object: ...
     def _llvm_type(self, hir_type: HirType | None) -> object: ...
     def _llvm_type_for_callable_storage_abi(

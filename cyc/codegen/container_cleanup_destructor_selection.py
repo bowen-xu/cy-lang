@@ -19,34 +19,10 @@ class ContainerCleanupDestructorSelectionMixin:
         hir_type: HirType,
         *,
         callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_callable_abi: str | None = None,
-        dict_value_list_elem_callable_abi: str | None = None,
-        dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-        | None = None,
-        dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike | None:
         """Return a destructor matching the HIR storage layout and callable ABI."""
 
-        _ = (
-            dict_value_callable_abi,
-            dict_value_list_elem_callable_abi,
-            dict_value_tuple_elem_callable_abis,
-            dict_value_tuple_elem_list_elem_callable_abis,
-            dict_value_tuple_elem_tuple_elem_callable_abis,
-            dict_value_tuple_elem_dict_value_callable_abis,
-        )
         if isinstance(hir_type, HirFuncType):
             return self._callable_dtor_for_type(
                 hir_type,
@@ -67,10 +43,6 @@ class ContainerCleanupDestructorSelectionMixin:
                     and callable_storage_abi.kind == "tuple"
                     else None
                 ),
-                tuple_elem_callable_abis=tuple_elem_callable_abis,
-                tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-                tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
             )
         if isinstance(hir_type, HirArrayType) and self._array_element_needs_cleanup(
             hir_type

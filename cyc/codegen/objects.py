@@ -195,6 +195,7 @@ class ObjectLifecycleCodegenMixin:
         elem_storage_abi = array_element_callable_storage_abi(
             array_type,
             cast(CallableStorageAbi | None, meta.get("callable_storage_abi")),
+            classes=self._hir_class_map,
         )
         for idx, value_var in enumerate(_metadata_mir_vars(meta, "values")):
             elem_ptr = self._gep(
@@ -469,7 +470,9 @@ class ObjectLifecycleCodegenMixin:
             return
         metadata = metadata or {}
         elem_storage_abi = array_element_callable_storage_abi(
-            hir_type, metadata.get("callable_storage_abi")
+            hir_type,
+            metadata.get("callable_storage_abi"),
+            classes=self._hir_class_map,
         )
         for idx in range(constructed_count - 1, -1, -1):
             elem_ptr = self._gep(
@@ -511,7 +514,10 @@ class ObjectLifecycleCodegenMixin:
     ) -> object:
         storage_abi = metadata.get(
             "callable_storage_abi"
-        ) or clean_callable_storage_abi_for_type(hir_type)
+        ) or clean_callable_storage_abi_for_type(
+            hir_type,
+            classes=self._hir_class_map,
+        )
         if storage_abi is not None:
             return self._llvm_type_for_callable_storage_abi(hir_type, storage_abi)
         return self._llvm_type(hir_type)

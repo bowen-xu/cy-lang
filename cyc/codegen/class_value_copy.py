@@ -18,14 +18,10 @@ from cyc.hir.nodes import (
     HirClass,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirIListType,
-    HirListType,
     HirPrimitiveType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnionType,
@@ -122,12 +118,8 @@ def class_has_unhandled_custom_assign(
         typ, (HirPrimitiveType, HirRefType, HirCrefType, HirUrefType, HirVrefType)
     ):
         return False
-    if isinstance(typ, (HirListType, HirIListType, HirSetType, HirArrayType)):
+    if isinstance(typ, HirArrayType):
         return class_has_unhandled_custom_assign(host, typ.inner, visiting)
-    if isinstance(typ, HirDictType):
-        return class_has_unhandled_custom_assign(
-            host, typ.key, visiting
-        ) or class_has_unhandled_custom_assign(host, typ.value, visiting)
     if isinstance(typ, HirTupleType):
         return any(
             class_has_unhandled_custom_assign(host, item, visiting)
@@ -207,7 +199,7 @@ def _type_needs_owned_copy(
         typ, (HirPrimitiveType, HirRefType, HirCrefType, HirUrefType, HirVrefType)
     ):
         return False
-    if isinstance(typ, (HirListType, HirIListType, HirDictType, HirSetType, HirFuncType)):
+    if isinstance(typ, HirFuncType):
         return True
     if isinstance(typ, HirArrayType):
         return _type_needs_owned_copy(host, typ.inner, visiting)
@@ -340,11 +332,6 @@ class ClassValueCopyCodegenMixin:
                 field_clean_callable = (
                     metadata is not None and field_name in metadata.clean_field_names
                 )
-                field_tuple_abis = (
-                    metadata.tuple_field_abis.get(field_name)
-                    if metadata is not None
-                    else None
-                )
                 nested_copy = self._class_copy_fn_for_type(field_type)
                 if nested_copy is not None:
                     dst_field_raw = self._coerce_value_to_type(dst_field, i8_ptr)
@@ -366,7 +353,6 @@ class ClassValueCopyCodegenMixin:
                         field_type,
                         callable_storage_abi=field_storage_abi,
                         clean_callable=field_clean_callable,
-                        tuple_elem_callable_abis=field_tuple_abis,
                     )
                     dst_pointee = optional_ir_pointer_pointee(ir_value_type(dst_field))
                     if dst_pointee is not None and ir_value_type(retained) != dst_pointee:
@@ -376,12 +362,10 @@ class ClassValueCopyCodegenMixin:
                 active_dtor = self._active_cleanup_variant(
                     lambda ft=field_type,
                     fsa=field_storage_abi,
-                    fcc=field_clean_callable,
-                    fta=field_tuple_abis: self._cleanup_fn_for_type(
+                    fcc=field_clean_callable: self._cleanup_fn_for_type(
                         ft,
                         callable_storage_abi=fsa,
                         callable_abi="clean" if fcc else None,
-                        tuple_elem_callable_abis=fta,
                     )
                 )
                 if active_dtor is not None:

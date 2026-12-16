@@ -9,7 +9,6 @@ from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
     array_element_llvm_type,
     array_element_storage_abi,
-    container_lifecycle_callable_metadata,
     ir_value_type,
     optional_ir_pointer_pointee,
     resolved_array_size,
@@ -66,27 +65,15 @@ class ValueBoundaryRetainMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         clean_callable: bool = False,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike:
         """Retain an owned value across a value boundary based on its HIR type."""
 
         callable_storage_abi = callable_storage_abi or (
             source_var.callable_storage_abi if source_var else None
         )
-        projected = (
-            container_lifecycle_callable_metadata(callable_storage_abi)
-            if callable_storage_abi is not None
-            else None
-        )
         if isinstance(hir_type, HirFuncType):
             clean = clean_callable or self._callable_metadata_uses_clean_abi(
-                callable_abi=projected.callable_abi if projected is not None else None,
+                callable_abi=source_var.callable_abi if source_var is not None else None,
                 callable_storage_abi=callable_storage_abi,
             )
             if not clean:
@@ -138,34 +125,6 @@ class ValueBoundaryRetainMixin:
                     and callable_storage_abi.kind == "tuple"
                     else None
                 ),
-                tuple_elem_callable_abis=(
-                    (projected.tuple_elem_callable_abis if projected is not None else None)
-                    or tuple_elem_callable_abis
-                ),
-                tuple_elem_list_elem_callable_abis=(
-                    (
-                        projected.tuple_elem_list_elem_callable_abis
-                        if projected is not None
-                        else None
-                    )
-                    or tuple_elem_list_elem_callable_abis
-                ),
-                tuple_elem_tuple_elem_callable_abis=(
-                    (
-                        projected.tuple_elem_tuple_elem_callable_abis
-                        if projected is not None
-                        else None
-                    )
-                    or tuple_elem_tuple_elem_callable_abis
-                ),
-                tuple_elem_dict_value_callable_abis=(
-                    (
-                        projected.tuple_elem_dict_value_callable_abis
-                        if projected is not None
-                        else None
-                    )
-                    or tuple_elem_dict_value_callable_abis
-                ),
             )
         if self._class_needs_owned_copy(hir_type):
             return self._retain_class_for_value_boundary(
@@ -184,7 +143,11 @@ class ValueBoundaryRetainMixin:
         """Retain a fixed-size array value element by element."""
 
         size = resolved_array_size(array_type)
-        child_abi = array_element_storage_abi(array_type, callable_storage_abi)
+        child_abi = array_element_storage_abi(
+            array_type,
+            callable_storage_abi,
+            classes=self._hir_class_map,
+        )
         llvm_array_type = (
             self._llvm_type_for_callable_storage_abi(array_type, callable_storage_abi)
             if callable_storage_abi is not None

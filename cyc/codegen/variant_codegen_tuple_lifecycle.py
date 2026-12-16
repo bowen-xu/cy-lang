@@ -23,8 +23,6 @@ from cyc.mir.ir import MirInstr
 
 __all__: list[str] = ["VariantCodegenTupleLifecycleMixin"]
 
-_NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
-
 
 class VariantCodegenTupleLifecycleMixin:
     """Implement tuple lifecycle shared across variant cleanup paths."""
@@ -43,16 +41,6 @@ class VariantCodegenTupleLifecycleMixin:
                 tuple_value,
                 tuple_type,
                 callable_storage_abi=metadata.get("callable_storage_abi"),
-                tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
-                tuple_elem_list_elem_callable_abis=metadata.get(
-                    "tuple_elem_list_elem_callable_abis"
-                ),
-                tuple_elem_tuple_elem_callable_abis=metadata.get(
-                    "tuple_elem_tuple_elem_callable_abis"
-                ),
-                tuple_elem_dict_value_callable_abis=metadata.get(
-                    "tuple_elem_dict_value_callable_abis"
-                ),
             )
         _ = self._bind_mir_var(destination, tuple_value)
         destination.mark_tuple_environment_owned(isinstance(tuple_type, HirTupleType))
@@ -71,10 +59,6 @@ class VariantCodegenTupleLifecycleMixin:
                 self._llvm_tuple_type_for_abi(
                     tuple_type,
                     callable_storage_abi=metadata.get("callable_storage_abi"),
-                    elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
-                    elem_tuple_elem_callable_abis=metadata.get(
-                        "tuple_elem_tuple_elem_callable_abis"
-                    ),
                 ),
                 name="tuple_destroy_slot",
             )
@@ -84,16 +68,6 @@ class VariantCodegenTupleLifecycleMixin:
             tuple_ptr,
             tuple_type,
             callable_storage_abi=metadata.get("callable_storage_abi"),
-            tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
-            tuple_elem_list_elem_callable_abis=metadata.get(
-                "tuple_elem_list_elem_callable_abis"
-            ),
-            tuple_elem_tuple_elem_callable_abis=metadata.get(
-                "tuple_elem_tuple_elem_callable_abis"
-            ),
-            tuple_elem_dict_value_callable_abis=metadata.get(
-                "tuple_elem_dict_value_callable_abis"
-            ),
         )
 
     def _emit_tuple_destroy_for_ptr(
@@ -103,10 +77,6 @@ class VariantCodegenTupleLifecycleMixin:
         *,
         callable_only: bool = False,
         callable_storage_abi: CallableStorageAbi | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
         """Destroy tuple members requiring cleanup in reverse order."""
 
@@ -114,10 +84,6 @@ class VariantCodegenTupleLifecycleMixin:
             element_metadata = tuple_child_cleanup_metadata(
                 index,
                 callable_storage_abi=callable_storage_abi,
-                elem_callable_abis=tuple_elem_callable_abis,
-                elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
-                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-                elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
             )
             needs_cleanup = (
                 self._tuple_member_needs_callable_cleanup(element_type)

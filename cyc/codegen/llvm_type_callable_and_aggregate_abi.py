@@ -7,12 +7,11 @@ from typing import cast
 from cyc.codegen.callable_storage_meta import (
     array_element_callable_storage_abi,
     child_callable_storage_abi,
-    tuple_child_callable_storage_metadata,
+    tuple_element_callable_storage_abi,
 )
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.llvm_type_contracts import (
     LLVMValueLike,
-    TupleChildCallableMetadata,
     concrete_array_size,
 )
 from cyc.codegen.llvm_type_host import LLVMTypeCodegenHost
@@ -178,12 +177,6 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
         callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None,
-            ...,
-        ]
-        | None = None,
     ) -> object:
         """Select the LLVM type of a variant member based on callable storage metadata."""
 
@@ -194,34 +187,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
             callable_storage_abi=callable_storage_abi,
         ):
             return self._llvm_clean_callable_type(value_type)
-        if isinstance(value_type, HirTupleType) and (
-            callable_storage_abi is not None
-            or tuple_elem_callable_abis is not None
-            or tuple_elem_tuple_elem_callable_abis is not None
-        ):
-            tuple_storage_abi = (
-                callable_storage_abi
-                if callable_storage_abi is not None
-                and callable_storage_abi.kind == "tuple"
-                else None
-            )
-            return self._llvm_tuple_type_for_abi(
-                value_type,
-                callable_storage_abi=tuple_storage_abi,
-                elem_callable_abis=tuple_elem_callable_abis,
-                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-            )
-        if is_variant_family_type(value_type) and callable_storage_abi is not None:
-            variant_storage_abi = (
-                callable_storage_abi if callable_storage_abi.kind == "variant" else None
-            )
-            return self._llvm_variant_type(
-                value_type,
-                callable_storage_abi=variant_storage_abi,
-            )
-        if isinstance(value_type, (HirRefType, HirCrefType)) and (
-            callable_storage_abi is not None
-        ):
+        if callable_storage_abi is not None:
             return self._llvm_type_for_callable_storage_abi(
                 value_type,
                 callable_storage_abi,
@@ -239,10 +205,6 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
             value_type,
             callable_storage_abi=metadata.get("callable_storage_abi"),
             callable_abi=metadata.get("callable_abi"),
-            tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
-            tuple_elem_tuple_elem_callable_abis=metadata.get(
-                "tuple_elem_tuple_elem_callable_abis"
-            ),
         )
 
     def _llvm_variant_member_value_type_from_storage_abi(
@@ -305,9 +267,17 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         # Derived MIR values such as iterators may only keep a full HIR type; recover
         # the clean ABI from it instead of falling back to the removed legacy callable layout.
         if callable_storage_abi is None:
-            callable_storage_abi = clean_callable_storage_abi_for_type(hir_type)
+            callable_storage_abi = clean_callable_storage_abi_for_type(
+                hir_type,
+                classes=self._hir_class_map,
+            )
             if callable_storage_abi is None:
                 return self._llvm_type(hir_type)
+        if isinstance(hir_type, HirConstType):
+            return self._llvm_type_for_callable_storage_abi(
+                hir_type.inner,
+                callable_storage_abi,
+            )
         if (
             isinstance(hir_type, HirFuncType)
             and callable_storage_abi.kind == "callable"
@@ -317,7 +287,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
             isinstance(hir_type, (HirRefType, HirCrefType))
             and callable_storage_abi.kind != "ref"
         ):
-            # Some MIR ref values directly carry the inner container ABI.
+            # Some MIR ref values directly carry the pointee storage ABI.
             inner_type = self._llvm_type_for_callable_storage_abi(
                 hir_type.inner,
                 callable_storage_abi,
@@ -343,6 +313,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
             child_abi = array_element_callable_storage_abi(
                 hir_type,
                 callable_storage_abi,
+                classes=self._hir_class_map,
             )
             if child_abi is None:
                 return self._llvm_type(hir_type)
@@ -360,6 +331,8 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
                 hir_type,
                 callable_storage_abi=callable_storage_abi,
             )
+        if callable_storage_abi.kind == "fields":
+            return self._llvm_type(hir_type)
         return self._llvm_type(hir_type)
 
     def _attach_clean_callable_function_type(
@@ -395,7 +368,10 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
     ) -> object:
         return self._llvm_type_for_callable_storage_abi(
             hir_type,
-            clean_callable_storage_abi_for_type(hir_type),
+            clean_callable_storage_abi_for_type(
+                hir_type,
+                classes=self._hir_class_map,
+            ),
         )
 
     def _llvm_tuple_type_for_abi(
@@ -403,91 +379,14 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         hir_type: HirTupleType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
-        elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
-        | None = None,
-        elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
     ) -> object:
         element_types: list[object] = []
         for index, element_type in enumerate(hir_type.elements):
-            element_metadata = cast(
-                TupleChildCallableMetadata,
-                cast(
-                    object,
-                    tuple_child_callable_storage_metadata(
-                        index,
-                        callable_storage_abi=callable_storage_abi,
-                        elem_callable_abis=elem_callable_abis,
-                        elem_tuple_elem_callable_abis=elem_tuple_elem_callable_abis,
-                        elem_ref_inner_callable_abis=elem_ref_inner_callable_abis,
-                    ),
-                ),
+            element_storage_abi = tuple_element_callable_storage_abi(
+                callable_storage_abi,
+                index,
             )
-            element_storage_abi = element_metadata["callable_storage_abi"]
-            element_abi = element_metadata["callable_abi"]
-            element_tuple_abis = element_metadata["tuple_elem_callable_abis"]
-            element_ref_inner_abi = element_metadata["ref_inner_callable_abi"]
-            if isinstance(element_type, HirFuncType) and (
-                element_abi == "clean"
-                or (
-                    element_storage_abi is not None
-                    and element_storage_abi.kind == "callable"
-                )
-            ):
-                element_types.append(self._llvm_clean_callable_type(element_type))
-            elif (
-                isinstance(element_type, (HirRefType, HirCrefType))
-                and element_storage_abi is not None
-                and element_storage_abi.kind == "ref"
-            ):
-                element_types.append(
-                    self._llvm_type_for_callable_storage_abi(
-                        element_type,
-                        element_storage_abi,
-                    )
-                )
-            elif (
-                isinstance(element_type, (HirRefType, HirCrefType))
-                and isinstance(element_type.inner, HirFuncType)
-                and element_ref_inner_abi == "clean"
-            ):
-                element_types.append(
-                    self._ptr_to(self._llvm_clean_callable_type(element_type.inner))
-                )
-            elif isinstance(element_type, HirTupleType) and (
-                element_tuple_abis is not None
-                or (
-                    element_storage_abi is not None
-                    and element_storage_abi.kind == "tuple"
-                )
-            ):
-                tuple_storage_abi = (
-                    element_storage_abi
-                    if (
-                        element_storage_abi is not None
-                        and element_storage_abi.kind == "tuple"
-                    )
-                    else None
-                )
-                element_types.append(
-                    self._llvm_tuple_type_for_abi(
-                        element_type,
-                        callable_storage_abi=tuple_storage_abi,
-                        elem_callable_abis=element_tuple_abis,
-                    )
-                )
-            elif (
-                is_variant_family_type(element_type)
-                and element_storage_abi is not None
-                and element_storage_abi.kind == "variant"
-            ):
-                element_types.append(
-                    self._llvm_variant_type(
-                        element_type,
-                        callable_storage_abi=element_storage_abi,
-                    )
-                )
-            elif element_storage_abi is not None:
+            if element_storage_abi is not None:
                 element_types.append(
                     self._llvm_type_for_callable_storage_abi(
                         element_type,
