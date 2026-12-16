@@ -45,80 +45,6 @@ entry:
 }
 """
 
-SUPPORT_LIST_MAIN_IR = """
-declare ptr @cy_list_create(i64)
-declare void @cy_list_free(ptr)
-declare void @cy_list_append(ptr, ptr)
-declare ptr @cy_list_get_ref(ptr, i64)
-declare i64 @cy_list_len(ptr)
-
-define i64 @main() {
-entry:
-  %value = alloca i64, align 8
-  store i64 41, ptr %value, align 8
-  %list = call ptr @cy_list_create(i64 8)
-  call void @cy_list_append(ptr %list, ptr %value)
-  %len = call i64 @cy_list_len(ptr %list)
-  %ref = call ptr @cy_list_get_ref(ptr %list, i64 0)
-  %loaded = load i64, ptr %ref, align 8
-  call void @cy_list_free(ptr %list)
-  %result = add i64 %loaded, %len
-  ret i64 %result
-}
-"""
-
-SUPPORT_SET_MAIN_IR = """
-declare ptr @cy_set_create(i64, i64, ptr, ptr, ptr)
-declare void @cy_set_free(ptr)
-declare void @cy_set_add(ptr, ptr)
-declare i64 @cy_set_contains(ptr, ptr)
-declare i64 @cy_set_len(ptr)
-declare i64 @cy_set_remove(ptr, ptr)
-
-define i64 @main() {
-entry:
-  %value = alloca i64, align 8
-  store i64 40, ptr %value, align 8
-  %set = call ptr @cy_set_create(i64 8, i64 0, ptr null, ptr null, ptr null)
-  call void @cy_set_add(ptr %set, ptr %value)
-  %contains = call i64 @cy_set_contains(ptr %set, ptr %value)
-  %len = call i64 @cy_set_len(ptr %set)
-  %removed = call i64 @cy_set_remove(ptr %set, ptr %value)
-  call void @cy_set_free(ptr %set)
-  %sum1 = add i64 39, %contains
-  %sum2 = add i64 %sum1, %len
-  %result = add i64 %sum2, %removed
-  ret i64 %result
-}
-"""
-
-SUPPORT_DICT_MAIN_IR = """
-declare ptr @cy_dict_create(i64, i64, i64, ptr, ptr, ptr)
-declare void @cy_dict_free(ptr)
-declare void @cy_dict_set(ptr, ptr, ptr)
-declare ptr @cy_dict_get_ref(ptr, ptr)
-declare i64 @cy_dict_contains(ptr, ptr)
-declare i64 @cy_dict_len(ptr)
-
-define i64 @main() {
-entry:
-  %key = alloca i64, align 8
-  %value = alloca i64, align 8
-  store i64 7, ptr %key, align 8
-  store i64 40, ptr %value, align 8
-  %dict = call ptr @cy_dict_create(i64 8, i64 8, i64 0, ptr null, ptr null, ptr null)
-  call void @cy_dict_set(ptr %dict, ptr %key, ptr %value)
-  %contains = call i64 @cy_dict_contains(ptr %dict, ptr %key)
-  %len = call i64 @cy_dict_len(ptr %dict)
-  %ref = call ptr @cy_dict_get_ref(ptr %dict, ptr %key)
-  %loaded = load i64, ptr %ref, align 8
-  call void @cy_dict_free(ptr %dict)
-  %sum1 = add i64 %loaded, %contains
-  %result = add i64 %sum1, %len
-  ret i64 %result
-}
-"""
-
 SUPPORT_VREF_MAIN_IR = """
 declare [2 x i64] @cy_make_vref(ptr, ptr)
 declare ptr @cy_vref_object([2 x i64])
@@ -172,7 +98,6 @@ SUPPORT_PRINT_CONVERSION_MAIN_IR = """
 declare [2 x i64] @_int64_to_str(i64)
 declare [2 x i64] @_uint64_to_str(i64)
 declare [2 x i64] @_bool_to_str(i1)
-declare [2 x i64] @_str_to_str([2 x i64])
 declare void @_print([2 x i64])
 declare void @cy_dealloc(ptr)
 
@@ -205,18 +130,13 @@ entry:
   %truth_len = extractvalue [2 x i64] %truth, 1
   %truth_len_ok = icmp eq i64 %truth_len, 4
 
-  %roundtrip = call [2 x i64] @_str_to_str([2 x i64] %signed)
-  %roundtrip_len = extractvalue [2 x i64] %roundtrip, 1
-  %roundtrip_ok = icmp eq i64 %roundtrip_len, 2
-
   call void @cy_dealloc(ptr %signed_ptr)
   call void @cy_dealloc(ptr %unsigned_ptr)
 
   %ok1 = and i1 %signed_len_ok, %signed_first_ok
   %ok2 = and i1 %unsigned_len_ok, %unsigned_first_ok
-  %ok3 = and i1 %truth_len_ok, %roundtrip_ok
-  %ok4 = and i1 %ok1, %ok2
-  %ok = and i1 %ok4, %ok3
+  %ok3 = and i1 %ok1, %ok2
+  %ok = and i1 %ok3, %truth_len_ok
   %answer = select i1 %ok, i64 42, i64 0
   ret i64 %answer
 }
@@ -265,9 +185,6 @@ catch:
 
 RUNTIME_SYMBOL_IR_CASES = (
     ("alloc", SUPPORT_ALLOC_MAIN_IR),
-    ("list", SUPPORT_LIST_MAIN_IR),
-    ("set", SUPPORT_SET_MAIN_IR),
-    ("dict", SUPPORT_DICT_MAIN_IR),
     ("vref", SUPPORT_VREF_MAIN_IR),
     ("type_object_result", SUPPORT_TYPE_OBJECT_RESULT_MAIN_IR),
     ("print_conversion", SUPPORT_PRINT_CONVERSION_MAIN_IR),

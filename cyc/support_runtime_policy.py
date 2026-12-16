@@ -122,7 +122,6 @@ NATIVE_RUNTIME_EXACT_SYMBOLS = frozenset({
     "_float32_to_str",
     "_float64_to_str",
     "_bool_to_str",
-    "_str_to_str",
 })
 
 

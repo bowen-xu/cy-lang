@@ -2883,26 +2883,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         required = {
             "cy_alloc",
             "cy_dealloc",
-            "cy_list_create",
-            "cy_list_append",
-            "cy_list_get_ref",
-            "cy_list_len",
-            "cy_list_slice",
-            "cy_list_set_slice",
-            "cy_dict_create",
-            "cy_dict_set",
-            "cy_dict_get_ref",
-            "cy_dict_key_ref",
-            "cy_dict_value_ref",
-            "cy_dict_contains",
-            "cy_dict_remove",
-            "cy_dict_len",
-            "cy_set_create",
-            "cy_set_add",
-            "cy_set_elem_ref",
-            "cy_set_contains",
-            "cy_set_remove",
-            "cy_set_len",
+            "cy_type_object_owned_result_alloc",
+            "cy_type_object_owned_result_destroy",
         }
         self.assertEqual(set(), required - set(runtime_symbols))
 

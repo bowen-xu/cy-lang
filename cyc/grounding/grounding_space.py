@@ -107,10 +107,6 @@ MODULE_FUNCTIONS: dict[str, dict[str, GroundedFunction]] = {
 
 _BASE_SUPPORT_SOURCES = {
     "support/basic_types.hpp",
-    "support/list.hpp",
-    "support/list.cpp",
-    "support/hash_table.hpp",
-    "support/hash_table.cpp",
     "support/memory.hpp",
     "support/memory.cpp",
     "support/vref.hpp",
