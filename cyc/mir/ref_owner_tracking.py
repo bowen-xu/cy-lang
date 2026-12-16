@@ -29,7 +29,6 @@ from cyc.mir.assignment_value_staging import (
 from cyc.mir.cleanup_contract import (
     REF_OWNER_BOOL_FLAG,
     REF_OWNER_DYNAMIC_SLOT,
-    REF_OWNER_LIST_ELEM,
     REF_OWNER_UNKNOWN,
     CleanupKind,
 )
@@ -40,12 +39,8 @@ __all__: list[str] = [
     "array_elem_origin",
     "emit_flag_guarded_destroy",
     "emit_flag_set_initialized",
-    "emit_list_elem_begin_destroy",
-    "emit_list_elem_guarded_destroy",
-    "emit_list_elem_set_initialized",
     "emit_ref_owner_guarded_destroy",
     "emit_ref_owner_mark_initialized",
-    "list_elem_origin",
     "record_ref_expr_owner",
     "snapshot_ref_target_owner",
     "store_to_flag_guarded_addr",
@@ -205,28 +200,6 @@ def _ensure_ref_owner_allocs(
     return triple
 
 
-def list_elem_origin(
-    block: MirBasicBlock,
-    addr: MirVar,
-) -> tuple[MirVar, MirVar] | None:
-    """Extract the owning list and index variable from the most recently emitted ``LIST_GET_ADDR`` instruction."""
-
-    for instr in reversed(block.instructions):
-        if not isinstance(instr, MirInstr):
-            continue
-        if instr.dest is not addr or instr.opcode != Opcode.LIST_GET_ADDR:
-            continue
-        if instr.lhs is None or not isinstance(instr.lhs.value, MirVar):
-            return None
-        if instr.rhs is None or not isinstance(instr.rhs.value, dict):
-            return None
-        index_var = cast(dict[str, object], instr.rhs.value).get("index")
-        if not isinstance(index_var, MirVar):
-            return None
-        return instr.lhs.value, index_var
-    return None
-
-
 def array_elem_origin(
     block: MirBasicBlock,
     addr: MirVar,
@@ -244,78 +217,6 @@ def array_elem_origin(
             return None
         return instr.lhs.value, instr.rhs
     return None
-
-
-def emit_list_elem_begin_destroy(
-    host: RefOwnerTrackingHost,
-    list_var: MirVar,
-    index_var: MirVar,
-) -> MirVar:
-    """Atomically mark a list element slot as leaving the complete state, returning whether it was previously initialized."""
-
-    was_init = host._current_func.new_var("list_elem_was_init")
-    was_init.type = _bool_type()
-    host._current_block.instructions.append(
-        MirInstr(
-            opcode=Opcode.LIST_ELEM_BEGIN_DESTROY,
-            dest=was_init,
-            lhs=MirOperand(kind="var", value=list_var),
-            rhs=MirOperand(kind="const", value={"index": index_var}),
-        )
-    )
-    return was_init
-
-
-def emit_list_elem_set_initialized(
-    host: RefOwnerTrackingHost,
-    list_var: MirVar,
-    index_var: MirVar,
-    initialized: bool,
-) -> None:
-    """Update the initialization state of a list element slot if the current block is not terminated."""
-
-    if host._current_block.terminator is not None:
-        return
-    host._current_block.instructions.append(
-        MirInstr(
-            opcode=Opcode.LIST_ELEM_SET_INITIALIZED,
-            lhs=MirOperand(kind="var", value=list_var),
-            rhs=MirOperand(
-                kind="const",
-                value={"index": index_var, "initialized": initialized},
-            ),
-        )
-    )
-
-
-def emit_list_elem_guarded_destroy(
-    host: RefOwnerTrackingHost,
-    list_var: MirVar,
-    index_var: MirVar,
-    elem_addr: MirVar,
-    elem_type: HirType,
-) -> None:
-    """Invalidate the list element slot and invoke the previous destructor only when it is in the complete state."""
-
-    was_init = emit_list_elem_begin_destroy(host, list_var, index_var)
-    destroy_block = host._current_func.new_block("list_elem_destroy_old")
-    next_block = host._current_func.new_block("list_elem_after_destroy")
-    host._current_block.terminator = MirInstr(
-        opcode=Opcode.BR_COND,
-        lhs=MirOperand(kind="var", value=was_init),
-        rhs=MirOperand(
-            kind="const",
-            value=(destroy_block.label, next_block.label),
-        ),
-    )
-    host._set_current_block(destroy_block)
-    host._emit_destructor_for_address(elem_addr, elem_type)
-    if host._current_block.terminator is None:
-        host._current_block.terminator = MirInstr(
-            opcode=Opcode.BR,
-            lhs=MirOperand(kind="const", value=next_block.label),
-        )
-    host._set_current_block(next_block)
 
 
 def emit_flag_guarded_destroy(
@@ -564,16 +465,6 @@ def record_ref_expr_owner(
         )
         return
     if isinstance(target, HirSubscript) and not isinstance(target.index, HirSlice):
-        list_origin = list_elem_origin(host._current_block, raw_addr)
-        if list_origin is not None:
-            list_var, index_var = list_origin
-            list_uref = _emit_bitcast(host, list_var, _uref_type(), "ref_list_raw")
-            host._ref_expr_owners[result_var.name] = (
-                REF_OWNER_LIST_ELEM,
-                list_uref,
-                index_var,
-            )
-            return
         arr_origin = array_elem_origin(host._current_block, raw_addr)
         if arr_origin is not None:
             arr_alloc, index_op = arr_origin
@@ -817,10 +708,6 @@ def emit_ref_owner_guarded_destroy(
                 host, snapshot.ptr_val, HirRefType(inner=_i64_type()), "ref_slot_id_ptr"
             )
             host._emit_dynamic_cleanup_destroy_slot(slot_ptr, active_unwind=False)
-        elif snapshot.static_kind == REF_OWNER_LIST_ELEM:
-            emit_list_elem_guarded_destroy(
-                host, snapshot.ptr_val, snapshot.idx_val, target_addr, target_type
-            )
         else:
             host._emit_destructor_for_address(target_addr, target_type)
         return
@@ -845,7 +732,7 @@ def emit_ref_owner_guarded_destroy(
     _branch_if_open(host, done_block.label)
 
     host._set_current_block(check_dyn_block)
-    check_list_block = host._current_func.new_block("ref_destroy_check_list")
+    unknown_block = host._current_func.new_block("ref_destroy_unknown")
     if host._dynamic_cleanup_stack is not None:
         dyn_block = host._current_func.new_block("ref_destroy_dyn")
         _emit_kind_eq_branch(
@@ -853,7 +740,7 @@ def emit_ref_owner_guarded_destroy(
             snapshot.kind_val,
             REF_OWNER_DYNAMIC_SLOT,
             dyn_block.label,
-            check_list_block.label,
+            unknown_block.label,
         )
         host._set_current_block(dyn_block)
         slot_ptr = _emit_bitcast(
@@ -862,24 +749,7 @@ def emit_ref_owner_guarded_destroy(
         host._emit_dynamic_cleanup_destroy_slot(slot_ptr, active_unwind=False)
         _branch_if_open(host, done_block.label)
     else:
-        _branch_if_open(host, check_list_block.label)
-
-    host._set_current_block(check_list_block)
-    list_block = host._current_func.new_block("ref_destroy_list")
-    unknown_block = host._current_func.new_block("ref_destroy_unknown")
-    _emit_kind_eq_branch(
-        host,
-        snapshot.kind_val,
-        REF_OWNER_LIST_ELEM,
-        list_block.label,
-        unknown_block.label,
-    )
-
-    host._set_current_block(list_block)
-    emit_list_elem_guarded_destroy(
-        host, snapshot.ptr_val, snapshot.idx_val, target_addr, target_type
-    )
-    _branch_if_open(host, done_block.label)
+        _branch_if_open(host, unknown_block.label)
 
     host._set_current_block(unknown_block)
     host._emit_destructor_for_address(target_addr, target_type)
@@ -930,8 +800,6 @@ def emit_ref_owner_mark_initialized(
             emit_flag_set_initialized(host, flag_ptr, True)
         elif snapshot.static_kind == REF_OWNER_DYNAMIC_SLOT:
             _emit_dyn_reactivate()
-        elif snapshot.static_kind == REF_OWNER_LIST_ELEM:
-            emit_list_elem_set_initialized(host, snapshot.ptr_val, snapshot.idx_val, True)
         return
 
     assert snapshot.kind_val is not None
@@ -954,7 +822,6 @@ def emit_ref_owner_mark_initialized(
     _branch_if_open(host, done_block.label)
 
     host._set_current_block(check_dyn_block)
-    check_list_block = host._current_func.new_block("ref_mark_init_check_list")
     if host._dynamic_cleanup_stack is not None:
         dyn_block = host._current_func.new_block("ref_mark_init_dyn")
         _emit_kind_eq_branch(
@@ -962,27 +829,13 @@ def emit_ref_owner_mark_initialized(
             snapshot.kind_val,
             REF_OWNER_DYNAMIC_SLOT,
             dyn_block.label,
-            check_list_block.label,
+            done_block.label,
         )
         host._set_current_block(dyn_block)
         _emit_dyn_reactivate()
         _branch_if_open(host, done_block.label)
     else:
-        _branch_if_open(host, check_list_block.label)
-
-    host._set_current_block(check_list_block)
-    list_block = host._current_func.new_block("ref_mark_init_list")
-    _emit_kind_eq_branch(
-        host,
-        snapshot.kind_val,
-        REF_OWNER_LIST_ELEM,
-        list_block.label,
-        done_block.label,
-    )
-
-    host._set_current_block(list_block)
-    emit_list_elem_set_initialized(host, snapshot.ptr_val, snapshot.idx_val, True)
-    _branch_if_open(host, done_block.label)
+        _branch_if_open(host, done_block.label)
 
     host._set_current_block(done_block)
 
@@ -1180,41 +1033,11 @@ def store_to_ref_owner_addr(
             _branch_if_open(host, done_block.label)
             host._set_current_block(done_block)
 
-        def _emit_list_elem_replace() -> None:
-            was_init = emit_list_elem_begin_destroy(
-                host, snapshot.ptr_val, snapshot.idx_val
-            )
-            active_block = function.new_block("ref_list_replace_active")
-            uninit_block = function.new_block("ref_list_replace_uninit")
-            done_block = function.new_block("ref_list_replace_done")
-            host._current_block.terminator = MirInstr(
-                opcode=Opcode.BR_COND,
-                lhs=MirOperand(kind="var", value=was_init),
-                rhs=MirOperand(
-                    kind="const", value=(active_block.label, uninit_block.label)
-                ),
-            )
-            host._set_current_block(active_block)
-            _emit_retire_old_and_store()
-            emit_list_elem_set_initialized(
-                host, snapshot.ptr_val, snapshot.idx_val, True
-            )
-            _branch_if_open(host, done_block.label)
-            host._set_current_block(uninit_block)
-            _emit_store_uninit()
-            emit_list_elem_set_initialized(
-                host, snapshot.ptr_val, snapshot.idx_val, True
-            )
-            _branch_if_open(host, done_block.label)
-            host._set_current_block(done_block)
-
         if snapshot.static_kind is not None:
             if snapshot.static_kind == REF_OWNER_BOOL_FLAG:
                 _emit_bool_flag_replace()
             elif snapshot.static_kind == REF_OWNER_DYNAMIC_SLOT:
                 _emit_dyn_slot_replace()
-            elif snapshot.static_kind == REF_OWNER_LIST_ELEM:
-                _emit_list_elem_replace()
             else:
                 _emit_retire_old_and_store()
         else:
@@ -1234,7 +1057,7 @@ def store_to_ref_owner_addr(
             _branch_if_open(host, dispatch_done.label)
 
             host._set_current_block(check_dyn_block)
-            check_list_block = function.new_block("ref_replace_check_list")
+            unknown_block = function.new_block("ref_replace_unknown")
             if host._dynamic_cleanup_stack is not None:
                 dyn_block = function.new_block("ref_replace_dyn")
                 _emit_kind_eq_branch(
@@ -1242,27 +1065,13 @@ def store_to_ref_owner_addr(
                     snapshot.kind_val,
                     REF_OWNER_DYNAMIC_SLOT,
                     dyn_block.label,
-                    check_list_block.label,
+                    unknown_block.label,
                 )
                 host._set_current_block(dyn_block)
                 _emit_dyn_slot_replace()
                 _branch_if_open(host, dispatch_done.label)
             else:
-                _branch_if_open(host, check_list_block.label)
-
-            host._set_current_block(check_list_block)
-            list_block = function.new_block("ref_replace_list")
-            unknown_block = function.new_block("ref_replace_unknown")
-            _emit_kind_eq_branch(
-                host,
-                snapshot.kind_val,
-                REF_OWNER_LIST_ELEM,
-                list_block.label,
-                unknown_block.label,
-            )
-            host._set_current_block(list_block)
-            _emit_list_elem_replace()
-            _branch_if_open(host, dispatch_done.label)
+                _branch_if_open(host, unknown_block.label)
 
             host._set_current_block(unknown_block)
             _emit_retire_old_and_store()

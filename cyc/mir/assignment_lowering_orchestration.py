@@ -229,15 +229,6 @@ class AssignmentLoweringOrchestrator:
             self._target_storage_host, target, val, cleanup_existing=cleanup_existing
         )
 
-    def emit_dict_set(
-        self, target: HirSubscript, val: MirVar, dict_type: HirDictType
-    ) -> None:
-        """Emit a dict subscript write."""
-
-        AssignmentTargetStorageMixin._emit_dict_set(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
-            self._target_storage_host, target, val, dict_type
-        )
-
     def sync_assignment_callable_storage_metadata(
         self, target: MirVar, value: MirVar
     ) -> None:

@@ -11,17 +11,14 @@ from cyc.hir.nodes import (
     HirCall,
     HirCrefLoadExpr,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
-    HirSetType,
     HirSlice,
     HirSubscript,
     HirTupleType,
@@ -32,8 +29,6 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import CleanupEntry
-from cyc.mir.eh import MirHashQueryInvokeTerminator, MirListSliceInvokeTerminator
-from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lvalue_host import LvalueLoweringHost
 
@@ -70,14 +65,9 @@ class LvalueLoweringMixin:
     ) -> MirVar:
         self = host
         typ = self._canonical_type(typ)
+        _ = transfer_container_ownership
         kind: str | None = None
-        if isinstance(typ, HirListType) and value.owns_cleanup_resource("list"):
-            kind = "list"
-        elif isinstance(typ, HirDictType) and value.owns_cleanup_resource("dict"):
-            kind = "dict"
-        elif isinstance(typ, HirSetType) and value.owns_cleanup_resource("set"):
-            kind = "set"
-        elif isinstance(typ, HirTupleType) and value.owns_tuple_environment:
+        if isinstance(typ, HirTupleType) and value.owns_tuple_environment:
             kind = "tuple"
         elif is_variant_family_type(typ) and value.owns_cleanup_resource("variant"):
             kind = "variant"
@@ -86,8 +76,6 @@ class LvalueLoweringMixin:
         if kind is None:
             return value
         if kind == "callable" and transfer_callable_ownership:
-            return value
-        if kind in {"list", "dict", "set"} and transfer_container_ownership:
             return value
         if kind == "tuple" and transfer_tuple_ownership:
             return value
@@ -116,96 +104,12 @@ class LvalueLoweringMixin:
                 rhs=MirOperand(kind="var", value=slot),
             )
         )
-        if kind in {"list", "dict", "set"}:
-            self._cleanup_vars.append(CleanupEntry(kind, slot.name, typ))
-        elif kind == "tuple":
+        if kind == "tuple":
             self._cleanup_vars.append(CleanupEntry("tuple", slot.name, typ))
         elif kind == "variant":
             self._cleanup_vars.append(CleanupEntry("variant", slot.name, typ))
         else:
             self._cleanup_vars.append(CleanupEntry("callable", slot.name, typ))
-        return value
-
-    @staticmethod
-    def _lower_slice_subscript(
-        host: LvalueLoweringHost, expr: HirSubscript
-    ) -> ExpressionLoweringResult:
-        self = host
-        obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
-        if not isinstance(obj_type, HirListType):
-            raise TypeError(f"Slice subscript is not supported for {obj_type}")
-        list_var, _ = self._lower_expr(expr.obj)
-        slice_meta = self._lower_slice_index_parts(expr.index)
-        list_callable_storage_abi = list_var.callable_storage_abi
-        elem_metadata = self._project_list_element_callable_metadata(
-            list_var, list_callable_storage_abi
-        )
-        v = self._current_func.new_var("list_slice")
-        v.type = expr.resolved_type
-        self._copy_callable_storage_abi(v, list_var)
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.LIST_SLICE,
-                dest=v,
-                lhs=MirOperand(kind="var", value=list_var),
-                rhs=MirOperand(
-                    kind="const",
-                    value={
-                        **slice_meta,
-                        "elem_type": obj_type.inner,
-                        **elem_metadata,
-                        "callable_storage_abi": list_callable_storage_abi,
-                    },
-                ),
-            )
-        )
-        v.mark_cleanup_resource_owned("list")
-        return v, expr.resolved_type
-
-    @staticmethod
-    def _lower_slice_index_parts(
-        host: LvalueLoweringHost, expr: HirExpression
-    ) -> dict[str, MirVar | bool]:
-        self = host
-        if isinstance(expr, HirSlice):
-            return {
-                "start": self._lower_slice_part(expr.start, 0),
-                "stop": self._lower_slice_part(expr.stop, 0),
-                "step": self._lower_slice_part(expr.step, 1),
-                "has_start": expr.start is not None,
-                "has_stop": expr.stop is not None,
-                "has_step": expr.step is not None,
-            }
-        slice_type = self._canonical_type(expr.resolved_type)
-        if not isinstance(slice_type, HirUnresolvedType) or slice_type.name != "slice":
-            raise TypeError("expected slice index")
-        return {
-            "start": self._lower_slice_field(expr, "start"),
-            "stop": self._lower_slice_field(expr, "stop"),
-            "step": self._lower_slice_field(expr, "step"),
-            "has_start": self._lower_slice_bool_field(expr, "has_start"),
-            "has_stop": self._lower_slice_bool_field(expr, "has_stop"),
-            "has_step": self._lower_slice_bool_field(expr, "has_step"),
-        }
-
-    @staticmethod
-    def _lower_slice_field(
-        host: LvalueLoweringHost, expr: HirExpression, field_name: str
-    ) -> MirVar:
-        self = host
-        attr = HirAttr(obj=copy.deepcopy(expr), name=field_name)
-        attr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        value, _ = self._lower_expr(attr)
-        return value
-
-    @staticmethod
-    def _lower_slice_bool_field(
-        host: LvalueLoweringHost, expr: HirExpression, field_name: str
-    ) -> MirVar:
-        self = host
-        attr = HirAttr(obj=copy.deepcopy(expr), name=field_name)
-        attr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        value, _ = self._lower_expr(attr)
         return value
 
     @staticmethod
@@ -228,56 +132,6 @@ class LvalueLoweringMixin:
             )
         )
         return v
-
-    @staticmethod
-    def _lower_slice_assign(
-        host: LvalueLoweringHost, target: HirSubscript, value: MirVar
-    ) -> bool:
-        self = host
-        obj_type = self._canonical_type(self._expr_storage_type_hint(target.obj))
-        if not isinstance(obj_type, HirListType):
-            return False
-        idx = target.index
-        if not isinstance(idx, HirSlice) and not target.is_slice_value_subscript:
-            return False
-        list_var, _ = self._lower_expr(target.obj)
-        slice_meta = self._lower_slice_index_parts(idx)
-        list_callable_storage_abi = list_var.callable_storage_abi
-        elem_metadata = self._project_list_element_callable_metadata(
-            list_var, list_callable_storage_abi
-        )
-        transactional = self._owned_cleanup_has_user_destructor(obj_type.inner)
-        may_unwind = self._owned_cleanup_may_unwind(obj_type.inner)
-        instruction = MirInstr(
-            opcode=Opcode.LIST_SET_SLICE,
-            lhs=MirOperand(kind="var", value=list_var),
-            rhs=MirOperand(
-                kind="const",
-                value={
-                    **slice_meta,
-                    "replacement": value,
-                    "elem_type": obj_type.inner,
-                    "transactional": transactional,
-                    **elem_metadata,
-                    "callable_storage_abi": list_callable_storage_abi,
-                },
-            ),
-        )
-        if may_unwind:
-            unwind = self._active_zero_cost_call_unwind_label()
-            if unwind is None:
-                unwind = self._zero_cost_function_cleanup_unwind_label()
-            if unwind is not None:
-                normal = self._current_func.new_block("slice_cleanup_normal")
-                self._current_block.terminator = MirListSliceInvokeTerminator(
-                    instruction=instruction,
-                    normal_label=normal.label,
-                    unwind_label=unwind,
-                )
-                self._set_current_block(normal)
-                return True
-        self._current_block.instructions.append(instruction)
-        return True
 
     @staticmethod
     def _lower_lvalue_addr(
@@ -503,90 +357,6 @@ class LvalueLoweringMixin:
                 obj_var, obj_type.elements[idx], idx, "tuple_elem"
             )
 
-        if isinstance(obj_type, HirListType):
-            obj_var, _ = self._lower_expr(expr.obj)
-            obj_var = self._materialize_owned_subscript_source(obj_var, obj_type)
-            idx_var, _ = self._lower_expr(expr.index)
-            elem_addr = self._current_func.new_var("list_elem")
-            elem_addr.type = obj_type.inner
-            list_callable_storage_abi = obj_var.callable_storage_abi
-            elem_addr.callable_storage_abi = self._list_element_callable_storage_abi(
-                obj_var, list_callable_storage_abi
-            )
-            elem_metadata = self._project_list_element_callable_metadata(
-                obj_var, list_callable_storage_abi
-            )
-            self._apply_list_element_callable_metadata(
-                elem_addr,
-                obj_type.inner,
-                **elem_metadata,
-            )
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.LIST_GET_ADDR,
-                    dest=elem_addr,
-                    lhs=MirOperand(kind="var", value=obj_var),
-                    rhs=MirOperand(
-                        kind="const",
-                        value={
-                            "elem_type": obj_type.inner,
-                            "index": idx_var,
-                            **elem_metadata,
-                            "callable_storage_abi": list_callable_storage_abi,
-                        },
-                    ),
-                )
-            )
-            return elem_addr
-
-        if isinstance(obj_type, HirDictType):
-            obj_var, _ = self._lower_expr(expr.obj)
-            obj_var = self._materialize_owned_subscript_source(obj_var, obj_type)
-            key_var, _ = self._lower_expr(expr.index)
-            value_addr = self._current_func.new_var("dict_value")
-            value_addr.type = obj_type.value
-            dict_callable_storage_abi = obj_var.callable_storage_abi
-            value_addr.callable_storage_abi = self._dict_value_callable_storage_abi(
-                obj_var, dict_callable_storage_abi
-            )
-            value_metadata = self._project_dict_value_callable_metadata(
-                obj_var, dict_callable_storage_abi
-            )
-            self._apply_dict_value_callable_metadata(
-                value_addr,
-                obj_type.value,
-                **value_metadata,
-            )
-            instruction = MirInstr(
-                opcode=Opcode.DICT_GET_ADDR,
-                dest=value_addr,
-                lhs=MirOperand(kind="var", value=obj_var),
-                rhs=MirOperand(
-                    kind="const",
-                    value={
-                        "key_type": obj_type.key,
-                        "value_type": obj_type.value,
-                        "key": key_var,
-                        **value_metadata,
-                        "callable_storage_abi": dict_callable_storage_abi,
-                    },
-                ),
-            )
-            unwind = self._active_zero_cost_call_unwind_label()
-            if unwind is None:
-                unwind = self._zero_cost_function_cleanup_unwind_label()
-            if unwind is not None:
-                normal = self._current_func.new_block("hash_query_normal")
-                self._current_block.terminator = MirHashQueryInvokeTerminator(
-                    instruction=instruction,
-                    normal_label=normal.label,
-                    unwind_label=unwind,
-                )
-                self._set_current_block(normal)
-            else:
-                self._current_block.instructions.append(instruction)
-            return value_addr
-
         return None
 
 
@@ -627,42 +397,6 @@ class LvalueLoweringOrchestrator:
             transfer_variant_ownership=transfer_variant_ownership,
         )
 
-    def lower_slice_subscript(
-        self, expr: HirSubscript
-    ) -> ExpressionLoweringResult:
-        """lower list slice subscript。"""
-
-        # Use static kernel to avoid restoring root MRO.
-        lower = LvalueLoweringMixin._lower_slice_subscript  # pyright: ignore[reportPrivateUsage]
-        return lower(self.host, expr)
-
-    def lower_slice_index_parts(
-        self, expr: HirExpression
-    ) -> dict[str, MirVar | bool]:
-        """lower slice index metadata。"""
-
-        # Use static kernel to avoid restoring root MRO.
-        lower = LvalueLoweringMixin._lower_slice_index_parts  # pyright: ignore[reportPrivateUsage]
-        return lower(self.host, expr)
-
-    def lower_slice_field(
-        self, expr: HirExpression, field_name: str
-    ) -> MirVar:
-        """lower slice integer field。"""
-
-        # Use static kernel to avoid restoring root MRO.
-        lower = LvalueLoweringMixin._lower_slice_field  # pyright: ignore[reportPrivateUsage]
-        return lower(self.host, expr, field_name)
-
-    def lower_slice_bool_field(
-        self, expr: HirExpression, field_name: str
-    ) -> MirVar:
-        """lower slice boolean field。"""
-
-        # Use static kernel to avoid restoring root MRO.
-        lower = LvalueLoweringMixin._lower_slice_bool_field  # pyright: ignore[reportPrivateUsage]
-        return lower(self.host, expr, field_name)
-
     def lower_slice_part(
         self, expr: HirExpression | None, default_value: int
     ) -> MirVar:
@@ -671,15 +405,6 @@ class LvalueLoweringOrchestrator:
         # Use static kernel to avoid restoring root MRO.
         lower = LvalueLoweringMixin._lower_slice_part  # pyright: ignore[reportPrivateUsage]
         return lower(self.host, expr, default_value)
-
-    def lower_slice_assign(
-        self, target: HirSubscript, value: MirVar
-    ) -> bool:
-        """lower list slice assignment。"""
-
-        # Use static kernel to avoid restoring root MRO.
-        lower = LvalueLoweringMixin._lower_slice_assign  # pyright: ignore[reportPrivateUsage]
-        return lower(self.host, target, value)
 
     def lower_lvalue_addr(
         self, expression: HirExpression, *, use_narrowing: bool = True

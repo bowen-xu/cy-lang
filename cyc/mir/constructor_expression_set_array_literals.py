@@ -5,8 +5,7 @@ from __future__ import annotations
 from abc import ABC
 from typing import TYPE_CHECKING, cast, override
 
-from cyc.hir.nodes import HirArrayConsExpr, HirSetLiteral, HirSetType, HirType
-from cyc.hir.type_identity import semantic_types_equal
+from cyc.hir.nodes import HirArrayConsExpr, HirSetLiteral, HirType
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -32,89 +31,18 @@ class ConstructorSetArrayLiteralMixin(_ConstructorExpressionHostBase, ABC):
         self: ConstructorExpressionHost,
         expr: HirSetLiteral,
     ) -> tuple[MirVar, HirType | None]:
-        """Lower a set literal and persist element callable ABI into container metadata."""
+        """Lower a set literal via the monomorphized ``std.set`` class."""
 
         set_type = self._canonical_type(expr.resolved_type)
         full_host = cast(FunctionLoweringHost, cast(object, self))
         std_set_cls = std_container_class_for_literal(
             full_host._classes, set_type, expr
         )
-        if std_set_cls is not None:
-            return lower_std_container_literal_expr(full_host, expr, std_set_cls)
-        expected_stack = self._expected_clean_container_type_stack
-        expected_type = (
-            self._canonical_type(expected_stack[-1]) if expected_stack else None
-        )
-        if isinstance(expected_type, HirSetType) and semantic_types_equal(
-            expected_type,
-            set_type,
-        ):
-            set_type = expected_type
-        if not isinstance(set_type, HirSetType):
-            raise TypeError(f"Expected set type, got {set_type}")
-
-        element_callable_abi = self._set_elem_callable_abi_for_clean_signature(set_type)
-        set_storage_abi = (
-            self._literal_callable_storage_abi(expr, set_type)
-            if not self._force_legacy_callable_value_active()
-            else None
-        )
-        element_storage_abi = self._set_element_callable_storage_abi(
-            None,
-            set_storage_abi,
-        )
-        values: list[MirVar] = []
-        for element in expr.elements:
-            element_var, _ = self._lower_expr_with_callable_abi_context(
-                element,
-                expected_type=set_type.inner,
-                allow_clean_callable=(
-                    element_callable_abi == "clean" or element_storage_abi is not None
-                ),
+        if std_set_cls is None:
+            raise TypeError(
+                f"Set literal requires a monomorphized std.set class, got {set_type}"
             )
-            values.append(element_var)
-
-        set_var = self._current_func.new_var("set")
-        set_var.type = expr.resolved_type
-        set_var.callable_storage_abi = set_storage_abi
-        set_metadata = self._project_set_element_callable_metadata(
-            None, set_storage_abi
-        )
-        set_metadata = self._merge_callable_storage_metadata(
-            set_metadata,
-            {
-                "elem_callable_abi": element_callable_abi,
-                "elem_list_elem_callable_abi": None,
-                "elem_tuple_elem_callable_abis": None,
-                "elem_tuple_elem_list_elem_callable_abis": None,
-                "elem_tuple_elem_tuple_elem_callable_abis": None,
-                "elem_tuple_elem_dict_value_callable_abis": None,
-                "elem_dict_value_callable_abi": None,
-                "elem_dict_value_list_elem_callable_abi": None,
-                "elem_dict_value_tuple_elem_callable_abis": None,
-                "elem_dict_value_tuple_elem_list_elem_callable_abis": None,
-                "elem_dict_value_tuple_elem_tuple_elem_callable_abis": None,
-                "elem_dict_value_tuple_elem_dict_value_callable_abis": None,
-            },
-        )
-        self._apply_projected_callable_storage_metadata(set_var, set_type, set_metadata)
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.SET_NEW,
-                dest=set_var,
-                rhs=MirOperand(
-                    kind="const",
-                    value={
-                        "elem_type": set_type.inner,
-                        "values": values,
-                        **set_metadata,
-                        "callable_storage_abi": set_storage_abi,
-                    },
-                ),
-            )
-        )
-        set_var.mark_cleanup_resource_owned("set")
-        return set_var, expr.resolved_type
+        return lower_std_container_literal_expr(full_host, expr, std_set_cls)
 
     @override
     def _lower_array_constructor(

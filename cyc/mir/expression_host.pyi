@@ -407,9 +407,6 @@ class ExpressionLoweringContext(Protocol):
         expr: HirExpression | None,
         default_value: int,
     ) -> MirVar: ...
-    def _lower_slice_subscript(
-        self, expr: HirSubscript
-    ) -> ExpressionLoweringResult: ...
     def _lower_tuple_subscript_value(
         self,
         expr: HirSubscript,

@@ -2,18 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Literal, cast
+from typing import cast
 
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnionType,
-    HirUnresolvedType,
     HirVariantType,
 )
 from cyc.mir.assignment_lowering_contract import (
@@ -24,7 +20,6 @@ from cyc.mir.assignment_lowering_contract import (
     callable_storage_abi,
 )
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
-from cyc.mir.cleanup_contract import CleanupContainerKind, ContainerFreePayload
 from cyc.mir.expression_helper_contract import CallableStorageMetadata
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -59,72 +54,9 @@ class AssignmentOverwriteCleanupMixin:
                 addr, canonical_type
             )
             return
-        if isinstance(canonical_type, HirListType):
-            self._emit_assignment_container_destructor(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment cleanup host contract
-                addr,
-                typ,
-                canonical_type,
-                "list",
-            )
-            return
-        if isinstance(canonical_type, HirDictType):
-            self._emit_assignment_container_destructor(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment cleanup host contract
-                addr,
-                typ,
-                canonical_type,
-                "dict",
-            )
-            return
-        if isinstance(canonical_type, HirSetType):
-            self._emit_assignment_container_destructor(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment cleanup host contract
-                addr,
-                typ,
-                canonical_type,
-                "set",
-            )
-            return
         if isinstance(canonical_type, HirFuncType):
             self._emit_assignment_callable_destructor(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment cleanup host contract
                 addr, typ, canonical_type
-            )
-            return
-        if isinstance(canonical_type, HirUnresolvedType) and canonical_type.name in {
-            "list.iterator",
-            "dict.iterator",
-            "set.iterator",
-            "dict.values.iterator",
-            "dict.items.iterator",
-        }:
-            kind: CleanupContainerKind = (
-                "list"
-                if canonical_type.name == "list.iterator"
-                else "set"
-                if canonical_type.name == "set.iterator"
-                else "dict"
-            )
-            callable_metadata = self._container_free_callable_metadata(addr, kind)  # pyright: ignore[reportPrivateUsage]  # Narrow assignment cleanup host contract
-            if self._owned_cleanup_may_unwind(canonical_type):  # pyright: ignore[reportPrivateUsage]  # Narrow assignment cleanup host contract
-                self._emit_container_destructor_for_addr(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment cleanup host contract
-                    addr,
-                    ContainerFreePayload(
-                        kind=kind,
-                        container_type=canonical_type,
-                        callable_metadata=callable_metadata,
-                    ),
-                )
-                return
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment cleanup host contract
-                MirInstr(
-                    opcode=Opcode.ITERATOR_FREE,
-                    lhs=MirOperand(kind="var", value=addr),
-                    rhs=MirOperand(
-                        kind="const",
-                        value={
-                            "type": canonical_type,
-                            **callable_metadata,
-                        },
-                    ),
-                )
             )
             return
 
@@ -207,21 +139,6 @@ class AssignmentOverwriteCleanupMixin:
                 rhs=MirOperand(kind="const", value=metadata),
             )
         )
-
-    def _emit_assignment_container_destructor(
-        self: AssignmentLoweringHost,
-        addr: MirVar,
-        storage_type: HirType,
-        container_type: HirListType | HirDictType | HirSetType,
-        kind: Literal["list", "dict", "set"],
-    ) -> None:
-        _ = storage_type  # Cleanup consumes the normalized container_type.
-        payload = ContainerFreePayload(
-            kind=kind,
-            container_type=container_type,
-            callable_metadata=self._container_free_callable_metadata(addr, kind),  # pyright: ignore[reportPrivateUsage]  # Cleanup collaborates via narrow host contract
-        )
-        self._emit_container_destructor_for_addr(addr, payload)  # pyright: ignore[reportPrivateUsage]  # Cleanup collaborates via narrow host contract
 
     def _emit_assignment_callable_destructor(
         self: AssignmentLoweringHost,

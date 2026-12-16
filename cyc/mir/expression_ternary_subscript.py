@@ -121,7 +121,9 @@ class ExpressionTernaryAndSubscriptLoweringMixin(
         if (
             isinstance(expr.index, HirSlice) or expr.is_slice_value_subscript
         ) and expr.resolved_getitem_function is None:
-            return self._lower_slice_subscript(expr)
+            raise TypeError(
+                "Slice subscript requires a resolved __getitem__(slice) method"
+            )
         obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
         if isinstance(obj_type, HirTupleType):
             return self._lower_tuple_subscript_value(expr, obj_type)

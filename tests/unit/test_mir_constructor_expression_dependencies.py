@@ -21,8 +21,6 @@ _CONTRACT: Final[str] = "cyc.mir.constructor_expression_contract"
 _HOST: Final[str] = "cyc.mir.constructor_expression_host"
 _FRAGMENTS: Final[tuple[str, ...]] = (
     "cyc.mir.constructor_expression_container_literals",
-    "cyc.mir.constructor_expression_container_metadata_candidates",
-    "cyc.mir.constructor_expression_container_metadata_consensus",
     "cyc.mir.constructor_expression_tuple_literals",
     "cyc.mir.constructor_expression_set_array_literals",
     "cyc.mir.constructor_expression_variant_references",
@@ -32,8 +30,6 @@ _FRAGMENTS: Final[tuple[str, ...]] = (
 )
 _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "ConstructorContainerLiteralMixin",
-    "ConstructorContainerMetadataCandidateMixin",
-    "ConstructorContainerMetadataConsensusMixin",
     "ConstructorTupleLiteralMixin",
     "ConstructorSetArrayLiteralMixin",
     "ConstructorVariantReferenceMixin",
@@ -51,6 +47,8 @@ _LEGACY_MODULES: Final[tuple[str, ...]] = (
     "_constructor_expression_lowering_tuple_set_array_01.py",
     "_constructor_expression_lowering_tuple_set_array_02.py",
     "_constructor_expression_lowering_variant_reference_vref_01.py",
+    "constructor_expression_container_metadata_candidates.py",
+    "constructor_expression_container_metadata_consensus.py",
 )
 
 

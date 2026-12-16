@@ -114,21 +114,6 @@ class LoweringHost(Protocol):
         _value: MirVar,
         _function: MirFunction,
     ) -> MirVar: ...
-    def _prepare_list_return_value(
-        self,
-        _value: MirVar,
-        _function: MirFunction,
-    ) -> MirVar: ...
-    def _prepare_dict_return_value(
-        self,
-        _value: MirVar,
-        _function: MirFunction,
-    ) -> MirVar: ...
-    def _prepare_set_return_value(
-        self,
-        _value: MirVar,
-        _function: MirFunction,
-    ) -> MirVar: ...
     def _prepare_tuple_return_value(
         self,
         _value: MirVar,

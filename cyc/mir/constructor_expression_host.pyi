@@ -9,10 +9,8 @@ from cyc.hir.nodes import (
     HirCrefExpr,
     HirCrefLoadExpr,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirListLiteral,
-    HirListType,
     HirNewExpr,
     HirRefExpr,
     HirSetLiteral,
@@ -24,10 +22,6 @@ from cyc.hir.nodes import (
     HirVrefExpr,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.constructor_expression_contract import (
-    DictLiteralMetadata,
-    ListLiteralMetadata,
-)
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.expression_helper_contract import (
     CallableStorageMetadata,
@@ -161,32 +155,6 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
     def _lower_unsafe_cast(
         self, expr: HirUnsafeCastExpr
     ) -> ExpressionLoweringResult: ...
-    def _build_dict_literal_metadata(
-        self,
-        expr: HirDictLiteral,
-        dict_type: HirDictType,
-        *,
-        force_legacy_callable: bool,
-    ) -> DictLiteralMetadata: ...
-    def _build_list_literal_metadata(
-        self,
-        expr: HirListLiteral,
-        list_type: HirListType,
-        *,
-        force_legacy_callable: bool,
-    ) -> ListLiteralMetadata: ...
-    def _reconcile_dict_literal_metadata(
-        self,
-        metadata: DictLiteralMetadata,
-        entries: list[tuple[MirVar, MirVar]],
-        dict_type: HirDictType,
-    ) -> None: ...
-    def _reconcile_list_literal_metadata(
-        self,
-        metadata: ListLiteralMetadata,
-        values: list[MirVar],
-        list_type: HirListType,
-    ) -> None: ...
     def _adjust_reference_base_addr(
         self,
         addr: MirVar,

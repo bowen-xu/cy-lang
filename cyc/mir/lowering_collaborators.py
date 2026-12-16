@@ -18,7 +18,6 @@ from cyc.mir.globals import GlobalVariableLoweringOrchestrator
 from cyc.mir.lifetimes import LifetimeLoweringOrchestrator
 from cyc.mir.loops import LoopLoweringHost, LoopLoweringOrchestrator
 from cyc.mir.lower_aggregate_returns import AggregateReturnLoweringOrchestrator
-from cyc.mir.lower_container_returns import ContainerReturnLoweringOrchestrator
 from cyc.mir.lower_host import LoweringHost
 from cyc.mir.lower_return_dispatch import ReturnDispatchLoweringOrchestrator
 from cyc.mir.lower_statement_finally import StatementFinallyLoweringOrchestrator
@@ -58,7 +57,6 @@ class MirLoweringCollaborators:
 
     statement_finally: StatementFinallyLoweringOrchestrator
     return_dispatch: ReturnDispatchLoweringOrchestrator
-    container_return: ContainerReturnLoweringOrchestrator
     aggregate_return: AggregateReturnLoweringOrchestrator
     function_param: FunctionParamLoweringOrchestrator
     tuple: TupleLoweringOrchestrator
@@ -80,7 +78,6 @@ class MirLoweringCollaborators:
         return cls(
             statement_finally=StatementFinallyLoweringOrchestrator(context.lower),
             return_dispatch=ReturnDispatchLoweringOrchestrator(context.lower),
-            container_return=ContainerReturnLoweringOrchestrator(context.lower),
             aggregate_return=AggregateReturnLoweringOrchestrator(context.lower),
             function_param=FunctionParamLoweringOrchestrator(context.function),
             tuple=TupleLoweringOrchestrator(context.tuple),

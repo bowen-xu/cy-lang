@@ -35,19 +35,16 @@ _HOST: Final[str] = "cyc.mir.lower_host"
 _FRAGMENTS: Final[tuple[str, ...]] = (
     "cyc.mir.lower_statement_finally",
     "cyc.mir.lower_return_dispatch",
-    "cyc.mir.lower_container_returns",
     "cyc.mir.lower_aggregate_returns",
 )
 _PUBLIC_ORCHESTRATORS: Final[tuple[str, ...]] = (
     "StatementFinallyLoweringOrchestrator",
     "ReturnDispatchLoweringOrchestrator",
-    "ContainerReturnLoweringOrchestrator",
     "AggregateReturnLoweringOrchestrator",
 )
 _EXPECTED_EXPORTS: Final[tuple[tuple[str, ...], ...]] = (
     ("StatementFinallyLoweringMixin", "StatementFinallyLoweringOrchestrator"),
     ("ReturnDispatchLoweringMixin", "ReturnDispatchLoweringOrchestrator"),
-    ("ContainerReturnLoweringMixin", "ContainerReturnLoweringOrchestrator"),
     ("AggregateReturnLoweringMixin", "AggregateReturnLoweringOrchestrator"),
 )
 _LEGACY_MODULES: Final[tuple[str, ...]] = (
@@ -55,6 +52,7 @@ _LEGACY_MODULES: Final[tuple[str, ...]] = (
     "_mir_lowerer_return_dispatch.py",
     "_mir_lowerer_container_returns.py",
     "_mir_lowerer_aggregate_returns.py",
+    "lower_container_returns.py",
 )
 
 

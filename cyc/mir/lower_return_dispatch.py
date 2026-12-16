@@ -7,17 +7,13 @@ from dataclasses import dataclass
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFuncType,
-    HirListType,
     HirRefType,
     HirReturn,
-    HirSetType,
     HirTupleLiteral,
     HirTupleType,
     HirType,
-    HirUnresolvedType,
     HirVrefType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
@@ -122,34 +118,10 @@ class ReturnDispatchLoweringOrchestrator:
             return self.prepare_array_value(value, mir_function)
         if isinstance(return_type, HirFuncType):
             return host._prepare_callable_return_value(value, mir_function)
-        if isinstance(return_type, HirListType):
-            return host._prepare_list_return_value(value, mir_function)
-        if isinstance(return_type, HirDictType):
-            return host._prepare_dict_return_value(value, mir_function)
-        if isinstance(return_type, HirSetType):
-            return host._prepare_set_return_value(value, mir_function)
         if isinstance(return_type, HirTupleType):
             return host._prepare_tuple_return_value(value, mir_function)
         if is_variant_family_type(return_type):
             return host._prepare_variant_return_value(value, mir_function)
-        if (
-            isinstance(return_type, HirUnresolvedType)
-            and return_type.name
-            in {
-                "list.iterator",
-                "dict.iterator",
-                "set.iterator",
-                "dict.values.iterator",
-                "dict.items.iterator",
-            }
-        ):
-            if value.owns_cleanup_resource("iterator") and not value.cleanup_ownership_was_moved(
-                "iterator"
-            ):
-                value.mark_cleanup_ownership_moved("iterator")
-                host._emit_dynamic_cleanup_deactivate_for_alloc(value)
-                return value
-            return self._retain_iterator_return_value(value, return_type, mir_function)
         return_class_name = host._class_name_from_type(return_type)
         if (
             return_class_name is not None
@@ -209,27 +181,38 @@ class ReturnDispatchLoweringOrchestrator:
         )
         return loaded_value
 
-    def _retain_iterator_return_value(
+    def prepare_callable_value(
         self,
         value: MirVar,
-        return_type: HirType,
         mir_function: MirFunction,
     ) -> MirVar:
-        """Increment the shared reference count of a heap-allocated iterator before function exit cleanup."""
+        """Move an owned callable environment, or copy it before returning for borrowed values."""
 
-        retained = mir_function.new_var("iter_ret")
-        retained.type = return_type
-        self.host._copy_callable_storage_abi_preserving_existing(retained, value)
-        retained.mark_cleanup_resource_owned("iterator")
-        self.host._current_block.instructions.append(
+        host = self.host
+        if value.consume_callable_environment_ownership():
+            host._emit_dynamic_cleanup_deactivate_for_alloc(value)
+            return value
+
+        copied_value = mir_function.new_var("callable_ret")
+        return_type = required_mir_function_return_type(mir_function)
+        copied_value.type = return_type
+        host._copy_callable_storage_abi(copied_value, value)
+        host._current_block.instructions.append(
             MirInstr(
-                opcode=Opcode.ITERATOR_COPY,
-                dest=retained,
+                opcode=Opcode.CALLABLE_COPY,
+                dest=copied_value,
                 lhs=MirOperand(kind="var", value=value),
-                rhs=MirOperand(kind="const", value=return_type),
+                rhs=MirOperand(
+                    kind="const",
+                    value=ReturnCopyPayload(
+                        value_type=return_type,
+                        callable_storage_abi=value.callable_storage_abi,
+                        callable_metadata={},
+                    ).as_metadata(),
+                ),
             )
         )
-        return retained
+        return copied_value
 
     def _copy_class_return_value(
         self,
@@ -397,6 +380,16 @@ class ReturnDispatchLoweringMixin:
         mir_function: MirFunction,
     ) -> MirVar:
         return ReturnDispatchLoweringOrchestrator(self).prepare_array_value(
+            value,
+            mir_function,
+        )
+
+    def _prepare_callable_return_value(
+        self: LoweringHost,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        return ReturnDispatchLoweringOrchestrator(self).prepare_callable_value(
             value,
             mir_function,
         )

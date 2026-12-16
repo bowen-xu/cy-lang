@@ -13,12 +13,6 @@ from cyc.mir.constructor_expression_callable_abi_tuples import (
 from cyc.mir.constructor_expression_container_literals import (
     ConstructorContainerLiteralMixin,
 )
-from cyc.mir.constructor_expression_container_metadata_candidates import (
-    ConstructorContainerMetadataCandidateMixin,
-)
-from cyc.mir.constructor_expression_container_metadata_consensus import (
-    ConstructorContainerMetadataConsensusMixin,
-)
 from cyc.mir.constructor_expression_reference_addresses import (
     ConstructorReferenceAddressMixin,
 )
@@ -35,8 +29,6 @@ __all__: list[str] = ["ConstructorExpressionLoweringMixin"]
 
 class ConstructorExpressionLoweringMixin(
     ConstructorContainerLiteralMixin,
-    ConstructorContainerMetadataCandidateMixin,
-    ConstructorContainerMetadataConsensusMixin,
     ConstructorTupleLiteralMixin,
     ConstructorSetArrayLiteralMixin,
     ConstructorVariantReferenceMixin,

@@ -19,11 +19,9 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_models import (
     AggregateCleanupMetadata,
     ArrayCleanupPayload,
-    CleanupContainerKind,
     CleanupEntry,
     CleanupKind,
     CleanupLoopInfo,
-    ContainerFreePayload,
     TupleCleanupPayload,
     VariantCleanupPayload,
 )
@@ -93,9 +91,6 @@ if TYPE_CHECKING:
             self, entry: CleanupEntry, metadata: AggregateCleanupMetadata
         ) -> None: ...
         def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
-        def _emit_container_destructor_for_addr(
-            self, allocation: MirVar, payload: ContainerFreePayload
-        ) -> None: ...
 
         def _set_current_block(self, _block: MirBasicBlock) -> None: ...
 
@@ -548,40 +543,12 @@ if TYPE_CHECKING:
 
             raise NotImplementedError
 
-        def _emit_container_free(
-            self,
-            _variable_name: str,
-            _kind: CleanupContainerKind,
-            _container_type: HirType,
-        ) -> None:
-            """Emit an owned container free."""
-
-            raise NotImplementedError
-
         def _emit_callable_free(
             self,
             _variable_name: str,
             _callable_type: HirFuncType,
         ) -> None:
             """Emit a callable environment free."""
-
-            raise NotImplementedError
-
-        def _emit_iterator_free(
-            self,
-            _variable_name: str,
-            _iterator_type: HirType,
-        ) -> None:
-            """Emit an iterator free."""
-
-            raise NotImplementedError
-
-        def _emit_dict_view_free(
-            self,
-            _variable_name: str,
-            _view_type: HirType,
-        ) -> None:
-            """Emit a dict view free."""
 
             raise NotImplementedError
 

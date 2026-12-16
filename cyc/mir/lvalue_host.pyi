@@ -3,7 +3,6 @@
 from typing import Protocol
 
 from cyc.hir.nodes import (
-    HirExpression,
     HirFunction,
     HirSubscript,
     HirTupleType,
@@ -73,12 +72,3 @@ class LvalueLoweringHost(ExpressionLoweringContext, Protocol):
         value_type: HirType | None,
         **metadata: object,
     ) -> None: ...
-    def _lower_slice_index_parts(
-        self, expression: HirExpression
-    ) -> dict[str, MirVar | bool]: ...
-    def _lower_slice_field(
-        self, expression: HirExpression, field_name: str
-    ) -> MirVar: ...
-    def _lower_slice_bool_field(
-        self, expression: HirExpression, field_name: str
-    ) -> MirVar: ...

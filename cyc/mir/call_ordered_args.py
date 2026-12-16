@@ -329,37 +329,26 @@ def _emit_runtime_kw_param_lookup(
         )
         has_key = host._current_func.new_var(f"kw_has_{param.name}")
         has_key.type = _bool_type()
-        if std_dict_cls is not None:
-            full_host = cast(FunctionLoweringHost, cast(object, host))
-            contains_fn = std_dict_cls.method_definitions.get("contains")
-            if not isinstance(contains_fn, HirFunction):
-                raise TypeError(f"{std_dict_cls.name} is missing contains method")
-            contains_sym = full_host._function_abi_symbol_name(
-                contains_fn,
-                fallback_owner_name=contains_fn.symbol_identity.owner_name
-                or std_dict_cls.name,
-            )
-            _ = full_host._emit_call_or_invoke(
-                callee=MirOperand(kind="const", value=contains_sym),
-                args=[dict_var, key_var],
-                dest=has_key,
-                return_type=_bool_type(),
-                may_unwind_for_cleanup=full_host._call_may_unwind_for_function_cleanup(
-                    contains_fn
-                ),
-            )
-        else:
-            host._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.DICT_CONTAINS,
-                    dest=has_key,
-                    lhs=MirOperand(kind="var", value=dict_var),
-                    rhs=MirOperand(
-                        kind="const",
-                        value={"key_type": dict_key_type, "key": key_var},
-                    ),
-                )
-            )
+        if std_dict_cls is None:
+            raise TypeError("keyword argument unpacking requires a std.dict class")
+        full_host = cast(FunctionLoweringHost, cast(object, host))
+        contains_fn = std_dict_cls.method_definitions.get("contains")
+        if not isinstance(contains_fn, HirFunction):
+            raise TypeError(f"{std_dict_cls.name} is missing contains method")
+        contains_sym = full_host._function_abi_symbol_name(
+            contains_fn,
+            fallback_owner_name=contains_fn.symbol_identity.owner_name
+            or std_dict_cls.name,
+        )
+        _ = full_host._emit_call_or_invoke(
+            callee=MirOperand(kind="const", value=contains_sym),
+            args=[dict_var, key_var],
+            dest=has_key,
+            return_type=_bool_type(),
+            may_unwind_for_cleanup=full_host._call_may_unwind_for_function_cleanup(
+                contains_fn
+            ),
+        )
         hit_block = host._current_func.new_block(f"kw_hit_{param.name}")
         next_dict_block = host._current_func.new_block(f"kw_next_{param.name}")
         host._current_block.terminator = MirInstr(
@@ -428,42 +417,24 @@ def _emit_runtime_kw_param_lookup(
                 ),
             )
         )
-        if std_dict_cls is not None:
-            full_host = cast(FunctionLoweringHost, cast(object, host))
-            getitem_fn = _dict_mutable_getitem_method(std_dict_cls)
-            if getitem_fn is None:
-                raise TypeError(f"{std_dict_cls.name} is missing __getitem__ method")
-            getitem_sym = full_host._function_abi_symbol_name(
-                getitem_fn,
-                fallback_owner_name=getitem_fn.symbol_identity.owner_name
-                or std_dict_cls.name,
-            )
-            val_ref_type = HirRefType(inner=dict_val_type)
-            _ = full_host._emit_call_or_invoke(
-                callee=MirOperand(kind="const", value=getitem_sym),
-                args=[dict_var, key_var],
-                dest=val_addr,
-                return_type=val_ref_type,
-                may_unwind_for_cleanup=full_host._call_may_unwind_for_function_cleanup(
-                    getitem_fn
-                ),
-            )
-        else:
-            host._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.DICT_GET_ADDR,
-                    dest=val_addr,
-                    lhs=MirOperand(kind="var", value=dict_var),
-                    rhs=MirOperand(
-                        kind="const",
-                        value={
-                            "key_type": dict_key_type,
-                            "value_type": dict_val_type,
-                            "key": key_var,
-                        },
-                    ),
-                )
-            )
+        getitem_fn = _dict_mutable_getitem_method(std_dict_cls)
+        if getitem_fn is None:
+            raise TypeError(f"{std_dict_cls.name} is missing __getitem__ method")
+        getitem_sym = full_host._function_abi_symbol_name(
+            getitem_fn,
+            fallback_owner_name=getitem_fn.symbol_identity.owner_name
+            or std_dict_cls.name,
+        )
+        val_ref_type = HirRefType(inner=dict_val_type)
+        _ = full_host._emit_call_or_invoke(
+            callee=MirOperand(kind="const", value=getitem_sym),
+            args=[dict_var, key_var],
+            dest=val_addr,
+            return_type=val_ref_type,
+            may_unwind_for_cleanup=full_host._call_may_unwind_for_function_cleanup(
+                getitem_fn
+            ),
+        )
         if class_param_name is not None and isinstance(param_type, HirUnresolvedType):
             initialize_class_snapshot_slot(
                 snapshot_host,
@@ -586,33 +557,26 @@ def _emit_runtime_kw_unknown_key_checks(
         mismatch = host._current_func.new_var(f"kw_mismatch_{temp_name}")
         mismatch.type = _bool_type()
         std_dict_cls = _std_dict_class(host, dict_type)
-        if std_dict_cls is not None:
-            full_host = cast(FunctionLoweringHost, cast(object, host))
-            len_fn = std_dict_cls.method_definitions.get("__len__")
-            if not isinstance(len_fn, HirFunction):
-                raise TypeError(f"{std_dict_cls.name} is missing __len__ method")
-            len_sym = full_host._function_abi_symbol_name(
-                len_fn,
-                fallback_owner_name=len_fn.symbol_identity.owner_name
-                or std_dict_cls.name,
-            )
-            _ = full_host._emit_call_or_invoke(
-                callee=MirOperand(kind="const", value=len_sym),
-                args=[dict_var],
-                dest=dict_len,
-                return_type=_i64_type(),
-                may_unwind_for_cleanup=full_host._call_may_unwind_for_function_cleanup(
-                    len_fn
-                ),
-            )
-        else:
-            host._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.DICT_LEN,
-                    dest=dict_len,
-                    lhs=MirOperand(kind="var", value=dict_var),
-                )
-            )
+        if std_dict_cls is None:
+            raise TypeError("keyword argument unpacking requires a std.dict class")
+        full_host = cast(FunctionLoweringHost, cast(object, host))
+        len_fn = std_dict_cls.method_definitions.get("__len__")
+        if not isinstance(len_fn, HirFunction):
+            raise TypeError(f"{std_dict_cls.name} is missing __len__ method")
+        len_sym = full_host._function_abi_symbol_name(
+            len_fn,
+            fallback_owner_name=len_fn.symbol_identity.owner_name
+            or std_dict_cls.name,
+        )
+        _ = full_host._emit_call_or_invoke(
+            callee=MirOperand(kind="const", value=len_sym),
+            args=[dict_var],
+            dest=dict_len,
+            return_type=_i64_type(),
+            may_unwind_for_cleanup=full_host._call_may_unwind_for_function_cleanup(
+                len_fn
+            ),
+        )
         host._current_block.instructions.extend(
             (
                 MirInstr(

@@ -22,10 +22,7 @@ from cyc.hir.nodes import (
 from cyc.mir.cleanup_contract import (
     ArrayCleanupPayload,
     CallableCleanupPayload,
-    CleanupContainerKind,
     CleanupLoweringContext,
-    ContainerFreePayload,
-    IteratorFreePayload,
     TupleCleanupPayload,
     VariantCleanupPayload,
     mir_callable_storage_abi,
@@ -58,25 +55,7 @@ def _iterator_underlying_container_type(
 
 
 class CleanupOwnedValueDestructorLoweringMixin:
-    """Lower container, callable, iterator, variant, array, and tuple cleanup."""
-
-    def _emit_container_free(
-        self: CleanupLoweringContext,
-        variable_name: str,
-        kind: CleanupContainerKind,
-        container_type: HirType,
-    ) -> None:
-        allocation = self._alloc_for_cleanup_name(  # pyright: ignore[reportPrivateUsage]  # narrow cleanup ownership host contract
-            variable_name, container_type
-        )
-        if allocation is None:
-            return
-        payload = ContainerFreePayload(
-            kind=kind,
-            container_type=container_type,
-            callable_metadata=self._container_free_callable_metadata(allocation, kind),  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
-        )
-        self._emit_container_destructor_for_addr(allocation, payload)  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
+    """Lower callable, variant, array, and tuple cleanup."""
 
     def _owned_cleanup_may_unwind(
         self: CleanupLoweringContext, typ: HirType, visiting: set[str] | None = None
@@ -150,31 +129,6 @@ class CleanupOwnedValueDestructorLoweringMixin:
         finally:
             visiting.remove(class_name)
 
-    def _emit_container_destructor_for_addr(
-        self: CleanupLoweringContext, allocation: MirVar, payload: ContainerFreePayload
-    ) -> None:
-        """Emit a non-throwing container free instruction."""
-        current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
-        current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
-        value = current_function.new_var(f"{payload.kind}_cleanup")
-        value.type = payload.container_type
-        current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.LOAD,
-                dest=value,
-                lhs=MirOperand(kind="var", value=allocation),
-            )
-        )
-        metadata = payload.as_metadata()
-        metadata["may_unwind"] = False
-        current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.CONTAINER_FREE,
-                lhs=MirOperand(kind="var", value=value),
-                rhs=MirOperand(kind="const", value=metadata),
-            )
-        )
-
     def _emit_aggregate_destructor_for_addr(
         self: CleanupLoweringContext,
         allocation: MirVar,
@@ -223,82 +177,6 @@ class CleanupOwnedValueDestructorLoweringMixin:
                 ),
             )
         )
-
-    def _emit_iterator_free(
-        self: CleanupLoweringContext,
-        variable_name: str,
-        iterator_type: HirType,
-    ) -> None:
-        allocation = self._alloc_for_cleanup_name(  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-            variable_name, iterator_type
-        )
-        if allocation is None:
-            return
-        payload = IteratorFreePayload(
-            value_type=iterator_type,
-            callable_metadata=self._iterator_container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-                allocation,
-                iterator_type,
-            ),
-        )
-        required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-            MirInstr(
-                opcode=Opcode.ITERATOR_FREE,
-                lhs=MirOperand(kind="var", value=allocation),
-                rhs=MirOperand(kind="const", value=payload.as_metadata()),
-            )
-        )
-
-    def _emit_dict_view_free(
-        self: CleanupLoweringContext,
-        variable_name: str,
-        view_type: HirType,
-    ) -> None:
-        allocation = self._alloc_for_cleanup_name(  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-            variable_name, view_type
-        )
-        if allocation is None:
-            return
-        payload = IteratorFreePayload(
-            value_type=view_type,
-            callable_metadata=self._container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-                allocation,
-                "dict",
-            ),
-        )
-        required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-            MirInstr(
-                opcode=Opcode.DICT_VIEW_FREE,
-                lhs=MirOperand(kind="var", value=allocation),
-                rhs=MirOperand(kind="const", value=payload.as_metadata()),
-            )
-        )
-
-    def _iterator_container_free_callable_metadata(
-        self: CleanupLoweringContext,
-        iterator_variable: MirVar,
-        iterator_type: HirType,
-    ) -> dict[str, object]:
-        kind = self._iterator_container_cleanup_kind(iterator_type)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-        if kind is None:
-            return {}
-        return self._container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-            iterator_variable, kind
-        )
-
-    def _iterator_container_cleanup_kind(
-        self: CleanupLoweringContext,
-        iterator_type: HirType,
-    ) -> CleanupContainerKind | None:
-        if self._is_list_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-            return "list"
-        if self._is_dict_iterator_type(  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-            iterator_type
-        ) or self._is_dict_view_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-            return "dict"
-        if self._is_set_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup ownership host contract
-            return "set"
-        return None
 
     def _emit_variant_destructor(
         self: CleanupLoweringContext,

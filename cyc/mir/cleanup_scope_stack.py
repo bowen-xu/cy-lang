@@ -9,10 +9,7 @@ from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
 )
@@ -378,18 +375,6 @@ class CleanupScopeStackLoweringMixin:
             if not isinstance(value_type, HirTupleType):
                 raise TypeError("tuple cleanup requires tuple type metadata")
             self._emit_tuple_destructor(entry.variable_name, value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup-scope host contract
-        elif entry.kind == "list":
-            if not isinstance(value_type, (HirListType, HirDictType, HirSetType)):
-                raise TypeError("container cleanup requires container type metadata")
-            self._emit_container_free(entry.variable_name, "list", value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup-scope host contract
-        elif entry.kind == "dict":
-            if not isinstance(value_type, (HirListType, HirDictType, HirSetType)):
-                raise TypeError("container cleanup requires container type metadata")
-            self._emit_container_free(entry.variable_name, "dict", value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup-scope host contract
-        elif entry.kind == "set":
-            if not isinstance(value_type, (HirListType, HirDictType, HirSetType)):
-                raise TypeError("container cleanup requires container type metadata")
-            self._emit_container_free(entry.variable_name, "set", value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup-scope host contract
         elif entry.kind == "array":
             if not isinstance(value_type, HirArrayType):
                 raise TypeError("array cleanup requires array type metadata")
@@ -398,10 +383,6 @@ class CleanupScopeStackLoweringMixin:
             if not isinstance(value_type, HirFuncType):
                 raise TypeError("callable cleanup requires function type metadata")
             self._emit_callable_free(entry.variable_name, value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup-scope host contract
-        elif entry.kind == "iterator":
-            self._emit_iterator_free(entry.variable_name, value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup-scope host contract
-        elif entry.kind == "dict_view":
-            self._emit_dict_view_free(entry.variable_name, value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup-scope host contract
 
     def _cleanup_range_has_effect(
         self: CleanupLoweringContext, start: int, end: int

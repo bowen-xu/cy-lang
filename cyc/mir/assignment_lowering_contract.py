@@ -19,13 +19,10 @@ from cyc.hir.nodes import (
     HirAttr,
     HirCall,
     HirClass,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirNameRef,
-    HirSetType,
     HirSubscript,
     HirTupleType,
     HirType,
@@ -35,7 +32,6 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_models import (
     ArrayCleanupPayload,
     CleanupKind,
-    ContainerFreePayload,
     TupleCleanupPayload,
     VariantCleanupPayload,
 )
@@ -311,8 +307,6 @@ if TYPE_CHECKING:
 
         def _lower_subscript_addr(self, expr: HirSubscript) -> MirVar | None: ...
 
-        def _lower_slice_assign(self, target: HirSubscript, value: MirVar) -> bool: ...
-
         def _assignment_target_addr(
             self,
             _target: HirExpression,
@@ -333,13 +327,6 @@ if TYPE_CHECKING:
             _value: MirVar,
             *,
             cleanup_existing: bool,
-        ) -> None: ...
-
-        def _emit_dict_set(
-            self,
-            _target: HirSubscript,
-            _value: MirVar,
-            _dict_type: HirDictType,
         ) -> None: ...
 
         def _store_to_addr(
@@ -574,16 +561,6 @@ if TYPE_CHECKING:
             self,
             allocation: MirVar,
             payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload,
-        ) -> None: ...
-        def _emit_container_destructor_for_addr(
-            self, allocation: MirVar, payload: ContainerFreePayload
-        ) -> None: ...
-        def _emit_assignment_container_destructor(
-            self,
-            addr: MirVar,
-            storage_type: HirType,
-            container_type: HirListType | HirDictType | HirSetType,
-            kind: str,
         ) -> None: ...
         def _emit_assignment_callable_destructor(
             self, addr: MirVar, storage_type: HirType, callable_type: HirFuncType

@@ -14,7 +14,6 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirIsinstance,
-    HirListType,
     HirLiteral,
     HirPrimitiveType,
     HirPtrType,
@@ -36,7 +35,6 @@ from cyc.mir.callable_storage_abi import (
 )
 from cyc.mir.expression_contract import (
     ExpressionLoweringResult,
-    ListConcatPayload,
     grounded_function_symbol,
     mir_callable_storage_abi,
 )
@@ -212,37 +210,6 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
                     rhs=MirOperand(kind="const", value=[lv, rv]),
                 )
             )
-            return v, expr.resolved_type
-
-        list_type = self._canonical_type(expr.resolved_type)
-        if expr.op == "+" and isinstance(list_type, HirListType):
-            callable_storage_abi = self._list_concat_callable_storage_abi(lv, rv)
-            metadata = self._list_concat_callable_storage_metadata(
-                lv,
-                rv,
-                callable_storage_abi,
-            )
-            v = mf.new_var("list_concat")
-            v.type = expr.resolved_type
-            v.callable_storage_abi = callable_storage_abi
-            self._apply_projected_callable_storage_metadata(v, list_type, metadata)
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.LIST_CONCAT,
-                    dest=v,
-                    lhs=MirOperand(kind="var", value=lv),
-                    rhs=MirOperand(
-                        kind="const",
-                        value=ListConcatPayload(
-                            right=rv,
-                            element_type=list_type.inner,
-                            callable_storage_abi=callable_storage_abi,
-                            callable_metadata=metadata,
-                        ).as_metadata(),
-                    ),
-                )
-            )
-            self._mark_callable_result_storage_abi(v, expr.resolved_type)
             return v, expr.resolved_type
 
         if self._requires_inline_primitive_binop(expr):

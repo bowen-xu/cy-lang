@@ -103,7 +103,6 @@ from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
 from cyc.mir.expression_constructors import ConstructorExpressionLoweringMixin
-from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.expression_host import ExpressionLoweringContext
 from cyc.mir.expressions import ExpressionLoweringMixin
 from cyc.mir.function_contract import (
@@ -140,7 +139,6 @@ from cyc.mir.loops import (
     LoopLoweringOrchestrator,
 )
 from cyc.mir.lower_aggregate_returns import AggregateReturnLoweringOrchestrator
-from cyc.mir.lower_container_returns import ContainerReturnLoweringOrchestrator
 from cyc.mir.lower_contract import FinallyBody, FinallyFrame
 from cyc.mir.lower_host import LoweringHost
 from cyc.mir.lower_return_dispatch import ReturnDispatchLoweringOrchestrator
@@ -716,27 +714,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
             transfer_variant_ownership=transfer_variant_ownership,
         )
 
-    def _lower_slice_index_parts(
-        self, expr: HirExpression
-    ) -> dict[str, MirVar | bool]:
-        """Lower slice index metadata via the lvalue collaborator."""
-
-        return self._collaborators.lvalue.lower_slice_index_parts(expr)
-
-    def _lower_slice_field(
-        self, expr: HirExpression, field_name: str
-    ) -> MirVar:
-        """Lower a slice field via the lvalue collaborator."""
-
-        return self._collaborators.lvalue.lower_slice_field(expr, field_name)
-
-    def _lower_slice_bool_field(
-        self, expr: HirExpression, field_name: str
-    ) -> MirVar:
-        """Lower a slice boolean field via the lvalue collaborator."""
-
-        return self._collaborators.lvalue.lower_slice_bool_field(expr, field_name)
-
     @override
     def _lower_slice_part(
         self, expr: HirExpression | None, default_value: int
@@ -744,21 +721,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
         """Lower a slice boundary via the lvalue collaborator."""
 
         return self._collaborators.lvalue.lower_slice_part(expr, default_value)
-
-    @override
-    def _lower_slice_subscript(
-        self, expr: HirSubscript
-    ) -> ExpressionLoweringResult:
-        """Lower a list slice via the lvalue collaborator."""
-
-        return self._collaborators.lvalue.lower_slice_subscript(expr)
-
-    def _lower_slice_assign(
-        self, target: HirSubscript, value: MirVar
-    ) -> bool:
-        """Lower a list slice assignment via the lvalue collaborator."""
-
-        return self._collaborators.lvalue.lower_slice_assign(target, value)
 
     @override
     def _lower_lvalue_addr(
@@ -920,13 +882,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
         self._assignment_orchestrator.store_to_subscript_target(
             target, val, cleanup_existing=cleanup_existing
         )
-
-    def _emit_dict_set(
-        self, target: HirSubscript, val: MirVar, dict_type: HirDictType
-    ) -> None:
-        """Emit a dict write via the assignment collaborator."""
-
-        self._assignment_orchestrator.emit_dict_set(target, val, dict_type)
 
     def _sync_assignment_callable_storage_metadata(
         self, target: MirVar, value: MirVar
@@ -2287,10 +2242,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
         return self._collaborators.return_dispatch
 
     @property
-    def _container_return_orchestrator(self) -> ContainerReturnLoweringOrchestrator:
-        return self._collaborators.container_return
-
-    @property
     def _aggregate_return_orchestrator(self) -> AggregateReturnLoweringOrchestrator:
         return self._collaborators.aggregate_return
 
@@ -2461,43 +2412,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
     ) -> MirVar:
         """Prepare a callable return value."""
 
-        return self._container_return_orchestrator.prepare_callable_value(
-            value,
-            mir_function,
-        )
-
-    def _prepare_list_return_value(
-        self,
-        value: MirVar,
-        mir_function: MirFunction,
-    ) -> MirVar:
-        """Prepare a list return value."""
-
-        return self._container_return_orchestrator.prepare_list_value(
-            value,
-            mir_function,
-        )
-
-    def _prepare_dict_return_value(
-        self,
-        value: MirVar,
-        mir_function: MirFunction,
-    ) -> MirVar:
-        """Prepare a dict return value."""
-
-        return self._container_return_orchestrator.prepare_dict_value(
-            value,
-            mir_function,
-        )
-
-    def _prepare_set_return_value(
-        self,
-        value: MirVar,
-        mir_function: MirFunction,
-    ) -> MirVar:
-        """Prepare a set return value."""
-
-        return self._container_return_orchestrator.prepare_set_value(
+        return self._return_dispatch_orchestrator.prepare_callable_value(
             value,
             mir_function,
         )

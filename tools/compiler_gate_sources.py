@@ -47,8 +47,6 @@ _CONSTRUCTOR_EXPRESSION_IMPLEMENTATION_FILES: tuple[str, ...] = (
     "constructor_expression_callable_abi_collections.py",
     "constructor_expression_callable_abi_tuples.py",
     "constructor_expression_container_literals.py",
-    "constructor_expression_container_metadata_candidates.py",
-    "constructor_expression_container_metadata_consensus.py",
     "constructor_expression_reference_addresses.py",
     "constructor_expression_set_array_literals.py",
     "constructor_expression_tuple_literals.py",
