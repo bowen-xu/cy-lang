@@ -23,11 +23,9 @@ from cyc.hir.nodes import (
     HirClass,
     HirConstType,
     HirCrefType,
-    HirDictType,
-    HirListType,
     HirPrimitiveType,
+    HirPtrType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -35,10 +33,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
-from cyc.hir.type_identity import (
-    format_cy_source_type_with_classes,
-    std_class_template_name,
-)
+from cyc.hir.type_identity import format_cy_source_type_with_classes
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.ir import MirFunction, MirVar
 
@@ -50,7 +45,6 @@ __all__: list[str] = [
 _DW_ATE_BOOLEAN: int = 0x02
 _DW_ATE_FLOAT: int = 0x04
 _DW_ATE_SIGNED: int = 0x05
-_DW_ATE_SIGNED_CHAR: int = 0x06
 _DW_ATE_UNSIGNED: int = 0x07
 
 
@@ -135,7 +129,7 @@ class DwarfTypeBuilder:
             return self._backend.debug_pointer_type(
                 self._debug_builder,
                 cls_di,
-                f"ref[{function.owner_type_name}]",
+                f"ref[{self._class_source_name(function.owner_type_name)}]",
             )
         slot_hir = slot.type if isinstance(slot.type, HirType) else None
         if slot_hir is not None:
@@ -148,7 +142,7 @@ class DwarfTypeBuilder:
                 return self._backend.debug_pointer_type(
                     self._debug_builder,
                     cls_di,
-                    f"ref[{slot_hir.name}]",
+                    f"ref[{self._class_source_name(slot_hir.name)}]",
                 )
             resolved = self.di_type_for_hir_type(slot_hir)
             if resolved is not None:
@@ -159,7 +153,7 @@ class DwarfTypeBuilder:
                 return self._backend.debug_pointer_type(
                     self._debug_builder,
                     cls_di,
-                    f"ref[{slot.type_hint}]",
+                    f"ref[{self._class_source_name(slot.type_hint)}]",
                 )
             return cls_di
         return self.int64_di()
@@ -180,8 +174,19 @@ class DwarfTypeBuilder:
             return cached
 
         result: object | None = None
-        if isinstance(hir_type, (HirRefType, HirCrefType)):
-            inner_di = self.di_type_for_hir_type(hir_type.inner)
+        cycle_broken = False
+        if isinstance(hir_type, HirPtrType):
+            # Check HirPtrType before HirRefType because HirPtrType subclasses HirRefType.
+            cycle_broken = self._is_active_class_reference(hir_type.inner)
+            inner_di = self._di_type_for_pointer_element(hir_type.inner)
+            result = self._backend.debug_pointer_type(
+                self._debug_builder,
+                inner_di,
+                self._format_source_type(hir_type),
+            )
+        elif isinstance(hir_type, (HirRefType, HirCrefType)):
+            cycle_broken = self._is_active_class_reference(hir_type.inner)
+            inner_di = self._di_type_for_pointer_element(hir_type.inner)
             result = self._backend.debug_pointer_type(
                 self._debug_builder,
                 inner_di,
@@ -201,12 +206,6 @@ class DwarfTypeBuilder:
                 ("data", "vtable"),
                 (vptr, vptr),
             )
-        elif isinstance(hir_type, HirListType):
-            result = self._di_type_for_list(hir_type)
-        elif isinstance(hir_type, HirDictType):
-            result = self._di_type_for_dict(hir_type)
-        elif isinstance(hir_type, HirSetType):
-            result = self._di_type_for_set(hir_type)
         elif isinstance(hir_type, HirTupleType):
             result = self._di_type_for_tuple(hir_type)
         elif isinstance(hir_type, HirArrayType):
@@ -229,32 +228,25 @@ class DwarfTypeBuilder:
         else:
             result = self.int64_di()
 
-        if result is not None:
+        if result is not None and not cycle_broken:
             self._di_type_cache[cache_key] = result
         return result
 
     def di_type_for_class(self, class_name: str) -> object:
         """Build a ``DICompositeType`` from ordered class field layouts, falling back to a pointer on reference cycles."""
 
-        if class_name == "str":
-            str_di = self._di_type_for_primitive(PrimitiveKind.STR)
-            if str_di is not None:
-                return str_di
         cache_key = f"class:{class_name}"
         cached = self._di_type_cache.get(cache_key)
         if cached is not None:
             return cached
         cls = self._callbacks.hir_class_map.get(class_name)
         ir_cls = self._callbacks.class_types.get(class_name)
+        dwarf_name = self._class_source_name(class_name)
         if cls is None or ir_cls is None or class_name in self._active_classes:
-            return self._void_ptr_di(class_name)
+            return self._void_ptr_di(dwarf_name)
 
         self._active_classes.add(class_name)
         try:
-            std_container_di = self._di_type_for_std_container_class(cls, ir_cls)
-            if std_container_di is not None:
-                self._di_type_cache[cache_key] = std_container_di
-                return std_container_di
             field_names = self._callbacks.ordered_class_field_names(cls)
             field_types = self._callbacks.ordered_class_field_types(cls)
             member_di_types: list[object] = []
@@ -272,7 +264,7 @@ class DwarfTypeBuilder:
             created = self._backend.debug_struct_type(
                 self._debug_builder,
                 self._file_scope_resolver(src_path),
-                class_name,
+                dwarf_name,
                 line,
                 ir_cls,
                 field_names,
@@ -299,25 +291,6 @@ class DwarfTypeBuilder:
         if cached is not None:
             return cached
 
-        if kind == PrimitiveKind.STR:
-            char_ty = self._backend.debug_basic_type(
-                self._debug_builder, "char", 8, _DW_ATE_SIGNED_CHAR
-            )
-            char_ptr = self._backend.debug_pointer_type(
-                self._debug_builder, char_ty, "const char*"
-            )
-            created = self._backend.debug_struct_type(
-                self._debug_builder,
-                self._default_file_scope,
-                "cy_str_t",
-                0,
-                self._callbacks.str_type,
-                ("ptr", "len"),
-                (char_ptr, self.int64_di()),
-            )
-            self._di_type_cache[key] = created
-            return created
-
         table: dict[PrimitiveKind, tuple[str, int, int]] = {
             PrimitiveKind.INT8: ("int8", 8, _DW_ATE_SIGNED),
             PrimitiveKind.INT16: ("int16", 16, _DW_ATE_SIGNED),
@@ -331,7 +304,13 @@ class DwarfTypeBuilder:
             PrimitiveKind.FLOAT64: ("float64", 64, _DW_ATE_FLOAT),
             PrimitiveKind.BOOL: ("bool", 8, _DW_ATE_BOOLEAN),
         }
-        name, bits, encoding = table[kind]
+        entry = table.get(kind)
+        if entry is None:
+            class_name = kind.name.lower()
+            if class_name in self._callbacks.hir_class_map:
+                return self.di_type_for_class(class_name)
+            return None
+        name, bits, encoding = entry
         created = self._backend.debug_basic_type(
             self._debug_builder, name, bits, encoding
         )
@@ -343,155 +322,16 @@ class DwarfTypeBuilder:
             hir_type, self._callbacks.hir_class_map
         )
 
-    def _di_type_for_std_container_class(
-        self, cls: HirClass, ir_cls: object
-    ) -> object | None:
-        if not cls.is_generic_class_instance or not cls.generic_type_args:
-            return None
-        template_name = std_class_template_name(cls)
-        if template_name == "list" and len(cls.generic_type_args) == 1:
-            elem_type = cls.generic_type_args[0]
-            elem_spelling = self._format_source_type(elem_type)
-            elem_di = self._di_type_for_pointer_element(elem_type)
-            data_ptr_di = self._backend.debug_pointer_type(
-                self._debug_builder, elem_di, f"{elem_spelling}*"
-            )
-            i64_di = self.int64_di()
-            return self._backend.debug_struct_type(
-                self._debug_builder,
-                self._default_file_scope,
-                f"cy_list[{elem_spelling}]",
-                0,
-                ir_cls,
-                ("data", "len", "cap"),
-                (data_ptr_di, i64_di, i64_di),
-            )
-        if template_name == "dict" and len(cls.generic_type_args) == 2:
-            key_type, val_type = cls.generic_type_args[0], cls.generic_type_args[1]
-            k_spell = self._format_source_type(key_type)
-            v_spell = self._format_source_type(val_type)
-            k_ptr = self._backend.debug_pointer_type(
-                self._debug_builder,
-                self._di_type_for_pointer_element(key_type),
-                f"{k_spell}*",
-            )
-            v_ptr = self._backend.debug_pointer_type(
-                self._debug_builder,
-                self._di_type_for_pointer_element(val_type),
-                f"{v_spell}*",
-            )
-            u8_ptr = self._uint8_ptr_di()
-            i64_di = self.int64_di()
-            return self._backend.debug_struct_type(
-                self._debug_builder,
-                self._default_file_scope,
-                f"cy_dict[{k_spell}, {v_spell}]",
-                0,
-                ir_cls,
-                ("keys", "values", "states", "len", "cap"),
-                (k_ptr, v_ptr, u8_ptr, i64_di, i64_di),
-            )
-        if template_name == "set" and len(cls.generic_type_args) == 1:
-            elem_type = cls.generic_type_args[0]
-            e_spell = self._format_source_type(elem_type)
-            e_ptr = self._backend.debug_pointer_type(
-                self._debug_builder,
-                self._di_type_for_pointer_element(elem_type),
-                f"{e_spell}*",
-            )
-            u8_ptr = self._uint8_ptr_di()
-            i64_di = self.int64_di()
-            return self._backend.debug_struct_type(
-                self._debug_builder,
-                self._default_file_scope,
-                f"cy_set[{e_spell}]",
-                0,
-                ir_cls,
-                ("elems", "states", "len", "cap"),
-                (e_ptr, u8_ptr, i64_di, i64_di),
-            )
-        return None
+    def _class_source_name(self, class_name: str) -> str:
+        cls = self._callbacks.hir_class_map.get(class_name)
+        if cls is not None and cls.is_generic_class_instance and cls.generic_type_args:
+            return self._format_source_type(HirUnresolvedType(name=class_name))
+        return class_name
 
-    def _di_type_for_list(self, hir_type: HirListType) -> object:
-        elem_spelling = self._format_source_type(hir_type.inner)
-        elem_di = self._di_type_for_pointer_element(hir_type.inner)
-        data_ptr_di = self._backend.debug_pointer_type(
-            self._debug_builder, elem_di, f"{elem_spelling}*"
-        )
-        u8_ptr_di = self._uint8_ptr_di()
-        i64_di = self.int64_di()
-        p = self._callbacks.ptr_to(self._callbacks.int8)
-        i64 = self._callbacks.int64
-        ir_layout = self._callbacks.struct_type([p, p, i64, i64, i64])
-        storage_di = self._backend.debug_struct_type(
-            self._debug_builder,
-            self._default_file_scope,
-            f"cy_list_storage[{elem_spelling}]",
-            0,
-            ir_layout,
-            ("data", "elem_states", "len", "cap", "elem_size"),
-            (data_ptr_di, u8_ptr_di, i64_di, i64_di, i64_di),
-        )
-        return self._backend.debug_pointer_type(
-            self._debug_builder, storage_di, f"cy_list[{elem_spelling}]"
-        )
-
-    def _di_type_for_dict(self, hir_type: HirDictType) -> object:
-        k_spell = self._format_source_type(hir_type.key)
-        v_spell = self._format_source_type(hir_type.value)
-        k_ptr = self._backend.debug_pointer_type(
-            self._debug_builder,
-            self._di_type_for_pointer_element(hir_type.key),
-            f"{k_spell}*",
-        )
-        v_ptr = self._backend.debug_pointer_type(
-            self._debug_builder,
-            self._di_type_for_pointer_element(hir_type.value),
-            f"{v_spell}*",
-        )
-        u8_ptr = self._uint8_ptr_di()
-        i64_di = self.int64_di()
-        p = self._callbacks.ptr_to(self._callbacks.int8)
-        i64 = self._callbacks.int64
-        ir_layout = self._callbacks.struct_type(
-            [p, p, p, i64, i64, i64, i64, i64, p, p, p, p]
-        )
-        storage_di = self._backend.debug_struct_type(
-            self._debug_builder,
-            self._default_file_scope,
-            f"cy_dict_storage[{k_spell}, {v_spell}]",
-            0,
-            ir_layout,
-            ("keys", "values", "states", "len", "cap", "key_size", "value_size", "key_kind"),
-            (k_ptr, v_ptr, u8_ptr, i64_di, i64_di, i64_di, i64_di, i64_di),
-        )
-        return self._backend.debug_pointer_type(
-            self._debug_builder, storage_di, f"cy_dict[{k_spell}, {v_spell}]"
-        )
-
-    def _di_type_for_set(self, hir_type: HirSetType) -> object:
-        e_spell = self._format_source_type(hir_type.inner)
-        e_ptr = self._backend.debug_pointer_type(
-            self._debug_builder,
-            self._di_type_for_pointer_element(hir_type.inner),
-            f"{e_spell}*",
-        )
-        u8_ptr = self._uint8_ptr_di()
-        i64_di = self.int64_di()
-        p = self._callbacks.ptr_to(self._callbacks.int8)
-        i64 = self._callbacks.int64
-        ir_layout = self._callbacks.struct_type([p, p, i64, i64, i64, i64, p, p, p, p])
-        storage_di = self._backend.debug_struct_type(
-            self._debug_builder,
-            self._default_file_scope,
-            f"cy_set_storage[{e_spell}]",
-            0,
-            ir_layout,
-            ("elems", "states", "len", "cap", "elem_size", "elem_kind"),
-            (e_ptr, u8_ptr, i64_di, i64_di, i64_di, i64_di),
-        )
-        return self._backend.debug_pointer_type(
-            self._debug_builder, storage_di, f"cy_set[{e_spell}]"
+    def _is_active_class_reference(self, elem_type: HirType) -> bool:
+        return (
+            isinstance(elem_type, HirUnresolvedType)
+            and elem_type.name in self._active_classes
         )
 
     def _di_type_for_tuple(self, hir_type: HirTupleType) -> object:
@@ -544,18 +384,14 @@ class DwarfTypeBuilder:
 
     def _di_type_for_class_field(self, field_type: HirType | None) -> object | None:
         if (
-            isinstance(field_type, (HirRefType, HirCrefType))
-            and isinstance(field_type.inner, HirUnresolvedType)
-            and field_type.inner.name in self._active_classes
+            isinstance(field_type, (HirPtrType, HirRefType, HirCrefType))
+            and self._is_active_class_reference(field_type.inner)
         ):
             return self._void_ptr_di(self._format_source_type(field_type))
         return self.di_type_for_hir_type(field_type)
 
     def _di_type_for_pointer_element(self, elem_type: HirType) -> object | None:
-        if (
-            isinstance(elem_type, HirUnresolvedType)
-            and elem_type.name in self._active_classes
-        ):
+        if self._is_active_class_reference(elem_type):
             return None
         return self.di_type_for_hir_type(elem_type)
 
@@ -564,16 +400,6 @@ class DwarfTypeBuilder:
         if res is None:
             raise RuntimeError("failed to construct DWARF uint8 basic type")
         return res
-
-    def _uint8_ptr_di(self) -> object:
-        cached = self._di_type_cache.get("ptr:uint8")
-        if cached is not None:
-            return cached
-        created = self._backend.debug_pointer_type(
-            self._debug_builder, self._uint8_di(), "uint8*"
-        )
-        self._di_type_cache["ptr:uint8"] = created
-        return created
 
     def _void_ptr_di(self, name: str = "void*") -> object:
         key = f"void_ptr:{name}"

@@ -250,6 +250,70 @@ class DwarfDebugBuildTests(unittest.TestCase):
         self.assertTrue(print_entries[0]["is_internal"])
         self.assertIsNone(print_entries[0]["source_path"])
 
+    def test_dwarf_emits_real_stdlib_classes_generic_names_and_ptr_cycles(
+        self,
+    ) -> None:
+        """DWARF should emit real stdlib struct layouts, source generic names, and cycle-safe ``ptr[T]`` types."""
+
+        source = """\
+class Box[T]:
+    val: T
+
+    def __init__(self, v: T) -> None:
+        self.val = v
+
+
+class Node:
+    val: int64
+    next: ptr[Node]
+
+    def __init__(self, v: int64) -> None:
+        self.val = v
+        self.next = ptr[Node].null()
+
+
+def inspect(seed: int64) -> int64:
+    s: str = "hello"
+    nums: list[int64] = [seed, seed + 1]
+    scores: dict[str, int64] = {"k": seed}
+    tags: set[int64] = {seed}
+    wrapped = Box[int64](seed)
+    node = Node(seed)
+    node_ptr: ptr[Node] = node.next
+    return len(s) + len(nums) + len(scores) + len(tags) + wrapped.val + (1 if node_ptr.is_null() else 0)
+
+
+def main() -> int64:
+    return inspect(4)
+"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source_file = Path(tmpdir) / "stdlib_dwarf.cy"
+            _ = source_file.write_text(source, encoding="utf-8")
+            debug_ir, _manifest = compile_file_with_debug_manifest(
+                str(source_file),
+                opt_level=0,
+            )
+
+        self.assertNotIn('name: "cy_str_t"', debug_ir)
+        self.assertNotIn('name: "cy_list[', debug_ir)
+        self.assertNotIn('name: "cy_dict[', debug_ir)
+        self.assertNotIn('name: "cy_set[', debug_ir)
+        self.assertIn('tag: DW_TAG_structure_type, name: "str"', debug_ir)
+        self.assertIn('tag: DW_TAG_member, name: "data"', debug_ir)
+        self.assertIn('tag: DW_TAG_structure_type, name: "list[int64]"', debug_ir)
+        self.assertIn('tag: DW_TAG_member, name: "__data"', debug_ir)
+        self.assertIn('tag: DW_TAG_structure_type, name: "dict[str, int64]"', debug_ir)
+        self.assertIn('tag: DW_TAG_member, name: "__keys"', debug_ir)
+        self.assertIn('tag: DW_TAG_member, name: "__values"', debug_ir)
+        self.assertIn('tag: DW_TAG_structure_type, name: "set[int64]"', debug_ir)
+        self.assertIn('tag: DW_TAG_member, name: "__elems"', debug_ir)
+        self.assertIn('tag: DW_TAG_structure_type, name: "Box[int64]"', debug_ir)
+        self.assertIn('tag: DW_TAG_pointer_type, name: "ptr[Node]", baseType: null', debug_ir)
+        self.assertRegex(
+            debug_ir,
+            r'tag: DW_TAG_pointer_type, name: "ptr\[Node\]", baseType: ![0-9]+',
+        )
+
 
 if __name__ == "__main__":
     _ = unittest.main()

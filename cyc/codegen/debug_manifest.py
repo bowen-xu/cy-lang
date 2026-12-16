@@ -14,10 +14,7 @@ from cyc.hir.nodes import (
     HirClass,
     HirConstType,
     HirCrefType,
-    HirDictType,
-    HirListType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -299,13 +296,9 @@ def _collect_variants(
         return
     if isinstance(
         hir_type,
-        (HirRefType, HirCrefType, HirConstType, HirListType, HirSetType, HirArrayType),
+        (HirRefType, HirCrefType, HirConstType, HirArrayType),
     ):
         _collect_variants(hir_type.inner, variants_out, class_map, seen_classes)
-        return
-    if isinstance(hir_type, HirDictType):
-        _collect_variants(hir_type.key, variants_out, class_map, seen_classes)
-        _collect_variants(hir_type.value, variants_out, class_map, seen_classes)
         return
     if isinstance(hir_type, HirTupleType):
         for elem in hir_type.elements:
