@@ -18,38 +18,27 @@ _CODEGEN_ROOT: Final[Path] = _ROOT / "cyc" / "codegen"
 _FACADE_MODULE: Final[str] = "cyc.codegen.container_cleanup"
 _HOST_MODULE: Final[str] = "cyc.codegen.container_cleanup_host"
 _FRAGMENT_EXPORTS: Final[dict[str, str]] = {
-    "container_cleanup_container_destructors.py": (
-        "ContainerCleanupContainerDestructorsMixin"
-    ),
     "container_cleanup_destructor_selection.py": (
         "ContainerCleanupDestructorSelectionMixin"
     ),
     "container_cleanup_element_destructors.py": (
         "ContainerCleanupElementDestructorsMixin"
     ),
-    "container_cleanup_free_dispatch.py": "ContainerCleanupFreeDispatchMixin",
-    "container_cleanup_iterator_views.py": "ContainerCleanupIteratorViewsMixin",
-    "container_cleanup_owned_destructors.py": ("ContainerCleanupOwnedDestructorsMixin"),
+    "container_cleanup_owned_destructors.py": "ContainerCleanupOwnedDestructorsMixin",
 }
 _FAMILY_MODULES: Final[frozenset[str]] = frozenset(
     {
         _FACADE_MODULE,
-        "cyc.codegen.container_cleanup_container_destructors",
         "cyc.codegen.container_cleanup_contracts",
         "cyc.codegen.container_cleanup_destructor_selection",
         "cyc.codegen.container_cleanup_element_destructors",
-        "cyc.codegen.container_cleanup_free_dispatch",
         _HOST_MODULE,
-        "cyc.codegen.container_cleanup_iterator_views",
         "cyc.codegen.container_cleanup_owned_destructors",
     }
 )
 _EXPECTED_FRAGMENT_ORDER: Final[tuple[str, ...]] = (
-    "ContainerCleanupIteratorViewsMixin",
-    "ContainerCleanupFreeDispatchMixin",
     "ContainerCleanupElementDestructorsMixin",
     "ContainerCleanupDestructorSelectionMixin",
-    "ContainerCleanupContainerDestructorsMixin",
     "ContainerCleanupOwnedDestructorsMixin",
 )
 _OLD_FRAGMENT_FILES: Final[tuple[str, ...]] = (
@@ -59,6 +48,10 @@ _OLD_FRAGMENT_FILES: Final[tuple[str, ...]] = (
     "_container_cleanup_codegen_element_cleanup_01.py",
     "_container_cleanup_codegen_iterator_and_view_01.py",
     "_container_cleanup_codegen_owned_value_dtors_01.py",
+    "container_cleanup_container_destructors.py",
+    "container_cleanup_free_dispatch.py",
+    "container_cleanup_iterator_views.py",
+    "container_slice_cleanup.py",
 )
 _FORBIDDEN_DYNAMIC_CALLS: Final[frozenset[str]] = frozenset(
     {"getattr", "setattr", "hasattr"}
@@ -149,9 +142,9 @@ class ContainerCleanupStructureTests(unittest.TestCase):
         self.assertEqual(set(), runtime_capabilities)
         self.assertEqual(
             _EXPECTED_FRAGMENT_ORDER,
-            tuple(base.__name__ for base in ContainerCleanupCodegenMixin.__mro__[1:7]),
+            tuple(base.__name__ for base in ContainerCleanupCodegenMixin.__mro__[1:4]),
         )
-        self.assertIs(ContainerCleanupHost, ContainerCleanupCodegenMixin.__mro__[7])
+        self.assertIs(ContainerCleanupHost, ContainerCleanupCodegenMixin.__mro__[4])
 
     def test_host_stub_declares_static_capabilities_only(self) -> None:
         """Verify that static capability exists only on the public host stub."""
@@ -165,7 +158,7 @@ class ContainerCleanupStructureTests(unittest.TestCase):
 
         self.assertNotIn("def _cleanup_fn_for_type(", runtime_source)
         self.assertIn("def _cleanup_fn_for_type(", stub_source)
-        self.assertIn("def _emit_container_free_value(", stub_source)
+        self.assertIn("def _class_dtor_for_type(", stub_source)
         self.assertNotIn("TYPE_CHECKING", runtime_source + stub_source)
         self.assertNotIn("# pyright:", runtime_source + stub_source)
 
@@ -196,7 +189,7 @@ class ContainerCleanupStructureTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         self.assertIn("def _cleanup_fn_for_type(", source)
-        self.assertIn("def _emit_container_free_value(", source)
+        self.assertIn("def _class_dtor_for_type(", source)
         self.assertNotIn("class ContainerCleanupCallableProjection", source)
         self.assertNotIn("class ContainerCleanupHost", source)
         self.assertNotIn("container_cleanup_host.pyi", source)
@@ -205,11 +198,8 @@ class ContainerCleanupStructureTests(unittest.TestCase):
             gate_sources,
         )
         self.assertNotIn("_container_cleanup_codegen_*.py", gate_sources)
-        self.assertIn("abi_parts: list[str]", cleanup_prepare_source)
-        self.assertIn(
-            "_container_free_kwargs_from_meta(metadata)",
-            iterator_prepare_source,
-        )
+        self.assertIn("abi_parts = [callable_storage_abi.describe()]", cleanup_prepare_source)
+        _ = iterator_prepare_source
 
     def test_family_has_no_python_standard_findings(self) -> None:
         """Verify that the container cleanup family passes the project Python coding standard scan."""

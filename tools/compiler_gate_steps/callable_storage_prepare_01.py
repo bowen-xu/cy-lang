@@ -138,7 +138,7 @@ def run(state: CompilerGateState) -> object:
     state.codegen_eh_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/eh.py")
     state.codegen_memory_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/memory.py")
     state.codegen_container_list_source = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/container_list.py"
+        COMPILER_GATE_ROOT, "cyc/codegen/value_boundary_retain.py"
     )
     state.codegen_container_cleanup_source = read_gate_source(
         COMPILER_GATE_ROOT, "cyc/codegen/container_cleanup.py"
@@ -346,8 +346,6 @@ def run(state: CompilerGateState) -> object:
                 read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_cleanup.py"),
                 read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/variant.py"),
                 read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/memory.py"),
-                read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_list.py"),
-                read_gate_source(COMPILER_GATE_ROOT, "cyc/codegen/container_set.py"),
                 (COMPILER_GATE_ROOT / "cyc/codegen/globals.py").read_text(encoding="utf-8"),
             )
         )

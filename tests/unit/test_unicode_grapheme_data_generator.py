@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from cyc.codegen import unicode_grapheme_data as static_data
+from tools import unicode_grapheme_data as static_data
 from tools.generate_unicode_grapheme_data import (
     collect_grapheme_tables,
     format_python_module,

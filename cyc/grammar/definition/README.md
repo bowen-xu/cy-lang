@@ -42,7 +42,7 @@ python tools/generate_unicode_grapheme_data.py \
   --emoji-data /path/to/emoji-data.txt \
   --derived-core-properties /path/to/DerivedCoreProperties.txt \
   --grapheme-break-test /path/to/GraphemeBreakTest.txt \
-  --output cyc/codegen/unicode_grapheme_data.py
+  --output tools/unicode_grapheme_data.py
 ```
 
 Check that generated Unicode tables are current:
@@ -53,6 +53,6 @@ python tools/generate_unicode_grapheme_data.py \
   --emoji-data /path/to/emoji-data.txt \
   --derived-core-properties /path/to/DerivedCoreProperties.txt \
   --grapheme-break-test /path/to/GraphemeBreakTest.txt \
-  --output cyc/codegen/unicode_grapheme_data.py \
+  --output tools/unicode_grapheme_data.py \
   --check
 ```

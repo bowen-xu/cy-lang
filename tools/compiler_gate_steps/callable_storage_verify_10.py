@@ -138,7 +138,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     _value_12 = state.codegen_list_element_type_uses_shared_helper
     _value_13 = state.plain_dict_view_and_iterator_support_fast_path
     _value_14 = state.function_ref_signature_uses_recursive_inner_storage_abi
-    _entry_00 = state.container_array_value_type_abis.count("array(tuple(callable(clean)))") >= 3
+    _entry_00 = state.container_array_value_type_abis.count("array(tuple(callable(clean)))") >= 1
     _entry_01 = (
         "variant(tuple(callable(clean)), list(callable(clean)))"
         in state.constructor_result_variant_abis

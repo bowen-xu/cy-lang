@@ -488,21 +488,6 @@ def run(state: _CallableStorageVerifyState) -> object:
             )
 
         state.return_copy_results = {
-            "list": return_copy_abi_description(
-                state.list_tuple_type,
-                state.Opcode.LIST_COPY,
-                "callable_storage_abi_gate_list_return_copy",
-            ),
-            "dict": return_copy_abi_description(
-                state.dict_tuple_type,
-                state.Opcode.DICT_COPY,
-                "callable_storage_abi_gate_dict_return_copy",
-            ),
-            "set": return_copy_abi_description(
-                state.set_tuple_type,
-                state.Opcode.SET_COPY,
-                "callable_storage_abi_gate_set_return_copy",
-            ),
             "tuple": return_copy_abi_description(
                 state.tuple_value_type,
                 state.Opcode.TUPLE_COPY,
@@ -515,47 +500,22 @@ def run(state: _CallableStorageVerifyState) -> object:
             ),
         }
         state.return_copy_boundary_ok = (
-            state.return_copy_results["list"]
+            state.return_copy_results["tuple"]
             == (
-                "list(tuple(tuple(callable(clean))))",
-                "list(tuple(tuple(callable(clean))))",
-            )
-            and state.return_copy_results["dict"]
-            == (
-                "dict_value(tuple(tuple(callable(clean))))",
-                "dict_value(tuple(tuple(callable(clean))))",
-            )
-            and (
-                state.return_copy_results["set"]
-                == (
-                    "set(tuple(tuple(callable(clean))))",
-                    "set(tuple(tuple(callable(clean))))",
-                )
-            )
-            and (
-                state.return_copy_results["tuple"]
-                == (
-                    (
-                        "tuple(list(tuple(tuple(callable(clean)))), "
-                        + "dict_value(tuple(tuple(callable(clean)))), "
-                        + ""
-                        + ""
-                        + "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
-                        + "variant(tuple(callable(clean)), "
-                        + ""
-                        + "list(callable(clean))))"
-                    ),
-                    (
-                        "tuple(list(tuple(tuple(callable(clean)))), "
-                        + "dict_value(tuple(tuple(callable(clean)))), "
-                        + ""
-                        + ""
-                        + "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
-                        + "variant(tuple(callable(clean)), "
-                        + ""
-                        + "list(callable(clean))))"
-                    ),
-                )
+                (
+                    "tuple(list(tuple(tuple(callable(clean)))), "
+                    + "dict_value(tuple(tuple(callable(clean)))), "
+                    + "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
+                    + "variant(tuple(callable(clean)), "
+                    + "list(callable(clean))))"
+                ),
+                (
+                    "tuple(list(tuple(tuple(callable(clean)))), "
+                    + "dict_value(tuple(tuple(callable(clean)))), "
+                    + "set(tuple(tuple(callable(clean)))), array(tuple(callable(clean))), "
+                    + "variant(tuple(callable(clean)), "
+                    + "list(callable(clean))))"
+                ),
             )
             and (
                 state.return_copy_results["variant"]

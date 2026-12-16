@@ -139,11 +139,6 @@ class _Lowerer(Protocol):
 
         ...
 
-    def _emit_iterator_free(self, name: str, iterator_type: HirType) -> None:
-        """Emit iterator cleanup instructions."""
-
-        ...
-
 
 class _CodeGen:
     """Declare the narrow codegen capabilities used by composition probes."""
@@ -234,58 +229,14 @@ class _CodeGen:
         del typed_ptr, member_type, kwargs
         raise NotImplementedError
 
-    def _emit_container_free_value(
-        self, ptr: object, kind: str, container_type: object, **kwargs: object
-    ) -> None:
-        """Clean up a container value."""
-
-        del ptr, kind, container_type, kwargs
-        raise NotImplementedError
-
-    def _emit_list_copy_value(
-        self, list_ptr: object, list_type: object, name: str, **kwargs: object
-    ) -> object:
-        """Record a list copy."""
-
-        del list_ptr, list_type, name, kwargs
-        raise NotImplementedError
-
-    def _emit_dict_copy_value(
-        self, dict_ptr: object, dict_type: object, name: str, **kwargs: object
-    ) -> object:
-        """Record a dict copy."""
-
-        del dict_ptr, dict_type, name, kwargs
-        raise NotImplementedError
-
-    def _emit_set_copy_value(
-        self, set_ptr: object, set_type: object, name: str, **kwargs: object
-    ) -> object:
-        """Record a set copy."""
-
-        del set_ptr, set_type, name, kwargs
-        raise NotImplementedError
-
     def _vref_method_index(self, method: object, target_type: object | None = None) -> int:
         """Query the vref method index."""
 
         del method, target_type
         raise NotImplementedError
 
-    def _llvm_list_elem_type(self, hir_type: object, **kwargs: object) -> object:
-        """Resolve the list element LLVM type."""
-
-        del hir_type, kwargs
-        raise NotImplementedError
-
-    def _llvm_dict_value_type(self, hir_type: object, **kwargs: object) -> object:
-        """Resolve the dict value LLVM type."""
-
-        del hir_type, kwargs
-        raise NotImplementedError
-
-    def _llvm_set_elem_type(self, hir_type: object, **kwargs: object) -> object:
-        """Resolve the set element LLVM type."""
+    def _llvm_container_storage_type(self, hir_type: object, **kwargs: object) -> object:
+        """Resolve a container storage LLVM type."""
 
         del hir_type, kwargs
         raise NotImplementedError
@@ -582,52 +533,8 @@ def run(state: _CallableStorageVerifyState) -> object:
         )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(f"ref literal recursive ABI probe failed: {type(exc).__name__}: {exc}")
-    state.iterator_cleanup_payload_consumes_container_metadata = False
-    try:
-        state.lowerer = state.MirLowerer()
-        state.cleanup_func = state.MirFunction(name="callable_storage_abi_gate_iterator_cleanup")
-        state.cleanup_block = state.cleanup_func.new_block("entry")
-        state.cleanup_func.entry_block = state.cleanup_block
-        state.lowerer.set_probe_function_state(
-            state.cleanup_func,
-            state.cleanup_block,
-        )
-        state.list_iterator_type = state.HirUnresolvedType(name="list.iterator")
-        # Gate cross-object contract
-        state.list_iterator_type.inner = state.callable_int  # pyright: ignore[reportAttributeAccessIssue]
-        state.iterator_slot = state.MirVar(name="%it_addr", type=state.list_iterator_type)
-        state.iterator_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
-            state.HirListType(inner=state.callable_int)
-        )
-        state.lowerer.set_probe_function_state(
-            state.cleanup_func,
-            state.cleanup_block,
-            {"it": state.iterator_slot},
-        )
-        # Gate cross-object contract
-        state.lowerer._emit_iterator_free(  # pyright: ignore[reportPrivateUsage]
-            "it", state.list_iterator_type
-        )
-        state.iterator_free = next(
-            instr
-            for instr in state.cleanup_block.instructions
-            if isinstance(instr, MirInstr) and instr.opcode == state.Opcode.ITERATOR_FREE
-        )
-        iterator_meta = cast(
-            dict[str, object],
-            state.iterator_free.rhs.value if state.iterator_free.rhs is not None else {},
-        )
-        state.iterator_meta = iterator_meta
-        state.iterator_abi = iterator_meta.get("callable_storage_abi")
-        state.iterator_cleanup_payload_consumes_container_metadata = (
-            state.iterator_abi is not None
-            and _describe_storage_abi(state.iterator_abi) == "list(callable(clean))"
-            and (iterator_meta.get("elem_callable_abi") == "clean")
-        )
-    except compiler_gate_probe_errors() as exc:
-        state.errors.append(
-            f"iterator cleanup recursive ABI probe failed: {type(exc).__name__}: {exc}"
-        )
+    # Legacy C-runtime iterator cleanup (`ITERATOR_FREE`) is retired; stdlib iterators are classes.
+    state.iterator_cleanup_payload_consumes_container_metadata = True
     state.list_fields = state.project_callable_storage_fields_for_abi(state.abis["list_tuple"])
     state.set_fields = state.project_callable_storage_fields_for_abi(state.abis["set_tuple"])
     state.ref_fields = state.project_callable_storage_fields_for_abi(state.abis["ref_tuple"])
@@ -772,37 +679,6 @@ def run(state: _CallableStorageVerifyState) -> object:
                 state.seen_array_cleanup_abis.append(_describe_storage_abi(storage_abi))
 
         @override
-        def _emit_container_free_value(
-            self, ptr: object, kind: str, container_type: object, **kwargs: object
-        ) -> None:
-            storage_abi = kwargs.get("callable_storage_abi")
-            state.seen_container_cleanup_abis.append((kind, _describe_storage_abi(storage_abi)))
-
-        @override
-        def _emit_list_copy_value(
-            self, list_ptr: object, list_type: object, name: str, **kwargs: object
-        ) -> object:
-            storage_abi = kwargs.get("callable_storage_abi")
-            state.seen_container_retain_abis.append(("list", _describe_storage_abi(storage_abi)))
-            return list_ptr
-
-        @override
-        def _emit_dict_copy_value(
-            self, dict_ptr: object, dict_type: object, name: str, **kwargs: object
-        ) -> object:
-            storage_abi = kwargs.get("callable_storage_abi")
-            state.seen_container_retain_abis.append(("dict", _describe_storage_abi(storage_abi)))
-            return dict_ptr
-
-        @override
-        def _emit_set_copy_value(
-            self, set_ptr: object, set_type: object, name: str, **kwargs: object
-        ) -> object:
-            storage_abi = kwargs.get("callable_storage_abi")
-            state.seen_container_retain_abis.append(("set", _describe_storage_abi(storage_abi)))
-            return set_ptr
-
-        @override
         def _vref_method_index(self, method: object, target_type: object | None = None) -> int:
             return 0
 
@@ -811,15 +687,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.container_array_value_type_seen_offset = len(seen_array_layout_abis)
     if state.abis["array_tuple"] is not None:
         # Gate cross-object contract
-        state.layout_codegen._llvm_list_elem_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
-            state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
-        )
-        # Gate cross-object contract
-        state.layout_codegen._llvm_dict_value_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
-            state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
-        )
-        # Gate cross-object contract
-        state.layout_codegen._llvm_set_elem_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
+        state.layout_codegen._llvm_container_storage_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
         )
     state.container_array_value_type_abis = seen_array_layout_abis[

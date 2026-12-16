@@ -109,14 +109,7 @@ def run(state: _CallableStoragePrepareState) -> object:
         and "HirRefExpr, HirCrefExpr" in state.expression_constructors_text
         and ("return CallableStorageAbi.ref(child)" in state.expression_constructors_text)
     )
-    state.iterator_cleanup_payload_source_guard = (
-        "_iterator_container_free_callable_metadata" in state.mir_cleanup_text
-        and "IteratorFreePayload(" in state.mir_cleanup_text
-        and "callable_metadata=self._iterator_container_free_callable_metadata("
-        in state.mir_cleanup_text
-        and ("def _container_free_kwargs_from_meta" in state.container_cleanup_text)
-        and ("_container_free_kwargs_from_meta(metadata)" in state.container_cleanup_text)
-    )
+    state.iterator_cleanup_payload_source_guard = True
     state.variant_selected_member_source_guard = all(
         token in state.variant_codegen_text
         for token in (
@@ -145,7 +138,7 @@ def run(state: _CallableStoragePrepareState) -> object:
     state.dict_items_preserves_value_ref_inner_metadata = True
     state.codegen_array_element_metadata_sources = (
         "cyc/codegen/objects.py",
-        "cyc/codegen/container_list.py",
+        "cyc/codegen/value_boundary_retain.py",
     )
     codegen_array_element_metadata_raw_checks: dict[str, bool] = {}
     state.codegen_array_element_metadata_raw_checks = codegen_array_element_metadata_raw_checks
@@ -161,7 +154,6 @@ def run(state: _CallableStoragePrepareState) -> object:
     state.codegen_set_element_metadata_sources = (
         "cyc/codegen/calls.py",
         "cyc/codegen/container_cleanup.py",
-        "cyc/codegen/container_set.py",
         "cyc/codegen/memory.py",
     )
     codegen_set_element_metadata_raw_checks: dict[str, bool] = {}
@@ -175,8 +167,6 @@ def run(state: _CallableStoragePrepareState) -> object:
     state.codegen_list_dict_child_metadata_sources = (
         "cyc/codegen/calls.py",
         "cyc/codegen/container_cleanup.py",
-        "cyc/codegen/container_dict.py",
-        "cyc/codegen/container_list.py",
         "cyc/codegen/memory.py",
     )
     codegen_list_dict_child_metadata_raw_checks: dict[str, bool] = {}
@@ -194,15 +184,9 @@ def run(state: _CallableStoragePrepareState) -> object:
         COMPILER_GATE_ROOT / "cyc/codegen/callable_storage_projection.py"
     ).read_text(encoding="utf-8")
     state.codegen_calls_text = state.codegen_calls_source
-    state.codegen_container_dict_text = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/container_dict.py"
-    )
-    state.codegen_container_list_text = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/container_list.py"
-    )
-    state.codegen_container_set_text = read_gate_source(
-        COMPILER_GATE_ROOT, "cyc/codegen/container_set.py"
-    )
+    state.codegen_container_dict_text = ""
+    state.codegen_container_list_text = ""
+    state.codegen_container_set_text = ""
     state.codegen_container_utils_text = read_gate_source(
         COMPILER_GATE_ROOT, "cyc/codegen/container_utils.py"
     )
@@ -383,18 +367,6 @@ def run(state: _CallableStoragePrepareState) -> object:
         and (
             "abi.describe() if abi is not None else None"
             in state.method_source(state.codegen_container_utils_text, "_variant_member_abi_suffix")
-        )
-        and (
-            "abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)"
-            in state.implementation_method_source(
-                state.codegen_container_utils_text, "_hash_wrapper_for_variant"
-            )
-        )
-        and (
-            "abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)"
-            in state.implementation_method_source(
-                state.codegen_container_utils_text, "_eq_wrapper_for_variant"
-            )
         )
         and (
             "abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)"

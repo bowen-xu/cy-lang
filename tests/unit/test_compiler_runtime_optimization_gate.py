@@ -4692,7 +4692,6 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         """Verifies that the gate uses a single authoritative manifest for public MIR/codegen responsibilities in this round."""
 
         expected_methods = {
-            "cyc/codegen/container_dict.py": "def _emit_dict_container_instr(",
             "cyc/codegen/eh.py": "def _emit_invoke_terminator(",
             "cyc/codegen/functions.py": "def _generate_function(",
             "cyc/mir/expression_constructors.py": ("def _adjust_reference_base_addr("),

@@ -16,7 +16,7 @@
       "verification": ["tests/integration/test_optimization_cli.py"]
     },
     {
-      "path": "cyc/codegen/unicode_grapheme_data.py",
+      "path": "tools/unicode_grapheme_data.py",
       "kind": "file",
       "authority": [
         "tools/generate_unicode_grapheme_data.py",

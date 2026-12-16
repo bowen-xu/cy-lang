@@ -40,7 +40,21 @@ Unicode 字素簇属性表从本地 UCD 文件生成：
 python tools/generate_unicode_grapheme_data.py \
   --grapheme-break-property /path/to/GraphemeBreakProperty.txt \
   --emoji-data /path/to/emoji-data.txt \
-  --output cyc/unicode_grapheme_data.py
+  --derived-core-properties /path/to/DerivedCoreProperties.txt \
+  --grapheme-break-test /path/to/GraphemeBreakTest.txt \
+  --output tools/unicode_grapheme_data.py
+```
+
+检查生成的 Unicode 表是否最新：
+
+```bash
+python tools/generate_unicode_grapheme_data.py \
+  --grapheme-break-property /path/to/GraphemeBreakProperty.txt \
+  --emoji-data /path/to/emoji-data.txt \
+  --derived-core-properties /path/to/DerivedCoreProperties.txt \
+  --grapheme-break-test /path/to/GraphemeBreakTest.txt \
+  --output tools/unicode_grapheme_data.py \
+  --check
 ```
 
 请勿直接手改上述生成产物；所有变更均应修改源定义或生成器后重新生成。

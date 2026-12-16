@@ -22,8 +22,6 @@ _FRAGMENT_EXPORTS: Final[dict[str, str]] = {
     "container_runtime_storage_and_metadata.py": (
         "ContainerRuntimeStorageAndMetadataMixin"
     ),
-    "container_runtime_variant_equality.py": "ContainerRuntimeVariantEqualityMixin",
-    "container_runtime_variant_hash.py": "ContainerRuntimeVariantHashMixin",
     "container_runtime_variant_lifecycle.py": "ContainerRuntimeVariantLifecycleMixin",
 }
 _FAMILY_MODULES: Final[frozenset[str]] = frozenset(
@@ -33,15 +31,11 @@ _FAMILY_MODULES: Final[frozenset[str]] = frozenset(
         "cyc.codegen.container_runtime_contracts",
         _HOST_MODULE,
         "cyc.codegen.container_runtime_storage_and_metadata",
-        "cyc.codegen.container_runtime_variant_equality",
-        "cyc.codegen.container_runtime_variant_hash",
         "cyc.codegen.container_runtime_variant_lifecycle",
     }
 )
 _EXPECTED_FRAGMENT_ORDER: Final[tuple[str, ...]] = (
     "ContainerRuntimeStorageAndMetadataMixin",
-    "ContainerRuntimeVariantHashMixin",
-    "ContainerRuntimeVariantEqualityMixin",
     "ContainerRuntimeVariantLifecycleMixin",
     "ContainerRuntimeClassCallbacksMixin",
 )
@@ -51,6 +45,8 @@ _OLD_FRAGMENT_FILES: Final[tuple[str, ...]] = (
     "_container_runtime_variant_equality.py",
     "_container_runtime_variant_hash.py",
     "_container_runtime_variant_lifecycle.py",
+    "container_runtime_variant_equality.py",
+    "container_runtime_variant_hash.py",
 )
 _FORBIDDEN_DYNAMIC_CALLS: Final[frozenset[str]] = frozenset(
     {"getattr", "setattr", "hasattr"}
@@ -141,9 +137,9 @@ class ContainerRuntimeStructureTests(unittest.TestCase):
         self.assertEqual(set(), runtime_capabilities)
         self.assertEqual(
             _EXPECTED_FRAGMENT_ORDER,
-            tuple(base.__name__ for base in ContainerRuntimeUtilsMixin.__mro__[1:6]),
+            tuple(base.__name__ for base in ContainerRuntimeUtilsMixin.__mro__[1:4]),
         )
-        self.assertIs(ContainerRuntimeHost, ContainerRuntimeUtilsMixin.__mro__[6])
+        self.assertIs(ContainerRuntimeHost, ContainerRuntimeUtilsMixin.__mro__[4])
 
     def test_host_stub_declares_static_capabilities_only(self) -> None:
         """Verify that static capability exists only on the public host stub."""
@@ -155,8 +151,8 @@ class ContainerRuntimeStructureTests(unittest.TestCase):
             encoding="utf-8"
         )
 
-        self.assertNotIn("def _hash_callbacks_for_type(", runtime_source)
-        self.assertIn("def _hash_callbacks_for_type(", stub_source)
+        self.assertNotIn("def _llvm_container_storage_type(", runtime_source)
+        self.assertIn("def _llvm_container_storage_type(", stub_source)
         self.assertIn("def _llvm_variant_type(", stub_source)
         self.assertNotIn("TYPE_CHECKING", runtime_source + stub_source)
         self.assertNotIn("# pyright:", runtime_source + stub_source)
@@ -180,8 +176,8 @@ class ContainerRuntimeStructureTests(unittest.TestCase):
         gate_sources = (_ROOT / "tools" / "compiler_gate_sources.py").read_text(
             encoding="utf-8"
         )
-        self.assertIn("def _hash_lifecycle_callbacks_for_type(", source)
-        self.assertIn("def _hash_wrapper_for_variant(", source)
+        self.assertIn("def _llvm_container_storage_type(", source)
+        self.assertIn("def _dtor_wrapper_for_variant(", source)
         self.assertNotIn("class ContainerLifecycleCallableMetadata", source)
         self.assertNotIn("class ContainerRuntimeHost", source)
         self.assertNotIn("container_runtime_host.pyi", source)

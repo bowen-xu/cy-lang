@@ -28,12 +28,12 @@ class PythonSourceInventoryTests(unittest.TestCase):
             {
                 "cyc/grammar/antlr",
                 "cyc/grounding/primitive_types.py",
-                "cyc/codegen/unicode_grapheme_data.py",
+                "tools/unicode_grapheme_data.py",
             },
             paths,
         )
         self.assertTrue(manifest.is_generated("cyc/grammar/antlr/CyParser.py"))
-        self.assertTrue(manifest.is_generated("cyc/codegen/unicode_grapheme_data.py"))
+        self.assertTrue(manifest.is_generated("tools/unicode_grapheme_data.py"))
         self.assertFalse(manifest.is_generated("cyc/hir/nodes.py"))
 
     def test_inventory_excludes_generated_files_and_pycache(self) -> None:
@@ -42,7 +42,7 @@ class PythonSourceInventoryTests(unittest.TestCase):
             for relative in (
                 "cyc/hir/handwritten.py",
                 "cyc/grammar/antlr/CyParser.py",
-                "cyc/codegen/unicode_grapheme_data.py",
+                "tools/unicode_grapheme_data.py",
                 "typeflow/engine.py",
                 "tools/__pycache__/ignored.py",
             ):

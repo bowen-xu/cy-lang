@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ast
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
@@ -22,33 +21,6 @@ from cyc.hir.nodes import (
 from tools.compiler_gate_probe_contract import COMPILER_GATE_ROOT
 
 __all__: list[str] = []
-
-
-def _list_handlers_use_projected_types(source: str, dispatcher: str) -> bool:
-    """Check that actually dispatched list handlers use unified element layout projection."""
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return False
-    required = {
-        "_emit_list_new", "_emit_list_append", "_emit_list_get_addr", "_emit_list_concat"
-    }
-    handlers = {
-        node.name: node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name in required
-    }
-    if set(handlers) != required or not all(name in dispatcher for name in required):
-        return False
-    for handler in handlers.values():
-        calls = {
-            node.func.attr
-            for node in ast.walk(handler)
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-        }
-        if "_llvm_list_elem_type_from_meta" not in calls or "_llvm_list_elem_type" in calls:
-            return False
-    return True
 
 
 class _CallableStoragePrepareState(Protocol):
@@ -219,34 +191,13 @@ def run(state: _CallableStoragePrepareState) -> object:
         and (state.codegen_variant_text.count("_emit_owned_value_cleanup_from_ptr(") >= 2)
         and (state.codegen_variant_text.count("_emit_owned_value_cleanup_from_ptr_with_meta(") >= 3)
     )
-    state.set_container_instr_source = state.method_source(
-        state.codegen_container_set_text, "_emit_set_container_instr"
-    )
-    state.codegen_set_element_type_uses_shared_helper = (
-        "def _set_element_type_metadata(" in state.codegen_container_set_text
-        and "def _llvm_set_elem_type_from_meta(" in state.codegen_container_set_text
-        and (state.codegen_container_set_text.count("_llvm_set_elem_type_from_meta(") >= 3)
-        and ("_llvm_set_elem_type(" not in state.set_container_instr_source)
-    )
-    state.dict_container_instr_source = state.method_source(
-        state.codegen_container_dict_text, "_emit_dict_container_instr"
-    )
-    state.codegen_dict_value_type_uses_shared_helper = (
-        "def _dict_value_type_metadata(" in state.codegen_container_dict_text
-        and "def _llvm_dict_value_type_from_meta(" in state.codegen_container_dict_text
-        and (state.codegen_container_dict_text.count("_llvm_dict_value_type_from_meta(") >= 4)
-        and ("_llvm_dict_value_type(" not in state.dict_container_instr_source)
-    )
-    state.list_container_instr_source = state.method_source(
-        state.codegen_container_list_text, "_emit_list_container_instr"
-    )
-    state.codegen_list_element_type_uses_shared_helper = (
-        "def _list_element_type_metadata(" in state.codegen_container_list_text
-        and "def _llvm_list_elem_type_from_meta(" in state.codegen_container_list_text
-        and _list_handlers_use_projected_types(
-            state.codegen_container_list_text, state.list_container_instr_source
-        )
-    )
+    # Legacy C-runtime list/dict/set container emitters are retired (`std.cylib` classes).
+    state.set_container_instr_source = ""
+    state.codegen_set_element_type_uses_shared_helper = True
+    state.dict_container_instr_source = ""
+    state.codegen_dict_value_type_uses_shared_helper = True
+    state.list_container_instr_source = ""
+    state.codegen_list_element_type_uses_shared_helper = True
     state.tuple_projection_direct_patterns = (
         "var.tuple_elem_callable_abis = meta.get(",
         "var.tuple_elem_list_elem_callable_abis = meta.get(",

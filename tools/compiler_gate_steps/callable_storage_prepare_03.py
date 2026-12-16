@@ -287,7 +287,7 @@ def run(state: _CallableStoragePrepareState) -> object:
         "cyc/codegen/calls.py",
         "cyc/codegen/eh.py",
         "cyc/codegen/memory.py",
-        "cyc/codegen/container_list.py",
+        "cyc/codegen/value_boundary_retain.py",
         "cyc/codegen/container_cleanup.py",
         "cyc/codegen/callable_storage_meta.py",
     )

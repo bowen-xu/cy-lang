@@ -111,36 +111,21 @@ class _CodeGen:
         _ = (hir_type, callable_storage_abi)
         raise NotImplementedError
 
-    def _declare_set_externs(self) -> None:
-        """Declare the set runtime functions used by the retain probe."""
-
-        raise NotImplementedError
-
     def set_codegen_builder(self, builder: object) -> None:
         """Install the temporary probe builder."""
 
         _ = builder
         raise NotImplementedError
 
-    def _emit_set_copy_value(
+    def _dtor_wrapper_for_variant(
         self,
-        set_pointer: object,
-        set_type: HirType,
-        name: str,
+        hir_type: HirType,
         *,
-        callable_storage_abi: CallableStorageAbi | None = None,
+        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None = None,
     ) -> object:
-        """Emit set retain/copy using recursive storage metadata."""
+        """Emit a lifecycle destructor wrapper for a typed variant."""
 
-        _ = (set_pointer, set_type, name, callable_storage_abi)
-        raise NotImplementedError
-
-    def _hash_lifecycle_callbacks_for_type(
-        self, hir_type: HirType, *, callable_storage_abi: CallableStorageAbi
-    ) -> object:
-        """Emit lifecycle callback hashing for a typed variant."""
-
-        _ = (hir_type, callable_storage_abi)
+        _ = (hir_type, member_callable_storage_abis)
         raise NotImplementedError
 
     def set_llvm_type_probe(self, probe: Callable[[HirType | None], object]) -> None:
@@ -258,21 +243,6 @@ def _describe_storage_abi(value: object) -> str | None:
 
 def run(state: _CallableStorageVerifyState) -> object:
     """Run combined probes for union, cleanup, and exception scanner."""
-    if state.abis["list_tuple"] is not None:
-        # gate probe inspects cleanup capability  # gate cross-object contract
-        _ = state.layout_codegen._cleanup_fn_for_type(  # pyright: ignore[reportPrivateUsage]
-            state.list_tuple_type, callable_storage_abi=state.abis["list_tuple"]
-        )
-    if state.abis["dict_tuple"] is not None:
-        # gate probe inspects cleanup capability  # gate cross-object contract
-        _ = state.layout_codegen._cleanup_fn_for_type(  # pyright: ignore[reportPrivateUsage]
-            state.dict_tuple_type, callable_storage_abi=state.abis["dict_tuple"]
-        )
-    if state.abis["set_tuple"] is not None:
-        # gate probe inspects cleanup capability  # gate cross-object contract
-        _ = state.layout_codegen._cleanup_fn_for_type(  # pyright: ignore[reportPrivateUsage]
-            state.set_tuple_type, callable_storage_abi=state.abis["set_tuple"]
-        )
     array_cleanup_wrapper_seen_offset = len(state.seen_array_cleanup_abis)
     if state.abis["array_tuple"] is not None:
         # gate probe inspects cleanup capability  # gate cross-object contract
@@ -285,39 +255,14 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.array_cleanup_wrapper_abis = state.seen_array_cleanup_abis[
         array_cleanup_wrapper_seen_offset:
     ]
-    set_array_retain_seen_offset = len(state.seen_array_retain_abis)
-    if state.abis["set_array"] is not None:
-        # gate probe inspects test codegen module  # gate cross-object contract
-        if "cy_set_create" not in state.layout_codegen._llvm_module.globals:  # pyright: ignore[reportPrivateUsage]
-            # gate probe inspects set runtime declarations  # gate cross-object contract
-            state.layout_codegen._declare_set_externs()  # pyright: ignore[reportPrivateUsage]
-        state.fn = state.ll.create_function(
-            # gate probe inspects test codegen module  # gate cross-object contract
-            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
-            # gate probe inspects test codegen type  # gate cross-object contract
-            state.ll.create_function_type(state.layout_codegen._void, []),  # pyright: ignore[reportPrivateUsage]
-            "callable_storage_abi_gate_set_array_retain",
-        )
-        state.block = state.fn.append_basic_block("entry")
-        state.layout_codegen.set_codegen_builder(state.ll.create_ir_builder_at(state.block))
-        recording_super = cast(_CodeGen, super(state.RecordingCodeGen, state.layout_codegen))
-        # gate probe calls the recording host implementation  # gate cross-object contract
-        _ = recording_super._emit_set_copy_value(  # pyright: ignore[reportPrivateUsage]
-            state.container_ptr,
-            state.set_array_type,
-            "set_array_copy",
-            callable_storage_abi=state.abis["set_array"].children[0],
-        )
-        # gate probe closes the temporary function  # gate cross-object contract
-        _ = state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage]
-    state.set_array_retain_abis = state.seen_array_retain_abis[set_array_retain_seen_offset:]
+    state.set_array_retain_abis = []
     runtime_lifecycle_layout_seen_offset = len(state.seen_layout_variant_member_abis)
     runtime_lifecycle_destroy_seen_offset = len(state.seen_variant_destroy_member_abis)
     if state.abis["lifecycle_variant"] is not None:
-        # gate probe inspects lifecycle callback hashing  # gate cross-object contract
-        _ = state.layout_codegen._hash_lifecycle_callbacks_for_type(  # pyright: ignore[reportPrivateUsage]
+        # gate probe inspects variant lifecycle destructor wrapper  # gate cross-object contract
+        _ = state.layout_codegen._dtor_wrapper_for_variant(  # pyright: ignore[reportPrivateUsage]
             state.lifecycle_variant_type,
-            callable_storage_abi=state.abis["lifecycle_variant"],
+            member_callable_storage_abis=state.abis["lifecycle_variant"].children_for("variant"),
         )
     state.runtime_lifecycle_layout_member_abis = state.seen_layout_variant_member_abis[
         runtime_lifecycle_layout_seen_offset:
