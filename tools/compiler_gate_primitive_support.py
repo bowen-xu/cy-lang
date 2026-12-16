@@ -273,6 +273,7 @@ def primitive_numeric_opcode_fallback_guard_summary(*, root: Path = ROOT) -> dic
     expression_contract_source = (root / "cyc/mir/expression_contract.py").read_text(
         encoding="utf-8"
     )
+    type_nodes_source = (root / "cyc/hir/type_nodes.py").read_text(encoding="utf-8")
     helper_source = ""
     marker = "def _requires_inline_primitive_binop"
     if marker in expressions_source:
@@ -333,8 +334,10 @@ def primitive_numeric_opcode_fallback_guard_summary(*, root: Path = ROOT) -> dic
             and "canonical.kind in INLINE_PRIMITIVE_OPERATOR_KINDS" in shared_helper_source
         ),
         "numeric_guard_shared_type_helper_present": bool(shared_helper_source),
-        "numeric_guard_shared_type_helper_excludes_str": "PrimitiveKind.STR"
-        not in primitive_kind_constant_source,
+        "numeric_guard_shared_type_helper_excludes_str": (
+            re.search(r"\bSTR\b", primitive_kind_constant_source) is None
+            and re.search(r"^\s*STR\s*=", type_nodes_source, re.MULTILINE) is None
+        ),
         "numeric_guard_shared_type_helper_has_no_inline_kind_set": "PrimitiveKind."
         not in shared_helper_source,
         "numeric_guard_binop_uses_shared_type_helper": "_type_requires_inline_primitive_operator"

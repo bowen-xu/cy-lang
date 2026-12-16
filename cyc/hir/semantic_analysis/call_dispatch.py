@@ -19,7 +19,6 @@ from cyc.hir.nodes import (
     HirKwStarArg,
     HirLiteral,
     HirNameRef,
-    HirPrimitiveType,
     HirPtrType,
     HirRefType,
     HirStarArg,
@@ -32,7 +31,6 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVarDecl,
     HirVrefType,
-    PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.call_expression_host import (
     CallExpressionInferenceMixinBase,
@@ -189,7 +187,7 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
             if argument_type is None:
                 raise self._type_error_cls("exception message type is unresolved")
             self._check_assignable(
-                HirPrimitiveType(kind=PrimitiveKind.STR),
+                HirUnresolvedType(name="str"),
                 argument_type,
             )
         expr.resolved_type = HirUnresolvedType(name=expr.callee.name)

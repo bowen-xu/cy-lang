@@ -84,7 +84,6 @@ class PrimitiveKind(Enum):
     FLOAT32 = auto()
     FLOAT64 = auto()
     BOOL = auto()
-    STR = auto()
     NONETYPE = auto()
     VOID = auto()
 

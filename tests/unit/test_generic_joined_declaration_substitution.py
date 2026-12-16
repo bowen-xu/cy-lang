@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirScope,
     HirTry,
+    HirType,
     HirTypeAlias,
     HirUnresolvedType,
     HirVarDecl,
@@ -103,14 +104,14 @@ def test_reusing_bindings_starts_a_fresh_specialization_session() -> None:
         Monomorphizer()._substitute_type_args  # pyright: ignore[reportPrivateUsage]
     )
     session = bindings.new_session()
-    bindings["T"] = HirPrimitiveType(kind=PrimitiveKind.STR)
+    bindings["T"] = HirUnresolvedType(name="str")
     _ = substitute.substitute(first, session)
     _ = substitute.substitute(second, session)
     assert joined.type_annotation == HirUnresolvedType(name="U")
 
     joined.type_annotation = HirUnresolvedType(name="T")
     _ = substitute.substitute(first, bindings)
-    assert joined.type_annotation == HirPrimitiveType(kind=PrimitiveKind.STR)
+    assert joined.type_annotation == HirUnresolvedType(name="str")
 
 
 def test_shared_expression_and_resolved_call_are_rewritten_once() -> None:
@@ -208,7 +209,7 @@ def test_session_from_session_preserves_lexical_parameter_identity() -> None:
     outer = HirScope(parent=None)
     outer.define("T", parameter)
     inner = HirScope(parent=outer)
-    alias = HirTypeAlias(name="T", target_type=HirPrimitiveType(kind=PrimitiveKind.STR))
+    alias = HirTypeAlias(name="T", target_type=HirUnresolvedType(name="str"))
     inner.define("T", alias)
     outer_type = HirUnresolvedType(name="T")
     outer_type.scope = cast(SemanticScopeView[HirNode, HirNode], cast(object, outer))
@@ -238,14 +239,14 @@ def test_session_binding_snapshot_rejects_mutation() -> None:
     """Arguments and lexical declarations in a single substitution pass always read the same immutable mapping."""
     parameter = HirGenericParam(name="T")
     int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-    str_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+    str_type = HirUnresolvedType(name="str")
     session = ResolvedGenericBindings({"T": int_type}, [parameter]).new_session()
     snapshot = session.resolved_bindings
     assert snapshot is not None
     case = unittest.TestCase()
     for mapping in (session, snapshot):
         # Simulate an untrusted caller explicitly using the dict base class entry point; must not bypass the read-only wrapper.
-        as_dict = cast(dict[str, HirPrimitiveType], cast(object, mapping))
+        as_dict = cast(dict[str, HirType], cast(object, mapping))
         with case.assertRaises(TypeError):
             dict.__setitem__(as_dict, "T", str_type)  # pyright: ignore[reportUnknownMemberType]  # Test untrusted call bypass.
         assert session == {"T": int_type}

@@ -19,7 +19,7 @@ I64 = HirPrimitiveType(PrimitiveKind.INT64)
 I32 = HirPrimitiveType(PrimitiveKind.INT32)
 F64 = HirPrimitiveType(PrimitiveKind.FLOAT64)
 BOOL = HirPrimitiveType(PrimitiveKind.BOOL)
-STR = HirPrimitiveType(PrimitiveKind.STR)
+STR = HirUnresolvedType("str")
 
 
 def resolve_type(t):
@@ -342,7 +342,7 @@ class ScopeOverloaderTests(unittest.TestCase):
         overloads = importer.lookup_overloads("add")
 
         self.assertEqual([source.source_name for source in overloads.imported_from], ["add", "add"])
-        self.assertEqual([repr(f.params[0].type_annotation) for f in overloads.funcs], ["str", "bool"])
+        self.assertEqual([repr(f.params[0].type_annotation) for f in overloads.funcs], ["Unresolved(str)", "bool"])
         self.assertIsNot(resolve(importer, "add", [STR]), source_a.lookup_overloads("add").funcs[0])
         self.assertIsNot(resolve(importer, "add", [BOOL]), source_b.lookup_overloads("add").funcs[0])
 

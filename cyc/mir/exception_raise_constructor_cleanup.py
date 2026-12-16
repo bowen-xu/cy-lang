@@ -8,6 +8,7 @@ __all__: list[str] = ["ExceptionRaiseConstructorCleanupMixin"]
 
 from cyc.hir.nodes import (
     HirPrimitiveType,
+    HirUnresolvedType,
     HirUrefType,
     PrimitiveKind,
 )
@@ -140,7 +141,7 @@ class ExceptionRaiseConstructorCleanupMixin:
             )
         )
         message = self._current_func.new_var(f"{cleanup_block.label}_message")
-        message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        message.type = HirUnresolvedType(name="str")
         active_block.instructions.append(
             MirBuildStrValueInstr(
                 ptr=message_ptr,

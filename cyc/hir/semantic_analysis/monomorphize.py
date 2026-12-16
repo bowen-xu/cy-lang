@@ -174,7 +174,7 @@ class Monomorphizer:
                     elif k == "bool":
                         type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.BOOL)
                     elif k == "str":
-                        type_args[gp.name] = HirPrimitiveType(kind=PrimitiveKind.STR)
+                        type_args[gp.name] = HirUnresolvedType(name="str")
                 elif isinstance(arg, HirNameRef) and arg.resolved_def:
                     if (
                         isinstance(arg.resolved_def, HirVarDecl)

@@ -1890,7 +1890,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         [hir.HirReturn(hir.HirBinOp("+", hir.HirNameRef("x"), hir.HirLiteral(1, "int")))],
                         elif_clauses=[
                             (
-                                hir.HirIsinstance(hir.HirNameRef("x"), hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                                hir.HirIsinstance(hir.HirNameRef("x"), hir.HirUnresolvedType("str")),
                                 [hir.HirReturn(hir.HirCall(hir.HirNameRef("len"), [hir.HirNameRef("x")]))],
                             )
                         ],
@@ -2141,7 +2141,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                 ),
                 hir.HirFunction(
                     name="main",
-                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    return_type=hir.HirUnresolvedType("str"),
                     body=[
                         hir.HirReturn(
                             hir.HirCall(hir.HirNameRef("identity"), [hir.HirLiteral("ready", "str")])
@@ -2205,7 +2205,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirProtocolMethod(
                             name="read",
                             params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
-                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            return_type=hir.HirUnresolvedType("str"),
                         )
                     ],
                 ),
@@ -2216,7 +2216,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirFunction(
                             name="read",
                             params=[hir.HirParam("self", hir.HirUnresolvedType("File"))],
-                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            return_type=hir.HirUnresolvedType("str"),
                             body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
                         )
                     ],
@@ -2372,11 +2372,11 @@ class CyHIRAdapterTests(unittest.TestCase):
             name="pair",
             params=[
                 hir.HirParam("left", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
-                hir.HirParam("right", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                hir.HirParam("right", hir.HirUnresolvedType("str")),
             ],
             return_type=hir.HirTupleType([
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ]),
             body=[hir.HirReturn(hir.HirTupleLiteral([hir.HirNameRef("left"), hir.HirNameRef("right")]))],
         )
@@ -2424,13 +2424,13 @@ class CyHIRAdapterTests(unittest.TestCase):
                 hir.HirParam("left", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
                 hir.HirParam(
                     "right",
-                    hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    hir.HirUnresolvedType("str"),
                     default=hir.HirLiteral("default", "str"),
                 ),
             ],
             return_type=hir.HirTupleType([
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ]),
             body=[hir.HirReturn(hir.HirTupleLiteral([hir.HirNameRef("left"), hir.HirNameRef("right")]))],
         )
@@ -2483,7 +2483,7 @@ class CyHIRAdapterTests(unittest.TestCase):
         adapter = CyHIRAdapter()
         callable_type = hir.HirFuncType(
             params=[hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
-            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+            return_type=hir.HirUnresolvedType("str"),
         )
         f_decl = hir.HirVarDecl("f", callable_type)
         callee = hir.HirNameRef("f", resolved_def=f_decl)
@@ -2509,7 +2509,7 @@ class CyHIRAdapterTests(unittest.TestCase):
         adapter = CyHIRAdapter()
         callable_type = hir.HirFuncType(
             params=[hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
-            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+            return_type=hir.HirUnresolvedType("str"),
         )
         box = hir.HirClass(
             name="Box",
@@ -2629,7 +2629,7 @@ class CyHIRAdapterTests(unittest.TestCase):
         p_target.resolved_type = hir.HirRefType(
             hir.HirVariantType([
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ])
         )
         statements = adapter.adapt_module_body(
@@ -2638,7 +2638,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                     "x",
                     hir.HirVariantType([
                         hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                        hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                        hir.HirUnresolvedType("str"),
                     ]),
                     initializer=hir.HirLiteral(1, "int"),
                 ),
@@ -2661,7 +2661,7 @@ class CyHIRAdapterTests(unittest.TestCase):
         p_target.resolved_type = hir.HirRefType(
             hir.HirVariantType([
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ])
         )
         statements = adapter.adapt_module_body(
@@ -2670,7 +2670,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                     "x",
                     hir.HirVariantType([
                         hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                        hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                        hir.HirUnresolvedType("str"),
                     ]),
                     initializer=hir.HirLiteral(1, "int"),
                 ),
@@ -3041,11 +3041,11 @@ class CyHIRAdapterTests(unittest.TestCase):
             name="pair",
             params=[
                 hir.HirParam("left", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
-                hir.HirParam("right", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                hir.HirParam("right", hir.HirUnresolvedType("str")),
             ],
             return_type=hir.HirTupleType([
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ]),
             body=[hir.HirReturn(hir.HirTupleLiteral([hir.HirNameRef("left"), hir.HirNameRef("right")]))],
         )
@@ -3070,11 +3070,11 @@ class CyHIRAdapterTests(unittest.TestCase):
             name="pair",
             params=[
                 hir.HirParam("left", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
-                hir.HirParam("right", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                hir.HirParam("right", hir.HirUnresolvedType("str")),
             ],
             return_type=hir.HirTupleType([
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ]),
             body=[hir.HirReturn(hir.HirTupleLiteral([hir.HirNameRef("left"), hir.HirNameRef("right")]))],
         )
@@ -3103,11 +3103,11 @@ class CyHIRAdapterTests(unittest.TestCase):
             name="pair",
             params=[
                 hir.HirParam("left", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
-                hir.HirParam("right", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                hir.HirParam("right", hir.HirUnresolvedType("str")),
             ],
             return_type=hir.HirTupleType([
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ]),
             body=[hir.HirReturn(hir.HirTupleLiteral([hir.HirNameRef("left"), hir.HirNameRef("right")]))],
         )
@@ -3140,11 +3140,11 @@ class CyHIRAdapterTests(unittest.TestCase):
             name="pair",
             params=[
                 hir.HirParam("left", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
-                hir.HirParam("right", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                hir.HirParam("right", hir.HirUnresolvedType("str")),
             ],
             return_type=hir.HirTupleType([
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ]),
             body=[hir.HirReturn(hir.HirTupleLiteral([hir.HirNameRef("left"), hir.HirNameRef("right")]))],
         )
@@ -3179,7 +3179,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                 hir.HirProtocolMethod(
                     name="read",
                     params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
-                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    return_type=hir.HirUnresolvedType("str"),
                 )
             ],
         )
@@ -3187,11 +3187,11 @@ class CyHIRAdapterTests(unittest.TestCase):
             name="File",
             protocol_impls=[hir.HirUnresolvedType("Readable")],
             members=[
-                hir.HirVarDecl("data", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                hir.HirVarDecl("data", hir.HirUnresolvedType("str")),
                 hir.HirFunction(
                     name="read",
                     params=[hir.HirParam("self", hir.HirUnresolvedType("File"))],
-                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    return_type=hir.HirUnresolvedType("str"),
                     body=[hir.HirReturn(hir.HirAttr(hir.HirNameRef("self"), "data"))],
                 ),
             ],
@@ -3254,10 +3254,10 @@ class CyHIRAdapterTests(unittest.TestCase):
         adapter = CyHIRAdapter()
 
         self.assertEqual(adapter.adapt_type(hir.HirListType(None)), "list[unknown]")
-        self.assertEqual(adapter.adapt_type(hir.HirDictType(None, hir.HirPrimitiveType(hir.PrimitiveKind.STR))), "dict[unknown, str]")
+        self.assertEqual(adapter.adapt_type(hir.HirDictType(None, hir.HirUnresolvedType("str"))), "dict[unknown, str]")
         self.assertEqual(adapter.adapt_type(hir.HirTupleType([None, hir.HirPrimitiveType(hir.PrimitiveKind.INT64)])), "tuple[unknown, int64]")
         self.assertEqual(adapter.adapt_type(hir.HirVariantType([None, hir.HirPrimitiveType(hir.PrimitiveKind.BOOL)])), "variant[unknown, bool]")
-        self.assertEqual(adapter.adapt_type(hir.HirUnionType([None, hir.HirPrimitiveType(hir.PrimitiveKind.STR)])), "unknown | str")
+        self.assertEqual(adapter.adapt_type(hir.HirUnionType([None, hir.HirUnresolvedType("str")])), "unknown | str")
 
     def test_adapts_callable_type_object_and_generic_type_syntax(self):
         adapter = CyHIRAdapter()
@@ -3266,7 +3266,7 @@ class CyHIRAdapterTests(unittest.TestCase):
             adapter.adapt_type(
                 hir.HirFuncType(
                     params=[
-                        hir.HirConstType(hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                        hir.HirConstType(hir.HirUnresolvedType("str")),
                         None,
                     ],
                     return_type=None,
@@ -3583,7 +3583,7 @@ class CyHIRAdapterTests(unittest.TestCase):
         external = hir.HirFunction(
             name="describe",
             params=[hir.HirParam("value", hir.HirPrimitiveType(hir.PrimitiveKind.INT64))],
-            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+            return_type=hir.HirUnresolvedType("str"),
             body=[],
             is_ellipsis_body=True,
         )
@@ -3610,7 +3610,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirFunction(
                             name="read",
                             params=[hir.HirParam("self", hir.HirUnresolvedType("Box"))],
-                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            return_type=hir.HirUnresolvedType("str"),
                             body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
                         )
                     ],
@@ -3646,14 +3646,14 @@ class CyHIRAdapterTests(unittest.TestCase):
         module = hir.HirModule(
             name="app",
             body=[
-                hir.HirVarDecl("seed", hir.HirPrimitiveType(hir.PrimitiveKind.STR), initializer=hir.HirLiteral("ready", "str")),
+                hir.HirVarDecl("seed", hir.HirUnresolvedType("str"), initializer=hir.HirLiteral("ready", "str")),
                 hir.HirClass(
                     name="Reader",
                     members=[
                         hir.HirFunction(
                             name="read",
                             params=[hir.HirParam("self", hir.HirUnresolvedType("Reader"))],
-                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            return_type=hir.HirUnresolvedType("str"),
                             body=[hir.HirReturn(hir.HirNameRef("seed"))],
                         )
                     ],
@@ -3690,7 +3690,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirFunction(
                             name="read",
                             params=[hir.HirParam("self", hir.HirUnresolvedType("Box"))],
-                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            return_type=hir.HirUnresolvedType("str"),
                             body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
                         )
                     ],
@@ -3725,7 +3725,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirFunction(
                             name="read",
                             params=[hir.HirParam("self", hir.HirUnresolvedType("Box"))],
-                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            return_type=hir.HirUnresolvedType("str"),
                             body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
                         )
                     ],
@@ -3763,7 +3763,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirFunction(
                             name="read",
                             params=[hir.HirParam("self", hir.HirUnresolvedType("Box"))],
-                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            return_type=hir.HirUnresolvedType("str"),
                             body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
                         )
                     ],
@@ -3801,7 +3801,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirFunction(
                             name="read",
                             params=[hir.HirParam("self", hir.HirUnresolvedType("Box"))],
-                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            return_type=hir.HirUnresolvedType("str"),
                             body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
                         )
                     ],
@@ -3842,7 +3842,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                 ),
                 hir.HirFunction(
                     name="main",
-                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    return_type=hir.HirUnresolvedType("str"),
                     body=[
                         hir.HirReturn(
                             hir.HirCall(hir.HirNameRef("identity"), [hir.HirLiteral("ready", "str")])
@@ -3869,7 +3869,7 @@ class CyHIRAdapterTests(unittest.TestCase):
         lib_module = hir.HirModule(
             name="lib",
             body=[
-                hir.HirTypeAlias("Text", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                hir.HirTypeAlias("Text", hir.HirUnresolvedType("str")),
                 hir.HirFunction(
                     name="make",
                     return_type=hir.HirUnresolvedType("Text"),
@@ -3908,7 +3908,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirProtocolMethod(
                             name="read",
                             params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
-                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            return_type=hir.HirUnresolvedType("str"),
                         )
                     ],
                 ),
@@ -3919,7 +3919,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirFunction(
                             name="read",
                             params=[hir.HirParam("self", hir.HirUnresolvedType("File"))],
-                            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            return_type=hir.HirUnresolvedType("str"),
                             body=[hir.HirReturn(hir.HirLiteral("ready", "str"))],
                         )
                     ],
@@ -4290,7 +4290,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                     initializer=hir.HirVariantConsExpr(
                         hir.HirVariantType([
                             hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                            hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                            hir.HirUnresolvedType("str"),
                         ]),
                         hir.HirLiteral(1, "int"),
                         selected_index=0,
@@ -4314,7 +4314,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirVariantConsExpr(
                             hir.HirVariantType([
                                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                                hir.HirUnresolvedType("str"),
                             ]),
                             hir.HirLiteral(1, "int"),
                             selected_index=0,
@@ -4541,7 +4541,7 @@ class CyHIRAdapterTests(unittest.TestCase):
             generic_params=[hir.HirGenericParam("T")],
         )
         method.generic_bindings = [
-            {"name": "T", "type": hir.HirPrimitiveType(hir.PrimitiveKind.STR)}
+            {"name": "T", "type": hir.HirUnresolvedType("str")}
         ]
         protocol = hir.HirProtocol(name="Readable", methods=[method])
 
@@ -4599,7 +4599,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                 hir.HirFunction(
                     name="bark",
                     params=[hir.HirParam("self", hir.HirUnresolvedType("Dog"))],
-                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    return_type=hir.HirUnresolvedType("str"),
                     body=[hir.HirReturn(hir.HirLiteral("woof", "str"))],
                 )
             ],
@@ -4637,7 +4637,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                 hir.HirProtocolMethod(
                     name="read",
                     params=[hir.HirParam("self", hir.HirUnresolvedType("Readable"))],
-                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    return_type=hir.HirUnresolvedType("str"),
                 )
             ],
         )
@@ -4648,7 +4648,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                 hir.HirFunction(
                     name="read",
                     params=[hir.HirParam("self", hir.HirUnresolvedType("File"))],
-                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    return_type=hir.HirUnresolvedType("str"),
                     body=[hir.HirReturn(hir.HirLiteral("data", "str"))],
                 ),
                 hir.HirFunction(
@@ -4717,7 +4717,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirParam("self", hir.HirUnresolvedType("Seq")),
                         hir.HirParam("index", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
                     ],
-                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    return_type=hir.HirUnresolvedType("str"),
                     body=[hir.HirReturn(hir.HirLiteral("item", "str"))],
                 ),
             ],
@@ -4755,7 +4755,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                         hir.HirParam("self", hir.HirUnresolvedType("Seq")),
                         hir.HirParam("index", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
                     ],
-                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    return_type=hir.HirUnresolvedType("str"),
                     body=[hir.HirReturn(hir.HirLiteral("item", "str"))],
                 ),
             ],
@@ -4786,7 +4786,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                     params=[
                         hir.HirParam("self", hir.HirUnresolvedType("Seq")),
                         hir.HirParam("index", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
-                        hir.HirParam("value", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                        hir.HirParam("value", hir.HirUnresolvedType("str")),
                     ],
                     return_type=hir.HirPrimitiveType(hir.PrimitiveKind.NONETYPE),
                     body=[hir.HirReturn(hir.HirLiteral(None, "none"))],
@@ -4827,7 +4827,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                 hir.HirFunction(
                     name="__next__",
                     params=[hir.HirParam("self", hir.HirUnresolvedType("SourceIter"))],
-                    return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    return_type=hir.HirUnresolvedType("str"),
                     body=[hir.HirReturn(hir.HirLiteral("item", "str"))],
                 )
             ],
@@ -4934,7 +4934,7 @@ class CyHIRAdapterTests(unittest.TestCase):
         adapter = CyHIRAdapter()
         variant_type = hir.HirVariantType([
             hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-            hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+            hir.HirUnresolvedType("str"),
         ])
         p_target = hir.HirNameRef("p")
         p_target.resolved_type = hir.HirRefType(variant_type)
@@ -5195,7 +5195,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                             kind="tuple",
                             pattern_elements=[
                                 hir.HirMatchCase(kind="literal", pattern_expr=hir.HirLiteral(1, "int"), body=[]),
-                                hir.HirMatchCase(kind="type", pattern_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR), body=[]),
+                                hir.HirMatchCase(kind="type", pattern_type=hir.HirUnresolvedType("str"), body=[]),
                             ],
                             body=[hir.HirReturn(hir.HirLiteral("matched", "str"))],
                         ),
@@ -5304,7 +5304,7 @@ class CyHIRAdapterTests(unittest.TestCase):
         box = hir.HirClass(
             name="Box",
             members=[
-                hir.HirVarDecl("tag", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                hir.HirVarDecl("tag", hir.HirUnresolvedType("str")),
                 hir.HirVarDecl("value", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
             ],
         )
@@ -5403,7 +5403,7 @@ class CyHIRAdapterTests(unittest.TestCase):
                             name="__init__",
                             params=[
                                 hir.HirParam("self", hir.HirUnresolvedType("Error")),
-                                hir.HirParam("message", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                                hir.HirParam("message", hir.HirUnresolvedType("str")),
                             ],
                             return_type=hir.HirPrimitiveType(hir.PrimitiveKind.NONETYPE),
                             body=[],
@@ -5529,7 +5529,7 @@ class CyHIRAdapterTests(unittest.TestCase):
             members=[
                 hir.HirVarDecl(
                     "value",
-                    hir.HirVariantType([hir.HirPrimitiveType(hir.PrimitiveKind.INT64), hir.HirPrimitiveType(hir.PrimitiveKind.STR)]),
+                    hir.HirVariantType([hir.HirPrimitiveType(hir.PrimitiveKind.INT64), hir.HirUnresolvedType("str")]),
                 )
             ],
         )
@@ -5743,7 +5743,7 @@ class CyHIRAdapterTests(unittest.TestCase):
             return_type=hir.HirUnionType(
                 [
                     hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                    hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    hir.HirUnresolvedType("str"),
                 ]
             ),
             is_ellipsis_body=True,
@@ -5773,11 +5773,11 @@ class CyHIRAdapterTests(unittest.TestCase):
         read_field._typeflow_return_param_contained_field = {"param_name": "box", "field": "item_value"}
         read_ref = hir.HirFunction(
             name="read_ref",
-            params=[hir.HirParam("value", hir.HirCrefType(hir.HirPrimitiveType(hir.PrimitiveKind.STR)))],
+            params=[hir.HirParam("value", hir.HirCrefType(hir.HirUnresolvedType("str")))],
             return_type=hir.HirUnionType(
                 [
                     hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                    hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    hir.HirUnresolvedType("str"),
                 ]
             ),
             is_ellipsis_body=True,
@@ -5788,11 +5788,11 @@ class CyHIRAdapterTests(unittest.TestCase):
             params=[
                 hir.HirParam(
                     "items",
-                    hir.HirListType(hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                    hir.HirListType(hir.HirUnresolvedType("str")),
                 ),
                 hir.HirParam("idx", hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
             ],
-            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+            return_type=hir.HirUnresolvedType("str"),
             is_ellipsis_body=True,
         )
         read_index._typeflow_return_param_index = {"param_name": "items", "index": "param:idx"}
@@ -5808,10 +5808,10 @@ class CyHIRAdapterTests(unittest.TestCase):
             params=[
                 hir.HirParam(
                     "items",
-                    hir.HirListType(hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                    hir.HirListType(hir.HirUnresolvedType("str")),
                 ),
             ],
-            return_type=hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+            return_type=hir.HirUnresolvedType("str"),
             is_ellipsis_body=True,
         )
         read_static_index._typeflow_return_param_index = "items[1]"
@@ -6082,14 +6082,14 @@ class CyHIRAdapterTests(unittest.TestCase):
         adapter = CyHIRAdapter()
         target = hir.HirFunction(
             name="lib__foo",
-            params=[hir.HirParam("x", hir.HirPrimitiveType(hir.PrimitiveKind.STR))],
+            params=[hir.HirParam("x", hir.HirUnresolvedType("str"))],
             return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
             body=[hir.HirReturn(hir.HirLiteral(10, "int"))],
         )
         target.source_name = "foo"
         callee = hir.HirNameRef("aliased_foo", resolved_def=target)
         callee.resolved_type = hir.HirFuncType(
-            params=[hir.HirPrimitiveType(hir.PrimitiveKind.STR)],
+            params=[hir.HirUnresolvedType("str")],
             return_type=hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
         )
         call = hir.HirCall(callee, [hir.HirLiteral("x", "str")])
@@ -6208,7 +6208,7 @@ class CyHIRAdapterTests(unittest.TestCase):
         result = TypeFlowEngine().analyze_cfg(
             adapter.adapt_module_body(
                 [
-                    hir.HirTypeAlias("Text", hir.HirPrimitiveType(hir.PrimitiveKind.STR)),
+                    hir.HirTypeAlias("Text", hir.HirUnresolvedType("str")),
                     hir.HirVarDecl(
                         "value",
                         hir.HirUnresolvedType("Text"),

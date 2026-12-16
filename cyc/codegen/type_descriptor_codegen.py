@@ -123,7 +123,6 @@ class TypeDescriptorCodegenHost(Protocol):
     _int64: object
     _float: object
     _double: object
-    _str_type: object
     _builder: object
     _func_cache: dict[str, object]
     _hir_class_map: dict[str, HirClass]
@@ -1031,7 +1030,6 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
                 PrimitiveKind.BOOL,
                 PrimitiveKind.FLOAT32,
                 PrimitiveKind.FLOAT64,
-                PrimitiveKind.STR,
                 PrimitiveKind.NONETYPE,
             }:
                 return _TypeDescriptorEmitter._emit_primitive_hash_callback(
@@ -1159,15 +1157,6 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
                 norm_bytes = self._bitcast(norm_slot, i8_ptr, name="fp_norm_bytes")
                 hashed = _TypeDescriptorEmitter._emit_fnv1a_bytes_loop(
                     self, norm_bytes, self._const_i64(byte_count), "fp_hash"
-                )
-                _ = self._ret(hashed)
-            elif kind == PrimitiveKind.STR:
-                str_ptr = self._bitcast(raw_ptr, self._ptr_to(self._str_type), name="str_ptr")
-                str_val = self._load(str_ptr, name="str_val")
-                data = self._extract_value(str_val, 0, name="str_data")
-                length = self._extract_value(str_val, 1, name="str_len")
-                hashed = _TypeDescriptorEmitter._emit_fnv1a_bytes_loop(
-                    self, data, length, "str_hash"
                 )
                 _ = self._ret(hashed)
         finally:
@@ -1388,7 +1377,6 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
                 PrimitiveKind.BOOL,
                 PrimitiveKind.FLOAT32,
                 PrimitiveKind.FLOAT64,
-                PrimitiveKind.STR,
                 PrimitiveKind.NONETYPE,
             }:
                 return _TypeDescriptorEmitter._emit_primitive_eq_callback(
@@ -1449,33 +1437,6 @@ class _TypeDescriptorEmitter(TypeDescriptorCodegenHost, Protocol):
                 lhs = self._load(self._bitcast(lhs_raw, self._ptr_to(fp_type)), name="lhs_fp")
                 rhs = self._load(self._bitcast(rhs_raw, self._ptr_to(fp_type)), name="rhs_fp")
                 _ = self._ret(self._fcmp_ordered("==", lhs, rhs, name="fp_eq"))
-            elif kind == PrimitiveKind.STR:
-                lhs = self._load(self._bitcast(lhs_raw, self._ptr_to(self._str_type)), name="ls")
-                rhs = self._load(self._bitcast(rhs_raw, self._ptr_to(self._str_type)), name="rs")
-                l_data = self._extract_value(lhs, 0, name="l_data")
-                l_len = self._extract_value(lhs, 1, name="l_len")
-                r_data = self._extract_value(rhs, 0, name="r_data")
-                r_len = self._extract_value(rhs, 1, name="r_len")
-                same_len = self._icmp_signed("==", l_len, r_len, name="str_same_len")
-                check_empty = self._append_basic_block(wrapper, "str_eq_empty")
-                cmp_bytes = self._append_basic_block(wrapper, "str_eq_bytes")
-                ret_false = self._append_basic_block(wrapper, "str_eq_false")
-                ret_true = self._append_basic_block(wrapper, "str_eq_true")
-                _ = self._cbranch(same_len, check_empty, ret_false)
-
-                self._position_at_end(check_empty)
-                is_empty = self._icmp_signed("==", l_len, self._const_i64(0), name="str_empty")
-                _ = self._cbranch(is_empty, ret_true, cmp_bytes)
-
-                self._position_at_end(cmp_bytes)
-                memcmp_fn = _TypeDescriptorEmitter.ensure_libc_mem_fn(self, "memcmp")
-                cmp_res = self._call(memcmp_fn, [l_data, r_data, l_len], name="str_memcmp")
-                _ = self._ret(self._icmp_signed("==", cmp_res, self._const_i32(0), name="str_eq"))
-
-                self._position_at_end(ret_false)
-                _ = self._ret(self._const_i1(0))
-                self._position_at_end(ret_true)
-                _ = self._ret(self._const_i1(1))
         finally:
             self._set_codegen_builder(saved_builder)
         return wrapper

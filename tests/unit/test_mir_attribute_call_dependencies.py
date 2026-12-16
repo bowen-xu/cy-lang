@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirPrimitiveType,
     HirType,
+    HirUnresolvedType,
     PrimitiveKind,
 )
 from cyc.mir import attribute_call_contract
@@ -226,7 +227,7 @@ class MirAttributeCallDependencyTests(unittest.TestCase):
 
     def test_primitive_scalar_method_emits_grounded_call(self) -> None:
         integer_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        string_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        string_type = HirUnresolvedType(name="str")
         receiver = HirLiteral(value=42, kind="int")
         receiver.resolved_type = integer_type
         expression = HirCall(

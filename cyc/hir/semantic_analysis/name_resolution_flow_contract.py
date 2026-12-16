@@ -132,7 +132,7 @@ class FlowNameResolutionContext(Protocol):
     def _literal_type(
         self: FlowNameResolutionContext,
         expr: HirLiteral,
-    ) -> HirPrimitiveType: ...
+    ) -> HirType: ...
 
     def _merge_outer_read_marker(
         self: FlowNameResolutionContext,

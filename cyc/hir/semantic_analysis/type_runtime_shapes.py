@@ -68,7 +68,6 @@ class RuntimeShapeTypeCheckMixin(TypeCheckMixinBase):
             PrimitiveKind.FLOAT32,
             PrimitiveKind.FLOAT64,
             PrimitiveKind.BOOL,
-            PrimitiveKind.STR,
         }
         if isinstance(t, HirUnresolvedType) and t.name == "?":
             return

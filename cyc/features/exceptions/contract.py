@@ -51,7 +51,7 @@ class ExceptionValueField:
 
 EXCEPTION_OBJECT_FIELDS: tuple[ExceptionValueField, ...] = (
     ExceptionValueField("type_id", 0, HirPrimitiveType(kind=PrimitiveKind.INT64)),
-    ExceptionValueField("message", 1, HirPrimitiveType(kind=PrimitiveKind.STR)),
+    ExceptionValueField("message", 1, HirUnresolvedType(name="str")),
     ExceptionValueField("payload", 2, HirUrefType()),
 )
 

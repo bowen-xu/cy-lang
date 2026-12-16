@@ -1,6 +1,12 @@
 import unittest
 
-from cyc.hir.nodes import HirPrimitiveType, HirUrefType, HirVarDecl, PrimitiveKind
+from cyc.hir.nodes import (
+    HirPrimitiveType,
+    HirUnresolvedType,
+    HirUrefType,
+    HirVarDecl,
+    PrimitiveKind,
+)
 from cyc.mir.exception_abi import (
     ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS,
     DEFAULT_EXCEPTION_LOWERING_MODE,
@@ -160,8 +166,8 @@ class ExceptionAbiTests(unittest.TestCase):
 
         self.assertIsInstance(type_id_type, HirPrimitiveType)
         self.assertEqual(type_id_type.kind, PrimitiveKind.INT64)
-        self.assertIsInstance(message_type, HirPrimitiveType)
-        self.assertEqual(message_type.kind, PrimitiveKind.STR)
+        self.assertIsInstance(message_type, HirUnresolvedType)
+        self.assertEqual(message_type.name, "str")
         self.assertIsInstance(payload_type, HirUrefType)
         self.assertIsNone(exception_object_field_type("unknown"))
 
@@ -170,8 +176,8 @@ class ExceptionAbiTests(unittest.TestCase):
         type_id_type = exception_record_field_type("type_id")
         payload_type = exception_record_field_type("payload")
 
-        self.assertIsInstance(message_type, HirPrimitiveType)
-        self.assertEqual(message_type.kind, PrimitiveKind.STR)
+        self.assertIsInstance(message_type, HirUnresolvedType)
+        self.assertEqual(message_type.name, "str")
         self.assertIsInstance(type_id_type, HirPrimitiveType)
         self.assertEqual(type_id_type.kind, PrimitiveKind.INT64)
         self.assertIsInstance(payload_type, HirUrefType)
@@ -211,15 +217,15 @@ class ExceptionAbiTests(unittest.TestCase):
         self.assertEqual(slots.payload.name, "%throw_exc_payload")
         self.assertIsInstance(slots.type_id.type, HirPrimitiveType)
         self.assertEqual(slots.type_id.type.kind, PrimitiveKind.INT64)
-        self.assertIsInstance(slots.message.type, HirPrimitiveType)
-        self.assertEqual(slots.message.type.kind, PrimitiveKind.STR)
+        self.assertIsInstance(slots.message.type, HirUnresolvedType)
+        self.assertEqual(slots.message.type.name, "str")
         self.assertIsInstance(slots.payload.type, HirUrefType)
         self.assertEqual(slots.as_meta()["object"].name, "%throw_exc")
         self.assertEqual(slots.as_meta()["type_id"].name, "%throw_exc_type")
 
     def test_exception_object_values_groups_current_runtime_exception_fields(self):
         type_id = MirVar(name="%exc_type", type=HirPrimitiveType(kind=PrimitiveKind.INT64))
-        message = MirVar(name="%exc_message", type=HirPrimitiveType(kind=PrimitiveKind.STR))
+        message = MirVar(name="%exc_message", type=HirUnresolvedType(name="str"))
         payload = MirVar(name="%exc_payload", type=HirUrefType())
 
         values = exception_object_values(

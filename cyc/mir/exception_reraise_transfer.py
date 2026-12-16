@@ -93,7 +93,7 @@ class ExceptionReraiseTransferMixin:
         sequence = self._zero_cost_catch_sequence_stack[-1]
         if unwind_label is not None and unwind_label != "main_uncaught_landing":
             message = self._current_func.new_var("current_rethrow_message")
-            message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+            message.type = HirUnresolvedType(name="str")
             self._current_block.instructions.append(
                 MirBuildStrValueInstr(
                     ptr=sequence.message_ptr,

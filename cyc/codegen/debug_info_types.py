@@ -68,7 +68,6 @@ class DebugInfoCodegenCallbacks:
     ordered_class_field_types: Callable[[HirClass], list[HirType | None]]
     int8: object
     int64: object
-    str_type: object
     vref_type: object
 
 
@@ -306,9 +305,6 @@ class DwarfTypeBuilder:
         }
         entry = table.get(kind)
         if entry is None:
-            class_name = kind.name.lower()
-            if class_name in self._callbacks.hir_class_map:
-                return self.di_type_for_class(class_name)
             return None
         name, bits, encoding = entry
         created = self._backend.debug_basic_type(

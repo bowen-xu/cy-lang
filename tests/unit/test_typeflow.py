@@ -282,7 +282,7 @@ class TypeFlowEngineTests(unittest.TestCase):
                 hir.HirVariantType(
                     [
                         hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                        hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                        hir.HirUnresolvedType("str"),
                     ]
                 )
             ),
@@ -296,7 +296,7 @@ class TypeFlowEngineTests(unittest.TestCase):
                         hir.HirIListType(hir.HirPrimitiveType(hir.PrimitiveKind.INT64)),
                     ],
                     return_type=hir.HirTypeObjectType(
-                        hir.HirGenericClassType("Pair", [hir.HirPrimitiveType(hir.PrimitiveKind.STR)])
+                        hir.HirGenericClassType("Pair", [hir.HirUnresolvedType("str")])
                     ),
                 )
             ),
@@ -316,12 +316,12 @@ class TypeFlowEngineTests(unittest.TestCase):
         current_same = hir.HirNameRef("same")
         current_same.resolved_type = hir.HirPrimitiveType(hir.PrimitiveKind.INT64)
         current_precise = hir.HirNameRef("current_precise")
-        current_precise.resolved_type = hir.HirPrimitiveType(hir.PrimitiveKind.STR)
+        current_precise.resolved_type = hir.HirUnresolvedType("str")
         typeflow_precise = hir.HirNameRef("typeflow_precise")
         typeflow_precise.resolved_type = hir.HirVariantType(
             [
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ]
         )
 
@@ -376,7 +376,7 @@ class TypeFlowEngineTests(unittest.TestCase):
         current.resolved_type = hir.HirVariantType(
             [
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ]
         )
         same = hir.HirNameRef("same")
@@ -433,7 +433,7 @@ class TypeFlowEngineTests(unittest.TestCase):
         pending.resolved_type = hir.HirVariantType(
             [
                 hir.HirPrimitiveType(hir.PrimitiveKind.INT64),
-                hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                hir.HirUnresolvedType("str"),
             ]
         )
         accepted = hir.HirNameRef("accepted")
@@ -441,7 +441,7 @@ class TypeFlowEngineTests(unittest.TestCase):
         current_more = hir.HirNameRef("current_more")
         current_more.resolved_type = hir.HirPrimitiveType(hir.PrimitiveKind.INT64)
         manual = hir.HirNameRef("manual")
-        manual.resolved_type = hir.HirPrimitiveType(hir.PrimitiveKind.STR)
+        manual.resolved_type = hir.HirUnresolvedType("str")
         differential = classify_hir_resolved_type_differences(
             {
                 "pending.return": pending,
@@ -42179,7 +42179,7 @@ class TypeFlowEngineTests(unittest.TestCase):
                 ),
                 hir.HirParam(
                     "kwargs",
-                    hir.HirPrimitiveType(hir.PrimitiveKind.STR),
+                    hir.HirUnresolvedType("str"),
                     is_kwargs=True,
                 ),
             ],

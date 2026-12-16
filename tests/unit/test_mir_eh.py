@@ -520,7 +520,7 @@ class MirEHModelTests(unittest.TestCase):
 
     def test_string_concat_is_not_rejected_by_numeric_opcode_fallback_guard(self):
         lowerer = MirLowerer()
-        str_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        str_type = HirUnresolvedType(name="str")
         left = HirLiteral(value="woof ", kind="str")
         left.resolved_type = str_type
         right = HirLiteral(value="cy", kind="str")

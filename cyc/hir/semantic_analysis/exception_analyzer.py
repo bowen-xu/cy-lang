@@ -16,13 +16,11 @@ from cyc.hir.nodes import (
     HirFunction,
     HirNameRef,
     HirNewExpr,
-    HirPrimitiveType,
     HirRaise,
     HirRefType,
     HirType,
     HirUnresolvedType,
     HirVarDecl,
-    PrimitiveKind,
 )
 
 __all__: list[str] = ["ExceptionInferenceAnalyzer", "ExceptionInferenceHost"]
@@ -286,7 +284,7 @@ class ExceptionInferenceAnalyzer:
                     "built-in exception message has no resolved type"
                 )
             self.host.check_exception_assignable(
-                HirPrimitiveType(kind=PrimitiveKind.STR), inferred_type
+                HirUnresolvedType(name="str"), inferred_type
             )
 
     def current_function_is_destructor(self) -> bool:

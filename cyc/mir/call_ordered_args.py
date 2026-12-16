@@ -95,12 +95,8 @@ def _i64_type() -> HirPrimitiveType:
     return HirPrimitiveType(kind=PrimitiveKind.INT64)
 
 
-def _str_type(host: OrderedCallLoweringHost | None = None) -> HirType:
-    if host is not None:
-        full_host = cast(FunctionLoweringHost, cast(object, host))
-        if "str" in full_host._classes:
-            return HirUnresolvedType(name="str")
-    return HirPrimitiveType(kind=PrimitiveKind.STR)
+def _str_type() -> HirUnresolvedType:
+    return HirUnresolvedType(name="str")
 
 
 def _std_dict_class(
@@ -154,7 +150,7 @@ def _branch_if_open(host: OrderedCallLoweringHost, target_label: str) -> None:
 
 def _emit_raise_type_error(host: OrderedCallLoweringHost, message: str) -> None:
     msg_lit = HirLiteral(value=message, kind="str")
-    msg_lit.resolved_type = _str_type(host)
+    msg_lit.resolved_type = _str_type()
     callee = HirNameRef(name="TypeError")
     call = HirCall(callee=callee, args=[msg_lit])
     call.resolved_type = HirUnresolvedType(name="TypeError")

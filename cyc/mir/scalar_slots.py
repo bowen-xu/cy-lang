@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirPrimitiveType, PrimitiveKind
+from cyc.hir.nodes import HirPrimitiveType, HirUnresolvedType, PrimitiveKind
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -30,7 +30,7 @@ class ScalarSlotLoweringMixin:
 
     def _alloc_str(self: FunctionLoweringHost, prefix: str) -> MirVar:
         slot = self._current_func.new_var(prefix)
-        slot.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        slot.type = HirUnresolvedType(name="str")
         self._current_block.instructions.append(
             MirInstr(opcode=Opcode.ALLOCA, dest=slot)
         )
@@ -80,7 +80,7 @@ class ScalarSlotLoweringMixin:
 
     def _load_str(self: FunctionLoweringHost, slot: MirVar, prefix: str) -> MirVar:
         value = self._current_func.new_var(prefix)
-        value.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        value.type = HirUnresolvedType(name="str")
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.LOAD,
@@ -94,7 +94,7 @@ class ScalarSlotLoweringMixin:
         self: FunctionLoweringHost, slot: MirVar, prefix: str
     ) -> None:
         empty = self._current_func.new_var(prefix)
-        empty.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        empty.type = HirUnresolvedType(name="str")
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.CALL,

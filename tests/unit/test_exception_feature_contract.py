@@ -94,8 +94,8 @@ class ExceptionFeatureContractTests(unittest.TestCase):
         payload_type = exception_object_field_type("payload")
         self.assertIsInstance(type_id_type, HirPrimitiveType)
         self.assertEqual(type_id_type.kind, PrimitiveKind.INT64)
-        self.assertIsInstance(message_type, HirPrimitiveType)
-        self.assertEqual(message_type.kind, PrimitiveKind.STR)
+        self.assertIsInstance(message_type, HirUnresolvedType)
+        self.assertEqual(message_type.name, "str")
         self.assertIsInstance(payload_type, HirUrefType)
 
         for field_name in ("message", "type_id", "payload"):

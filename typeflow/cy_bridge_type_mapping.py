@@ -251,7 +251,6 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> HirType:
         "float32": PrimitiveKind.FLOAT32,
         "float64": PrimitiveKind.FLOAT64,
         "bool": PrimitiveKind.BOOL,
-        "str": PrimitiveKind.STR,
         "NoneType": PrimitiveKind.NONETYPE,
     }
     if typ.kind == TypeKind.PRIMITIVE:

@@ -76,13 +76,13 @@ class StaticTypeNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
     def _literal_type(
         self: FlowNameResolutionContext,
         expr: HirLiteral,
-    ) -> HirPrimitiveType:
+    ) -> HirType:
         if expr.kind == "int":
             return HirPrimitiveType(kind=PrimitiveKind.INT64)
         if expr.kind == "float":
             return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
         if expr.kind == "str":
-            return HirPrimitiveType(kind=PrimitiveKind.STR)
+            return HirUnresolvedType(name="str")
         if expr.kind == "bool":
             return HirPrimitiveType(kind=PrimitiveKind.BOOL)
         return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
@@ -149,7 +149,6 @@ class StaticTypeNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
             "float32": PrimitiveKind.FLOAT32,
             "float64": PrimitiveKind.FLOAT64,
             "bool": PrimitiveKind.BOOL,
-            "str": PrimitiveKind.STR,
             "None": PrimitiveKind.NONETYPE,
             "NoneType": PrimitiveKind.NONETYPE,
         }

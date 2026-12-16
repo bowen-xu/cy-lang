@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
     HirBinOp,
     HirCall,
     HirClass,
+    HirConstType,
     HirCrefExpr,
     HirCrefLoadExpr,
     HirCrefType,
@@ -259,9 +260,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         elif lit.kind == "float":
             return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
         elif lit.kind == "str":
-            if "str" in self._classes:
-                return HirUnresolvedType(name="str")
-            return HirPrimitiveType(kind=PrimitiveKind.STR)
+            return HirUnresolvedType(name="str")
         elif lit.kind == "bool":
             return HirPrimitiveType(kind=PrimitiveKind.BOOL)
         elif lit.kind == "none":
@@ -330,14 +329,6 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
 
         resolved_left = self._resolve_type(lt)
         resolved_right = self._resolve_type(rt)
-        if (
-            expr.op == "+"
-            and isinstance(resolved_left, HirPrimitiveType)
-            and isinstance(resolved_right, HirPrimitiveType)
-            and resolved_left.kind == PrimitiveKind.STR
-            and resolved_right.kind == PrimitiveKind.STR
-        ):
-            return HirPrimitiveType(kind=PrimitiveKind.STR)
         if expr.op == "+" and isinstance(resolved_left, HirListType):
             if not isinstance(resolved_right, HirListType):
                 raise self._type_error_cls(
@@ -347,12 +338,24 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             self._check_assignable(resolved_right, resolved_left)
             return resolved_left
 
+        unwrapped_left = (
+            self._resolve_type(resolved_left.inner)
+            if isinstance(resolved_left, HirConstType)
+            else resolved_left
+        )
+        unwrapped_right = (
+            self._resolve_type(resolved_right.inner)
+            if isinstance(resolved_right, HirConstType)
+            else resolved_right
+        )
         if (
             expr.op == "%"
-            and isinstance(lt, HirPrimitiveType)
-            and isinstance(rt, HirPrimitiveType)
+            and isinstance(unwrapped_left, HirPrimitiveType)
+            and isinstance(unwrapped_right, HirPrimitiveType)
         ):
-            result_kind = self._primitive_mod_result_kind(lt.kind, rt.kind)
+            result_kind = self._primitive_mod_result_kind(
+                unwrapped_left.kind, unwrapped_right.kind
+            )
             if result_kind is None:
                 raise self._type_error_cls(
                     f"Unsupported primitive operator {lk} {expr.op} {rk}"
@@ -360,21 +363,31 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             return HirPrimitiveType(kind=result_kind)
 
         method_name = self._operator_method_name(expr.op)
-        if (
-            method_name
-            and isinstance(lt, HirPrimitiveType)
-            and isinstance(rt, HirPrimitiveType)
-        ):
-            target = self._grounding.primitive_method_function(lk, method_name, (rk,))
-            if target is False or target is None:
-                raise self._type_error_cls(
-                    f"Unsupported primitive operator {lk} {expr.op} {rk}"
+        if method_name and isinstance(unwrapped_left, HirPrimitiveType):
+            if isinstance(unwrapped_right, HirPrimitiveType):
+                left_name = unwrapped_left.kind.name.lower()
+                right_name = unwrapped_right.kind.name.lower()
+                target = self._grounding.primitive_method_function(
+                    left_name, method_name, (right_name,)
                 )
-            if not isinstance(target, GroundedFunction):
+                if target is False or target is None:
+                    raise self._type_error_cls(
+                        f"Unsupported primitive operator {left_name} {expr.op} {right_name}"
+                    )
+                if not isinstance(target, GroundedFunction):
+                    raise self._type_error_cls(
+                        "Invalid primitive operator metadata for "
+                        + f"{left_name} {expr.op} {right_name}"
+                    )
+                return self._resolve_type(HirUnresolvedType(name=target.return_type))
+            if not (
+                isinstance(unwrapped_right, HirUnresolvedType)
+                and unwrapped_right.name == "?"
+            ):
                 raise self._type_error_cls(
-                    f"Invalid primitive operator metadata for {lk} {expr.op} {rk}"
+                    f"Unsupported primitive operator {unwrapped_left.kind.name.lower()} "
+                    + f"{expr.op} {unwrapped_right}"
                 )
-            return self._resolve_type(HirUnresolvedType(name=target.return_type))
 
         # Arithmetic → promote to wider type
         key = (lk, rk)
@@ -523,11 +536,8 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             self._check_tuple_comparable(
                 self._resolve_type(left_type), self._resolve_type(right_type)
             )
-        elif (
-            isinstance(left_type, HirPrimitiveType)
-            and isinstance(right_type, HirPrimitiveType)
-            and left_kind != "str"
-            and right_kind != "str"
+        elif isinstance(left_type, HirPrimitiveType) and isinstance(
+            right_type, HirPrimitiveType
         ):
             method_name = self._operator_method_name(expr.op)
             assert method_name is not None

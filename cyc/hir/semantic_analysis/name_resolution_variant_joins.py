@@ -279,7 +279,7 @@ class VariantJoinNameResolutionMixin(StatementNameResolutionMixinBase):
             if expr.kind == "float":
                 return HirPrimitiveType(kind=PrimitiveKind.FLOAT64)
             if expr.kind == "str":
-                return HirPrimitiveType(kind=PrimitiveKind.STR)
+                return HirUnresolvedType(name="str")
             if expr.kind == "bool":
                 return HirPrimitiveType(kind=PrimitiveKind.BOOL)
             if expr.kind == "none":

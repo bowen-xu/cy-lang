@@ -709,8 +709,6 @@ class MirTypeHelperMixin:
             right_type = self._primitive_type_name(mir_hir_type(right_value))  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
         if left_type is None or right_type is None:
             return None
-        if left_type == "str" or right_type == "str":
-            return None
         target = self._grounding.primitive_method_function(  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
             left_type, method_name, (right_type,)
         )
@@ -729,7 +727,7 @@ class MirTypeHelperMixin:
         if method_name is None:
             return None
         operand_type = self._primitive_type_name(expr.operand.resolved_type)  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-        if operand_type is None or operand_type == "str":
+        if operand_type is None:
             return None
         if method_name == "__neg__" and operand_type == "bool":
             return None

@@ -13,6 +13,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirRaise,
     HirReturn,
+    HirUnresolvedType,
     HirUrefType,
     PrimitiveKind,
 )
@@ -358,7 +359,7 @@ class ExceptionFinallyCleanupRegionsMixin:
             ]
         )
         message = mf.new_var(f"{cleanup_block.label}_message")
-        message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        message.type = HirUnresolvedType(name="str")
         cleanup_block.instructions.append(
             MirBuildStrValueInstr(
                 ptr=message_ptr,

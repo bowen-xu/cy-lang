@@ -76,8 +76,6 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
                 return self._float
             if kind == PrimitiveKind.FLOAT64:
                 return self._double
-            if kind == PrimitiveKind.STR:
-                return self._str_type
             if kind == PrimitiveKind.NONETYPE:
                 return self._void
         if isinstance(hir_type, HirPtrType):
@@ -228,6 +226,8 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
             and hir_type.name in self._class_types
         ):
             return self._class_types[hir_type.name]
+        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "str":
+            return self._str_type
         return self._int64
 
     def _abi_sizeof(self: LLVMTypeCodegenHost, typ: object) -> int:

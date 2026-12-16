@@ -15,12 +15,10 @@ from cyc.hir.nodes import (
     HirFunction,
     HirLiteral,
     HirNameRef,
-    HirPrimitiveType,
     HirRaise,
     HirRefType,
     HirUnresolvedType,
     HirUrefType,
-    PrimitiveKind,
 )
 from cyc.mir.exception_abi import (
     ExceptionObjectSlots,
@@ -180,7 +178,7 @@ class ExceptionRaiseObjectConstructionMixin:
                 "cold builtin throw helper currently supports only literal messages"
             )
         literal = HirLiteral(value=value, kind="str")
-        literal.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        literal.resolved_type = HirUnresolvedType(name="str")
         message, _ = self._lower_expr(literal)
         return message
 

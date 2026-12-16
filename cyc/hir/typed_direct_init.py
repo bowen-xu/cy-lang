@@ -225,8 +225,6 @@ def _build_scalar_direct_init(
             return HirLiteral(value=0.0, kind="float")
         if type_ann.kind == PrimitiveKind.BOOL:
             return HirLiteral(value=False, kind="bool")
-        if type_ann.kind == PrimitiveKind.STR:
-            return HirLiteral(value="", kind="str")
         if type_ann.kind == PrimitiveKind.NONETYPE:
             return HirLiteral(value=None, kind="none")
         return HirLiteral(value=0, kind="int")

@@ -205,7 +205,6 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
                     ordered_class_field_types=self._ordered_class_field_types,
                     int8=self._int8,
                     int64=self._int64,
-                    str_type=self._str_type,
                     vref_type=self._vref_type,
                 ),
             )

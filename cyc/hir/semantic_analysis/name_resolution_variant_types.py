@@ -94,6 +94,8 @@ class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
 
     @override
     def _static_trivial_variant_member_type(self, typ: HirType) -> bool:
+        if is_str_hir_type(typ):
+            return True
         if isinstance(typ, HirPrimitiveType):
             return True
         if isinstance(typ, HirTypeObjectType):
@@ -122,7 +124,6 @@ class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
             PrimitiveKind.FLOAT32,
             PrimitiveKind.FLOAT64,
             PrimitiveKind.BOOL,
-            PrimitiveKind.STR,
         }
 
     @override
@@ -167,6 +168,8 @@ class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
         self, typ: HirType
     ) -> HirType | None:
         if isinstance(typ, HirUnresolvedType):
+            if is_str_hir_type(typ):
+                return typ
             primitive = self._primitive_variant_union_member_type(typ.name)
             if primitive is not None:
                 return primitive
@@ -199,6 +202,8 @@ class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
         return None
 
     def _is_trivial_variant_union_member_type(self, typ: HirType) -> bool:
+        if is_str_hir_type(typ):
+            return True
         if isinstance(typ, HirPrimitiveType):
             return True
         return isinstance(typ, HirTypeObjectType)

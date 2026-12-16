@@ -303,7 +303,6 @@ class ExpressionInferenceAnalyzer(ExpressionInferenceMixin):
         ("float64", "int64"): PrimitiveKind.FLOAT64,
         ("float64", "float64"): PrimitiveKind.FLOAT64,
         ("bool", "bool"): PrimitiveKind.BOOL,
-        ("str", "str"): PrimitiveKind.STR,
     }
     _host: ExpressionInferenceHost
     _type_error_cls: type[Exception]

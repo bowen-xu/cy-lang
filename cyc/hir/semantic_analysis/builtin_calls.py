@@ -143,12 +143,6 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         arg_type = self._resolve_type(expr.args[0].resolved_type)
         if arg_type is None:
             raise self._type_error_cls("len argument has no inferred type")
-        if (
-            isinstance(arg_type, HirPrimitiveType)
-            and arg_type.kind == PrimitiveKind.STR
-        ):
-            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-            return
         if isinstance(
             arg_type, (HirListType, HirArrayType, HirTupleType, HirDictType, HirSetType)
         ) or self._is_dict_view_type(arg_type):
@@ -431,6 +425,8 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
     def _grounded_return_type(self, name: str) -> HirType | None:
         if name == "uref":
             return HirUrefType()
+        if name == "str":
+            return self._resolve_type(HirUnresolvedType(name="str"))
         primitive = {
             "int8": PrimitiveKind.INT8,
             "int16": PrimitiveKind.INT16,
@@ -443,7 +439,6 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             "float32": PrimitiveKind.FLOAT32,
             "float64": PrimitiveKind.FLOAT64,
             "bool": PrimitiveKind.BOOL,
-            "str": PrimitiveKind.STR,
             "None": PrimitiveKind.NONETYPE,
             "NoneType": PrimitiveKind.NONETYPE,
         }.get(name)

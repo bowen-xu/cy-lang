@@ -20,11 +20,10 @@ from cyc.hir.nodes import (
     HirLiteral,
     HirModule,
     HirNode,
-    HirPrimitiveType,
     HirScope,
     HirTypeAlias,
+    HirUnresolvedType,
     HirVarDecl,
-    PrimitiveKind,
 )
 from cyc.hir.overload_metadata import prepare_overload_metadata
 from cyc.hir.scope_contract import SemanticScopeView
@@ -82,9 +81,9 @@ def inject_entry_declarations(
         name_decl = HirVarDecl(
             name="__name__",
             initializer=HirLiteral(value=runtime_name, kind="str"),
-            type_annotation=HirPrimitiveType(kind=PrimitiveKind.STR),
+            type_annotation=HirUnresolvedType(name="str"),
         )
-        name_decl.resolved_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        name_decl.resolved_type = HirUnresolvedType(name="str")
         name_decl.provenance.origin_module_name = module_name
         name_decl.provenance.module_order = len(hir_module.body)
         hir_module.declarations.append(name_decl)

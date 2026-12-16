@@ -13,12 +13,10 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirExpression,
     HirNameRef,
-    HirPrimitiveType,
     HirRaise,
     HirRefType,
     HirUnresolvedType,
     HirVarDecl,
-    PrimitiveKind,
 )
 
 if TYPE_CHECKING:
@@ -208,7 +206,7 @@ class ExceptionInferenceMixin(_ExceptionInferenceHostBase):
                     "built-in exception message has no resolved type"
                 )
             self._check_assignable(
-                HirPrimitiveType(kind=PrimitiveKind.STR),
+                HirUnresolvedType(name="str"),
                 inferred_type,
             )
 

@@ -86,7 +86,7 @@ class RefTypeTests(unittest.TestCase):
 
     def test_variant_rejects_non_member_type_assignment(self):
         variant_type = HirVariantType([I64, HirPrimitiveType(PrimitiveKind.FLOAT64)])
-        self.assert_not_assignable(variant_type, HirPrimitiveType(PrimitiveKind.STR))
+        self.assert_not_assignable(variant_type, HirUnresolvedType("str"))
 
 
 if __name__ == "__main__":

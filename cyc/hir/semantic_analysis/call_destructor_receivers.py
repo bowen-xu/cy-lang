@@ -33,7 +33,6 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVarDecl,
     HirWhile,
-    PrimitiveKind,
 )
 from cyc.hir.semantic_analysis.call_expression_host import (
     CallExpressionInferenceMixinBase,
@@ -324,7 +323,7 @@ class CallDestructorReceiverMixin(CallExpressionInferenceMixinBase):
     ) -> bool:
         typ = self._resolve_type(typ)
         if isinstance(typ, HirPrimitiveType):
-            return typ.kind != PrimitiveKind.STR
+            return True
         if isinstance(typ, HirUnresolvedType):
             if typ.name == "NoneType":
                 return True

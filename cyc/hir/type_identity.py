@@ -32,7 +32,6 @@ from cyc.hir.type_nodes import (
     HirUrefType,
     HirVariantType,
     HirVrefType,
-    PrimitiveKind,
 )
 
 if TYPE_CHECKING:
@@ -56,13 +55,9 @@ __all__: list[str] = [
 
 
 def is_str_hir_type(typ: object) -> bool:
-    """Return whether ``typ`` denotes the Cy string type (``std.str`` or legacy ``PrimitiveKind.STR``)."""
+    """Return whether ``typ`` denotes the Cy string type (``std.str``)."""
 
-    if isinstance(typ, HirPrimitiveType):
-        return typ.kind == PrimitiveKind.STR
-    if isinstance(typ, HirUnresolvedType):
-        return typ.name == "str"
-    return False
+    return isinstance(typ, HirUnresolvedType) and typ.name == "str"
 
 
 def is_std_prelude_class(cls: HirClass) -> bool:

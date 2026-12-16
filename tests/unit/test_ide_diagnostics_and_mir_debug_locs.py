@@ -11,6 +11,7 @@ from cyc.hir.nodes import (
     HirFunction,
     HirPrimitiveType,
     HirReturn,
+    HirUnresolvedType,
     HirVarDecl,
     PrimitiveKind,
 )
@@ -91,8 +92,8 @@ def test_diagnostic_sink_collects_multiple_errors_and_preserves_valid_types(
     ret_stmt = healthy_fn.body[2]
     assert isinstance(ret_stmt, HirReturn)
     assert ret_stmt.value is not None
-    assert isinstance(ret_stmt.value.resolved_type, HirPrimitiveType)
-    assert ret_stmt.value.resolved_type.kind == PrimitiveKind.STR
+    assert isinstance(ret_stmt.value.resolved_type, HirUnresolvedType)
+    assert ret_stmt.value.resolved_type.name == "str"
 
 
 def test_mir_stamps_user_source_lines_and_synthetic_raii_cleanup(

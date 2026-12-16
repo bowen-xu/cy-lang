@@ -12,13 +12,11 @@ from cyc.features.exceptions.contract import (
 )
 from cyc.hir.nodes import (
     HirNameRef,
-    HirPrimitiveType,
     HirRaise,
     HirRefType,
     HirTry,
     HirUnresolvedType,
     HirVarDecl,
-    PrimitiveKind,
 )
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.eh import (
@@ -302,7 +300,7 @@ class ExceptionTryCatchLoweringMixin:
         )
 
         message_value = self._current_func.new_var(f"{as_name}_message")
-        message_value.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        message_value.type = HirUnresolvedType(name="str")
         self._current_block.instructions.append(
             MirBuildStrValueInstr(
                 ptr=landing_sequence.message_ptr,
@@ -384,7 +382,7 @@ class ExceptionTryCatchLoweringMixin:
             self._bind_exception_object_field_slots(state_object, state_slots)
             self._store_var_int64(state_slots.type_id, landing_sequence.type_id)
             message_value = self._current_func.new_var(f"{as_name}_message")
-            message_value.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+            message_value.type = HirUnresolvedType(name="str")
             self._current_block.instructions.append(
                 MirBuildStrValueInstr(
                     ptr=landing_sequence.message_ptr,

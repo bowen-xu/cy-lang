@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirRefType,
     HirType,
+    HirUnresolvedType,
     HirUrefType,
     PrimitiveKind,
 )
@@ -553,7 +554,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             owns_storage,
         )
         message = self._current_func.new_var(f"{cleanup_block.label}_message")  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
-        message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        message.type = HirUnresolvedType(name="str")
         cleanup_block.instructions.append(
             MirBuildStrValueInstr(
                 ptr=message_ptr,
