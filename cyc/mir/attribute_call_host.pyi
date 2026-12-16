@@ -181,20 +181,6 @@ class AttributeCallLoweringContext(Protocol):
         self,
         clean_vref_call: bool,
     ) -> bool: ...
-    def _lower_string_method_call(
-        self,
-        expr: HirCall,
-        obj_var: MirVar,
-        method_name: str,
-    ) -> AttributeCallResult | None: ...
-    def _emit_string_unary_method(
-        self,
-        expr: HirCall,
-        obj_var: MirVar,
-        argument_var: MirVar,
-        opcode: Opcode,
-        variable_name: str,
-    ) -> AttributeCallResult: ...
     def _vref_method_param_uses_clean_callable_abi(
         self,
         method: HirFunction,

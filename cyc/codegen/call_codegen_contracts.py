@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import NoReturn, Protocol, cast, runtime_checkable
 
-from cyc.codegen import unicode_grapheme_data
 from cyc.grounding.grounded import GroundedFunction, is_supported_inline_primitive
 from cyc.hir.nodes import (
     HirArrayType,
@@ -36,22 +35,7 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.vref_abi import abi_identity_hash
 
 __all__: list[str] = [
-    "EXTENDED_PICTOGRAPHIC_RANGES",
-    "GRAPHEME_CONTROL_RANGES",
-    "GRAPHEME_CR_RANGES",
-    "GRAPHEME_EXTEND_RANGES",
-    "GRAPHEME_HANGUL_L_RANGES",
-    "GRAPHEME_HANGUL_T_RANGES",
-    "GRAPHEME_HANGUL_V_RANGES",
-    "GRAPHEME_INCB_CONSONANT_RANGES",
-    "GRAPHEME_INCB_EXTEND_RANGES",
-    "GRAPHEME_INCB_LINKER_RANGES",
-    "GRAPHEME_LF_RANGES",
-    "GRAPHEME_PREPEND_RANGES",
-    "GRAPHEME_REGIONAL_INDICATOR_RANGES",
-    "GRAPHEME_ZWJ_RANGES",
     "CallArgument",
-    "CallSliceBounds",
     "CallableStorageAbi",
     "CaptureCallableMetadata",
     "ClosureCaptureMetadata",
@@ -92,7 +76,6 @@ __all__: list[str] = [
     "required_destination",
     "required_lhs",
     "required_rhs",
-    "required_slice_bounds",
     "resolved_capture_type",
     "set_element_callable_storage_abi",
     "tuple_child_capture_metadata",
@@ -100,8 +83,6 @@ __all__: list[str] = [
 
 type CallArgument = MirOperand | MirVar | HirFunction | GroundedFunction | str | bytes
 type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
-type UnicodeCodepointRange = tuple[int, int, str]
-type UnicodeCodepointRanges = tuple[UnicodeCodepointRange, ...]
 
 
 def reject_legacy_callable_value_generation(context: str) -> NoReturn:
@@ -112,64 +93,6 @@ def reject_legacy_callable_value_generation(context: str) -> NoReturn:
         + "migrate the destination/storage to clean callable ABI before codegen"
     )
     raise TypeError(message)
-
-
-EXTENDED_PICTOGRAPHIC_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.EXTENDED_PICTOGRAPHIC_RANGES),
-)
-GRAPHEME_CONTROL_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_CONTROL_RANGES),
-)
-GRAPHEME_CR_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_CR_RANGES),
-)
-GRAPHEME_EXTEND_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_EXTEND_RANGES),
-)
-GRAPHEME_HANGUL_L_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_HANGUL_L_RANGES),
-)
-GRAPHEME_HANGUL_T_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_HANGUL_T_RANGES),
-)
-GRAPHEME_HANGUL_V_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_HANGUL_V_RANGES),
-)
-GRAPHEME_INCB_CONSONANT_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_INCB_CONSONANT_RANGES),
-)
-GRAPHEME_INCB_EXTEND_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_INCB_EXTEND_RANGES),
-)
-GRAPHEME_INCB_LINKER_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_INCB_LINKER_RANGES),
-)
-GRAPHEME_LF_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_LF_RANGES),
-)
-GRAPHEME_PREPEND_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_PREPEND_RANGES),
-)
-GRAPHEME_REGIONAL_INDICATOR_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_REGIONAL_INDICATOR_RANGES),
-)
-GRAPHEME_ZWJ_RANGES = cast(
-    UnicodeCodepointRanges,
-    cast(object, unicode_grapheme_data.GRAPHEME_ZWJ_RANGES),
-)
 
 
 @runtime_checkable
@@ -186,14 +109,6 @@ class GroundingRegistryLike(Protocol):
         """Return the grounded function for a language-level name."""
 
         ...
-
-
-@dataclass(frozen=True, slots=True)
-class CallSliceBounds:
-    """Hold the start and end MIR variables for a string slice instruction."""
-
-    start: MirVar
-    stop: MirVar
 
 
 @dataclass(frozen=True, slots=True)
@@ -320,20 +235,6 @@ def required_rhs(instr: MirInstr) -> MirOperand:
     if instr.rhs is None:
         raise TypeError(f"{instr.opcode.name} requires a right operand")
     return instr.rhs
-
-
-def required_slice_bounds(instr: MirInstr) -> CallSliceBounds:
-    """Resolve the strongly typed bounds metadata carried by a string slice instruction."""
-
-    raw_metadata = required_rhs(instr).value
-    if not isinstance(raw_metadata, dict):
-        raise TypeError("string slice requires start/stop metadata")
-    metadata = cast(dict[object, object], raw_metadata)
-    start = metadata.get("start")
-    stop = metadata.get("stop")
-    if not isinstance(start, MirVar) or not isinstance(stop, MirVar):
-        raise TypeError("string slice start/stop must be MIR variables")
-    return CallSliceBounds(start=start, stop=stop)
 
 
 def tuple_child_capture_metadata(

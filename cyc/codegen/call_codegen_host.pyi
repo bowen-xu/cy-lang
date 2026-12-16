@@ -1,6 +1,6 @@
 """Declare static host capabilities consumed by calls codegen modules."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from typing import Protocol, TypeGuard
 
 from cyc.codegen.call_codegen_contracts import (
@@ -547,12 +547,6 @@ class CallCodegenHost(Protocol):
         instr: MirInstr,
         args_raw: list[CallArgument],
     ) -> None: ...
-    def _emit_str_len(self, instr: MirInstr) -> None: ...
-    def _emit_str_byte_at(self, instr: MirInstr) -> None: ...
-    def _emit_str_byte_slice(self, instr: MirInstr) -> None: ...
-    def _emit_str_codepoint_at(self, instr: MirInstr) -> None: ...
-    def _emit_str_codepoint_len(self, instr: MirInstr) -> None: ...
-    def _emit_str_grapheme_len(self, instr: MirInstr) -> None: ...
     def _emit_closure_env_copy(
         self,
         env_ptr: ContainerIRValueLike,
@@ -664,52 +658,6 @@ class CallCodegenHost(Protocol):
         variant_value: ContainerIRValueLike,
         member_type: HirType,
     ) -> ContainerIRValueLike: ...
-    def _load_str_byte_i64(
-        self,
-        ptr: ContainerIRValueLike,
-        index: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _byte_in_range(
-        self,
-        value: ContainerIRValueLike,
-        low: int,
-        high: int,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_utf8_continuation(
-        self,
-        value: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _utf8_special_range_ok(
-        self,
-        first: ContainerIRValueLike,
-        second: ContainerIRValueLike,
-        is_ascii: ContainerIRValueLike,
-        is_two: ContainerIRValueLike,
-        is_three: ContainerIRValueLike,
-        is_four: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _codepoint_in_range(
-        self,
-        codepoint: ContainerIRValueLike,
-        low: int,
-        high: int,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _codepoint_in_any_range(
-        self,
-        codepoint: ContainerIRValueLike,
-        ranges: Sequence[tuple[int, int, str]],
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _trap_if_condition(
-        self,
-        cond: ContainerIRValueLike,
-        name: str,
-    ) -> None: ...
     def _call_arg_mixes_legacy_callable_value_with_clean_param(
         self,
         arg: MirVar,
@@ -859,94 +807,3 @@ class CallCodegenHost(Protocol):
         hir_func: HirFunction | None,
         metadata: ClosureCaptureMetadata,
     ) -> None: ...
-    def _decode_utf8_codepoint(
-        self,
-        ptr: ContainerIRValueLike,
-        index: ContainerIRValueLike,
-        length: ContainerIRValueLike,
-        name: str,
-    ) -> tuple[ContainerIRValueLike, ContainerIRValueLike]: ...
-    def _trap_if_str_range_invalid(
-        self,
-        start: ContainerIRValueLike,
-        stop: ContainerIRValueLike,
-        length: ContainerIRValueLike,
-        *,
-        allow_equal_stop: bool,
-        name: str,
-    ) -> None: ...
-    def _is_grapheme_extend_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_regional_indicator_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_grapheme_control_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_grapheme_cr_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_grapheme_lf_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_extended_pictographic_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_grapheme_prepend_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_grapheme_zwj_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_grapheme_incb_consonant_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_grapheme_incb_extend_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _is_grapheme_incb_linker_codepoint(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _next_grapheme_incb_state(
-        self,
-        previous: ContainerIRValueLike,
-        is_consonant: ContainerIRValueLike,
-        is_extend: ContainerIRValueLike,
-        is_linker: ContainerIRValueLike,
-        starts_cluster: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _hangul_grapheme_category(
-        self,
-        codepoint: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...
-    def _hangul_no_break(
-        self,
-        previous: ContainerIRValueLike,
-        current: ContainerIRValueLike,
-        name: str,
-    ) -> ContainerIRValueLike: ...

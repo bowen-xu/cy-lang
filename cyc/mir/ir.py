@@ -166,13 +166,6 @@ class Opcode(Enum):
     CONTAINER_FREE = auto()
     CONTAINER_FREE_SLOT = auto()
     AGGREGATE_FREE_SLOT = auto()
-    # Built-in str runtime/value helpers
-    STR_LEN = auto()
-    STR_BYTE_AT = auto()
-    STR_BYTE_SLICE = auto()
-    STR_CODEPOINT_AT = auto()
-    STR_CODEPOINT_LEN = auto()
-    STR_GRAPHEME_LEN = auto()
     # Built-in list runtime
     LIST_NEW = auto()
     LIST_COPY = auto()
@@ -230,8 +223,6 @@ class Opcode(Enum):
     TYPE_OBJECT_OWNED_RESULT_FIELD = auto()
     TYPE_OBJECT_OWNED_RESULT_VREF = auto()
     TYPE_OBJECT_OWNED_RESULT_DESTROY = auto()
-    # I/O
-    PRINT_STR = auto()
 
 
 @dataclass(slots=True)

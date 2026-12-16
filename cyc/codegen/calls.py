@@ -25,14 +25,9 @@ from cyc.codegen.call_codegen_dispatch_and_string_builtins import (
     CallCodegenDispatchAndStringBuiltinsMixin,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
-from cyc.codegen.call_codegen_string_builtins import CallCodegenStringBuiltinsMixin
-from cyc.codegen.call_codegen_unicode_operations import (
-    CallCodegenUnicodeOperationsMixin,
-)
 from cyc.codegen.call_codegen_union_thunk_dispatch import (
     CallCodegenUnionThunkDispatchMixin,
 )
-from cyc.codegen.call_codegen_utf8_operations import CallCodegenUtf8OperationsMixin
 
 if TYPE_CHECKING:
     class _CallCodegenHostBase:
@@ -44,11 +39,8 @@ __all__: list[str] = ["CallCodegenMixin"]
 
 
 # Host for the composed facade is provided by the composition root.
-class CallCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
+class CallCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]  # concrete host provided by LLVMCodeGen
     CallCodegenDispatchAndStringBuiltinsMixin,
-    CallCodegenUtf8OperationsMixin,
-    CallCodegenStringBuiltinsMixin,
-    CallCodegenUnicodeOperationsMixin,
     CallCodegenDirectInvocationMixin,
     CallCodegenCallableThunksMixin,
     CallCodegenUnionThunkDispatchMixin,

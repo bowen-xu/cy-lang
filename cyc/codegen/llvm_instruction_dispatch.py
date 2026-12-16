@@ -241,24 +241,6 @@ class LLVMInstructionDispatchOrchestrator:
                 instr.dest, result
             )
 
-        elif instr.opcode == Opcode.STR_LEN:
-            cast(CallCodegenHost, cast(object, host))._emit_str_len(instr)
-
-        elif instr.opcode == Opcode.STR_BYTE_AT:
-            cast(CallCodegenHost, cast(object, host))._emit_str_byte_at(instr)
-
-        elif instr.opcode == Opcode.STR_BYTE_SLICE:
-            cast(CallCodegenHost, cast(object, host))._emit_str_byte_slice(instr)
-
-        elif instr.opcode == Opcode.STR_CODEPOINT_AT:
-            cast(CallCodegenHost, cast(object, host))._emit_str_codepoint_at(instr)
-
-        elif instr.opcode == Opcode.STR_CODEPOINT_LEN:
-            cast(CallCodegenHost, cast(object, host))._emit_str_codepoint_len(instr)
-
-        elif instr.opcode == Opcode.STR_GRAPHEME_LEN:
-            cast(CallCodegenHost, cast(object, host))._emit_str_grapheme_len(instr)
-
         elif (
             cast(CallCodegenHost, cast(object, host))._emit_call_instr(instr)
             or _try_emit_vref_instr(host, instr)

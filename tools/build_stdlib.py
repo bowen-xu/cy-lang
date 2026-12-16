@@ -1,6 +1,6 @@
 """Build the Cy standard library `.cylib` archive and `.cyi` interface stub.
 
-Generates `stdlib/unicode_tables.cy` from `cyc/codegen/unicode_grapheme_data.py`
+Generates `stdlib/unicode_tables.cy` from `tools/unicode_grapheme_data.py`
 as stateless balanced binary-search predicates, assembles the standard library
 modules (`slice`, `unicode_tables`, `str`) into a self-contained `std` module,
 and packages `stdlib/std.cylib` + read-only `stdlib/std.cyi` using bootstrap
@@ -17,7 +17,9 @@ import tempfile
 from collections.abc import Sequence
 from typing import Final
 
-from cyc.codegen.unicode_grapheme_data import (
+from cyc.cylib.builder import CylibBuilder, CylibBuildRequest, CylibBuildResult
+from cyc.cylib.manifest import Linkage
+from tools.unicode_grapheme_data import (
     EXTENDED_PICTOGRAPHIC_RANGES,
     GRAPHEME_CONTROL_RANGES,
     GRAPHEME_CR_RANGES,
@@ -33,8 +35,6 @@ from cyc.codegen.unicode_grapheme_data import (
     GRAPHEME_REGIONAL_INDICATOR_RANGES,
     GRAPHEME_ZWJ_RANGES,
 )
-from cyc.cylib.builder import CylibBuilder, CylibBuildRequest, CylibBuildResult
-from cyc.cylib.manifest import Linkage
 
 __all__: list[str] = [
     "STDLIB_DIR",

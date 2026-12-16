@@ -8,7 +8,7 @@ from __future__ import annotations
 import ast
 import unittest
 from pathlib import Path
-from typing import Final, Literal, cast, final, overload, override
+from typing import Final, Literal, final, overload, override
 
 from cyc.hir.nodes import (
     HirAttr,
@@ -80,7 +80,12 @@ class _PrimitiveCallProbe(AttributeCallVrefAndPrimitiveLoweringMixin):
         obj_type: HirType | None,
         method_name: str,
     ) -> str | None | Literal[False]:
-        _ = obj_type, method_name
+        if (
+            isinstance(obj_type, HirPrimitiveType)
+            and obj_type.kind == PrimitiveKind.INT64
+            and method_name == "__str__"
+        ):
+            return "_int64_to_str"
         return None
 
     @override
@@ -219,18 +224,14 @@ class MirAttributeCallDependencyTests(unittest.TestCase):
         self.assertIn('startswith("cyc/mir/attribute_call_")', exception_scanner)
         self.assertNotIn("_attribute_call_lowering_", gate_sources + runtime_gate)
 
-    def test_string_byte_slice_emits_typed_payload(self) -> None:
-        string_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+    def test_primitive_scalar_method_emits_grounded_call(self) -> None:
         integer_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        receiver = HirLiteral(value="abc", kind="str")
-        receiver.resolved_type = string_type
-        start = HirLiteral(value=0, kind="int")
-        start.resolved_type = integer_type
-        stop = HirLiteral(value=2, kind="int")
-        stop.resolved_type = integer_type
+        string_type = HirPrimitiveType(kind=PrimitiveKind.STR)
+        receiver = HirLiteral(value=42, kind="int")
+        receiver.resolved_type = integer_type
         expression = HirCall(
-            callee=HirAttr(obj=receiver, name="byte_slice"),
-            args=[start, stop],
+            callee=HirAttr(obj=receiver, name="__str__"),
+            args=[],
         )
         expression.resolved_type = string_type
         lowerer = _PrimitiveCallProbe()
@@ -238,19 +239,19 @@ class MirAttributeCallDependencyTests(unittest.TestCase):
         result, result_type = lowerer.lower_primitive_call(
             expression,
             receiver,
-            "byte_slice",
+            "__str__",
         )
 
         self.assertIs(result_type, string_type)
         self.assertIs(mir_hir_type(result), string_type)
         instruction = lowerer.last_instruction()
-        self.assertEqual(Opcode.STR_BYTE_SLICE, instruction.opcode)
-        rhs = instruction.rhs
-        if rhs is None:
-            self.fail("STR_BYTE_SLICE requires metadata payload")
-        payload = cast(dict[str, MirVar], rhs.value)
-        self.assertIs(payload["start"], lowerer.lowered_values[1])
-        self.assertIs(payload["stop"], lowerer.lowered_values[2])
+        self.assertEqual(Opcode.CALL, instruction.opcode)
+        self.assertIsNotNone(instruction.lhs)
+        assert instruction.lhs is not None
+        self.assertEqual("_int64_to_str", instruction.lhs.value)
+        self.assertIsNotNone(instruction.rhs)
+        assert instruction.rhs is not None
+        self.assertEqual([lowerer.lowered_values[0]], instruction.rhs.value)
 
 
 if __name__ == "__main__":

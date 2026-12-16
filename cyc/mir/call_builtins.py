@@ -118,19 +118,6 @@ class BuiltinCallLoweringMixin:
                 )
             )
             return v, expr.resolved_type
-        if (
-            isinstance(arg_type, HirPrimitiveType)
-            and arg_type.kind == PrimitiveKind.STR
-        ):
-            obj_var, _ = self._lower_expr(expr.args[0])
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.STR_LEN,
-                    dest=v,
-                    lhs=MirOperand(kind="var", value=obj_var),
-                )
-            )
-            return v, expr.resolved_type
         if self._is_dict_view_type(arg_type):
             dict_var = self._lower_dict_view_source(expr.args[0])
             self._current_block.instructions.append(

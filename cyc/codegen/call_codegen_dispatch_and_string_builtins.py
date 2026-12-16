@@ -12,6 +12,7 @@ from cyc.codegen.call_codegen_contracts import (
     Opcode,
     call_instruction_arguments,
     call_target_name,
+    required_destination,
     required_lhs,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
@@ -90,3 +91,25 @@ class CallCodegenDispatchAndStringBuiltinsMixin:
             if self._str_llvm_type is not None:
                 str_val = self._coerce_value_to_type(str_val, self._str_llvm_type)
             _ = self._call(fn, [str_val])
+
+    def _emit_str_literal_call(
+        self: CallCodegenHost,
+        instr: MirInstr,
+        args_raw: list[CallArgument],
+    ) -> None:
+        """Create an internal global and string value for a UTF-8 literal."""
+
+        data = args_raw[0] if args_raw and isinstance(args_raw[0], bytes) else b""
+        arr_type = self._array_type(self._int8, len(data))
+        idx = len(self._global_strs)
+        gs = self._global_variable(f"str_{idx}", arr_type)
+        self._global_strs.append(gs)
+        self._set_initializer(gs, self._const(arr_type, bytearray(data)))
+        self._set_global_constant(gs, True)
+        self._set_linkage(gs, "internal")
+        zero = self._const_i32(0)
+        ptr = self._gep(gs, [zero, zero])
+        value = self._null(self._str_llvm_type)
+        value = self._insert_value(value, ptr, 0, name="str_ptr")
+        value = self._insert_value(value, self._const_i64(len(data)), 1, name="str_val")
+        _ = self._bind_mir_var(required_destination(instr), value)

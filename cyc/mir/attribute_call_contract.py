@@ -14,7 +14,6 @@ __all__: list[str] = [
     "AttributeCallResult",
     "CollectionElementMutationPayload",
     "DictRemovePayload",
-    "StringByteSlicePayload",
     "VrefCallPayload",
     "VrefMethodPointerPayload",
     "VrefRawObjectPayload",
@@ -73,13 +72,6 @@ class DictRemovePayload:
             "key": self.key,
             "value_callable_abi": self.value_callable_abi,
         }
-
-
-class StringByteSlicePayload(TypedDict):
-    """Describe start and end MIR values for a UTF-8 byte slice."""
-
-    start: MirVar
-    stop: MirVar
 
 
 class VrefCallPayload(TypedDict):
