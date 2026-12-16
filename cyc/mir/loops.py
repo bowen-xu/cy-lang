@@ -23,14 +23,10 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.array_iterator_loops import ArrayIteratorLoopLoweringMixin
 from cyc.mir.cleanup_contract import CleanupLoopInfo, CleanupLoweringContext
-from cyc.mir.dict_view_iterator_loops import DictViewIteratorLoweringMixin
-from cyc.mir.hash_iterator_loops import HashIteratorLoopLoweringMixin
-from cyc.mir.hash_loops import HashLoopLoweringMixin
 from cyc.mir.index_loops import IndexLoopLoweringMixin
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.iterator_loops import IteratorLoopLoweringMixin
 from cyc.mir.iterator_state import IteratorStateLoweringMixin
-from cyc.mir.list_iterator_loops import ListIteratorLoopLoweringMixin
 from cyc.mir.range_loops import RangeLoopLoweringMixin
 from cyc.mir.sequence_loops import SequenceLoopLoweringMixin
 from cyc.mir.tuple_iterator_loops import TupleIteratorLoweringMixin
@@ -62,17 +58,7 @@ if TYPE_CHECKING:
         def _module_global_for_decl(self, declaration: HirVarDecl) -> MirVar | None: ...
 
         def _lower_for_range(self, stmt: HirFor) -> None: ...
-        def _lower_for_enumerate_list(self, stmt: HirFor, list_type: HirListType) -> None: ...
-        def _lower_for_enumerate_list_iterator(
-            self, stmt: HirFor, iterator_type: HirType
-        ) -> None: ...
         def _lower_for_enumerate_array_iterator(
-            self, stmt: HirFor, iterator_type: HirType
-        ) -> None: ...
-        def _lower_for_enumerate_hash_iterator(
-            self, stmt: HirFor, iterator_type: HirType
-        ) -> None: ...
-        def _lower_for_enumerate_dict_view_iterator(
             self, stmt: HirFor, iterator_type: HirType
         ) -> None: ...
         def _lower_for_enumerate_array(self, stmt: HirFor, array_type: HirArrayType) -> None: ...
@@ -80,23 +66,13 @@ if TYPE_CHECKING:
         def _lower_for_enumerate_tuple_iterator(
             self, stmt: HirFor, iterator_type: HirType
         ) -> None: ...
-        def _lower_for_enumerate_dict(self, stmt: HirFor, dict_type: HirDictType) -> None: ...
-        def _lower_for_enumerate_dict_view(self, stmt: HirFor, view_type: HirType) -> None: ...
-        def _lower_for_enumerate_set(self, stmt: HirFor, set_type: HirSetType) -> None: ...
         def _lower_for_enumerate_sequence_protocol(
             self, stmt: HirFor, source_type: HirType
         ) -> None: ...
         def _lower_for_enumerate_iterator_protocol(
             self, stmt: HirFor, source_type: HirType
         ) -> None: ...
-        def _lower_for_list(self, stmt: HirFor, list_type: HirListType) -> None: ...
-        def _lower_for_list_iterator(self, stmt: HirFor, iterator_type: HirType) -> None: ...
         def _lower_for_array_iterator(self, stmt: HirFor, iterator_type: HirType) -> None: ...
-        def _lower_for_hash_iterator(self, stmt: HirFor, iterator_type: HirType) -> None: ...
-        def _lower_for_dict_view_iterator(self, stmt: HirFor, iterator_type: HirType) -> None: ...
-        def _lower_for_dict(self, stmt: HirFor, dict_type: HirDictType) -> None: ...
-        def _lower_for_dict_view(self, stmt: HirFor, view_type: HirType) -> None: ...
-        def _lower_for_set(self, stmt: HirFor, set_type: HirSetType) -> None: ...
         def _lower_for_array(self, stmt: HirFor, array_type: HirArrayType) -> None: ...
         def _lower_for_tuple(self, stmt: HirFor, tuple_type: HirTupleType) -> None: ...
         def _lower_for_tuple_iterator(self, stmt: HirFor, iterator_type: HirType) -> None: ...
@@ -109,12 +85,8 @@ if TYPE_CHECKING:
         def _lower_for_iterable(self, stmt: HirFor, iterable_type: HirType) -> None: ...
         def _has_sequence_protocol_lowering(self, stmt: HirFor) -> bool: ...
         def _has_iterator_protocol_lowering(self, stmt: HirFor) -> bool: ...
-        def _is_list_iterator_type(self, typ: HirType | None) -> bool: ...
         def _is_array_iterator_type(self, typ: HirType | None) -> bool: ...
-        def _is_hash_iterator_type(self, typ: HirType | None) -> bool: ...
-        def _is_dict_view_iterator_type(self, typ: HirType | None) -> bool: ...
         def _is_tuple_iterator_type(self, typ: HirType | None) -> bool: ...
-        def _is_dict_view_type(self, typ: HirType | None) -> bool: ...
         def _tuple_elem_addr(
             self, tuple_ptr: MirVar, elem_type: HirType, index: int, name: str
         ) -> MirVar: ...
@@ -146,14 +118,10 @@ class LoopLoweringOrchestrator:
 
 
 class LoopLoweringMixin(
-    HashLoopLoweringMixin,
-    HashIteratorLoopLoweringMixin,
     IndexLoopLoweringMixin,
     ArrayIteratorLoopLoweringMixin,
     IteratorStateLoweringMixin,
     IteratorLoopLoweringMixin,
-    ListIteratorLoopLoweringMixin,
-    DictViewIteratorLoweringMixin,
     TupleIteratorLoweringMixin,
     RangeLoopLoweringMixin,
     SequenceLoopLoweringMixin,
@@ -218,28 +186,14 @@ class LoopLoweringMixin(
     def _lower_for_enumerate(
         self: _LoopHost, stmt: HirFor, source_type: HirType
     ) -> None:
-        if isinstance(source_type, HirListType):
-            self._lower_for_enumerate_list(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif self._is_list_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-            self._lower_for_enumerate_list_iterator(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif self._is_array_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
+        if self._is_array_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
             self._lower_for_enumerate_array_iterator(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif self._is_hash_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-            self._lower_for_enumerate_hash_iterator(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif self._is_dict_view_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-            self._lower_for_enumerate_dict_view_iterator(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
         elif isinstance(source_type, HirArrayType):
             self._lower_for_enumerate_array(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
         elif isinstance(source_type, HirTupleType):
             self._lower_for_enumerate_tuple(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
         elif self._is_tuple_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
             self._lower_for_enumerate_tuple_iterator(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif isinstance(source_type, HirDictType):
-            self._lower_for_enumerate_dict(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif self._is_dict_view_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-            self._lower_for_enumerate_dict_view(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif isinstance(source_type, HirSetType):
-            self._lower_for_enumerate_set(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
         elif self._has_sequence_protocol_lowering(stmt):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
             self._lower_for_enumerate_sequence_protocol(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
         elif self._has_iterator_protocol_lowering(stmt):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
@@ -250,22 +204,8 @@ class LoopLoweringMixin(
     def _lower_for_iterable(
         self: _LoopHost, stmt: HirFor, iterable_type: HirType
     ) -> None:
-        if isinstance(iterable_type, HirListType):
-            self._lower_for_list(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif self._is_list_iterator_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-            self._lower_for_list_iterator(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif self._is_array_iterator_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
+        if self._is_array_iterator_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
             self._lower_for_array_iterator(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif self._is_hash_iterator_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-            self._lower_for_hash_iterator(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif self._is_dict_view_iterator_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-            self._lower_for_dict_view_iterator(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif isinstance(iterable_type, HirDictType):
-            self._lower_for_dict(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif self._is_dict_view_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-            self._lower_for_dict_view(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
-        elif isinstance(iterable_type, HirSetType):
-            self._lower_for_set(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering via host contract
         elif isinstance(iterable_type, HirArrayType):
             self._lower_for_array(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment calls shared lowering helpers via host contract
         elif isinstance(iterable_type, HirTupleType):

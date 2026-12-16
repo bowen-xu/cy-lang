@@ -66,9 +66,6 @@ class AttributeCallDispatchAndStaticLoweringMixin:
         if expr.runtime_dispatch.variant_method_cases:
             return self._lower_variant_method_call(expr)
 
-        dict_view = self._lower_dict_view_expr(expr)
-        if dict_view is not None:
-            return dict_view
         if not isinstance(expr.callee, HirAttr):
             raise TypeError("attribute call lowering requires HirAttr callee")
 
@@ -92,13 +89,6 @@ class AttributeCallDispatchAndStaticLoweringMixin:
         if primitive_call is not None:
             return primitive_call
 
-        collection_call = self._lower_collection_method_call(expr, obj, method_name)
-        if collection_call is not None:
-            return collection_call
-
-        contains_call = self._lower_builtin_contains_method_call(expr)
-        if contains_call is not None:
-            return contains_call
         return self._lower_class_method_call(expr, obj, method_name)
 
     def _lower_module_attr_call(

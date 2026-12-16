@@ -8,12 +8,10 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirPrimitiveType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -118,49 +116,13 @@ class BuiltinCallLoweringMixin:
                 )
             )
             return v, expr.resolved_type
-        if self._is_dict_view_type(arg_type):
-            dict_var = self._lower_dict_view_source(expr.args[0])
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.DICT_LEN,
-                    dest=v,
-                    lhs=MirOperand(kind="var", value=dict_var),
-                )
-            )
-            return v, expr.resolved_type
         if isinstance(expr.resolved_func, HirFunction):
             receiver = expr.cref_protocol_receiver or expr.args[0]
             obj_var, _ = self._lower_expr(receiver)
             len_method = expr.resolved_func
             self._emit_sequence_protocol_method_call(obj_var, len_method, [], v)
             return v, expr.resolved_type
-        obj_var, _ = self._lower_expr(expr.args[0])
-        if isinstance(arg_type, HirDictType):
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.DICT_LEN,
-                    dest=v,
-                    lhs=MirOperand(kind="var", value=obj_var),
-                )
-            )
-            return v, expr.resolved_type
-        if isinstance(arg_type, HirSetType):
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.SET_LEN,
-                    dest=v,
-                    lhs=MirOperand(kind="var", value=obj_var),
-                )
-            )
-            return v, expr.resolved_type
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.LIST_LEN,
-                dest=v,
-                lhs=MirOperand(kind="var", value=obj_var),
-            )
-        )
-        return v, expr.resolved_type
+        raise NotImplementedError(f"len lowering not implemented for {arg_type}")
 
     def _lower_iter_call(
         self: FunctionLoweringHost, expr: HirCall
@@ -173,24 +135,8 @@ class BuiltinCallLoweringMixin:
         # Array iterators need the source's original address or a temporary slot, evaluated once via a dedicated path.
         if iter_method is None and self._is_array_iterator_type(expr.resolved_type):
             return self._lower_array_iter_call(expr)
-        if iter_method is None and self._is_dict_view_iterator_type(expr.resolved_type):
-            owns_source = False
-            if isinstance(expr.args[0], HirCall):
-                owns_source = self._iterator_source_is_owned(
-                    self._dict_view_source_expr(expr.args[0])
-                )
-            obj_var = self._lower_dict_view_source(expr.args[0])
-            return self._lower_dict_view_iter_call(expr, obj_var, owns_source)
         receiver = expr.cref_protocol_receiver or expr.args[0]
         obj_var, _ = self._lower_expr(receiver)
-        if iter_method is None and self._is_list_iterator_type(expr.resolved_type):
-            return self._lower_list_iter_call(
-                expr, obj_var, self._iterator_source_is_owned(expr.args[0])
-            )
-        if iter_method is None and self._is_hash_iterator_type(expr.resolved_type):
-            return self._lower_hash_iter_call(
-                expr, obj_var, self._iterator_source_is_owned(expr.args[0])
-            )
         if iter_method is None:
             raise NotImplementedError("unresolved iter(...) protocol call")
         receiver_cls_name = self._class_name_from_type(
@@ -217,58 +163,6 @@ class BuiltinCallLoweringMixin:
         )
         self._emit_sequence_protocol_method_call(obj_var, iter_method, [], v)
         return v, expr.resolved_type
-
-    def _lower_list_iter_call(
-        self: FunctionLoweringHost,
-        expr: HirCall,
-        obj_var: MirVar,
-        owns_source: bool = False,
-    ) -> tuple[MirVar, HirType | None]:
-        iterator_var = self._current_func.new_var("list_iter")
-        iterator_type = cast(HirType, expr.resolved_type)
-        storage_type = self._list_iterator_storage_type(iterator_type)
-        iterator_var.type = storage_type
-        self._copy_callable_storage_abi(iterator_var, obj_var)
-        # Heap-allocate a ref-counted control block so saved iterators share the cursor and release safely across copies, escaping returns, and exception cleanup.
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.HEAP_ALLOC_TEMP,
-                dest=iterator_var,
-                rhs=MirOperand(kind="const", value=storage_type),
-            )
-        )
-
-        list_slot = self._list_iterator_list_slot(iterator_var, iterator_type)
-        self._copy_callable_storage_abi(list_slot, obj_var)
-        if not owns_source:
-            # When borrowing an existing container, store its handle directly without copying or extending its lifetime.
-            list_slot.borrowed_container_slot = True
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=obj_var),
-                rhs=MirOperand(kind="var", value=list_slot),
-            )
-        )
-
-        index_slot = self._list_iterator_index_slot(iterator_var, iterator_type)
-        zero = self._zero_value(
-            self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64)
-        )
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=zero),
-                rhs=MirOperand(kind="var", value=index_slot),
-            )
-        )
-        self._store_iterator_owned_flag(
-            self._list_iterator_owned_slot(iterator_var, iterator_type),
-            owns_source,
-        )
-        _store_iterator_initial_refcount(self, iterator_var)
-        iterator_var.mark_cleanup_resource_owned("iterator")
-        return iterator_var, expr.resolved_type
 
     def _lower_tuple_iter_call(
         self: FunctionLoweringHost,
@@ -318,16 +212,6 @@ class BuiltinCallLoweringMixin:
             )
         )
         return iterator_var, expr.resolved_type
-
-    def _list_iterator_storage_type(
-        self: FunctionLoweringHost,
-        iterator_type: HirType,
-    ) -> HirUnresolvedType:
-        storage_type = HirUnresolvedType(name="list.iterator.storage")
-        storage_type.iterator_metadata.inner = self._list_iterator_value_type(
-            iterator_type
-        )
-        return storage_type
 
     def _lower_array_iter_call(
         self: FunctionLoweringHost,
@@ -464,185 +348,3 @@ class BuiltinCallLoweringMixin:
             or isinstance(value_var.type, HirRefType)
             or value_var.type_hint is not None
         )
-
-    def _lower_hash_iter_call(
-        self: FunctionLoweringHost,
-        expr: HirCall,
-        obj_var: MirVar,
-        owns_source: bool = False,
-    ) -> tuple[MirVar, HirType | None]:
-        iterator_var = self._current_func.new_var("hash_iter")
-        iterator_type = cast(HirUnresolvedType, expr.resolved_type)
-        storage_type = self._hash_iterator_storage_type(iterator_type)
-        iterator_var.type = storage_type
-        self._copy_callable_storage_abi(iterator_var, obj_var)
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.HEAP_ALLOC_TEMP,
-                dest=iterator_var,
-                rhs=MirOperand(kind="const", value=storage_type),
-            )
-        )
-
-        spec = self._hash_iterator_spec(iterator_type)
-        collection_slot = self._hash_iterator_collection_slot(
-            iterator_var, iterator_type, spec
-        )
-        self._copy_callable_storage_abi(collection_slot, obj_var)
-        if not owns_source:
-            collection_slot.borrowed_container_slot = True
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=obj_var),
-                rhs=MirOperand(kind="var", value=collection_slot),
-            )
-        )
-
-        index_slot = self._hash_iterator_index_slot(iterator_var, spec)
-        zero = self._zero_value(
-            self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64)
-        )
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=zero),
-                rhs=MirOperand(kind="var", value=index_slot),
-            )
-        )
-        self._store_iterator_owned_flag(
-            self._hash_iterator_owned_slot(iterator_var, spec),
-            owns_source,
-        )
-        _store_iterator_initial_refcount(self, iterator_var)
-        iterator_var.mark_cleanup_resource_owned("iterator")
-        return iterator_var, expr.resolved_type
-
-    def _hash_iterator_storage_type(
-        self: FunctionLoweringHost,
-        iterator_type: HirUnresolvedType,
-    ) -> HirUnresolvedType:
-        storage_type = HirUnresolvedType(name=f"{iterator_type.name}.storage")
-        if self._is_dict_iterator_type(iterator_type):
-            storage_type.iterator_metadata.key = iterator_type.iterator_metadata.key
-            storage_type.iterator_metadata.value = iterator_type.iterator_metadata.value
-        elif self._is_set_iterator_type(iterator_type):
-            storage_type.iterator_metadata.inner = self._set_iterator_value_type(
-                iterator_type
-            )
-        else:
-            raise TypeError(f"Unsupported hash iterator type {iterator_type}")
-        return storage_type
-
-    def _lower_dict_view_iter_call(
-        self: FunctionLoweringHost,
-        expr: HirCall,
-        obj_var: MirVar,
-        owns_source: bool = False,
-    ) -> tuple[MirVar, HirType | None]:
-        iterator_var = self._current_func.new_var("dict_view_iter")
-        iterator_type = cast(HirType, expr.resolved_type)
-        storage_type = self._dict_view_iterator_storage_type(iterator_type)
-        iterator_var.type = storage_type
-        self._copy_callable_storage_abi(iterator_var, obj_var)
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.HEAP_ALLOC_TEMP,
-                dest=iterator_var,
-                rhs=MirOperand(kind="const", value=storage_type),
-            )
-        )
-
-        dict_slot = self._dict_view_iterator_dict_slot(iterator_var)
-        self._copy_callable_storage_abi(dict_slot, obj_var)
-        if not owns_source:
-            dict_slot.borrowed_container_slot = True
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=obj_var),
-                rhs=MirOperand(kind="var", value=dict_slot),
-            )
-        )
-
-        index_slot = self._dict_view_iterator_index_slot(iterator_var)
-        zero = self._zero_value(
-            self._current_func, HirPrimitiveType(kind=PrimitiveKind.INT64)
-        )
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=zero),
-                rhs=MirOperand(kind="var", value=index_slot),
-            )
-        )
-        self._store_iterator_owned_flag(
-            self._dict_view_iterator_owned_slot(iterator_var),
-            owns_source,
-        )
-        _store_iterator_initial_refcount(self, iterator_var)
-        iterator_var.mark_cleanup_resource_owned("iterator")
-        return iterator_var, expr.resolved_type
-
-    def _iterator_source_is_owned(
-        self: FunctionLoweringHost, source: HirExpression
-    ) -> bool:
-        return not self._is_lowerable_lvalue_expr(source)
-
-    def _store_iterator_owned_flag(
-        self: FunctionLoweringHost, owned_slot: MirVar, owns_source: bool
-    ) -> None:
-        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        flag = self._current_func.new_var("iter_owned")
-        flag.type = int64_type
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.ADD,
-                dest=flag,
-                lhs=MirOperand(
-                    kind="const", value=1 if owns_source else 0, type=int64_type
-                ),
-                rhs=MirOperand(kind="const", value=0, type=int64_type),
-            )
-        )
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=flag),
-                rhs=MirOperand(kind="var", value=owned_slot),
-            )
-        )
-
-
-def _store_iterator_initial_refcount(
-    host: FunctionLoweringHost,
-    iterator_var: MirVar,
-) -> None:
-    """Initialize the reference count of a newly heap-allocated iterator control block to 1."""
-
-    int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-    rc_slot = host._current_func.new_var("iter_rc_slot")
-    rc_slot.type = int64_type
-    one = host._current_func.new_var("iter_rc_one")
-    one.type = int64_type
-    host._current_block.instructions.extend(
-        (
-            MirInstr(
-                opcode=Opcode.GEP,
-                dest=rc_slot,
-                lhs=MirOperand(kind="var", value=iterator_var),
-                rhs=MirOperand(kind="const", value=3),
-            ),
-            MirInstr(
-                opcode=Opcode.ADD,
-                dest=one,
-                lhs=MirOperand(kind="const", value=1, type=int64_type),
-                rhs=MirOperand(kind="const", value=0, type=int64_type),
-            ),
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=one),
-                rhs=MirOperand(kind="var", value=rc_slot),
-            ),
-        )
-    )

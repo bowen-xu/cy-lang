@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
 from typing import Literal, NotRequired, TypedDict, cast
 
 from cyc.hir.nodes import HirCall, HirFunction, HirType
@@ -12,8 +10,6 @@ from cyc.mir.ir import MirVar
 
 __all__: list[str] = [
     "AttributeCallResult",
-    "CollectionElementMutationPayload",
-    "DictRemovePayload",
     "VrefCallPayload",
     "VrefMethodPointerPayload",
     "VrefRawObjectPayload",
@@ -24,54 +20,6 @@ __all__: list[str] = [
 
 
 AttributeCallResult = tuple[MirVar, HirType | None]
-
-
-@dataclass(frozen=True, slots=True)
-class CollectionElementMutationPayload:
-    """Encapsulate element type and callable metadata for list/set mutation instructions."""
-
-    element_type: HirType
-    value: MirVar
-    callable_storage_abi: CallableStorageAbi | None
-    callable_metadata: Mapping[str, object]
-
-    def as_metadata(self) -> dict[str, object]:
-        """Return the stable metadata dict consumed by existing MIR instructions.
-
-        Returns:
-            Metadata containing both fixed fields and transitional callable projections.
-        """
-
-        return {
-            "elem_type": self.element_type,
-            "value": self.value,
-            **self.callable_metadata,
-            "callable_storage_abi": self.callable_storage_abi,
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class DictRemovePayload:
-    """Encapsulate key/value types and value callable ABI for dict.remove."""
-
-    key_type: HirType
-    value_type: HirType
-    key: MirVar
-    value_callable_abi: str | None
-
-    def as_metadata(self) -> dict[str, object]:
-        """Return metadata consumed by the DICT_REMOVE instruction.
-
-        Returns:
-            Metadata containing only the stable fields for dict.remove.
-        """
-
-        return {
-            "key_type": self.key_type,
-            "value_type": self.value_type,
-            "key": self.key,
-            "value_callable_abi": self.value_callable_abi,
-        }
 
 
 class VrefCallPayload(TypedDict):

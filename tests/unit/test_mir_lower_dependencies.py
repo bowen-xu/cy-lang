@@ -13,11 +13,6 @@ from cyc.mir.assignment_lowering_orchestration import AssignmentLoweringOrchestr
 from cyc.mir.assignments import AssignmentLoweringMixin
 from cyc.mir.cleanup_models import CleanupEntry
 from cyc.mir.control_flow import ControlFlowLoweringMixin
-from cyc.mir.dict_view_membership import (
-    DictViewMembershipLoweringMixin,
-    DictViewMembershipLoweringOrchestrator,
-)
-from cyc.mir.dict_views import DictViewLoweringMixin, DictViewLoweringOrchestrator
 from cyc.mir.function_contract import MirFunctionContextState
 from cyc.mir.lifetime_array_allocations import LifetimeArrayAllocationMixin
 from cyc.mir.lifetimes import LifetimeLoweringMixin
@@ -190,25 +185,26 @@ class MirLowerDependencyTests(unittest.TestCase):
         }
         self.assertEqual({"_set_current_block"}, direct_calls)
 
-    def test_membership_scans_are_owned_by_explicit_orchestrators(self) -> None:
-        """membership scan mixins should not remain in the root MRO."""
+    def test_retired_container_loop_and_view_modules_are_absent(self) -> None:
+        """Legacy dict-view, list-membership, and hash-loop lowering modules are retired."""
 
-        lowerer = cast(Callable[[], MirLowerer], MirLowerer)()
-        self.assertNotIn(DictViewMembershipLoweringMixin, MirLowerer.__mro__)
-        self.assertIsInstance(
-            lowerer._dict_view_membership_orchestrator,  # pyright: ignore[reportPrivateUsage]  # owner contract
-            DictViewMembershipLoweringOrchestrator,
+        mir_dir = _ROOT / "cyc" / "mir"
+        retired = (
+            "dict_views.py",
+            "dict_view_values.py",
+            "dict_view_model.py",
+            "dict_view_iterator_loops.py",
+            "dict_view_membership.py",
+            "dict_view_membership_contract.py",
+            "hash_loops.py",
+            "hash_iterator_loops.py",
+            "hash_iterator_contract.py",
+            "list_index_loops.py",
+            "list_iterator_loops.py",
+            "list_membership.py",
+            "contains_calls.py",
         )
-
-    def test_dict_view_lowering_is_owned_by_explicit_orchestrator(self) -> None:
-        """dict-view lowering must be owned by an explicit orchestrator."""
-
-        lowerer = cast(Callable[[], MirLowerer], MirLowerer)()
-        self.assertNotIn(DictViewLoweringMixin, MirLowerer.__mro__)
-        self.assertIsInstance(
-            lowerer._dict_view_orchestrator,  # pyright: ignore[reportPrivateUsage]  # owner contract
-            DictViewLoweringOrchestrator,
-        )
+        self.assertEqual([], [name for name in retired if (mir_dir / name).exists()])
 
     def test_tuple_lowering_is_owned_by_explicit_orchestrator(self) -> None:
         """tuple comparison/subscript lowering must no longer enter the root MRO."""

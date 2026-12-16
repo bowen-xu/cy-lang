@@ -41,7 +41,6 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirNewExpr,
     HirParam,
-    HirPrimitiveType,
     HirRaise,
     HirRefType,
     HirReturn,
@@ -93,16 +92,9 @@ from cyc.mir.constructors import (
     lower_constructor_arg_exprs,
     resolved_constructor_for_call,
 )
-from cyc.mir.contains_calls import (
-    ContainsCallLoweringHost,
-    lower_builtin_contains_method_call,
-    lower_hash_container_contains,
-)
 from cyc.mir.control_flow import (
     ControlFlowLoweringOrchestrator,
 )
-from cyc.mir.dict_view_membership import DictViewMembershipLoweringOrchestrator
-from cyc.mir.dict_views import DictViewLoweringOrchestrator
 from cyc.mir.eh import MirLandingPad
 from cyc.mir.exception_dispatch import ExceptionLoweringOrchestrator
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
@@ -141,10 +133,6 @@ from cyc.mir.lifetimes import (
     LifetimeLoweringHost,
     LifetimeLoweringKernel,
     LifetimeLoweringOrchestrator,
-)
-from cyc.mir.list_membership import (
-    ListMembershipLoweringHost,
-    ListMembershipLoweringOrchestrator,
 )
 from cyc.mir.loops import (
     LoopLoweringHost,
@@ -240,270 +228,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
 
         host = cast(ArrayMembershipLoweringHost, cast(object, self))
         return lower_array_membership(host, array_expr, needle_expr, array_type)
-
-    @override
-    def _lower_builtin_contains_method_call(
-        self,
-        expr: HirCall,
-    ) -> tuple[MirVar, HirType] | None:
-        """Dispatch container contains calls via the explicit contains collaborator."""
-
-        host = cast(ContainsCallLoweringHost, cast(object, self))
-        return lower_builtin_contains_method_call(host, expr)
-
-    def _lower_list_membership(
-        self,
-        list_expr: HirExpression,
-        needle_expr: HirExpression,
-        list_type: HirListType,
-    ) -> MirVar:
-        """Lower list membership via the explicit list-membership collaborator."""
-
-        return self._list_membership_orchestrator.lower(
-            list_expr, needle_expr, list_type
-        )
-
-    def _lower_dict_view_membership(
-        self,
-        expr: HirExpression,
-        needle_expr: HirExpression,
-    ) -> MirVar:
-        """Lower membership via the explicit dict-view collaborator."""
-
-        return self._dict_view_membership_orchestrator.lower(expr, needle_expr)
-
-    def _is_dict_view_type(self, typ: HirType | None) -> bool:
-        """Check the view type via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.is_dict_view_type(typ)
-
-    def _dict_view_source_expr(self, expr: HirExpression) -> HirExpression:
-        """Extract the source expression via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.dict_view_source_expr(expr)
-
-    @override
-    def _lower_dict_view_expr(
-        self, expr: HirCall
-    ) -> tuple[MirVar, HirUnresolvedType] | None:
-        """Lower view construction via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.lower_dict_view_expr(expr)
-
-    def _init_dict_view_storage(
-        self,
-        expr: HirCall,
-        view_var: MirVar,
-        view_type: HirType | None = None,
-    ) -> None:
-        """Initialize view storage via the dict-view collaborator."""
-
-        self._dict_view_orchestrator.init_dict_view_storage(expr, view_var, view_type)
-
-    def _lower_dict_view_source(self, expr: HirExpression) -> MirVar:
-        """Lower the view source via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.lower_dict_view_source(expr)
-
-    def _dict_view_storage_type(self, typ: HirType | None) -> HirType:
-        """Return the view storage type via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.dict_view_storage_type(typ)
-
-    def _dict_view_dict_slot(
-        self, view_var: MirVar, view_type: HirUnresolvedType
-    ) -> MirVar:
-        """Return the inner dict slot via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.dict_view_dict_slot(view_var, view_type)
-
-    def _dict_view_owned_slot(
-        self, view_var: MirVar, view_type: HirUnresolvedType
-    ) -> MirVar:
-        """Return the ownership slot via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.dict_view_owned_slot(view_var, view_type)
-
-    def _load_dict_view_dict(
-        self, view_var: MirVar, view_type: HirUnresolvedType
-    ) -> MirVar:
-        """Load the underlying dict via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.load_dict_view_dict(view_var, view_type)
-
-    def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType:
-        """Return the key type via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.dict_view_key_type(view_type)
-
-    def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType:
-        """Return the value type via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.dict_view_value_type(view_type)
-
-    def _dict_view_iter_type(self, view_type: HirUnresolvedType) -> HirType:
-        """Return the iteration type via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.dict_view_iter_type(view_type)
-
-    def _lower_for_dict_view(
-        self, stmt: HirFor, view_type: HirUnresolvedType
-    ) -> None:
-        """Lower direct view iteration via the dict-view collaborator."""
-
-        self._dict_view_orchestrator.lower_for_dict_view(stmt, view_type)
-
-    def _lower_for_enumerate_dict_view(
-        self, stmt: HirFor, view_type: HirUnresolvedType
-    ) -> None:
-        """Lower enumerate view iteration via the dict-view collaborator."""
-
-        self._dict_view_orchestrator.lower_for_enumerate_dict_view(stmt, view_type)
-
-    def _lower_dict_view_index_loop(
-        self,
-        stmt: HirFor,
-        dict_var: MirVar,
-        view_type: HirUnresolvedType,
-        target_specs: list[tuple[str, HirType, str]],
-    ) -> None:
-        """Lower an index loop via the dict-view collaborator."""
-
-        self._dict_view_orchestrator.lower_dict_view_index_loop(
-            stmt, dict_var, view_type, target_specs
-        )
-
-    def _prepare_dict_view_loop_targets(
-        self,
-        view_type: HirUnresolvedType,
-        target_specs: list[tuple[str, HirType, str]],
-        dict_var: MirVar,
-    ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]:
-        """Prepare loop targets via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.prepare_dict_view_loop_targets(
-            view_type, target_specs, dict_var
-        )
-
-    def _initialize_dict_view_loop(
-        self, dict_var: MirVar, int64_type: HirPrimitiveType
-    ) -> tuple[MirVar, MirVar]:
-        """Initialize loop state via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.initialize_dict_view_loop(
-            dict_var, int64_type
-        )
-
-    def _create_dict_view_loop_blocks(
-        self,
-    ) -> tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]:
-        """Create loop blocks via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.create_dict_view_loop_blocks()
-
-    def _emit_dict_view_loop_condition(
-        self,
-        cond_block: MirBasicBlock,
-        body_block: MirBasicBlock,
-        merge_block: MirBasicBlock,
-        idx_alloc: MirVar,
-        len_var: MirVar,
-        int64_type: HirPrimitiveType,
-    ) -> MirVar:
-        """Emit the loop condition via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.emit_dict_view_loop_condition(
-            cond_block, body_block, merge_block, idx_alloc, len_var, int64_type
-        )
-
-    def _emit_dict_view_loop_body(
-        self,
-        stmt: HirFor,
-        dict_var: MirVar,
-        view_type: HirUnresolvedType,
-        target_specs: list[tuple[str, HirType, str]],
-        target_allocs: dict[str, MirVar],
-        idx_val: MirVar,
-        body_block: MirBasicBlock,
-        key_type: HirType,
-        value_type: HirType,
-        iter_type: HirType,
-        step_block: MirBasicBlock,
-    ) -> None:
-        """Emit the loop body via the dict-view collaborator."""
-
-        self._dict_view_orchestrator.emit_dict_view_loop_body(
-            stmt,
-            dict_var,
-            view_type,
-            target_specs,
-            target_allocs,
-            idx_val,
-            body_block,
-            key_type,
-            value_type,
-            iter_type,
-            step_block,
-        )
-
-    def _lower_dict_view_step(
-        self, step_block: MirBasicBlock, idx_alloc: MirVar, cond_label: str
-    ) -> None:
-        """Emit the loop step via the dict-view collaborator."""
-
-        self._dict_view_orchestrator.lower_dict_view_step(
-            step_block, idx_alloc, cond_label
-        )
-
-    def _lower_dict_view_key(
-        self, dict_var: MirVar, key_type: HirType, idx_val: MirVar
-    ) -> MirVar:
-        """Read a key via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.lower_dict_view_key(
-            dict_var, key_type, idx_val
-        )
-
-    def _lower_dict_view_value(
-        self, dict_var: MirVar, value_type: HirType, idx_val: MirVar
-    ) -> MirVar:
-        """Read a value via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.lower_dict_view_value(
-            dict_var, value_type, idx_val
-        )
-
-    def _dict_view_target_uses_clean_callable_value(
-        self, view_type: HirUnresolvedType, target_type: HirType, source: str
-    ) -> bool:
-        """Check for a clean callable value via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.dict_view_target_uses_clean_callable_value(
-            view_type, target_type, source
-        )
-
-    def _dict_view_target_uses_clean_callable_list_value(
-        self, view_type: HirUnresolvedType, target_type: HirType, source: str
-    ) -> bool:
-        """Check for a clean callable list value via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.dict_view_target_uses_clean_callable_list_value(
-            view_type, target_type, source
-        )
-
-    def _lower_dict_view_item_tuple(
-        self,
-        key_var: MirVar,
-        value_var: MirVar,
-        key_type: HirType,
-        value_type: HirType,
-        iter_type: HirType,
-    ) -> MirVar:
-        """Materialize an items tuple via the dict-view collaborator."""
-
-        return self._dict_view_orchestrator.lower_dict_view_item_tuple(
-            key_var, value_var, key_type, value_type, iter_type
-        )
 
     @override
     def _lower_membership_expr(
@@ -2271,20 +1995,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
 
         return self._tuple_orchestrator.homogeneous_lvalue_type(tuple_type)
 
-    def _lower_hash_container_contains(
-        self,
-        obj: HirExpression,
-        needle_expr: HirExpression,
-        collection_type: HirDictType | HirSetType,
-        result_type: HirType,
-    ) -> MirVar:
-        """Lower dict/set membership through the explicit contains collaborator."""
-
-        host = cast(ContainsCallLoweringHost, cast(object, self))
-        return lower_hash_container_contains(
-            host, obj, needle_expr, collection_type, result_type
-        )
-
     def _direct_constructor_call(
         self, expr: HirExpression | None
     ) -> HirCall | None:
@@ -2589,20 +2299,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
         return self._collaborators.function_param
 
     @property
-    def _list_membership_orchestrator(self) -> ListMembershipLoweringOrchestrator:
-        return self._collaborators.list_membership
-
-    @property
-    def _dict_view_orchestrator(self) -> DictViewLoweringOrchestrator:
-        return self._collaborators.dict_view
-
-    @property
-    def _dict_view_membership_orchestrator(
-        self,
-    ) -> DictViewMembershipLoweringOrchestrator:
-        return self._collaborators.dict_view_membership
-
-    @property
     def _tuple_orchestrator(self) -> TupleLoweringOrchestrator:
         return self._collaborators.tuple
 
@@ -2667,7 +2363,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
                 function=cast(FunctionLoweringHost, cast(object, self)),
                 expression=cast(ExpressionLoweringContext, cast(object, self)),
                 tuple=cast(TupleLoweringHost, cast(object, self)),
-                list_membership=cast(ListMembershipLoweringHost, cast(object, self)),
                 control_flow=cast(MatchControlFlowHost, cast(object, self)),
                 assignment=cast(AssignmentLoweringHost, cast(object, self)),
                 loop=cast(LoopLoweringHost, cast(object, self)),

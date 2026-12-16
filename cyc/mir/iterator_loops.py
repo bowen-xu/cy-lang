@@ -28,6 +28,10 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.callable_storage_abi import (
+    clean_callable_storage_abi_for_type,
+    project_callable_storage_fields_for_abi,
+)
 from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.eh import (
     MirEndCatchInstr,
@@ -62,7 +66,6 @@ if TYPE_CHECKING:
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...
-        _loop_stack: list[CleanupLoopInfo]
         @property
         @override
         def _class_fields(self) -> dict[str, dict[str, int]]: ...
@@ -133,7 +136,9 @@ if TYPE_CHECKING:
         def _zero_cost_scope_cleanup_rethrow_unwind_label(
             self, unwind_label: str
         ) -> str: ...
+        @override
         def _zero_cost_function_needs_cleanup(self) -> bool: ...
+        @override
         def _zero_cost_function_cleanup_unwind_label(
             self, *, force: bool = False
         ) -> str | None: ...
@@ -587,7 +592,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         )
 
         self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
-        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        _ = self._loop_stack.pop()
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
 
@@ -817,16 +822,22 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         var: MirVar,
         value_type: HirType,
     ) -> None:
-        canonical = self._canonical_type(value_type)
-        if isinstance(canonical, HirFuncType):
-            var.callable_abi = "clean"
-        elif isinstance(canonical, HirTupleType):
-            elem_abis = tuple(
-                "clean" if isinstance(self._canonical_type(elem), HirFuncType) else None
-                for elem in canonical.elements
-            )
-            if any(abi is not None for abi in elem_abis):
-                var.tuple_elem_callable_abis = elem_abis
+        abi = clean_callable_storage_abi_for_type(
+            value_type,
+            canonical_type=self._canonical_type,
+            classes=self._classes,
+        )
+        var.callable_storage_abi = abi
+        if abi is None:
+            return
+        if abi.kind == "ref":
+            var.ref_inner_callable_storage_abi = abi.child("ref")
+        projected = project_callable_storage_fields_for_abi(abi)
+        self._apply_projected_callable_storage_metadata(
+            var,
+            value_type,
+            {**projected, "callable_storage_abi": abi},
+        )
 
     def _is_vref_type(self: _IteratorLoopHost, typ: HirType | None) -> bool:
         from cyc.hir.nodes import HirVrefType

@@ -93,7 +93,7 @@ class ArrayIndexLoopLoweringMixin:
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, _value: MirBasicBlock) -> None: ...
+        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # Match property setter contract parameter name
 
     def _lower_for_array(
         self: _ArrayIndexLoopHost, stmt: HirFor, array_type: HirArrayType

@@ -613,6 +613,14 @@ class MirTypeHelperMixin:
             "dict.items.iterator",
         }
 
+    def _is_dict_view_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
+        return isinstance(typ, HirUnresolvedType) and typ.name in {
+            "dict.values",
+            "dict.items",
+            "dict.values.storage",
+            "dict.items.storage",
+        }
+
     def _is_tuple_iterator_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "tuple.iterator"
 

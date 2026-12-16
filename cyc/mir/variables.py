@@ -146,7 +146,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
         if decl.type_alias_target is not None:
             return
 
-        storage_type = self._dict_view_storage_type(decl_type)
+        storage_type = decl_type
         struct_hint = self._class_name_from_type(storage_type)
         reused_alloc = _reusable_local_storage(self, decl.name)
         alloc_var = (
@@ -226,18 +226,6 @@ class VariableLoweringMixin(FunctionLoweringHost):
         if reused_alloc is None:
             _allocate_local_storage(self, alloc_var)
         self._var_map[decl.name] = alloc_var
-
-        if decl.initializer and self._is_dict_view_type(
-            self._canonical_type(decl_type)
-        ):
-            _destroy_prior_loop_slot_if_active(self, alloc_var)
-            self._init_dict_view_storage(
-                cast(HirCall, decl.initializer),
-                alloc_var,
-                self._canonical_type(decl_type),
-            )
-            self._register_owned_dict_view(decl.name, decl_type)
-            return
 
         if decl.initializer:
             self._lower_var_initializer(

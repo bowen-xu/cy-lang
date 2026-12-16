@@ -9,8 +9,6 @@ from cyc.mir.assignment_lowering_orchestration import AssignmentLoweringOrchestr
 from cyc.mir.cleanup_contract import CleanupLoweringContext
 from cyc.mir.cleanup_scope_stack import CleanupScopeLoweringOrchestrator
 from cyc.mir.control_flow import ControlFlowLoweringOrchestrator
-from cyc.mir.dict_view_membership import DictViewMembershipLoweringOrchestrator
-from cyc.mir.dict_views import DictViewLoweringOrchestrator
 from cyc.mir.exception_dispatch import ExceptionLoweringOrchestrator
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
 from cyc.mir.expression_host import ExpressionLoweringContext
@@ -18,10 +16,6 @@ from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.function_params import FunctionParamLoweringOrchestrator
 from cyc.mir.globals import GlobalVariableLoweringOrchestrator
 from cyc.mir.lifetimes import LifetimeLoweringOrchestrator
-from cyc.mir.list_membership import (
-    ListMembershipLoweringHost,
-    ListMembershipLoweringOrchestrator,
-)
 from cyc.mir.loops import LoopLoweringHost, LoopLoweringOrchestrator
 from cyc.mir.lower_aggregate_returns import AggregateReturnLoweringOrchestrator
 from cyc.mir.lower_container_returns import ContainerReturnLoweringOrchestrator
@@ -50,7 +44,6 @@ class MirLoweringCollaboratorContext:
     function: FunctionLoweringHost
     expression: ExpressionLoweringContext
     tuple: TupleLoweringHost
-    list_membership: ListMembershipLoweringHost
     control_flow: MatchControlFlowHost
     assignment: AssignmentLoweringHost
     loop: LoopLoweringHost
@@ -68,9 +61,6 @@ class MirLoweringCollaborators:
     container_return: ContainerReturnLoweringOrchestrator
     aggregate_return: AggregateReturnLoweringOrchestrator
     function_param: FunctionParamLoweringOrchestrator
-    list_membership: ListMembershipLoweringOrchestrator
-    dict_view: DictViewLoweringOrchestrator
-    dict_view_membership: DictViewMembershipLoweringOrchestrator
     tuple: TupleLoweringOrchestrator
     reflection: ReflectionLoweringOrchestrator
     global_variable: GlobalVariableLoweringOrchestrator
@@ -93,11 +83,6 @@ class MirLoweringCollaborators:
             container_return=ContainerReturnLoweringOrchestrator(context.lower),
             aggregate_return=AggregateReturnLoweringOrchestrator(context.lower),
             function_param=FunctionParamLoweringOrchestrator(context.function),
-            list_membership=ListMembershipLoweringOrchestrator(context.list_membership),
-            dict_view=DictViewLoweringOrchestrator(context.function),
-            dict_view_membership=DictViewMembershipLoweringOrchestrator(
-                context.function
-            ),
             tuple=TupleLoweringOrchestrator(context.tuple),
             reflection=ReflectionLoweringOrchestrator(context.expression),
             global_variable=GlobalVariableLoweringOrchestrator(context.function),

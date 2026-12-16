@@ -38,7 +38,6 @@ from cyc.hir.nodes import (
     HirNewExpr,
     HirNode,
     HirParam,
-    HirPrimitiveType,
     HirProtocol,
     HirProtocolMethod,
     HirRaise,
@@ -59,7 +58,6 @@ from cyc.hir.nodes import (
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupKind, CleanupLoopInfo
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
-from cyc.mir.dict_view_membership_contract import DictViewMembershipBlocks
 from cyc.mir.eh import MirCatchCleanupLayout, MirEHRegion
 from cyc.mir.exception_abi import ExceptionLoweringMode
 from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
@@ -67,7 +65,6 @@ from cyc.mir.exception_contract import CleanCallableAnalysisContext
 from cyc.mir.exception_lowering_contract import ExceptionLoweringStateSlots
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.expression_helper_contract import (
-    CallableStorageMetadata,
     NestedCallableAbis,
     OptionalCallableAbis,
 )
@@ -80,7 +77,6 @@ from cyc.mir.function_contract import (
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
 )
-from cyc.mir.hash_iterator_contract import HashIteratorSpec
 from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
@@ -91,14 +87,10 @@ from cyc.mir.ir import (
     MirTypeObjectConstructorTable,
     MirTypeObjectStaticWitnessTable,
     MirVar,
-    Opcode,
 )
 
 __all__: list[str] = ["FunctionLoweringHost"]
 
-
-_HashIteratorSpec = HashIteratorSpec
-_DictViewMembershipBlocks = DictViewMembershipBlocks
 
 class FunctionLoweringHost(Protocol):
     """Declare capabilities consumed by function fragments from the full MIR lowerer."""
@@ -356,13 +348,6 @@ class FunctionLoweringHost(Protocol):
         expected_type: HirType | None = None,
         allow_clean_callable: bool = True,
     ) -> ExpressionLoweringResult: ...
-    def _dict_view_storage_type(self, typ: HirType | None) -> HirType: ...
-    def _init_dict_view_storage(
-        self,
-        expr: HirCall,
-        view_var: MirVar,
-        view_type: HirType | None = None,
-    ) -> None: ...
     def _tuple_literal_callable_abis(
         self, expr: HirTupleLiteral, tuple_type: HirTupleType
     ) -> OptionalCallableAbis: ...
@@ -915,112 +900,8 @@ class FunctionLoweringHost(Protocol):
         clean_vref_dict_view_iterator_names: set[str] | None = None,
     ) -> bool: ...
     def _dict_view_iterator_value_type(self, typ: HirType) -> HirType: ...
-    def _dict_view_iterator_storage_type(
-        self, iterator_type: HirType
-    ) -> HirUnresolvedType: ...
-    def _dict_view_iterator_dict_slot(self, iter_var: MirVar) -> MirVar: ...
-    def _dict_view_iterator_index_slot(self, iter_var: MirVar) -> MirVar: ...
-    def _dict_view_iterator_owned_slot(self, iter_var: MirVar) -> MirVar: ...
-    def _dict_view_source_expr(self, expr: HirExpression) -> HirExpression: ...
-    def _lower_dict_view_source(self, expr: HirExpression) -> MirVar: ...
-    def _lower_dict_view_iter_call(
-        self,
-        expr: HirCall,
-        obj_var: MirVar,
-        owns_source: bool = False,
-    ) -> tuple[MirVar, HirType | None]: ...
-    def _lower_dict_view_membership(
-        self, expr: HirExpression, needle_expr: HirExpression
-    ) -> MirVar: ...
-    def _lower_dict_values_membership(
-        self, expr: HirExpression, needle_var: MirVar
-    ) -> MirVar: ...
-    def _lower_dict_items_membership(
-        self, expr: HirExpression, needle_expr: HirExpression
-    ) -> MirVar: ...
-    def _alloc_initialized_slot(self, name: str, typ: HirType) -> MirVar: ...
-    def _lower_dict_view_len(self, dict_var: MirVar, name: str) -> MirVar: ...
-    def _lower_dict_values_len(self, dict_var: MirVar) -> MirVar: ...
-    def _new_dict_view_membership_blocks(
-        self, prefix: str
-    ) -> object: ...
-    def _new_dict_values_membership_blocks(
-        self,
-    ) -> object: ...
-    def _lower_dict_view_membership_cond(
-        self,
-        idx_alloc: MirVar,
-        len_var: MirVar,
-        bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
-        prefix: str,
-    ) -> MirVar: ...
-    def _lower_dict_values_membership_cond(
-        self,
-        idx_alloc: MirVar,
-        len_var: MirVar,
-        bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
-    ) -> MirVar: ...
-    def _lower_dict_values_membership_body(
-        self,
-        expr: HirExpression,
-        dict_var: MirVar,
-        idx_val: MirVar,
-        needle_var: MirVar,
-        bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
-    ) -> None: ...
-    def _lower_dict_items_membership_body(
-        self,
-        view_type: HirType,
-        dict_var: MirVar,
-        idx_val: MirVar,
-        needle_key: MirVar,
-        needle_value: MirVar,
-        bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
-    ) -> None: ...
-    def _lower_dict_view_membership_found(
-        self,
-        result_alloc: MirVar,
-        bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
-    ) -> None: ...
-    def _lower_dict_values_membership_found(
-        self,
-        result_alloc: MirVar,
-        bool_type: HirPrimitiveType,
-        blocks: _DictViewMembershipBlocks,
-    ) -> None: ...
-    def _lower_dict_view_step(
-        self, step_block: MirBasicBlock, idx_alloc: MirVar, cond_label: str
-    ) -> None: ...
-    def _load_dict_view_membership_result(
-        self, result_alloc: MirVar, bool_type: HirPrimitiveType, name: str
-    ) -> MirVar: ...
-    def _load_dict_values_membership_result(
-        self, result_alloc: MirVar, bool_type: HirPrimitiveType
-    ) -> MirVar: ...
-    def _load_view_membership_operand(
-        self, addr: MirVar, typ: HirType, name: str
-    ) -> MirVar: ...
-    def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType: ...
-    def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType: ...
-    def _lower_dict_view_key(
-        self, dict_var: MirVar, key_type: HirType, idx_val: MirVar
-    ) -> MirVar: ...
-    def _lower_dict_view_value(
-        self, dict_var: MirVar, value_type: HirType, idx_val: MirVar
-    ) -> MirVar: ...
     def _tuple_elem_addr(
         self, tuple_ptr: MirVar, elem_type: HirType, index: int, name: str
-    ) -> MirVar: ...
-    def _lower_dict_items_membership_tuple_addr(
-        self, needle_expr: HirExpression
-    ) -> MirVar: ...
-    def _lower_dict_items_membership_scan(
-        self, expr: HirExpression, needle_key: MirVar, needle_value: MirVar
     ) -> MirVar: ...
     def _effective_vref_receiver_expr(self, expr: HirExpression) -> HirExpression: ...
     def _emit_call_or_invoke(
@@ -1538,119 +1419,6 @@ class FunctionLoweringHost(Protocol):
         self, typ: HirType | None
     ) -> TypeGuard[HirUnresolvedType]: ...
     def _is_dict_view_type(self, typ: HirType | None) -> bool: ...
-    def _hash_iterator_storage_type(
-        self, iterator_type: HirUnresolvedType
-    ) -> HirUnresolvedType: ...
-    def _hash_iterator_spec(self, iterator_type: HirType) -> _HashIteratorSpec: ...
-    def _hash_iterator_collection_slot(
-        self, iter_var: MirVar, iterator_type: HirType, spec: _HashIteratorSpec
-    ) -> MirVar: ...
-    def _hash_iterator_index_slot(
-        self, iter_var: MirVar, spec: _HashIteratorSpec
-    ) -> MirVar: ...
-    def _hash_iterator_owned_slot(
-        self, iter_var: MirVar, spec: _HashIteratorSpec
-    ) -> MirVar: ...
-    def _prepare_hash_iterator_targets(
-        self,
-        target_specs: list[tuple[str, HirType, str]],
-        spec: _HashIteratorSpec,
-        mf: MirFunction,
-        int64_type: HirType,
-    ) -> tuple[
-        list[tuple[str, MirVar | None]],
-        dict[str, MirVar],
-        MirVar | None,
-    ]: ...
-    def _lower_hash_iterator_condition(
-        self,
-        *,
-        iterator_type: HirType,
-        iter_var: MirVar,
-        spec: _HashIteratorSpec,
-        mf: MirFunction,
-        int64_type: HirType,
-        body_block: MirBasicBlock,
-        merge_block: MirBasicBlock,
-    ) -> tuple[
-        MirVar,
-        MirVar,
-        MirVar,
-        CallableStorageAbi | None,
-        CallableStorageMetadata,
-    ]: ...
-    def _lower_hash_iterator_body(
-        self,
-        *,
-        stmt: HirFor,
-        spec: _HashIteratorSpec,
-        mf: MirFunction,
-        iter_var: MirVar,
-        idx_addr: MirVar,
-        idx_val: MirVar,
-        collection_var: MirVar,
-        collection_callable_storage_abi: CallableStorageAbi | None,
-        elem_metadata: CallableStorageMetadata,
-        target_specs: list[tuple[str, HirType, str]],
-        target_allocs: dict[str, MirVar],
-        loop_index_alloc: MirVar | None,
-    ) -> None: ...
-    def _lower_hash_iter_call(
-        self,
-        expr: HirCall,
-        obj_var: MirVar,
-        owns_source: bool = False,
-    ) -> tuple[MirVar, HirType | None]: ...
-    def _prepare_hash_index_targets(
-        self,
-        *,
-        target_specs: list[tuple[str, HirType, str]],
-        value_callable_abi: str | None,
-        value_callable_storage_abi: CallableStorageAbi | None,
-        elem_metadata: CallableStorageMetadata,
-    ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]: ...
-    def _build_hash_index_cfg(
-        self,
-        *,
-        mf: MirFunction,
-        collection_var: MirVar,
-        len_opcode: Opcode,
-        value_prefix: str,
-        int64_type: HirType,
-    ) -> tuple[
-        MirVar,
-        MirVar,
-        MirBasicBlock,
-        MirBasicBlock,
-        MirBasicBlock,
-        MirBasicBlock,
-    ]: ...
-    def _lower_hash_index_body(
-        self,
-        *,
-        stmt: HirFor,
-        mf: MirFunction,
-        value_prefix: str,
-        value_type: HirType,
-        value_callable_abi: str | None,
-        value_callable_storage_abi: CallableStorageAbi | None,
-        addr_opcode: Opcode,
-        addr_meta_key: str,
-        collection_var: MirVar,
-        collection_callable_storage_abi: CallableStorageAbi | None,
-        elem_metadata: CallableStorageMetadata,
-        idx_val: MirVar,
-        target_specs: list[tuple[str, HirType, str]],
-        target_allocs: dict[str, MirVar],
-    ) -> None: ...
-    def _advance_hash_index(
-        self,
-        *,
-        mf: MirFunction,
-        value_prefix: str,
-        int64_type: HirType,
-        idx_alloc: MirVar,
-    ) -> None: ...
     def _is_duck_param_template(self, func: HirFunction) -> bool: ...
     def _is_exception_record_type(self, value_type: HirType | None) -> bool: ...
     def _is_generic_class_template(self, cls: HirClass) -> bool: ...
@@ -1661,22 +1429,6 @@ class FunctionLoweringHost(Protocol):
     def _is_list_iterator_type(
         self, typ: HirType | None
     ) -> TypeGuard[HirUnresolvedType]: ...
-    def _list_iterator_storage_type(self, iterator_type: HirType) -> HirUnresolvedType: ...
-    def _list_iterator_list_slot(
-        self, iter_var: MirVar, iterator_type: HirType
-    ) -> MirVar: ...
-    def _list_iterator_index_slot(
-        self, iter_var: MirVar, iterator_type: HirType
-    ) -> MirVar: ...
-    def _list_iterator_owned_slot(
-        self, iter_var: MirVar, iterator_type: HirType
-    ) -> MirVar: ...
-    def _lower_list_iter_call(
-        self,
-        expr: HirCall,
-        obj_var: MirVar,
-        owns_source: bool = False,
-    ) -> tuple[MirVar, HirType | None]: ...
     def _is_none_type(self, _value_type: HirType | None) -> bool: ...
     def _is_set_iterator_type(
         self, typ: HirType | None
@@ -1712,10 +1464,6 @@ class FunctionLoweringHost(Protocol):
     def _iterator_protocol_stmt_supports_zero_cost_fast_path(
         self, stmt: HirFor
     ) -> bool: ...
-    def _iterator_source_is_owned(self, source: HirExpression) -> bool: ...
-    def _store_iterator_owned_flag(
-        self, owned_slot: MirVar, owns_source: bool
-    ) -> None: ...
     def _is_pointer_like_mir_var(self, value_var: MirVar) -> bool: ...
     def _legacy_callable_boundary_param_names(
         self, func: HirFunction | None
@@ -1788,38 +1536,6 @@ class FunctionLoweringHost(Protocol):
         self, stmt: HirVarDecl, clean_vref_list_iterator_names: set[str] | None = None
     ) -> bool: ...
     def _list_iterator_value_type(self, typ: HirType) -> HirType: ...
-    def _prepare_list_iterator_targets(
-        self,
-        *,
-        target_specs: list[tuple[str, HirType, str]],
-        elem_metadata: CallableStorageMetadata,
-    ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]: ...
-    def _build_list_iterator_condition(
-        self,
-        *,
-        iterator_type: HirType,
-        iter_var: MirVar,
-        mf: MirFunction,
-        int64_type: HirType,
-        body_block: MirBasicBlock,
-        merge_block: MirBasicBlock,
-    ) -> tuple[MirVar, MirVar, MirVar]: ...
-    def _lower_list_iterator_body(
-        self,
-        *,
-        stmt: HirFor,
-        mf: MirFunction,
-        elem_type: HirType,
-        list_var: MirVar,
-        idx_addr: MirVar,
-        idx_val: MirVar,
-        loop_index_alloc: MirVar | None,
-        target_specs: list[tuple[str, HirType, str]],
-        target_allocs: dict[str, MirVar],
-        list_callable_storage_abi: CallableStorageAbi | None,
-        elem_callable_storage_abi: CallableStorageAbi | None,
-        elem_metadata: CallableStorageMetadata,
-    ) -> None: ...
     def _local_exact_class_value_decl_supports_zero_cost_fast_path(
         self, stmt: HirVarDecl, typ: HirType | None
     ) -> bool: ...

@@ -7,11 +7,8 @@ from typing import cast
 from cyc.hir.class_layout import class_linearization
 from cyc.hir.nodes import (
     HirCall,
-    HirDictType,
     HirExpression,
     HirFunction,
-    HirListType,
-    HirSetType,
     HirSubscript,
     HirType,
     HirUnresolvedType,
@@ -24,180 +21,18 @@ from cyc.hir.type_identity import (
 )
 from cyc.mir.attribute_call_contract import (
     AttributeCallResult,
-    CollectionElementMutationPayload,
-    DictRemovePayload,
-    mir_callable_storage_abi,
     resolved_call_function,
 )
 from cyc.mir.attribute_call_host import AttributeCallLoweringContext
 from cyc.mir.function_host import FunctionLoweringHost
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirOperand, MirVar
 from cyc.mir.std_container_literals import stage_rvalue_class_receiver
 
 __all__: list[str] = ["AttributeCallCollectionAndClassLoweringMixin"]
 
 
 class AttributeCallCollectionAndClassLoweringMixin:
-    """Lower list/set/dict operations and resolved class method calls."""
-
-    def _lower_collection_method_call(
-        self: AttributeCallLoweringContext,
-        expr: HirCall,
-        obj: HirExpression,
-        method_name: str,
-    ) -> AttributeCallResult | None:
-        obj_type = self._canonical_type(obj.resolved_type)
-        if isinstance(obj_type, HirListType) and method_name == "append":
-            return self._lower_list_append(expr, obj, obj_type)
-        if isinstance(obj_type, HirSetType) and method_name == "add":
-            return self._lower_set_add(expr, obj, obj_type)
-        if isinstance(obj_type, HirDictType) and method_name == "remove":
-            return self._lower_dict_remove(expr, obj, obj_type)
-        if isinstance(obj_type, HirSetType) and method_name == "remove":
-            return self._lower_set_remove(expr, obj, obj_type)
-        return None
-
-    def _lower_list_append(
-        self: AttributeCallLoweringContext,
-        expr: HirCall,
-        obj: HirExpression,
-        list_type: HirListType,
-    ) -> AttributeCallResult:
-        obj_var, _ = self._lower_expr(obj)
-        storage_abi = mir_callable_storage_abi(obj_var)
-        callable_metadata = self._project_list_element_callable_metadata(
-            obj_var,
-            storage_abi,
-        )
-        value_var, _ = self._lower_expr_with_callable_abi_context(
-            expr.args[0],
-            expected_type=list_type.inner,
-            allow_clean_callable=(
-                any(value is not None for value in callable_metadata.values())
-                or self._type_can_use_clean_callable_storage_context(list_type.inner)
-            ),
-        )
-        payload = CollectionElementMutationPayload(
-            element_type=list_type.inner,
-            value=value_var,
-            callable_storage_abi=storage_abi,
-            callable_metadata=callable_metadata,
-        )
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.LIST_APPEND,
-                lhs=MirOperand(kind="var", value=obj_var),
-                rhs=MirOperand(kind="const", value=payload.as_metadata()),
-            )
-        )
-        result = self._current_func.new_var("list_append")
-        result.type = expr.resolved_type
-        return result, expr.resolved_type
-
-    def _lower_set_add(
-        self: AttributeCallLoweringContext,
-        expr: HirCall,
-        obj: HirExpression,
-        set_type: HirSetType,
-    ) -> AttributeCallResult:
-        obj_var, _ = self._lower_expr(obj)
-        storage_abi = mir_callable_storage_abi(obj_var)
-        callable_metadata = self._project_set_element_callable_metadata(
-            obj_var,
-            storage_abi,
-        )
-        value_var, _ = self._lower_expr_with_callable_abi_context(
-            expr.args[0],
-            expected_type=set_type.inner,
-            allow_clean_callable=(
-                callable_metadata.get("elem_callable_abi") == "clean"
-                or self._type_can_use_clean_callable_storage_context(set_type.inner)
-            ),
-        )
-        payload = CollectionElementMutationPayload(
-            element_type=set_type.inner,
-            value=value_var,
-            callable_storage_abi=storage_abi,
-            callable_metadata=callable_metadata,
-        )
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.SET_ADD,
-                lhs=MirOperand(kind="var", value=obj_var),
-                rhs=MirOperand(kind="const", value=payload.as_metadata()),
-            )
-        )
-        result = self._current_func.new_var("set_add")
-        result.type = expr.resolved_type
-        return result, expr.resolved_type
-
-    def _lower_dict_remove(
-        self: AttributeCallLoweringContext,
-        expr: HirCall,
-        obj: HirExpression,
-        dict_type: HirDictType,
-    ) -> AttributeCallResult:
-        obj_var, _ = self._lower_expr(obj)
-        key_var, _ = self._lower_expr(expr.args[0])
-        payload = DictRemovePayload(
-            key_type=dict_type.key,
-            value_type=dict_type.value,
-            key=key_var,
-            value_callable_abi=obj_var.dict_value_callable_abi,
-        )
-        return self._emit_collection_remove(
-            expr,
-            obj_var,
-            Opcode.DICT_REMOVE,
-            payload.as_metadata(),
-        )
-
-    def _lower_set_remove(
-        self: AttributeCallLoweringContext,
-        expr: HirCall,
-        obj: HirExpression,
-        set_type: HirSetType,
-    ) -> AttributeCallResult:
-        obj_var, _ = self._lower_expr(obj)
-        value_var, _ = self._lower_expr_with_callable_abi_context(
-            expr.args[0],
-            expected_type=set_type.inner,
-            allow_clean_callable=self._type_can_use_clean_callable_storage_context(
-                set_type.inner
-            ),
-        )
-        storage_abi = mir_callable_storage_abi(obj_var)
-        payload = CollectionElementMutationPayload(
-            element_type=set_type.inner,
-            value=value_var,
-            callable_storage_abi=storage_abi,
-            callable_metadata=self._project_set_element_callable_metadata(obj_var),
-        )
-        return self._emit_collection_remove(
-            expr,
-            obj_var,
-            Opcode.SET_REMOVE,
-            payload.as_metadata(),
-        )
-
-    def _emit_collection_remove(
-        self: AttributeCallLoweringContext,
-        expr: HirCall,
-        obj_var: MirVar,
-        opcode: Opcode,
-        metadata: dict[str, object],
-    ) -> AttributeCallResult:
-        result = self._current_func.new_var("remove")
-        result.type = expr.resolved_type
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=opcode,
-                dest=result,
-                lhs=MirOperand(kind="var", value=obj_var),
-                rhs=MirOperand(kind="const", value=metadata),
-            )
-        )
-        return result, expr.resolved_type
+    """Lower resolved class method calls."""
 
     def _lower_class_method_call(
         self: AttributeCallLoweringContext,

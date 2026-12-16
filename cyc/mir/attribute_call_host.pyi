@@ -6,19 +6,14 @@ from typing import Literal, Protocol, overload
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
-    HirDictType,
     HirExpression,
     HirFunction,
-    HirListType,
     HirParam,
-    HirSetType,
     HirSubscript,
     HirType,
 )
 from cyc.mir.attribute_call_contract import AttributeCallResult
-from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.expression_helper_contract import CallableStorageMetadata
-from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar
 
 __all__: list[str] = ["AttributeCallLoweringContext"]
 
@@ -90,16 +85,6 @@ class AttributeCallLoweringContext(Protocol):
         self,
         typ: HirType | None,
     ) -> bool: ...
-    def _project_list_element_callable_metadata(
-        self,
-        list_var: MirVar | None,
-        list_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageMetadata: ...
-    def _project_set_element_callable_metadata(
-        self,
-        set_var: MirVar | None,
-        set_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageMetadata: ...
     def _mark_callable_result_storage_abi(
         self,
         result: MirVar,
@@ -191,14 +176,6 @@ class AttributeCallLoweringContext(Protocol):
         obj_type: HirType | None,
         method_name: str,
     ) -> str | None | Literal[False]: ...
-    def _lower_dict_view_expr(
-        self,
-        expr: HirCall,
-    ) -> AttributeCallResult | None: ...
-    def _lower_builtin_contains_method_call(
-        self,
-        expr: HirCall,
-    ) -> AttributeCallResult | None: ...
     def _lower_type_object_static_method_call(
         self,
         expr: HirCall,
@@ -219,12 +196,6 @@ class AttributeCallLoweringContext(Protocol):
         obj: HirExpression,
         method_name: str,
     ) -> AttributeCallResult | None: ...
-    def _lower_collection_method_call(
-        self,
-        expr: HirCall,
-        obj: HirExpression,
-        method_name: str,
-    ) -> AttributeCallResult | None: ...
     def _lower_class_method_call(
         self,
         expr: HirCall,
@@ -234,25 +205,6 @@ class AttributeCallLoweringContext(Protocol):
     def _lower_class_staticmethod_call(
         self,
         expr: HirCall,
-    ) -> AttributeCallResult: ...
-    def _lower_list_append(
-        self, expr: HirCall, obj: HirExpression, list_type: HirListType
-    ) -> AttributeCallResult: ...
-    def _lower_set_add(
-        self, expr: HirCall, obj: HirExpression, set_type: HirSetType
-    ) -> AttributeCallResult: ...
-    def _lower_dict_remove(
-        self, expr: HirCall, obj: HirExpression, dict_type: HirDictType
-    ) -> AttributeCallResult: ...
-    def _lower_set_remove(
-        self, expr: HirCall, obj: HirExpression, set_type: HirSetType
-    ) -> AttributeCallResult: ...
-    def _emit_collection_remove(
-        self,
-        expr: HirCall,
-        obj_var: MirVar,
-        opcode: Opcode,
-        metadata: dict[str, object],
     ) -> AttributeCallResult: ...
     def _owner_class_name_for_resolved_method(
         self, receiver_cls_name: str, method: HirFunction | None

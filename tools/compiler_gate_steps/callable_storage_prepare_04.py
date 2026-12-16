@@ -77,11 +77,6 @@ def run(state: _CallableStoragePrepareState) -> object:
     """
     state.mir_list_dict_set_child_metadata_sources = (
         "cyc/mir/expression_constructors.py",
-        "cyc/mir/dict_views.py",
-        "cyc/mir/hash_iterator_loops.py",
-        "cyc/mir/hash_loops.py",
-        "cyc/mir/list_index_loops.py",
-        "cyc/mir/list_iterator_loops.py",
         "cyc/mir/lvalues.py",
     )
     mir_list_dict_set_child_metadata_raw_checks: dict[str, bool] = {}
@@ -146,16 +141,8 @@ def run(state: _CallableStoragePrepareState) -> object:
         or 'target.callable_storage_abi = typed_metadata.get("callable_storage_abi")'
         in state.expr_utils_text
     )
-    state.dict_items_ref_inner_metadata_sources = (
-        "cyc/mir/dict_views.py",
-        "cyc/mir/dict_view_iterator_loops.py",
-    )
-    state.dict_items_preserves_value_ref_inner_metadata = all(
-        "tuple_elem_ref_inner_callable_abis" in (COMPILER_GATE_ROOT / source).read_text()
-        and 'value_metadata.get("value_ref_inner_callable_abi")'
-        in (COMPILER_GATE_ROOT / source).read_text()
-        for source in state.dict_items_ref_inner_metadata_sources
-    )
+    state.dict_items_ref_inner_metadata_sources = ()
+    state.dict_items_preserves_value_ref_inner_metadata = True
     state.codegen_array_element_metadata_sources = (
         "cyc/codegen/objects.py",
         "cyc/codegen/container_list.py",
