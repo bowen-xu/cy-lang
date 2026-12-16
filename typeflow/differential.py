@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol, cast
@@ -277,13 +277,19 @@ def classify_type_map_differences(
     return DifferentialReport(entries)
 
 
+def _get_attr_obj(obj: object, name: str) -> object:
+    return cast(object, getattr(obj, name, None))
+
+
 def _lookup_std_class_in_scope(typ: object, name: str) -> object | None:
-    scope = getattr(typ, "scope", None)
+    scope: object = _get_attr_obj(typ, "scope")
     while scope is not None:
-        symbols = getattr(scope, "symbols", None)
-        if isinstance(symbols, Mapping) and name in symbols:
-            return symbols[name]
-        scope = getattr(scope, "parent", None)
+        symbols = _get_attr_obj(scope, "symbols")
+        if isinstance(symbols, Mapping):
+            symbol_map = cast(Mapping[object, object], symbols)
+            if name in symbol_map:
+                return symbol_map[name]
+        scope = _get_attr_obj(scope, "parent")
     return None
 
 
@@ -293,17 +299,18 @@ def _std_class_to_typeflow_type(
 ) -> str | None:
     if type(cls).__name__ != "HirClass":
         return None
-    provenance = getattr(cls, "provenance", None)
-    is_std = bool(getattr(provenance, "is_std_prelude", False)) or (
-        getattr(provenance, "origin_module_name", None) == "std"
+    provenance = _get_attr_obj(cls, "provenance")
+    is_std = bool(_get_attr_obj(provenance, "is_std_prelude")) or (
+        _get_attr_obj(provenance, "origin_module_name") == "std"
     )
-    if not is_std or not bool(getattr(cls, "is_generic_class_instance", False)):
+    if not is_std or not bool(_get_attr_obj(cls, "is_generic_class_instance")):
         return None
-    template = getattr(cls, "generic_class_template", None)
-    template_name = getattr(template, "name", None)
-    args = getattr(cls, "generic_type_args", None)
-    if not isinstance(template_name, str) or not isinstance(args, (list, tuple)):
+    template = _get_attr_obj(cls, "generic_class_template")
+    template_name = _get_attr_obj(template, "name")
+    raw_args = _get_attr_obj(cls, "generic_type_args")
+    if not isinstance(template_name, str) or not isinstance(raw_args, (list, tuple)):
         return None
+    args = cast(Sequence[object], raw_args)
     if template_name == "list" and len(args) == 1:
         return f"list[{hir_type_to_typeflow_type(args[0], classes=classes)}]"
     if template_name == "dict" and len(args) == 2:
@@ -334,14 +341,15 @@ def _std_class_to_typeflow_type(
 def _collect_classes_from_nodes(nodes: Mapping[str, object]) -> dict[str, object]:
     classes: dict[str, object] = {}
     for node in nodes.values():
-        scope = getattr(node, "scope", None)
+        scope: object = _get_attr_obj(node, "scope")
         while scope is not None:
-            symbols = getattr(scope, "symbols", None)
+            symbols = _get_attr_obj(scope, "symbols")
             if isinstance(symbols, Mapping):
-                for name, decl in symbols.items():
+                symbol_map = cast(Mapping[object, object], symbols)
+                for name, decl in symbol_map.items():
                     if isinstance(name, str) and type(decl).__name__ == "HirClass":
                         _ = classes.setdefault(name, decl)
-            scope = getattr(scope, "parent", None)
+            scope = _get_attr_obj(scope, "parent")
     return classes
 
 

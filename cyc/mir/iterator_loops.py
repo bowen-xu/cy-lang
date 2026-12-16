@@ -9,7 +9,6 @@ from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
-    HirClass,
     HirConstType,
     HirCrefLoadExpr,
     HirDictType,
@@ -69,7 +68,6 @@ if TYPE_CHECKING:
         def _class_fields(self) -> dict[str, dict[str, int]]: ...
         @_class_fields.setter
         def _class_fields(self, value: dict[str, dict[str, int]]) -> None: ...
-        _classes: dict[str, HirClass]
 
         def _loop_value_target_specs(
             self,
@@ -253,13 +251,11 @@ def _type_acquires_ownership_on_ptr_init(
         return False
     if canonical.name in _HEAP_ITERATOR_OR_VIEW_NAMES:
         return True
-    classes = getattr(host, "_classes", None)
-    if not isinstance(classes, dict):
-        return False
+    classes = host._classes
     cls = classes.get(canonical.name)
-    if not isinstance(cls, HirClass):
+    if cls is None:
         return False
-    active = set() if visiting is None else visiting
+    active: set[str] = set() if visiting is None else visiting
     if cls.name in active:
         return False
     next_visiting = active | {cls.name}

@@ -56,7 +56,7 @@ _LEAF_MAX_RANGES: Final[int] = 4
 _PARTITION_MAX_RANGES: Final[int] = 32
 _INTERNAL_STDLIB_IMPORT_RE: Final[re.Pattern[str]] = re.compile(
     r"^from\s+(?:unicode_tables|raw_containers|iterators|slice|str|list|dict|set)\s+"
-    r"import\s+(?:\([^)]*\)|[^\n]+)\n?",
+    + r"import\s+(?:\([^)]*\)|[^\n]+)\n?",
     re.MULTILINE,
 )
 

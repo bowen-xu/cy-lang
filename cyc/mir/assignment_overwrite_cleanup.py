@@ -25,11 +25,7 @@ from cyc.mir.assignment_lowering_contract import (
 )
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.cleanup_contract import CleanupContainerKind, ContainerFreePayload
-from cyc.mir.expression_helper_contract import (
-    CallableStorageMetadata,
-    NestedCallableAbis,
-    OptionalCallableAbis,
-)
+from cyc.mir.expression_helper_contract import CallableStorageMetadata
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AssignmentOverwriteCleanupMixin"]
@@ -157,31 +153,19 @@ class AssignmentOverwriteCleanupMixin:
             callable_storage_abi=resolved_abi,
             tuple_elem_callable_abis=(
                 addr.tuple_elem_callable_abis
-                or cast(
-                    OptionalCallableAbis | None,
-                    projected.get("tuple_elem_callable_abis"),
-                )
+                or projected.get("tuple_elem_callable_abis")
             ),
             tuple_elem_list_elem_callable_abis=(
                 addr.tuple_elem_list_elem_callable_abis
-                or cast(
-                    OptionalCallableAbis | None,
-                    projected.get("tuple_elem_list_elem_callable_abis"),
-                )
+                or projected.get("tuple_elem_list_elem_callable_abis")
             ),
             tuple_elem_tuple_elem_callable_abis=(
                 addr.tuple_elem_tuple_elem_callable_abis
-                or cast(
-                    NestedCallableAbis | None,
-                    projected.get("tuple_elem_tuple_elem_callable_abis"),
-                )
+                or projected.get("tuple_elem_tuple_elem_callable_abis")
             ),
             tuple_elem_dict_value_callable_abis=(
                 addr.tuple_elem_dict_value_callable_abis
-                or cast(
-                    OptionalCallableAbis | None,
-                    projected.get("tuple_elem_dict_value_callable_abis"),
-                )
+                or projected.get("tuple_elem_dict_value_callable_abis")
             ),
         )
         if self._owned_cleanup_may_unwind(tuple_type):  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host

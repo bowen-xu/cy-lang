@@ -160,8 +160,7 @@ def _populate_std_list_literal(
         if elem_cls is not None and "__assign__" not in elem_cls.method_definitions:
             fields = elem_cls.field_types or elem_cls.direct_field_types
             plain_class_direct_emplace = all(
-                isinstance(host._canonical_type(ft), HirPrimitiveType)
-                for ft in fields.values()
+                isinstance(host._canonical_type(ft), HirPrimitiveType) for ft in fields.values()
             )
     allow_clean = host._function_supports_zero_cost_fast_path(append_fn)
     param_node = append_fn.params[1] if len(append_fn.params) >= 2 else None
@@ -318,13 +317,10 @@ def _coerce_std_literal_method_arg(
                     rhs=MirOperand(kind="var", value=cref_slot),
                 )
             )
-            if (
-                isinstance(inner_canonical, HirUnresolvedType)
-                and host._class_has_cleanup_effect(inner_canonical.name)
+            if isinstance(inner_canonical, HirUnresolvedType) and host._class_has_cleanup_effect(
+                inner_canonical.name
             ):
-                host._register_initialized_class_cleanup(
-                    cref_slot.name, inner_canonical.name
-                )
+                host._register_initialized_class_cleanup(cref_slot.name, inner_canonical.name)
             return cref_slot
         return arg_var
     return snapshot_by_value_class_arg(

@@ -116,7 +116,7 @@ def main() -> int64:
     return t.count
 """
         with self.assertRaisesRegex(ModuleLoadError, "must define __hash__"):
-            compile_source(unhashable_class_source)
+            _ = compile_source(unhashable_class_source)
 
         callable_key_source = """
 class Table[K: Hashable, V]:
@@ -127,7 +127,7 @@ def main() -> int64:
     return t.count
 """
         with self.assertRaisesRegex(ModuleLoadError, "callable type .* is not hashable"):
-            compile_source(callable_key_source)
+            _ = compile_source(callable_key_source)
 
     def test_next_opt_fast_cursor_eliminates_stop_iteration_eh_and_cleans_resources(self) -> None:
         """Verify __next_opt__ avoids StopIteration EH and cleans up destructible loop targets cleanly."""
@@ -265,4 +265,4 @@ def main() -> int64:
 
 
 if __name__ == "__main__":
-    unittest.main()
+    _ = unittest.main()

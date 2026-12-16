@@ -1,5 +1,4 @@
 import os
-import re
 import tempfile
 import textwrap
 import unittest
@@ -7,7 +6,7 @@ from functools import partial
 
 from cyc.compiler import compile_file as _compile_file
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
-from cyc.hir.nodes import HirClass, HirFuncType, HirFunction, HirIf, HirMatch, HirReturn, HirTypeAlias, HirUnionType, HirVariantConsExpr, HirVariantType, HirVarDecl
+from cyc.hir.nodes import HirClass, HirFuncType, HirFunction, HirIf, HirMatch, HirModule, HirReturn, HirType, HirTypeAlias, HirUnionType, HirVariantConsExpr, HirVariantType, HirVarDecl
 from cyc.hir.type_identity import format_cy_source_type_with_classes
 from cyc.optimization import inline_primitive_symbols
 from cyc.support import jit_execute, link_support_into_module, reset_jit_state
@@ -32,7 +31,7 @@ compile_source = partial(
 )
 
 
-def _format_module_type(module, typ) -> str:
+def _format_module_type(module: HirModule, typ: HirType | None) -> str:
     classes = {
         decl.name: decl
         for decl in module.declarations
@@ -43,15 +42,6 @@ def _format_module_type(module, typ) -> str:
 
 def execute_linked_main_value(ir: str) -> int:
     return run_linked_main_value(ir, module_name="ref_model_value")
-
-
-def _slice_cleanup_function(ir: str) -> str:
-    """Extract cleanup IR for slice replacement; inspect main directly when no separate EH wrapper exists."""
-    main_ir = ir_function(ir, "main")
-    match = re.search(r'(?:call|invoke) void @"(__cy_slice_[^"]+)"', main_ir)
-    if match is None:
-        return main_ir
-    return ir_function(ir, match.group(1))
 
 
 class RefModelIntegrationTests(unittest.TestCase):

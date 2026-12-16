@@ -225,7 +225,8 @@ def _collect_manifest_class_imports(
 ) -> None:
     """Import any provider-defined class referenced inside a type argument expression."""
 
-    for token in re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", type_name):
+    for match in re.finditer(r"\b[A-Za-z_][A-Za-z0-9_]*\b", type_name):
+        token = match.group(0)
         if manifest.find_class(token) is not None:
             imported.add(token)
 

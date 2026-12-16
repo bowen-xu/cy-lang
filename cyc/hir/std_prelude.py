@@ -14,7 +14,7 @@ import pickle
 import re
 import sys
 from collections.abc import Sequence
-from typing import Final
+from typing import Final, cast
 
 from cyc.cylib.archive import write_bytes_atomically
 from cyc.cylib.errors import CylibError
@@ -113,17 +113,24 @@ def _try_load_cached_prelude_decls(
         return None
     try:
         with open(cache_path, "rb") as handle:
-            payload: object = pickle.load(handle)
+            payload = cast(object, pickle.load(handle))
     except (OSError, EOFError, pickle.PickleError, AttributeError, ValueError):
         return None
-    if not isinstance(payload, tuple) or len(payload) != 2:
+    if not isinstance(payload, tuple):
         return None
-    cached_path, cached_decls = payload
-    if cached_path != resolved_cylib_path or not isinstance(cached_decls, tuple):
+    pair = cast(tuple[object, ...], payload)
+    if len(pair) != 2:
         return None
-    if not all(isinstance(node, HirNode) for node in cached_decls):
+    cached_path, raw_decls = pair
+    if cached_path != resolved_cylib_path or not isinstance(raw_decls, tuple):
         return None
-    return cached_decls
+    items = cast(tuple[object, ...], raw_decls)
+    decls: list[HirNode] = []
+    for node in items:
+        if not isinstance(node, HirNode):
+            return None
+        decls.append(node)
+    return tuple(decls)
 
 
 def _store_cached_prelude_decls(
