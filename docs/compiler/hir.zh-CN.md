@@ -54,20 +54,25 @@ HirNode (抽象基类)
   ├── HirFunction            # 函数定义
   ├── HirClass               # 类定义
   ├── HirType                # 类型表达 (基类)
-  │     ├── HirPrimitiveType # int64, float64, ...
-  │     ├── HirRefType       # ref[T]
-  │     ├── HirCrefType      # cref[T]
-  │     ├── HirVariantType   # variant[A, B]
-  │     ├── HirUnionType     # A | B (约束上下文)
-  │     ├── HirListType      # list[T]
-  │     ├── HirDictType      # dict[K, V]
-  │     ├── HirSetType       # set[T]
-  │     ├── HirTupleType     # tuple[T1, T2]
-  │     ├── HirArrayType     # array[T, N]
-  │     ├── HirConstType     # const[T]
-  │     ├── HirFuncType      # function type
-  │     ├── HirGenericParam  # T (泛型参数)
-  │     └── HirUnresolvedType# 未解析类型 (名字)
+  │     ├── HirPrimitiveType           # int8..int64, uint8..uint64, float32/64, bool, NoneType, void
+  │     ├── HirRefType                 # ref[T]
+  │     │     └── HirPtrType           # ptr[T]（无所有权可空类型化裸指针）
+  │     ├── HirCrefType                # cref[T]
+  │     ├── HirUrefType                # uref
+  │     ├── HirVrefType                # vref[T]
+  │     ├── HirConstType               # const[T]
+  │     ├── HirTypeObjectType          # type[T]
+  │     ├── HirFuncType                # function type
+  │     ├── HirTupleType               # tuple[T1, T2]
+  │     ├── HirArrayType               # array[T, N]
+  │     ├── HirArrayIteratorType       # array[T, N] 内建迭代器
+  │     ├── HirTupleIteratorType       # tuple[...] 内建迭代器
+  │     ├── HirVariantType             # variant[A, B]
+  │     ├── HirUnionType               # A | B（约束上下文）
+  │     ├── HirAssociatedTypeRef       # Self.Item
+  │     ├── HirConstrainedProtocolType # Protocol[Item = T]
+  │     ├── HirGenericClassType        # Class[T, ...]（含 std list/dict/set/视图/迭代器）
+  │     └── HirUnresolvedType          # 未解析类型名（纯粹名称节点）
   └── HirScope               # 作用域 (非 AST 节点, 语义分析用)
 ```
 
@@ -170,16 +175,19 @@ HirUnresolvedType("MyClass")
 ```python
 @dataclass
 class HirPrimitiveType(HirType):
-    kind: PrimitiveKind   # INT8, INT16, ..., BOOL, STR, NONETYPE
+    kind: PrimitiveKind   # INT8..INT64, UINT8..UINT64, FLOAT32, FLOAT64, BOOL, NONETYPE, VOID
 
 @dataclass
 class HirRefType(HirType):
     inner: HirType        # ref[inner]
 
 @dataclass
+class HirPtrType(HirRefType):
+    inner: HirType        # ptr[inner]（无所有权可空类型化裸指针）
+
+@dataclass
 class HirVariantType(HirType):
     members: list[HirType]  # variant[A, B, C]
-    vtable: dict | None = None  # 虚函数表 (解析后填充)
 
 @dataclass
 class HirUnionType(HirType):  # 约束上下文中的 A | B
@@ -187,15 +195,28 @@ class HirUnionType(HirType):  # 约束上下文中的 A | B
 
 @dataclass
 class HirArrayType(HirType):
-    element: HirType
-    size: HirExpression | None   # None = ... (哨兵)
-    const_size: int | None = None  # 解析后的常量大小
+    inner: HirType
+    size: HirNode | int | str | None = None
 
 @dataclass
-class HirGenericParam(HirType):
+class HirArrayIteratorType(HirType):
+    inner: HirType
+    array_size: int
+    is_storage: bool = False
+
+@dataclass
+class HirTupleIteratorType(HirType):
+    elements: tuple[HirType, ...]
+    value_type: HirType
+    is_storage: bool = False
+
+@dataclass
+class HirGenericClassType(HirType):
     name: str
-    constraint: HirType | None = None  # T: Comparable
+    type_args: list[HirType]
 ```
+
+> **标准库类型与 `ilist[T]` 说明**：`str`、`slice`、`list[T]`、`dict[K, V]`、`set[T]`、字典视图及对应迭代器均为从 `stdlib/std.cylib` 加载的普通 `HirClass` 定义（通过 `HirUnresolvedType` / `HirGenericClassType` 引用），编译器不再设专用容器或原始字符串 HIR 类型节点。参数位专用的 `ilist[T]` 会解析为 `HirParam(type_annotation=HirGenericClassType("list", [T]), literal_list_only=True)`，并在 `.cylib`/`.cyi` 中完整往返持久化。
 
 ---
 

@@ -21,7 +21,7 @@ Keep these anti-regression rules in mind:
 - `class C(A, B, ...)` has full multi-base inheritance semantics and must not regress to the older "one class + multiple protocols" model.
 - Reference-capturing closures are allowed to escape; lifetime safety is the user's responsibility.
 - The exception mainline targets zero-cost EH; legacy hidden explicit state may exist only at explicitly marked unsupported/inventory boundaries and must never become a default fallback again.
-- `slice`, `str`, `list[T]`, `dict[K, V]`, `set[T]`, views, and iterators live in `stdlib/std.cylib` as ordinary Cy classes built on container-neutral primitives (`sizeof[T]`, `alignof[T]`, `ptr[T]`, `ptr_init[T]`, `ptr_destroy[T]`, `type_desc[T]`), not hardcoded compiler types.
+- `slice`, `str`, `list[T]`, `dict[K, V]`, `set[T]`, views, and iterators live in `stdlib/std.cylib` as ordinary Cy classes built on container-neutral primitives (`sizeof[T]`, `alignof[T]`, `ptr[T]`, `ptr_init[T]`, `ptr_destroy[T]`, `type_desc[T]`), with no compiler-internal HIR container or primitive-string type nodes (`ilist[T]` is represented via `HirParam.literal_list_only` on `list[T]`, and language-core array/tuple iterators use first-class `HirArrayIteratorType` and `HirTupleIteratorType`).
 
 Read this section before diving into code so implementation details are not mistaken for language design.
 
@@ -164,7 +164,7 @@ Read:
 
 Reading goals:
 
-- Understand that primitive operations are not ad-hoc special cases scattered through MIR, but resolved through the grounding registry to runtime or inline targets.
+- Understand that primitive operations are not ad-hoc special cases scattered through MIR, but resolved through the grounding registry to runtime or inline targets (`PRIMITIVE_TYPES` covers only machine scalars—`int8`..`uint64`, `float32`, `float64`, `bool`, and `NoneType`—while `str` is an ordinary `stdlib/std.cylib` class).
 - When changing primitive operation rules, update the generator and registry rather than hand-patching generated entries.
 - Distinguish external support functions from internal always-inline primitive bodies.
 
@@ -198,7 +198,7 @@ Read as needed:
 - Variants: `cyc/mir/variants.py`, `cyc/codegen/variant.py`.
 - Match and narrowing: `cyc/mir/match_control_flow.py`, `cyc/mir/match_pattern_lowering.py`, `cyc/hir/match_narrowing.py`.
 - Class and object lifecycle: `cyc/mir/constructors.py`, `cyc/mir/class_assign.py`, `cyc/codegen/classes.py`, `cyc/codegen/objects.py`.
-- Callable clean ABI: `cyc/mir/callable_storage_abi.py`, `cyc/codegen/callable_storage_meta.py`.
+- Callable clean ABI: `cyc/mir/callable_storage_abi.py`, `cyc/codegen/callable_storage_meta.py` (orthogonal recursive `CallableStorageAbi` constructors—`callable`, `ref`, `array`, `tuple`, `variant`, and cycle-guarded `HirClass` `fields`—covering both stdlib containers and user generic classes uniformly).
 - Exceptions: `cyc/mir/exceptions.py`, `cyc/mir/exception_abi.py`, `cyc/mir/exception_context.py`, `cyc/codegen/eh.py`, [`docs/research/exception-handling-report.tex`](../research/exception-handling-report.tex).
 
 Reading goals:
@@ -219,6 +219,7 @@ Read:
 - `cyc/codegen/classes.py`
 - `cyc/codegen/ptr_primitives_codegen.py`
 - `cyc/codegen/type_descriptor_codegen.py`
+- `cyc/codegen/debug_info_types.py`
 - `cyc/codegen/eh.py`
 
 Reading goals:

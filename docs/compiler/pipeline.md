@@ -150,28 +150,19 @@ MODULE_FUNCTIONS = {
 
 The base `print` builtin receives this visibility via provenance; varargs instances explicitly inherit it through `FunctionSymbolIdentity.grounding_module="print"` without parsing instance names.
 
-Primitive `__str__` entries live in:
-
-```python
-cyc/grounding/primitive_types.py
-```
+Scalar primitive `__str__` entries live in `cyc/grounding/primitive_types.py` (with `"str"` return types resolving to `std.str`), while `str.__str__` is an ordinary method on `std.str` in `stdlib/std.cylib`.
 
 Support implementations live in:
 
 ```cpp
 support/basic_types.cpp
-_int64_to_str(...)
+_int8_to_str(...) .. _int64_to_str(...)
+_uint8_to_str(...) .. _uint64_to_str(...)
+_float32_to_str(...) / _float64_to_str(...)
 _bool_to_str(...)
-_float64_to_str(...)
-_str_to_str(...)
 ```
 
-The underlying output function lives in:
-
-```cpp
-support/_print.cpp
-extern "C" void _print(cy_str_t s)
-```
+The underlying output function lives in `support/_print.cpp` (`_print`), accepting the 16-byte `{ptr, len}` string ABI struct layout matching `std.str`.
 
 **Grounding**
 - `cyc/grounding/grounded.py`
@@ -238,7 +229,7 @@ Name resolution may replace ambiguous statements with bound HIR nodes; all neste
 
 HIR runtime syntax traversal must cover reference targets, deletion targets, slice bounds, evaluated expressions in reflection, arrays, and generic construction arguments; it must not recurse through resolved definitions, scopes, or other semantic back-links. Function default values and `match` arms preserve existing caller traversal contracts and must not pull uncalled default expressions into runtime dependencies.
 
-Fixed-size stack slots for regular local declarations are allocated in the function entry block so they dominate all subsequent accesses across branches and loops; initialization, construction, and cleanup still execute in their original control flow and scopes. When materializing a `match` rvalue subject into a slot, loading the subject from a slot, or writing a tuple-bound value into a slot, recursive callable storage ABI metadata is propagated from the actual source; this metadata does not carry ownership or cleanup state and must not be guessed from incomplete types.
+Fixed-size stack slots for regular local declarations are allocated in the function entry block so they dominate all subsequent accesses across branches and loops; initialization, construction, and cleanup still execute in their original control flow and scopes. When materializing a `match` rvalue subject into a slot, loading the subject from a slot, or writing a tuple-bound value into a slot, recursive `CallableStorageAbi` metadata (`callable`, `ref`, `array`, `tuple`, `variant`, and cycle-guarded class `fields` in `cyc/mir/callable_storage_abi.py`) is propagated from the actual source; this metadata does not carry ownership or cleanup state and must not be guessed from incomplete types.
 
 When a function parameter has allocated local storage, name reads must load from the currently bound storage rather than reusing the function-entry SSA value directly, so reassignments to parameters remain visible to subsequent reads. The entry value is read directly only when the name still binds directly to the entry variable without materialized storage. When cleanup falls back to locating the original owner due to narrowing bindings such as `match`, it must also prefer the materialized storage slot rather than selecting a stale parameter SSA value still recorded in `locals`. References, aggregates, and method receivers continue to follow their respective storage and ABI rules.
 
@@ -372,7 +363,7 @@ main_ir + dependency_ir_modules + static .cylib provider_ir
   -> auto-append stdlib/std.cylib provider_ir if unresolved std__* symbols remain
      (skipped when --cylib-dynamic std routes std to std.cyd)
   -> validate & materialize @interface ABI manifests / lookup tables
-  -> check lljit native capabilities & cy_support_runtime_symbols() (no support/support.ll fallback)
+  -> check lljit native capabilities & cy_support_runtime_symbols() (6 support/*.cpp sources, 45 exported symbols; no legacy support IR fallback)
   -> lljit.link_ir_modules(main_ir, linked_modules, opt_level=...)
   -> validate_native_runtime_symbols() + assert_no_inline_primitive_calls()
 ```

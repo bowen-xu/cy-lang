@@ -157,28 +157,19 @@ MODULE_FUNCTIONS = {
 普通 `print` builtin 通过 provenance 获得该可见性；varargs 实例通过
 `FunctionSymbolIdentity.grounding_module="print"` 显式继承，不解析实例名。
 
-primitive `__str__` 在：
-
-```python
-cyc/grounding/primitive_types.py
-```
+标量 primitive 的 `__str__` 注册在 `cyc/grounding/primitive_types.py`（其 `"str"` 返回类型解析为 `std.str`），而 `str.__str__` 则是 `stdlib/std.cylib` 中 `std.str` 的普通方法。
 
 support 实现在：
 
 ```cpp
 support/basic_types.cpp
-_int64_to_str(...)
+_int8_to_str(...) .. _int64_to_str(...)
+_uint8_to_str(...) .. _uint64_to_str(...)
+_float32_to_str(...) / _float64_to_str(...)
 _bool_to_str(...)
-_float64_to_str(...)
-_str_to_str(...)
 ```
 
-真正输出函数在：
-
-```cpp
-support/_print.cpp
-extern "C" void _print(cy_str_t s)
-```
+真正输出函数位于 `support/_print.cpp`（`_print`），接收与 `std.str` 布局一致的 16 字节 `{ptr, len}` 字符串 ABI 结构体。
 
 **Grounding**
 - `cyc/grounding/grounded.py`
@@ -246,7 +237,7 @@ primitive arithmetic / comparison 的 native body 不再由 C++ support header �
 
 HIR 运行时语法遍历须覆盖引用目标、删除目标、切片边界、反射的求值表达式、数组及泛型构造实参；不沿已解析定义、scope 或其它反向语义链接递归。函数默认值与 match 分支保留调用方现有的遍历契约，不可把未调用的默认表达式擅自加入运行时依赖。
 
-普通局部声明的固定大小栈槽在函数入口分配，以支配所有跨分支或循环的后续访问；初始化、构造和清理仍在原有控制流和作用域执行。match 右值主体物化到槽、从槽加载主体以及将 tuple 绑定值写入槽时，沿实际来源传播递归 callable storage ABI；该 metadata 不包含所有权或 cleanup 状态，不能从不完整类型重新猜测 ABI。
+普通局部声明的固定大小栈槽在函数入口分配，以支配所有跨分支或循环的后续访问；初始化、构造和清理仍在原有控制流和作用域执行。match 右值主体物化到槽、从槽加载主体以及将 tuple 绑定值写入槽时，沿实际来源传播递归 `CallableStorageAbi` 元数据（`cyc/mir/callable_storage_abi.py` 中的 `callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的类 `fields`）；该 metadata 不包含所有权或 cleanup 状态，不能从不完整类型重新猜测 ABI。
 
 函数形参若已分配局部存储，名称读取必须从当前绑定的存储加载，而不能直接复用函数入口 SSA 值；对形参的重新赋值应在后续读取中可见。只有名称仍直接绑定入口变量、没有物化存储时才读取入口值。cleanup 因 match 等收窄绑定回退查找原 owner 时，也必须优先使用物化存储槽，而不能选择仍保存在 locals 中的旧参数 SSA 值。引用、聚合和方法接收者继续遵循各自的存储与 ABI 规则。
 
@@ -380,7 +371,7 @@ main_ir + dependency_ir_modules + 静态 .cylib provider_ir
   -> 若仍有未解析的 std__* 声明，自动附加 stdlib/std.cylib 的 provider_ir
      （当 --cylib-dynamic std 将 std 切到 std.cyd 动态轨时跳过）
   -> 校验并物化 @interface ABI 清单与查表
-  -> 检查 lljit 原生能力与 cy_support_runtime_symbols()（拒绝 support/support.ll 回退）
+  -> 检查 lljit 原生能力与 cy_support_runtime_symbols()（6 份 support/*.cpp 源码、45 个导出符号；拒绝旧预编译支持库 IR 回退）
   -> lljit.link_ir_modules(main_ir, linked_modules, opt_level=...)
   -> validate_native_runtime_symbols() + assert_no_inline_primitive_calls()
 ```

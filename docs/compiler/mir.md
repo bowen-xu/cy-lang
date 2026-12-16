@@ -154,31 +154,19 @@ Numeric opcodes remain valid for compiler-internal low-level constructs, inline 
 | `RESUME` | `resume exc` | Resume exception propagation |
 | `THROW` | `throw exc` | Throw exception |
 
-### 3.8 Runtime Operations
+### 3.8 Runtime, Pointer, and Container-Neutral Operations
+
+`list[T]`, `dict[K, V]`, `set[T]`, `str`, `slice`, views, and their iterators no longer have container-specific MIR opcodes; they lower to ordinary class method calls (`Opcode.CALL`), container-neutral pointer/layout/type-descriptor opcodes, and class-driven RAII cleanup. `MirVar` carries recursive `CallableStorageAbi` metadata (`callable`, `ref`, `array`, `tuple`, `variant`, and cycle-guarded `HirClass` `fields`) uniformly across stdlib and user classes.
 
 | Opcode | Syntax | Description |
 |--------|--------|-------------|
-| `ALLOC` | `d = alloc(T, count)` | Heap allocation -> `ref[T]` |
-| `DEALLOC` | `dealloc ptr` | Heap deallocation |
-| `LIST_NEW` | `d = list_new(T, values)` | Construct heap-backed `list[T]` runtime handle |
-| `LIST_APPEND` | `list_append(list, value)` | Append element |
-| `LIST_GET_ADDR` | `d = list_get_addr(list, index)` | Get address of `list` element |
-| `LIST_LEN` | `d = list_len(list)` | Read `list` length |
-| `LIST_SLICE` | `d = list_slice(list, start, stop, step)` | Construct a `list` slice copy |
-| `LIST_SET_SLICE` | `list_set_slice(list, start, stop, step, rhs)` | `list` slice assignment |
-| `DICT_NEW` | `d = dict_new(K, V, entries)` | Construct heap-backed `dict[K, V]` runtime handle |
-| `DICT_SET` | `dict_set(dict, key, value)` | Insert or overwrite value for `key` |
-| `DICT_GET_ADDR` | `d = dict_get_addr(dict, key)` | Get address of `dict` value |
-| `DICT_KEY_ADDR` | `d = dict_key_addr(dict, index)` | Get address of the `index`-th occupied key |
-| `DICT_CONTAINS` | `d = dict_contains(dict, key)` | Key membership check |
-| `DICT_REMOVE` | `d = dict_remove(dict, key)` | Remove `key`, returning whether it existed and was removed |
-| `DICT_LEN` | `d = dict_len(dict)` | Read `dict` length |
-| `SET_NEW` | `d = set_new(T, values)` | Construct heap-backed `set[T]` runtime handle |
-| `SET_ADD` | `set_add(set, value)` | Insert element |
-| `SET_ELEM_ADDR` | `d = set_elem_addr(set, index)` | Get address of the `index`-th occupied element |
-| `SET_CONTAINS` | `d = set_contains(set, value)` | Element membership check |
-| `SET_REMOVE` | `d = set_remove(set, value)` | Remove element, returning whether it existed and was removed |
-| `SET_LEN` | `d = set_len(set)` | Read `set` length |
+| `RAW_ALLOC` / `RAW_REALLOC` / `RAW_DEALLOC` | `d = raw_alloc(T, count)` | Heap allocation/reallocation/deallocation backing `alloc`/`realloc`/`dealloc` and `ptr[T]` |
+| `SIZEOF` / `ALIGNOF` | `d = sizeof(T)` / `alignof(T)` | Compile-time target ABI size and alignment |
+| `TYPE_DESC` | `d = type_desc(T)` | Address of deduplicated 48-byte `StdTypeDesc` runtime descriptor |
+| `PTR_MEMCPY` / `PTR_MEMMOVE` | `ptr_memcpy(dst, src, n)` | Bulk memory copy/move for container-neutral cores |
+| `PTR_ZERO_SLOT` / `PTR_DESTROY` | `ptr_destroy(dst)` | Uninitialized slot zeroing and initialized slot destruction |
+| `SLICE_NEW` | `d = slice_new(...)` | Construct `std.slice` value from `a:b:c` literal syntax |
+| `CALLABLE_COPY` / `CALLABLE_FREE` | `callable_copy` / `callable_free` | Closure environment copy/release on clean callable ABI |
 | `VARIANT_NEW` | `d = variant_new(value, tag)` | Construct `{tag, data}` variant value |
 | `VARIANT_TAG` | `d = variant_tag(v)` | Read variant member tag |
 | `VARIANT_TYPE_ID` | `d = variant_type_id(v)` | Map tag to the active member's stable type ID |
@@ -271,12 +259,12 @@ Variant method dispatch remains future work; `{tag, data}` construction, tag que
 | `float32` | `float` |
 | `float64` | `double` |
 | `bool` | `i1` |
-| `ref[T]` | `T*` |
-| `cref[T]` | `T*` (with `dereferenceable` attribute) |
-| `str` | `{i8*, i64}` (ptr + len) |
-| `list[T]` | opaque ptr (runtime handle) |
-| `dict[K,V]` | opaque ptr (runtime handle) |
-| `set[T]` | opaque ptr (runtime handle) |
+| `ref[T]` / `ptr[T]` | `ptr` (typed pointer metadata in codegen) |
+| `cref[T]` | `ptr` (read-only reference view) |
+| `str` (`std.str`) | `{ptr, i64}` (16-byte inline `{ data, len }`) |
+| `list[T]` (`std.list`) | `{ptr, i64, i64}` (24-byte inline `{ __data, __len, __cap }`) |
+| `dict[K, V]` (`std.dict`) | `{ptr, ptr, ptr, i64, i64}` (40-byte inline `{ __keys, __values, __states, __len, __cap }`) |
+| `set[T]` (`std.set`) | `{ptr, ptr, i64, i64}` (32-byte inline `{ __elems, __states, __len, __cap }`) |
 | `uref` | `i8*` |
 | `vref[T]` | `{i8*, {i8**, i64}*}` |
 | `variant[A,B]` | `{i32, [max_size]}` (tag + union) |

@@ -54,20 +54,25 @@ HirNode (abstract base class)
   ├── HirFunction            # Function definition
   ├── HirClass               # Class definition
   ├── HirType                # Type expression (base class)
-  │     ├── HirPrimitiveType # int64, float64, ...
-  │     ├── HirRefType       # ref[T]
-  │     ├── HirCrefType      # cref[T]
-  │     ├── HirVariantType   # variant[A, B]
-  │     ├── HirUnionType     # A | B (constraint context)
-  │     ├── HirListType      # list[T]
-  │     ├── HirDictType      # dict[K, V]
-  │     ├── HirSetType       # set[T]
-  │     ├── HirTupleType     # tuple[T1, T2]
-  │     ├── HirArrayType     # array[T, N]
-  │     ├── HirConstType     # const[T]
-  │     ├── HirFuncType      # function type
-  │     ├── HirGenericParam  # T (generic parameter)
-  │     └── HirUnresolvedType# Unresolved type (by name)
+  │     ├── HirPrimitiveType           # int8..int64, uint8..uint64, float32/64, bool, NoneType, void
+  │     ├── HirRefType                 # ref[T]
+  │     │     └── HirPtrType           # ptr[T] (unowned nullable raw pointer)
+  │     ├── HirCrefType                # cref[T]
+  │     ├── HirUrefType                # uref
+  │     ├── HirVrefType                # vref[T]
+  │     ├── HirConstType               # const[T]
+  │     ├── HirTypeObjectType          # type[T]
+  │     ├── HirFuncType                # function type
+  │     ├── HirTupleType               # tuple[T1, T2]
+  │     ├── HirArrayType               # array[T, N]
+  │     ├── HirArrayIteratorType       # built-in iterator for array[T, N]
+  │     ├── HirTupleIteratorType       # built-in iterator for tuple[...]
+  │     ├── HirVariantType             # variant[A, B]
+  │     ├── HirUnionType               # A | B (constraint context)
+  │     ├── HirAssociatedTypeRef       # Self.Item
+  │     ├── HirConstrainedProtocolType # Protocol[Item = T]
+  │     ├── HirGenericClassType        # Class[T, ...] (including std list/dict/set/views/iterators)
+  │     └── HirUnresolvedType          # Unresolved type name (pure name only)
   └── HirScope               # Scope (non-AST node, used during semantic analysis)
 ```
 
@@ -170,16 +175,19 @@ Reference pointing to the HirClass node
 ```python
 @dataclass
 class HirPrimitiveType(HirType):
-    kind: PrimitiveKind   # INT8, INT16, ..., BOOL, STR, NONETYPE
+    kind: PrimitiveKind   # INT8..INT64, UINT8..UINT64, FLOAT32, FLOAT64, BOOL, NONETYPE, VOID
 
 @dataclass
 class HirRefType(HirType):
     inner: HirType        # ref[inner]
 
 @dataclass
+class HirPtrType(HirRefType):
+    inner: HirType        # ptr[inner] (unowned nullable raw pointer)
+
+@dataclass
 class HirVariantType(HirType):
     members: list[HirType]  # variant[A, B, C]
-    vtable: dict | None = None  # Virtual method table (populated after resolution)
 
 @dataclass
 class HirUnionType(HirType):  # A | B in constraint contexts
@@ -187,15 +195,28 @@ class HirUnionType(HirType):  # A | B in constraint contexts
 
 @dataclass
 class HirArrayType(HirType):
-    element: HirType
-    size: HirExpression | None   # None = ... (sentinel)
-    const_size: int | None = None  # Resolved constant size
+    inner: HirType
+    size: HirNode | int | str | None = None
 
 @dataclass
-class HirGenericParam(HirType):
+class HirArrayIteratorType(HirType):
+    inner: HirType
+    array_size: int
+    is_storage: bool = False
+
+@dataclass
+class HirTupleIteratorType(HirType):
+    elements: tuple[HirType, ...]
+    value_type: HirType
+    is_storage: bool = False
+
+@dataclass
+class HirGenericClassType(HirType):
     name: str
-    constraint: HirType | None = None  # T: Comparable
+    type_args: list[HirType]
 ```
+
+> **Standard library types and `ilist[T]`**: `str`, `slice`, `list[T]`, `dict[K, V]`, `set[T]`, views, and their iterators are ordinary `HirClass` definitions loaded from `stdlib/std.cylib` (referenced via `HirUnresolvedType` / `HirGenericClassType`), with no dedicated HIR container or primitive-string type nodes. Parameter-only `ilist[T]` annotations are parsed into `HirParam(type_annotation=HirGenericClassType("list", [T]), literal_list_only=True)` and persisted through `.cylib`/`.cyi`.
 
 ---
 

@@ -1,244 +1,180 @@
 > **语言 / Language**: [English](support-library.md) · **简体中文**
 
-# C++ 支持库设计
+# 原生 C++ 支持运行时（`support/`）
 
-## 1. 设计目标
+本文描述位于 `support/`、直接编译内嵌进 `lljit` 后端（`lljit/`）的极简原生 C++ 支持运行时。
 
-- C++17 实现，利用 STL 降低复杂度
-- `extern "C"` 导出 C ABI，供 LLVM 生成的代码调用
-- 编译为静态库 (`.a`)，链接到每个 Cy 可执行程序
-- 最小的平台依赖（macOS/Linux）
+所有高层标准类型——`slice`、`str` 方法（含 UTF-8 解码与 Unicode UAX #29 字素簇切分）、`list[T]`、`dict[K, V]`、`set[T]`、字典视图与容器迭代器——均**不在** `support/` 中，而是作为普通 Cy 类实现在 `stdlib/std.cylib` 中（详见 [`docs/compiler/cylib-and-stdlib.zh-CN.md`](../compiler/cylib-and-stdlib.zh-CN.md)）。
 
 ---
 
-## 2. ABI 约定
+## 1. 定位与三层支持策略
 
-### 2.1 调用约定
+`cyc/support_runtime_policy.py` 强制执行三层支持边界：
 
-全部使用 C 调用约定 (`extern "C"`)，LLVM 默认匹配。
+- **Tier A — Inline Primitives**：标量算术、比较、位运算和移位由 `cyc/codegen/inline_builtins.py` 按需生成内部 `alwaysinline` LLVM IR，并在 O1–O3 后校验完全消除。
+- **Tier B — Bitcode Fragments**：显式保留的策略边界（当前为空；不存在任何旧预编译支持库 IR 兜底路径）。
+- **Tier C — Native Runtime Symbols**：`support/` 中的 6 份 C++ 实现源码直接编译进 `lljit`（JIT 路径通过 `lljit.cy_support_runtime_symbols()` 在 `liblljit_native` 中提供进程内 ORC 符号解析，原生构建路径由 `liblljit_cy_support_runtime.a` 参与进程内链接）。
 
-### 2.2 基本类型布局
+`cyc/jit_backend.py` 在启动时会核验 `lljit` 内嵌的支持库源码 SHA-256 哈希与 `support/` 一致，确保过期的原生构建会被立即拦截。
 
-| Cy 类型 | C ABI 类型 | sizeof |
-|---------|-----------|--------|
-| `int8` | `int8_t` | 1 |
-| `int16` | `int16_t` | 2 |
-| `int32` | `int32_t` | 4 |
-| `int64` | `int64_t` | 8 |
-| `uint8..64` | `uint8_t..64_t` | 1..8 |
+---
+
+## 2. 源码清单（6 份实现源码，45 个导出符号）
+
+| 源码 / 头文件 | 职责 |
+| --- | --- |
+| `support/basic_types.hpp`、`support/basic_types.cpp` | C ABI 标量类型别名、16 字节 `{ const char *ptr; int64_t len; }` 字符串 ABI 结构（`cy_str_t`，与 `std.str { data: ptr[uint8], len: int64 }` 布局一致），以及标量转字符串函数（`_int8_to_str`..`_uint64_to_str`、`_float32_to_str`、`_float64_to_str`、`_bool_to_str`）。 |
+| `support/_print.cpp` | Grounded `_print` 输出函数，直接通过 `write(1, ...)` 向标准输出写入 UTF-8 字节。 |
+| `support/_time.cpp` | Grounded `_time` 系统时钟辅助函数（`std::chrono::system_clock`，以 `float64` 秒数返回）。 |
+| `support/memory.hpp`、`support/memory.cpp` | 原始堆内存分配（`cy_alloc`、`cy_dealloc`）及动态类型对象持有结果辅助函数（`cy_type_object_owned_result_alloc`、`cy_type_object_owned_result_destroy`）。 |
+| `support/vref.hpp`、`support/vref.cpp` | 虚引用辅助函数（`cy_make_vref`、`cy_vref_object`、`cy_vref_vtable`）及运行时空指针/越界 trap（`cy_panic_null_ref`）。 |
+| `support/eh.hpp`、`support/eh.cpp` | Itanium ABI 零成本异常运行时（`__cy_personality_v0`、`cy_throw`、`cy_rethrow`、`cy_terminate`、活动展开追踪、catch 辅助函数、内建异常 typeinfo 对象及动态 cleanup 栈）。 |
+
+`cyc/grounding/grounding_space.py` 在 `_BASE_SUPPORT_SOURCES` 中维护基础支持文件列表（`support/basic_types.hpp`、`support/memory.hpp`、`support/memory.cpp`、`support/vref.hpp`、`support/vref.cpp`、`support/eh.cpp`），并与 grounded 函数源码（`support/basic_types.cpp`、`support/_print.cpp`、`support/_time.cpp`）合并校验。
+
+---
+
+## 3. C ABI 数据布局
+
+### 3.1 基本类型
+
+| Cy 类型 | C ABI 类型 | `sizeof` |
+| --- | --- | --- |
+| `int8` / `uint8` | `int8_t` / `uint8_t` | 1 |
+| `int16` / `uint16` | `int16_t` / `uint16_t` | 2 |
+| `int32` / `uint32` | `int32_t` / `uint32_t` | 4 |
+| `int64` / `uint64` | `int64_t` / `uint64_t` | 8 |
 | `float32` | `float` | 4 |
 | `float64` | `double` | 8 |
-| `bool` | `uint8_t` | 1 |
-| `NoneType` | `void*` (nullptr) | 8 |
+| `bool` | `bool`（`i1` / 1 字节 ABI） | 1 |
+| `ref[T]` / `cref[T]` / `ptr[T]` / `uref` | `void*` | 8 |
 
-### 2.3 复合类型布局
+### 3.2 原生 ABI 结构体
 
-```c
-// str: fat pointer
-typedef struct { char* data; int64_t len; } cy_str_t;
+```cpp
+// support/basic_types.hpp —— 与 std.str { data: ptr[uint8], len: int64 } 布局一致
+struct cy_str_t {
+    const char *ptr;
+    int64_t len;
+};
 
-// ref[T]: raw pointer
-typedef void* cy_ref_t;
+// support/vref.hpp
+typedef void (*cy_vfn_t)(void);
+struct cy_vtable_t {
+    const cy_vfn_t *slots;
+    int64_t slot_count;
+};
+struct cy_vref_t {
+    void *obj;
+    const cy_vtable_t *vtable;
+};
 
-// cref[T]: raw pointer (same as ref at ABI level)
-typedef void* cy_cref_t;
+// support/eh.hpp
+struct cy_eh_exception_object {
+    int64_t type_id;
+    struct { void *ptr; int64_t len; } message;
+    void *payload;
+};
+```
 
-// variant[A,B]: tag + union
-typedef struct {
-    int32_t tag;
-    union {
-        // 最大成员的对齐缓冲区
-        char _data[MAX_VARIANT_SIZE];
-    };
-} cy_variant_t;
+标准库容器（`list[T]`、`dict[K, V]`、`set[T]`）、`tuple[...]`、`array[T, N]` 与 `variant[...]` 均直接由 LLVM codegen 与 `stdlib/std.cylib` 定义布局，不再由 C++ 支持库结构体承载。
 
-// list[T]: opaque handle (heap allocated)
-typedef struct { void* _impl; } cy_list_t;
+---
 
-// dict[K,V]: opaque handle
-typedef struct { void* _impl; } cy_dict_t;
+## 4. 导出的原生运行时符号（共 45 个）
 
-// set[T]: opaque handle
-typedef struct { void* _impl; } cy_set_t;
+全部 45 个符号均在 `lljit/src/native/cy_support_runtime_api.cpp` 中注册，并受 `cyc/support_runtime_policy.py` 校验：
 
-// tuple: struct with fields in order
-// (generated per type, not a support type)
+### 4.1 基础输出、时间与标量转字符串（13 个符号）
 
-// array[T,N]: [N x T] inline
-// (generated per type, not a support type)
+```cpp
+extern "C" {
+void _print(cy_str_t s);
+double _time(void);
+
+cy_str_t _int8_to_str(int8_t val);
+cy_str_t _int16_to_str(int16_t val);
+cy_str_t _int32_to_str(int32_t val);
+cy_str_t _int64_to_str(int64_t val);
+cy_str_t _uint8_to_str(uint8_t val);
+cy_str_t _uint16_to_str(uint16_t val);
+cy_str_t _uint32_to_str(uint32_t val);
+cy_str_t _uint64_to_str(uint64_t val);
+cy_str_t _float32_to_str(float val);
+cy_str_t _float64_to_str(double val);
+cy_str_t _bool_to_str(bool val);
+}
+```
+
+### 4.2 内存分配与类型对象持有结果（4 个符号）
+
+```cpp
+extern "C" {
+void *cy_alloc(int64_t elem_size, int64_t count);
+void cy_dealloc(void *ptr);
+void *cy_type_object_owned_result_alloc(
+    cy_type_object_owned_result_t *result,
+    const cy_type_object_result_layout_t *layout
+);
+void cy_type_object_owned_result_destroy(cy_type_object_owned_result_t *result);
+}
+```
+
+### 4.3 虚引用与运行时 Trap（4 个符号）
+
+```cpp
+extern "C" {
+cy_vref_t cy_make_vref(void *obj, const cy_vtable_t *vtable);
+void *cy_vref_object(cy_vref_t ref);
+const cy_vtable_t *cy_vref_vtable(cy_vref_t ref);
+void cy_panic_null_ref(void);
+}
+```
+
+### 4.4 零成本异常处理与动态 Cleanup 栈（24 个符号）
+
+```cpp
+extern "C" {
+// 抛出、重抛、终止与活动展开状态（6）
+__attribute__((noreturn)) void cy_throw(cy_eh_exception_object *object);
+__attribute__((noreturn)) void cy_rethrow(void *object);
+__attribute__((noreturn)) void cy_terminate(void *exception_object);
+int64_t cy_eh_enter_active_unwind(void);
+void cy_eh_leave_active_unwind(int64_t previous);
+int64_t cy_eh_is_active_unwind(void);
+
+// 动态 cleanup 栈（7）
+void cy_cleanup_stack_init(void *stack_raw);
+int64_t cy_cleanup_stack_mark(void *stack_raw);
+int64_t cy_cleanup_stack_push(
+    void *stack_raw, void *ptr,
+    void (*normal_dtor)(void *), void (*active_dtor)(void *), int64_t owns_heap
+);
+void cy_cleanup_stack_deactivate(void *stack_raw, int64_t slot_id);
+void cy_cleanup_stack_destroy_slot(void *stack_raw, int64_t *slot_id_ptr, int64_t active_unwind);
+void cy_cleanup_stack_drain(void *stack_raw, int64_t target_mark, int64_t active_unwind);
+void cy_cleanup_stack_drain_and_destroy(void *stack_raw, int64_t active_unwind);
+
+// Catch 异常查询（6）
+void *cy_begin_catch(void *exception_object);
+void cy_end_catch(void);
+int64_t cy_caught_exception_type_id(void *caught_exception);
+void *cy_caught_exception_message_ptr(void *caught_exception);
+int64_t cy_caught_exception_message_len(void *caught_exception);
+void *cy_caught_exception_payload(void *caught_exception);
+
+// Personality 与内建异常 typeinfo 对象（5）
+int __cy_personality_v0(...);
+extern char __cy_typeinfo_BaseException;
+extern char __cy_typeinfo_Exception;
+extern char __cy_typeinfo_ValueError;
+extern char __cy_typeinfo_StopIteration;
+}
 ```
 
 ---
 
-## 3. 内存管理
+## 5. 构建集成
 
-### 3.1 alloc / dealloc
-
-```c
-// 堆分配原始内存（类似 malloc）
-void* cy_alloc(int64_t elem_size, int64_t count);
-
-// 释放堆内存（类似 free）
-void cy_dealloc(void* ptr);
-
-// 引用计数辅助（未来阶段）
-void cy_incref(void* ptr);
-void cy_decref(void* ptr);
-```
-
-**实现策略**：初期直接用 `malloc`/`free` 包装。后续可升级为 GC 或引用计数。
-
-### 3.2 new / del
-
-`new ClsA()` 通过 `cy_alloc(sizeof(ClsA), 1)` 分配，调用构造函数。
-`del p` 调用析构函数后 `cy_dealloc(p)`。
-
----
-
-## 4. 内建类型 API
-
-### 4.1 str
-
-```c
-// 创建字符串
-cy_str_t cy_str_from_cstr(const char* s);
-cy_str_t cy_str_concat(cy_str_t a, cy_str_t b);
-
-// 查询
-int64_t cy_str_len(cy_str_t s);
-char    cy_str_get(cy_str_t s, int64_t idx);
-
-// 销毁
-void cy_str_free(cy_str_t s);
-```
-
-**内部实现**: `std::string`，UTF-8 编码，不可变（操作返回新对象）
-
-### 4.2 list[T]
-
-```c
-// 创建/销毁
-cy_list_t cy_list_create(int64_t elem_size);
-void      cy_list_free(cy_list_t lst, void (*elem_dtor)(void*));
-
-// 操作
-void    cy_list_append(cy_list_t lst, void* elem);
-void*   cy_list_get(cy_list_t lst, int64_t idx);
-void    cy_list_set(cy_list_t lst, int64_t idx, void* elem);
-int64_t cy_list_len(cy_list_t lst);
-```
-
-**内部实现**: `std::vector<std::vector<uint8_t>>`（类型擦除）。每个元素序列化为字节数组。
-
-### 4.3 dict[K,V]
-
-```c
-cy_dict_t cy_dict_create(int64_t key_size, int64_t val_size,
-                         uint64_t (*hash)(const void*),
-                         int (*cmp)(const void*, const void*),
-                         void (*key_dtor)(void*));
-void      cy_dict_free(cy_dict_t d);
-void*     cy_dict_get(cy_dict_t d, void* key);
-void      cy_dict_set(cy_dict_t d, void* key, void* val);
-int64_t   cy_dict_len(cy_dict_t d);
-bool      cy_dict_contains(cy_dict_t d, void* key);
-```
-
-**内部实现**: C-styled open-addressing hash table。key/value 以 raw bytes 存储；primitive 默认按字节 hash/eq，`str` 使用内容 hash/eq，class value 由编译器传入 hash/eq/key destructor wrapper。`free` 和成功 `remove` 会析构 live key，rehash 只迁移字节。
-
-### 4.4 set[T]
-
-```c
-cy_set_t cy_set_create(int64_t elem_size,
-                       uint64_t (*hash)(const void*),
-                       int (*cmp)(const void*, const void*),
-                       void (*elem_dtor)(void*));
-void     cy_set_free(cy_set_t s);
-void     cy_set_add(cy_set_t s, void* elem);
-bool     cy_set_contains(cy_set_t s, void* elem);
-int64_t  cy_set_len(cy_set_t s);
-```
-
-**内部实现**: C-styled open-addressing hash table。元素以 raw bytes 存储；primitive/`str` 使用内置 hash/eq，class value 由编译器传入 hash/eq/element destructor wrapper。`free` 和成功 `remove` 会析构 live 元素，rehash 只迁移字节。
-
----
-
-## 5. 异常处理
-
-### 5.1 异常结构
-
-```c
-typedef struct {
-    int32_t type_id;     // 异常类型 ID
-    cy_str_t message;    // 错误消息
-    void* data;          // 附加数据
-} cy_exc_t;
-```
-
-### 5.2 API
-
-```c
-// 抛出异常（setjmp/longjmp 实现，或 C++ exception + boundary handler）
-void cy_raise(int32_t type_id, cy_str_t message) __attribute__((noreturn));
-
-// 异常类型注册
-int32_t cy_exc_register_type(const char* name);
-
-// 当前异常
-cy_exc_t* cy_exc_current(void);
-
-// 特殊：StopIteration
-int32_t cy_exc_stop_iteration_id(void);
-```
-
----
-
-## 6. variant 支持
-
-```c
-// variant 构造
-cy_variant_t cy_variant_create(int32_t tag, void* data, int64_t size);
-
-// 查询
-int32_t cy_variant_tag(cy_variant_t v);
-
-// 取值（调用者负责类型安全）
-void* cy_variant_get(cy_variant_t* v);
-
-// 虚函数调用辅助
-void* cy_vtable_call(void* vtable, int32_t method_idx, 
-                     cy_variant_t* v, void** args);
-```
-
-**vtable 结构**：每个 variant 类型编译时生成静态虚函数表（函数指针数组）。
-
----
-
-## 7. 构建
-
-### CMakeLists.txt
-
-```cmake
-cmake_minimum_required(VERSION 3.16)
-project(cy_support LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-add_library(cy_support STATIC
-    src/cy_str.cpp
-    src/cy_list.cpp
-    src/cy_dict.cpp
-    src/cy_set.cpp
-    src/cy_variant.cpp
-    src/cy_gc.cpp
-    src/cy_exc.cpp
-)
-
-target_include_directories(cy_support PUBLIC include)
-```
-
-### 产物
-
-- `libcy_support.a` — 链接到每个 Cy 可执行程序
-- `cy_support.h` — 聚合头文件，供编译器 codegen 引用
+`lljit/CMakeLists.txt` 将 6 份 `support/*.cpp` 源码连同原生 ORC LLJIT 引擎直接编入 `lljit`，并在 `lljit.cy_support_runtime_info()` 中内嵌源码清单与 SHA-256 哈希。修改 `support/` 下的任何源码后，须重新编译 `lljit`（参见 [`lljit/README.zh-CN.md`](../../lljit/README.zh-CN.md) 与 [`README.zh-CN.md`](../../README.zh-CN.md)），以保持内置支持归档与哈希同步。

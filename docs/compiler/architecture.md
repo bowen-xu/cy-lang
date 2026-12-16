@@ -42,7 +42,7 @@ This document describes the architecture of the current Cy compiler implementati
 │  main LLVM IR + std.cylib / static .cylib provider IRs                  │
 │  -> interface ABI manifest validation & table materialization           │
 │  -> lljit.link_ir_modules() + native support runtime symbol checks      │
-│  (support/*.cpp compiled directly into lljit; no support.ll fallback)   │
+│  (6 support/*.cpp sources compiled directly into lljit; no IR fallback)│
 └────────────────────────────────────────────────────┬────────────────────┘
                                                      │
                     ┌────────────────────────────────┴────────────────────────────────┐
@@ -80,7 +80,7 @@ Key responsibilities:
 - Construct declaration nodes such as `HirFunction`, `HirClass`, and `HirVarDecl`.
 - Fold negative literals such as `-16`.
 - Decode string escape sequences.
-- Construct type expressions including primitive, tuple, `ref`, `cref`, `const`, `ptr`, `uref`, `vref`, array, and variant types.
+- Construct type expressions including primitive, tuple, `ref`, `cref`, `const`, `ptr`, `uref`, `vref`, array, variant, and generic class types (`HirGenericClassType`); parameter-only `ilist[T]` parses to `HirParam(type_annotation=HirGenericClassType("list", [T]), literal_list_only=True)`, and built-in fixed-array/tuple iterators use first-class `HirArrayIteratorType` and `HirTupleIteratorType`.
 
 ### Stage 3: Standard Library Prelude, Builtins, and Imports
 
@@ -151,7 +151,7 @@ Output: `MirModule`, containing `MirFunction`, `MirBasicBlock`, and `MirInstr`.
 
 Key responsibilities:
 
-- Lowering functions and class methods.
+- Lowering functions, class methods, and recursive `CallableStorageAbi` metadata (`callable`, `ref`, `array`, `tuple`, `variant`, and cycle-guarded class `fields`) uniformly across stdlib and user generic classes.
 - Lowering expressions into three-address code.
 - Lowering `if`, `while`, `for`, `break`, and `continue`.
 - Basic lowering of tuples, class fields, and method calls.
@@ -183,6 +183,7 @@ Key responsibilities:
 - Declare all grounded/native support functions.
 - Translate MIR basic blocks and instructions (including zero-cost EH `invoke` / `landingpad` / `resume`, pointer/slot intrinsics in `cyc/codegen/ptr_primitives_codegen.py`, and deduplicated 48-byte `StdTypeDesc` runtime descriptors in `cyc/codegen/type_descriptor_codegen.py`).
 - Translate `Opcode.CALL` into LLVM `call` (or `invoke` inside active EH scopes).
+- Emit `-g` DWARF debug metadata via `cyc/codegen/debug_info_types.py` using generic `HirPtrType` pointer mappings and real source-level class names and fields (`str`, `list[T]`, `dict[K, V]`, `set[T]`, and user generic classes).
 - Map Cy primitive and composite types to LLVM types.
 
 Both grounded runtime declarations and inline primitive definitions come from:
@@ -207,17 +208,17 @@ After O1/O2/O3, the residual checker in `cyc/optimization.py` rejects any remain
 
 ### Stage 7: Native Support Runtime and Support Tiering
 
-Native C++ support sources reside in `support/` (`basic_types.cpp`, `_print.cpp`, `_time.cpp`, `eh.cpp`, `memory.cpp`, `vref.cpp`, `list.cpp`, `hash_table.cpp`) and are compiled directly into the native `lljit` backend (`lljit/`). `cyc/support_runtime_policy.py` enforces a three-tier support boundary:
+Native C++ support sources reside in `support/` (`basic_types.cpp`, `_print.cpp`, `_time.cpp`, `eh.cpp`, `memory.cpp`, `vref.cpp`, paired with their headers—6 implementation sources exporting 45 native runtime symbols) and are compiled directly into the native `lljit` backend (`lljit/`). `cyc/support_runtime_policy.py` enforces a three-tier support boundary:
 
 - **Tier A — Inline Primitives**: `GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)` emitted by `cyc/codegen/inline_builtins.py` as internal `alwaysinline` IR and verified eliminated after O1–O3 by `cyc/optimization.py`.
-- **Tier B — Bitcode Fragments**: Explicit policy boundary (not yet implemented); no hidden `support/support.ll` fallback is permitted.
-- **Tier C — Native Runtime Symbols**: Compiled into `lljit` and exposed through `lljit.cy_support_runtime_symbols()` (for JIT ORC symbol resolution) and the native support archive (for in-process linking). `cyc/jit_backend.py` checks `lljit`'s embedded support source hash against `support/`, and `cyc/support.py` explicitly refuses any `support/support.ll` fallback.
+- **Tier B — Bitcode Fragments**: Explicit policy boundary (not yet implemented); no hidden legacy precompiled support IR fallback is permitted.
+- **Tier C — Native Runtime Symbols**: Compiled into `lljit` and exposed through `lljit.cy_support_runtime_symbols()` (for JIT ORC symbol resolution) and the native support archive (for in-process linking). `cyc/jit_backend.py` checks `lljit`'s embedded support source hash against `support/`, and `cyc/support.py` explicitly refuses any legacy precompiled support IR fallback.
 
 ### Stage 8: LLVM Linking, `.cylib` Providers, and Interface ABI Materialization
 
 Implementation: `link_support_into_module()` in `cyc/support.py` and `CylibLinkPlan` in `cyc/cylib/link_plan.py`.
 
-Rather than linking a precompiled `support/support.ll` file via `llvmlite`, `link_support_into_module()` performs:
+Rather than linking a legacy precompiled support IR file via `llvmlite`, `link_support_into_module()` performs:
 
 1. **On-demand `stdlib/std.cylib` linking**: If the compiled module declares unresolved `std__*` symbols (and `std` is not forced onto the `.cyd` dynamic rail via `--cylib-dynamic std`), `std_provider_ir_for_linking()` appends `stdlib/std.cylib`'s precompiled `provider_ir`.
 2. **Interface ABI validation & table materialization**: Collects `@interface` manifests across the main IR, dependency IRs, and `.cylib` provider IRs (`cyc/interface_abi.py`), materializing linked `vref` witness lookup indices, static/constructor tables, and result-layout tables.
@@ -288,8 +289,8 @@ Relevant path:
 builtins/print.cy
   -> Monomorphizer generates print__va_*
   -> print__va_* calls value.__str__()
-  -> primitive __str__ grounds to _int64_to_str / _bool_to_str / ...
-  -> _print(cy_str_t)
+  -> primitive __str__ grounds to _int64_to_str / _bool_to_str / ... (returning std.str); str.__str__ is an ordinary method on std.str
+  -> _print(str)  (16-byte {ptr, len} ABI matching std.str)
 ```
 
 `_print` is visible only to `print` and `print__va_*`, preventing user code from calling the low-level `_print` symbol directly.

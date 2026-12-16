@@ -21,7 +21,7 @@
 - `class C(A, B, ...)` 是正式多基类语义，不能退回“一个 class + 多个 protocol”的旧模型。
 - 引用捕获闭包允许逃逸，生命周期安全由用户负责。
 - 异常主线目标是 zero-cost EH；旧 hidden explicit state 只能作为已标明的 unsupported/inventory 边界，不能重新变成默认回退。
-- `slice`、`str`、`list[T]`、`dict[K, V]`、`set[T]`、字典视图和迭代器位于 `stdlib/std.cylib`，是基于容器无关原语（`sizeof[T]`、`alignof[T]`、`ptr[T]`、`ptr_init[T]`、`ptr_destroy[T]`、`type_desc[T]`）编写的普通 Cy 类，而不是编译器硬编码类型。
+- `slice`、`str`、`list[T]`、`dict[K, V]`、`set[T]`、字典视图和迭代器位于 `stdlib/std.cylib`，是基于容器无关原语（`sizeof[T]`、`alignof[T]`、`ptr[T]`、`ptr_init[T]`、`ptr_destroy[T]`、`type_desc[T]`）编写的普通 Cy 类，编译器内部不再存在硬编码容器或原始字符串 HIR 类型节点（`ilist[T]` 通过 `list[T]` 参数上的 `HirParam.literal_list_only` 表达，语言内建的定长数组/元组迭代器使用一等类型 `HirArrayIteratorType` 与 `HirTupleIteratorType`）。
 
 读完这一节，再看代码。否则很容易把实现细节误判成语言设计。
 
@@ -164,7 +164,7 @@ HirNameRef / HirCall / HirMethodCall
 
 阅读目标：
 
-- 理解 primitive 操作不是散落在 MIR 里的临时特判，而是从 grounding registry 查到具体 runtime/inline target。
+- 理解 primitive 操作不是散落在 MIR 里的临时特判，而是从 grounding registry 查到具体 runtime/inline target（`PRIMITIVE_TYPES` 仅覆盖机器标量 `int8`..`uint64`、`float32`、`float64`、`bool`、`NoneType`，`str` 是 `stdlib/std.cylib` 中的普通类）。
 - 修改 primitive 运算规则时，优先改 generator 和 registry，不要手补大量生成项。
 - 区分 external support function 和 internal always-inline primitive body。
 
@@ -198,7 +198,7 @@ HirNameRef / HirCall / HirMethodCall
 - variant：`cyc/mir/variants.py`、`cyc/codegen/variant.py`。
 - match/narrowing：`cyc/mir/match_control_flow.py`、`cyc/mir/match_pattern_lowering.py`、`cyc/hir/match_narrowing.py`。
 - class/object lifecycle：`cyc/mir/constructors.py`、`cyc/mir/class_assign.py`、`cyc/codegen/classes.py`、`cyc/codegen/objects.py`。
-- callable clean ABI：`cyc/mir/callable_storage_abi.py`、`cyc/codegen/callable_storage_meta.py`。
+- callable clean ABI：`cyc/mir/callable_storage_abi.py`、`cyc/codegen/callable_storage_meta.py`（使用正交递归构造子 `callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的 `HirClass` `fields`，统一覆盖标准库容器与用户泛型类）。
 - exceptions：`cyc/mir/exceptions.py`、`cyc/mir/exception_abi.py`、`cyc/mir/exception_context.py`、`cyc/codegen/eh.py`、[`docs/research/exception-handling-report.tex`](../research/exception-handling-report.tex)。
 
 阅读目标：
@@ -219,6 +219,7 @@ HirNameRef / HirCall / HirMethodCall
 - `cyc/codegen/classes.py`
 - `cyc/codegen/ptr_primitives_codegen.py`
 - `cyc/codegen/type_descriptor_codegen.py`
+- `cyc/codegen/debug_info_types.py`
 - `cyc/codegen/eh.py`
 
 阅读目标：

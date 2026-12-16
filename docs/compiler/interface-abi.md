@@ -350,7 +350,7 @@ Every interface slot signature must be closed. Phase 1 uses the following classi
 
 Closed types include:
 
-- Primitives: `int64`, `bool`, `str`, etc.
+- Primitives: `int64`, `float64`, `bool`, etc., as well as closed stdlib value classes such as `str` and `slice`.
 - `NoneType`.
 - Closed class value types: in interface ABI mode, `Base` denotes the fixed `Base` ABI.
 - `ref[T]`, `cref[T]`, and `vref[T]`, where `T`'s target surface is determined.

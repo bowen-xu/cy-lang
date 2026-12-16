@@ -12,8 +12,8 @@
 
 Cy 使用一套对**官方标准库**和**用户自定义库**完全通用的机制，将高层标准类型从编译器硬编码中彻底剥离：
 
-- **留在编译器核心**：机器标量（`int8`..`int64`、`uint8`..`uint64`、`float32`、`float64`、`bool`、`NoneType`）、引用与指针原语（`ref[T]`、`cref[T]`、`uref`、`vref[T]`、`ptr[T]`），以及语言级结构化聚合（`tuple[...]`、`variant[...]` / `A | B`、编译期定长 `array[T, N]`）。
-- **迁入 `stdlib/std.cylib` 的普通 Cy 类**：`slice`、`str`、`list[T]`、`dict[K, V]`、`set[T]`、`dict_values[K, V]`、`dict_items[K, V]`，以及它们的迭代器（`list_iterator[T]`、`dict_key_iterator[K, V]`、`dict_value_iterator[K, V]`、`dict_item_iterator[K, V]`、`set_iterator[T]`）。
+- **留在编译器核心**：机器标量（`int8`..`int64`、`uint8`..`uint64`、`float32`、`float64`、`bool`、`NoneType`）、引用与指针原语（`ref[T]`、`cref[T]`、`uref`、`vref[T]`、`ptr[T]`）、语言级结构化聚合（`tuple[...]`、`variant[...]` / `A | B`、编译期定长 `array[T, N]`），以及定长数组与元组的一等内建迭代器（`HirArrayIteratorType`、`HirTupleIteratorType`）。
+- **迁入 `stdlib/std.cylib` 的普通 Cy 类**：`slice`、`str`、`list[T]`、`dict[K, V]`、`set[T]`、`dict_values[K, V]`、`dict_items[K, V]`，以及它们的迭代器（`list_iterator[T]`、`dict_key_iterator[K, V]`、`dict_value_iterator[K, V]`、`dict_item_iterator[K, V]`、`set_iterator[T]`），编译器核心与支持运行时不再保留任何历史容器/字符串兼容类型节点或 C++ 容器运行时。
 
 无论是 `std` 还是用户库，产物职责都清晰划分为三类，而**对外正式分发永远只需要 `.cylib` + `.cyi`**：
 
@@ -60,7 +60,7 @@ Cy 使用一套对**官方标准库**和**用户自定义库**完全通用的机
 
 | 分段名 | 是否必需 | 内容说明 |
 | --- | --- | --- |
-| `manifest` | 是 | `CylibManifest` 的规范化 JSON：记录 `module_name`、`linkage`、`source_digest`、`target_triple`、`opt_level`、`classes`（`FieldLayout`、泛型参数、方法）、`functions`（`FunctionSignature`、`ExceptionEffect`、`is_interface`、`is_template`、原生符号）、`globals`、`interface_abi`、`dynamic_interfaces`、`cyi_lines` 与 `cyi_spans`。 |
+| `manifest` | 是 | `CylibManifest` 的规范化 JSON：记录 `module_name`、`linkage`、`source_digest`、`target_triple`、`opt_level`、`classes`（`FieldLayout`、泛型参数、方法）、`functions`（`FunctionSignature`，含 `ilist[T]` 参数的 `literal_list_only`、`ExceptionEffect`、`is_interface`、`is_template`、原生符号）、`globals`、`interface_abi`、`dynamic_interfaces`、`cyi_lines` 与 `cyi_spans`。 |
 | `template` | 是 | 供导入方重建 HIR 的已封口 Cy 源码模板。`@interface` 方法体（以及外层收敛打包时已编译的非模板函数体）由 `seal_function_bodies()` 封口。 |
 | `provider_ir` | 是 | 携带 `@interface` ABI 元数据的预处理 LLVM IR；对静态 `.cylib`，在 `cy run` 期间链接进 LLJIT。 |
 | `object` | 静态模式必需 | 预编译原生目标文件，在 `cy build` 期间参与静态链接。 |
@@ -106,7 +106,7 @@ Cy 使用一套对**官方标准库**和**用户自定义库**完全通用的机
 # Regenerate with: cy inspect --emit-cyi std.cylib
 ```
 
-存根以确定性顺序输出公开类、字段、方法（包含双下划线协议方法，隐藏单下划线内部辅助函数）、顶层函数、全局变量、文档字符串与接口修饰符（`@interface`、`@staticmethod`、`@const`、`@overload`），函数体统一渲染为 `...`。
+存根以确定性顺序输出公开类、字段、方法（包含双下划线协议方法，隐藏单下划线内部辅助函数）、顶层函数（依据 `literal_list_only=True` 还原打印 `ilist[T]` 参数）、全局变量、文档字符串与接口修饰符（`@interface`、`@staticmethod`、`@const`、`@overload`），函数体统一渲染为 `...`。
 
 ### 3.2 编译期零信任 `.cyi`
 
@@ -267,6 +267,15 @@ python tools/build_stdlib.py --check-tables
 | `stdlib/iterators.cy` | `list_iterator[T]`、`dict_key_iterator[K, V]`、`dict_value_iterator[K, V]`、`dict_item_iterator[K, V]`、`set_iterator[T]` | 引用计数共享游标堆迭代器（同时提供抛 `StopIteration` 的 `__next__` 与零异常 `__next_opt__`），配套由 `__for_iter__` 返回的零堆分配借用游标（`_StdListCursor`、`_StdDict*Cursor`、`_StdSetCursor`）以及右值接管钩子 `__iter_take__`。 |
 
 容器字面量（`[1, 2]`、`{"a": 1}`、`{1, 2}`）在 `cyc/mir/std_container_literals.py` 中直接降低为对普通标准库类 `std.list`、`std.dict`、`std.set` 的构造与填充调用。
+
+### 6.4 贯穿 ABI、调试信息与周边工具链的端到端解耦
+
+`str`、`slice`、`list[T]`、`dict[K, V]`、`set[T]`、字典视图与迭代器从前端到调试器全程按普通 `std.cylib` 类处理：
+
+- **参数位专用 `ilist[T]`**：不再设独立 HIR 类型节点，而是通过 `HirParam.literal_list_only = True` 搭配 `HirGenericClassType("list", [T])` 表达，完整保留仅接受列表字面量的实参检查、与 `list[T]` 的重载区分和签名键隔离，以及 `.cylib`/`.cyi` 往返持久化。
+- **通用递归 `CallableStorageAbi`**：`cyc/mir/callable_storage_abi.py` 与 `cyc/codegen/callable_storage_meta.py` 采用正交递归构造子（`callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的 `HirClass` `fields`），取代按容器定深展开的旧元数据，同等覆盖标准库容器与用户泛型类。
+- **通用 DWARF、DAP 与 LSP**：`cyc/codegen/debug_info_types.py` 直接发射通用的 `HirPtrType` 指针与真实源码级类名和字段（`str`、`list[T]`、`dict[K, V]`、`set[T]` 及用户泛型类）；`dap/` 直接格式化真实标准库内存布局；`lsp/` 直接基于 `std.cylib` 注入的 `HirClass` 提供成员补全并跳转至 `stdlib/std.cyi`。
+- **极简原生支持运行时**：`support/` 仅保留 6 份 C++ 实现源码（`basic_types.cpp`、`_print.cpp`、`_time.cpp`、`eh.cpp`、`memory.cpp`、`vref.cpp`），编译内嵌进 `lljit` 并导出 45 个原生运行时符号（`lljit.cy_support_runtime_symbols()`）。
 
 ---
 

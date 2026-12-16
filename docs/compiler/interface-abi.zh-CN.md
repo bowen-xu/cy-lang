@@ -350,7 +350,7 @@ value = vref[Readable[Item = int64]](box).get()
 
 Closed 类型包括：
 
-- primitive：`int64`、`bool`、`str` 等。
+- primitive：`int64`、`float64`、`bool` 等，以及 `str`、`slice` 等封闭标准库值类。
 - `NoneType`。
 - closed class value type：在 interface ABI mode 中的 `Base` 表示固定 `Base` ABI。
 - `ref[T]`、`cref[T]`、`vref[T]`，其中 `T` 的 target surface 可确定。

@@ -12,8 +12,8 @@ For overall compiler context, see [`architecture.md`](architecture.md), [`pipeli
 
 Cy decouples high-level standard types from the compiler using the same library mechanism available to user libraries:
 
-- **Stays in the compiler core**: machine scalars (`int8`..`int64`, `uint8`..`uint64`, `float32`, `float64`, `bool`, `NoneType`), pointer and reference primitives (`ref[T]`, `cref[T]`, `uref`, `vref[T]`, `ptr[T]`), and language-level structural aggregates (`tuple[...]`, `variant[...]` / `A | B`, fixed-size `array[T, N]`).
-- **Moved to `stdlib/std.cylib` as ordinary Cy classes**: `slice`, `str`, `list[T]`, `dict[K, V]`, `set[T]`, `dict_values[K, V]`, `dict_items[K, V]`, and their iterators (`list_iterator[T]`, `dict_key_iterator[K, V]`, `dict_value_iterator[K, V]`, `dict_item_iterator[K, V]`, `set_iterator[T]`).
+- **Stays in the compiler core**: machine scalars (`int8`..`int64`, `uint8`..`uint64`, `float32`, `float64`, `bool`, `NoneType`), pointer and reference primitives (`ref[T]`, `cref[T]`, `uref`, `vref[T]`, `ptr[T]`), language-level structural aggregates (`tuple[...]`, `variant[...]` / `A | B`, fixed-size `array[T, N]`), and first-class built-in iterators for fixed arrays and tuples (`HirArrayIteratorType`, `HirTupleIteratorType`).
+- **Moved to `stdlib/std.cylib` as ordinary Cy classes**: `slice`, `str`, `list[T]`, `dict[K, V]`, `set[T]`, `dict_values[K, V]`, `dict_items[K, V]`, and their iterators (`list_iterator[T]`, `dict_key_iterator[K, V]`, `dict_value_iterator[K, V]`, `dict_item_iterator[K, V]`, `set_iterator[T]`), with zero legacy compiler-internal container/string HIR type nodes or C++ container runtimes remaining.
 
 Every packaged library—whether `std` or a user module—separates responsibilities across three artifact roles, while **external distribution requires only `.cylib` + `.cyi`**:
 
@@ -61,7 +61,7 @@ Both `.cylib` metadata and `.cyd` cache indices share the binary `SectionContain
 
 | Section | Required | Contents |
 | --- | --- | --- |
-| `manifest` | Yes | Canonical JSON encoding of `CylibManifest`: `module_name`, `linkage`, `source_digest`, `target_triple`, `opt_level`, `classes` (`FieldLayout`, generic params, methods), `functions` (`FunctionSignature`, `ExceptionEffect`, `is_interface`, `is_template`, native symbol), `globals`, `interface_abi`, `dynamic_interfaces`, `cyi_lines`, and `cyi_spans`. |
+| `manifest` | Yes | Canonical JSON encoding of `CylibManifest`: `module_name`, `linkage`, `source_digest`, `target_triple`, `opt_level`, `classes` (`FieldLayout`, generic params, methods), `functions` (`FunctionSignature` including `literal_list_only` for `ilist[T]` parameters, `ExceptionEffect`, `is_interface`, `is_template`, native symbol), `globals`, `interface_abi`, `dynamic_interfaces`, `cyi_lines`, and `cyi_spans`. |
 | `template` | Yes | Sealed Cy source template used to rematerialize provider HIR on import. `@interface` bodies (and, during outer convergence, compiled non-template bodies) are sealed by `seal_function_bodies()`. |
 | `provider_ir` | Yes | Prepared provider LLVM IR carrying `@interface` ABI metadata; linked into LLJIT during `cy run` for static `.cylib` providers. |
 | `object` | Static linkage | Compiled native object payload linked statically during `cy build`. |
@@ -107,7 +107,7 @@ Building a `.cylib` automatically writes a sibling read-only (`0o444`) `.cyi` st
 # Regenerate with: cy inspect --emit-cyi std.cylib
 ```
 
-Public classes, fields, methods (including double-underscore protocol methods, excluding single-underscore private helpers), top-level functions, globals, docstrings, and surface decorators (`@interface`, `@staticmethod`, `@const`, `@overload`) are rendered deterministically with ellipsis bodies (`...`).
+Public classes, fields, methods (including double-underscore protocol methods, excluding single-underscore private helpers), top-level functions (rendering `literal_list_only=True` parameters back to `ilist[T]`), globals, docstrings, and surface decorators (`@interface`, `@staticmethod`, `@const`, `@overload`) are rendered deterministically with ellipsis bodies (`...`).
 
 ### 3.2 Zero-Trust Compile Boundary
 
@@ -268,6 +268,15 @@ python tools/build_stdlib.py --check-tables
 | `stdlib/iterators.cy` | `list_iterator[T]`, `dict_key_iterator[K, V]`, `dict_value_iterator[K, V]`, `dict_item_iterator[K, V]`, `set_iterator[T]` | Ref-counted shared-cursor heap iterators supporting both `__next__` (`StopIteration`) and `__next_opt__`, plus zero-alloc borrowed cursors (`_StdListCursor`, `_StdDict*Cursor`, `_StdSetCursor`) returned by `__for_iter__`, and rvalue ownership transfer via `__iter_take__`. |
 
 Container literals (`[1, 2]`, `{"a": 1}`, `{1, 2}`) are lowered in `cyc/mir/std_container_literals.py` into ordinary construction and population calls on `std.list`, `std.dict`, and `std.set`.
+
+### 6.4 End-to-End Decoupling Across ABI, Debug Info, and Tooling
+
+Because `str`, `slice`, `list[T]`, `dict[K, V]`, `set[T]`, views, and iterators are ordinary `std.cylib` classes all the way through the compiler and tooling stack:
+
+- **Parameter-only `ilist[T]`**: Represented via `HirParam.literal_list_only = True` paired with `HirGenericClassType("list", [T])` rather than a dedicated HIR type node, preserving list-literal-only call checking, overload specificity and signature-key separation from `list[T]`, and full `.cylib`/`.cyi` round-trip persistence.
+- **Generalized recursive `CallableStorageAbi`**: `cyc/mir/callable_storage_abi.py` and `cyc/codegen/callable_storage_meta.py` use orthogonal recursive constructors (`callable`, `ref`, `array`, `tuple`, `variant`, and cycle-guarded `HirClass` `fields`) instead of container-specific fixed-depth metadata, covering both stdlib containers and user generic classes uniformly.
+- **Generic DWARF, DAP, and LSP**: `cyc/codegen/debug_info_types.py` emits generic `HirPtrType` pointers and real source-level class names and fields (`str`, `list[T]`, `dict[K, V]`, `set[T]`, and user generic classes); `dap/` formats real stdlib layouts directly; `lsp/` resolves stdlib members purely from `std.cylib` `HirClass` declarations with go-to-definition landing in `stdlib/std.cyi`.
+- **Minimal native support runtime**: `support/` retains only 6 C++ implementation sources (`basic_types.cpp`, `_print.cpp`, `_time.cpp`, `eh.cpp`, `memory.cpp`, `vref.cpp`) compiled into `lljit` with 45 exported runtime symbols (`lljit.cy_support_runtime_symbols()`).
 
 ---
 

@@ -154,31 +154,19 @@ numeric opcode 仍可用于 compiler-internal 低级构造、inline builtin body
 | `RESUME` | `resume exc` | 继续传播异常 |
 | `THROW` | `throw exc` | 抛出异常 |
 
-### 3.8 运行时
+### 3.8 运行时、裸指针与容器无关原语
+
+`list[T]`、`dict[K, V]`、`set[T]`、`str`、`slice`、字典视图及迭代器不再拥有专用 MIR 容器指令，统一降低为普通标准库类方法调用（`Opcode.CALL`）、容器无关的指针/布局/类型描述符指令，以及类驱动的 RAII 清理。`MirVar` 统一携带递归 `CallableStorageAbi` 元数据（`callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的 `HirClass` `fields`），同等覆盖标准库容器与用户类。
 
 | Opcode | 语法 | 说明 |
 |--------|------|------|
-| `ALLOC` | `d = alloc(T, count)` | 堆分配 → ref[T] |
-| `DEALLOC` | `dealloc ptr` | 堆释放 |
-| `LIST_NEW` | `d = list_new(T, values)` | 构造 heap-backed `list[T]` runtime handle |
-| `LIST_APPEND` | `list_append(list, value)` | 追加元素 |
-| `LIST_GET_ADDR` | `d = list_get_addr(list, index)` | 获取 list 元素地址 |
-| `LIST_LEN` | `d = list_len(list)` | 读取 list 长度 |
-| `LIST_SLICE` | `d = list_slice(list, start, stop, step)` | 构造 list 切片副本 |
-| `LIST_SET_SLICE` | `list_set_slice(list, start, stop, step, rhs)` | list 切片赋值 |
-| `DICT_NEW` | `d = dict_new(K, V, entries)` | 构造 heap-backed `dict[K, V]` runtime handle |
-| `DICT_SET` | `dict_set(dict, key, value)` | 写入或覆盖 key 对应的 value |
-| `DICT_GET_ADDR` | `d = dict_get_addr(dict, key)` | 获取 dict value 地址 |
-| `DICT_KEY_ADDR` | `d = dict_key_addr(dict, index)` | 获取第 index 个已占用 key 的地址 |
-| `DICT_CONTAINS` | `d = dict_contains(dict, key)` | key membership |
-| `DICT_REMOVE` | `d = dict_remove(dict, key)` | 删除 key，返回是否存在并删除 |
-| `DICT_LEN` | `d = dict_len(dict)` | 读取 dict 长度 |
-| `SET_NEW` | `d = set_new(T, values)` | 构造 heap-backed `set[T]` runtime handle |
-| `SET_ADD` | `set_add(set, value)` | 插入元素 |
-| `SET_ELEM_ADDR` | `d = set_elem_addr(set, index)` | 获取第 index 个已占用元素的地址 |
-| `SET_CONTAINS` | `d = set_contains(set, value)` | element membership |
-| `SET_REMOVE` | `d = set_remove(set, value)` | 删除元素，返回是否存在并删除 |
-| `SET_LEN` | `d = set_len(set)` | 读取 set 长度 |
+| `RAW_ALLOC` / `RAW_REALLOC` / `RAW_DEALLOC` | `d = raw_alloc(T, count)` | 支撑 `alloc`/`realloc`/`dealloc` 与 `ptr[T]` 的堆分配/扩容/释放 |
+| `SIZEOF` / `ALIGNOF` | `d = sizeof(T)` / `alignof(T)` | 编译期目标 ABI 大小与对齐字节数 |
+| `TYPE_DESC` | `d = type_desc(T)` | 获取去重 48 字节 `StdTypeDesc` 运行时类型描述符地址 |
+| `PTR_MEMCPY` / `PTR_MEMMOVE` | `ptr_memcpy(dst, src, n)` | 容器无关内核使用的块内存拷贝/搬移 |
+| `PTR_ZERO_SLOT` / `PTR_DESTROY` | `ptr_destroy(dst)` | 未初始化槽位清零与已初始化槽位析构 |
+| `SLICE_NEW` | `d = slice_new(...)` | 由 `a:b:c` 切片字面量构造 `std.slice` 值 |
+| `CALLABLE_COPY` / `CALLABLE_FREE` | `callable_copy` / `callable_free` | clean callable ABI 下的闭包环境拷贝与释放 |
 | `VARIANT_NEW` | `d = variant_new(value, tag)` | 构造 `{tag, data}` variant 值 |
 | `VARIANT_TAG` | `d = variant_tag(v)` | 读取 variant member tag |
 | `VARIANT_TYPE_ID` | `d = variant_type_id(v)` | 根据 tag 映射到实际 member 的稳定 type id |
@@ -271,12 +259,12 @@ variant 方法派发仍属于后续工作；当前已支持 `{tag, data}` 构造
 | `float32` | `float` |
 | `float64` | `double` |
 | `bool` | `i1` |
-| `ref[T]` | `T*` |
-| `cref[T]` | `T*` (with dereferenceable attribute) |
-| `str` | `{i8*, i64}` (ptr + len) |
-| `list[T]` | opaque ptr (runtime handle) |
-| `dict[K,V]` | opaque ptr (runtime handle) |
-| `set[T]` | opaque ptr (runtime handle) |
+| `ref[T]` / `ptr[T]` | `ptr`（codegen 维护指向类型元数据） |
+| `cref[T]` | `ptr`（只读引用视图） |
+| `str` (`std.str`) | `{ptr, i64}`（16 字节内联 `{ data, len }`） |
+| `list[T]` (`std.list`) | `{ptr, i64, i64}`（24 字节内联 `{ __data, __len, __cap }`） |
+| `dict[K, V]` (`std.dict`) | `{ptr, ptr, ptr, i64, i64}`（40 字节内联 `{ __keys, __values, __states, __len, __cap }`） |
+| `set[T]` (`std.set`) | `{ptr, ptr, i64, i64}`（32 字节内联 `{ __elems, __states, __len, __cap }`） |
 | `uref` | `i8*` |
 | `vref[T]` | `{i8*, {i8**, i64}*}` |
 | `variant[A,B]` | `{i32, [max_size]}` (tag + union) |

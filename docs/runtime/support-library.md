@@ -1,244 +1,180 @@
 > **Language**: **English** · [简体中文](support-library.zh-CN.md)
 
-# C++ Support Library Design
+# Native C++ Support Runtime (`support/`)
 
-## 1. Design Goals
+This document describes the minimal native C++ support runtime under `support/` that is compiled directly into the `lljit` backend (`lljit/`).
 
-- Implemented in C++17, leveraging the STL to reduce complexity
-- Exports a C ABI via `extern "C"` for calls from LLVM-generated code
-- Compiled into a static library (`.a`) linked into every Cy executable
-- Minimal platform dependencies (macOS/Linux)
+High-level types—`slice`, `str` methods (including UTF-8 and Unicode UAX #29 grapheme segmentation), `list[T]`, `dict[K, V]`, `set[T]`, dictionary views, and container iterators—do **not** live in `support/`; they are implemented as ordinary Cy classes in `stdlib/std.cylib` (see [`docs/compiler/cylib-and-stdlib.md`](../compiler/cylib-and-stdlib.md)).
 
 ---
 
-## 2. ABI Conventions
+## 1. Role and Three-Tier Support Boundary
 
-### 2.1 Calling Convention
+`cyc/support_runtime_policy.py` enforces a three-tier support boundary:
 
-All exported functions use the C calling convention (`extern "C"`), matching LLVM's default.
+- **Tier A — Inline Primitives**: Scalar arithmetic, comparison, bitwise, and shift operations are emitted on demand as internal `alwaysinline` LLVM IR by `cyc/codegen/inline_builtins.py` and verified eliminated after O1–O3.
+- **Tier B — Bitcode Fragments**: Explicit policy boundary (currently empty; no legacy precompiled support IR fallback exists).
+- **Tier C — Native Runtime Symbols**: The 6 C++ implementation sources under `support/` are compiled directly into `lljit` (`liblljit_native` for JIT ORC symbol resolution via `lljit.cy_support_runtime_symbols()`, and `liblljit_cy_support_runtime.a` for in-process `cy build` linking).
 
-### 2.2 Primitive Type Layout
+`cyc/jit_backend.py` checks `lljit`'s embedded SHA-256 support source hash against `support/` on startup so stale native builds are detected immediately.
 
-| Cy Type | C ABI Type | sizeof |
-|---------|-----------|--------|
-| `int8` | `int8_t` | 1 |
-| `int16` | `int16_t` | 2 |
-| `int32` | `int32_t` | 4 |
-| `int64` | `int64_t` | 8 |
-| `uint8..64` | `uint8_t..64_t` | 1..8 |
+---
+
+## 2. Source Inventory (6 Implementation Sources, 45 Exported Symbols)
+
+| Source / Header | Responsibility |
+| --- | --- |
+| `support/basic_types.hpp`, `support/basic_types.cpp` | C ABI scalar typedefs, 16-byte `{ const char *ptr; int64_t len; }` string ABI struct (`cy_str_t`, layout-identical to `std.str { data: ptr[uint8], len: int64 }`), and scalar-to-string formatters (`_int8_to_str`..`_uint64_to_str`, `_float32_to_str`, `_float64_to_str`, `_bool_to_str`). |
+| `support/_print.cpp` | Grounded `_print` output function writing UTF-8 bytes directly to stdout (`write(1, ...)`). |
+| `support/_time.cpp` | Grounded `_time` wall-clock timestamp helper (`std::chrono::system_clock`, seconds as `float64`). |
+| `support/memory.hpp`, `support/memory.cpp` | Raw heap allocation (`cy_alloc`, `cy_dealloc`) and dynamic type-object owned-result helpers (`cy_type_object_owned_result_alloc`, `cy_type_object_owned_result_destroy`). |
+| `support/vref.hpp`, `support/vref.cpp` | Virtual-reference helpers (`cy_make_vref`, `cy_vref_object`, `cy_vref_vtable`) and runtime null/bounds trap (`cy_panic_null_ref`). |
+| `support/eh.hpp`, `support/eh.cpp` | Itanium-ABI zero-cost exception runtime (`__cy_personality_v0`, `cy_throw`, `cy_rethrow`, `cy_terminate`, active-unwind tracking, catch helpers, built-in exception typeinfo objects, and the dynamic cleanup stack). |
+
+`cyc/grounding/grounding_space.py` tracks the base support files in `_BASE_SUPPORT_SOURCES` (`support/basic_types.hpp`, `support/memory.hpp`, `support/memory.cpp`, `support/vref.hpp`, `support/vref.cpp`, `support/eh.cpp`), combined with grounded function sources (`support/basic_types.cpp`, `support/_print.cpp`, `support/_time.cpp`).
+
+---
+
+## 3. C ABI Data Layouts
+
+### 3.1 Primitive Types
+
+| Cy Type | C ABI Type | `sizeof` |
+| --- | --- | --- |
+| `int8` / `uint8` | `int8_t` / `uint8_t` | 1 |
+| `int16` / `uint16` | `int16_t` / `uint16_t` | 2 |
+| `int32` / `uint32` | `int32_t` / `uint32_t` | 4 |
+| `int64` / `uint64` | `int64_t` / `uint64_t` | 8 |
 | `float32` | `float` | 4 |
 | `float64` | `double` | 8 |
-| `bool` | `uint8_t` | 1 |
-| `NoneType` | `void*` (nullptr) | 8 |
+| `bool` | `bool` (`i1` / 1-byte ABI) | 1 |
+| `ref[T]` / `cref[T]` / `ptr[T]` / `uref` | `void*` | 8 |
 
-### 2.3 Composite Type Layout
+### 3.2 Native ABI Structs
 
-```c
-// str: fat pointer
-typedef struct { char* data; int64_t len; } cy_str_t;
+```cpp
+// support/basic_types.hpp — matches std.str { data: ptr[uint8], len: int64 }
+struct cy_str_t {
+    const char *ptr;
+    int64_t len;
+};
 
-// ref[T]: raw pointer
-typedef void* cy_ref_t;
+// support/vref.hpp
+typedef void (*cy_vfn_t)(void);
+struct cy_vtable_t {
+    const cy_vfn_t *slots;
+    int64_t slot_count;
+};
+struct cy_vref_t {
+    void *obj;
+    const cy_vtable_t *vtable;
+};
 
-// cref[T]: raw pointer (same as ref at ABI level)
-typedef void* cy_cref_t;
+// support/eh.hpp
+struct cy_eh_exception_object {
+    int64_t type_id;
+    struct { void *ptr; int64_t len; } message;
+    void *payload;
+};
+```
 
-// variant[A,B]: tag + union
-typedef struct {
-    int32_t tag;
-    union {
-        // Aligned buffer sized for the largest member
-        char _data[MAX_VARIANT_SIZE];
-    };
-} cy_variant_t;
+Standard library containers (`list[T]`, `dict[K, V]`, `set[T]`), `tuple[...]`, `array[T, N]`, and `variant[...]` are laid out directly by LLVM codegen and `stdlib/std.cylib` rather than C++ support structs.
 
-// list[T]: opaque handle (heap allocated)
-typedef struct { void* _impl; } cy_list_t;
+---
 
-// dict[K,V]: opaque handle
-typedef struct { void* _impl; } cy_dict_t;
+## 4. Exported Native Runtime Symbols (45 Total)
 
-// set[T]: opaque handle
-typedef struct { void* _impl; } cy_set_t;
+All 45 symbols are registered in `lljit/src/native/cy_support_runtime_api.cpp` and validated by `cyc/support_runtime_policy.py`:
 
-// tuple: struct with fields in order
-// (generated per type, not a support type)
+### 4.1 Basic I/O, Time, and Scalar-to-String Formatting (13 Symbols)
 
-// array[T,N]: [N x T] inline
-// (generated per type, not a support type)
+```cpp
+extern "C" {
+void _print(cy_str_t s);
+double _time(void);
+
+cy_str_t _int8_to_str(int8_t val);
+cy_str_t _int16_to_str(int16_t val);
+cy_str_t _int32_to_str(int32_t val);
+cy_str_t _int64_to_str(int64_t val);
+cy_str_t _uint8_to_str(uint8_t val);
+cy_str_t _uint16_to_str(uint16_t val);
+cy_str_t _uint32_to_str(uint32_t val);
+cy_str_t _uint64_to_str(uint64_t val);
+cy_str_t _float32_to_str(float val);
+cy_str_t _float64_to_str(double val);
+cy_str_t _bool_to_str(bool val);
+}
+```
+
+### 4.2 Memory Allocation and Type-Object Owned Results (4 Symbols)
+
+```cpp
+extern "C" {
+void *cy_alloc(int64_t elem_size, int64_t count);
+void cy_dealloc(void *ptr);
+void *cy_type_object_owned_result_alloc(
+    cy_type_object_owned_result_t *result,
+    const cy_type_object_result_layout_t *layout
+);
+void cy_type_object_owned_result_destroy(cy_type_object_owned_result_t *result);
+}
+```
+
+### 4.3 Virtual References and Runtime Trap (4 Symbols)
+
+```cpp
+extern "C" {
+cy_vref_t cy_make_vref(void *obj, const cy_vtable_t *vtable);
+void *cy_vref_object(cy_vref_t ref);
+const cy_vtable_t *cy_vref_vtable(cy_vref_t ref);
+void cy_panic_null_ref(void);
+}
+```
+
+### 4.4 Zero-Cost Exception Handling and Dynamic Cleanup Stack (24 Symbols)
+
+```cpp
+extern "C" {
+// Throw, rethrow, terminate, and unwind state (6)
+__attribute__((noreturn)) void cy_throw(cy_eh_exception_object *object);
+__attribute__((noreturn)) void cy_rethrow(void *object);
+__attribute__((noreturn)) void cy_terminate(void *exception_object);
+int64_t cy_eh_enter_active_unwind(void);
+void cy_eh_leave_active_unwind(int64_t previous);
+int64_t cy_eh_is_active_unwind(void);
+
+// Dynamic cleanup stack (7)
+void cy_cleanup_stack_init(void *stack_raw);
+int64_t cy_cleanup_stack_mark(void *stack_raw);
+int64_t cy_cleanup_stack_push(
+    void *stack_raw, void *ptr,
+    void (*normal_dtor)(void *), void (*active_dtor)(void *), int64_t owns_heap
+);
+void cy_cleanup_stack_deactivate(void *stack_raw, int64_t slot_id);
+void cy_cleanup_stack_destroy_slot(void *stack_raw, int64_t *slot_id_ptr, int64_t active_unwind);
+void cy_cleanup_stack_drain(void *stack_raw, int64_t target_mark, int64_t active_unwind);
+void cy_cleanup_stack_drain_and_destroy(void *stack_raw, int64_t active_unwind);
+
+// Catch inspection (6)
+void *cy_begin_catch(void *exception_object);
+void cy_end_catch(void);
+int64_t cy_caught_exception_type_id(void *caught_exception);
+void *cy_caught_exception_message_ptr(void *caught_exception);
+int64_t cy_caught_exception_message_len(void *caught_exception);
+void *cy_caught_exception_payload(void *caught_exception);
+
+// Personality and built-in exception typeinfo objects (5)
+int __cy_personality_v0(...);
+extern char __cy_typeinfo_BaseException;
+extern char __cy_typeinfo_Exception;
+extern char __cy_typeinfo_ValueError;
+extern char __cy_typeinfo_StopIteration;
+}
 ```
 
 ---
 
-## 3. Memory Management
+## 5. Build Integration
 
-### 3.1 alloc / dealloc
-
-```c
-// Allocate raw heap memory (similar to malloc)
-void* cy_alloc(int64_t elem_size, int64_t count);
-
-// Release heap memory (similar to free)
-void cy_dealloc(void* ptr);
-
-// Reference-counting helpers (future phase)
-void cy_incref(void* ptr);
-void cy_decref(void* ptr);
-```
-
-**Implementation Strategy**: Initially wraps `malloc`/`free` directly. May be upgraded to GC or reference counting in a later phase.
-
-### 3.2 new / del
-
-`new ClsA()` allocates via `cy_alloc(sizeof(ClsA), 1)` and invokes the constructor.
-`del p` invokes the destructor and then calls `cy_dealloc(p)`.
-
----
-
-## 4. Built-in Type API
-
-### 4.1 str
-
-```c
-// String creation
-cy_str_t cy_str_from_cstr(const char* s);
-cy_str_t cy_str_concat(cy_str_t a, cy_str_t b);
-
-// Queries
-int64_t cy_str_len(cy_str_t s);
-char    cy_str_get(cy_str_t s, int64_t idx);
-
-// Destruction
-void cy_str_free(cy_str_t s);
-```
-
-**Internal Implementation**: `std::string`, UTF-8 encoded, immutable (operations return new objects).
-
-### 4.2 list[T]
-
-```c
-// Creation / destruction
-cy_list_t cy_list_create(int64_t elem_size);
-void      cy_list_free(cy_list_t lst, void (*elem_dtor)(void*));
-
-// Operations
-void    cy_list_append(cy_list_t lst, void* elem);
-void*   cy_list_get(cy_list_t lst, int64_t idx);
-void    cy_list_set(cy_list_t lst, int64_t idx, void* elem);
-int64_t cy_list_len(cy_list_t lst);
-```
-
-**Internal Implementation**: `std::vector<std::vector<uint8_t>>` (type-erased). Each element is serialized as a byte array.
-
-### 4.3 dict[K,V]
-
-```c
-cy_dict_t cy_dict_create(int64_t key_size, int64_t val_size,
-                         uint64_t (*hash)(const void*),
-                         int (*cmp)(const void*, const void*),
-                         void (*key_dtor)(void*));
-void      cy_dict_free(cy_dict_t d);
-void*     cy_dict_get(cy_dict_t d, void* key);
-void      cy_dict_set(cy_dict_t d, void* key, void* val);
-int64_t   cy_dict_len(cy_dict_t d);
-bool      cy_dict_contains(cy_dict_t d, void* key);
-```
-
-**Internal Implementation**: C-style open-addressing hash table. Keys and values are stored as raw bytes; primitives use byte-level hash/equality by default, `str` uses content-based hash/equality, and class values receive compiler-generated hash, equality, and key-destructor wrappers. `free` and successful `remove` destroy live keys, while rehashing relocates raw bytes only.
-
-### 4.4 set[T]
-
-```c
-cy_set_t cy_set_create(int64_t elem_size,
-                       uint64_t (*hash)(const void*),
-                       int (*cmp)(const void*, const void*),
-                       void (*elem_dtor)(void*));
-void     cy_set_free(cy_set_t s);
-void     cy_set_add(cy_set_t s, void* elem);
-bool     cy_set_contains(cy_set_t s, void* elem);
-int64_t  cy_set_len(cy_set_t s);
-```
-
-**Internal Implementation**: C-style open-addressing hash table. Elements are stored as raw bytes; primitives and `str` use built-in hash/equality, while class values receive compiler-generated hash, equality, and element-destructor wrappers. `free` and successful `remove` destroy live elements, while rehashing relocates raw bytes only.
-
----
-
-## 5. Exception Handling
-
-### 5.1 Exception Structure
-
-```c
-typedef struct {
-    int32_t type_id;     // Exception type ID
-    cy_str_t message;    // Error message
-    void* data;          // Auxiliary payload
-} cy_exc_t;
-```
-
-### 5.2 API
-
-```c
-// Raise an exception (implemented via setjmp/longjmp, or C++ exceptions + boundary handler)
-void cy_raise(int32_t type_id, cy_str_t message) __attribute__((noreturn));
-
-// Exception type registration
-int32_t cy_exc_register_type(const char* name);
-
-// Current active exception
-cy_exc_t* cy_exc_current(void);
-
-// Special built-in: StopIteration
-int32_t cy_exc_stop_iteration_id(void);
-```
-
----
-
-## 6. variant Support
-
-```c
-// Variant construction
-cy_variant_t cy_variant_create(int32_t tag, void* data, int64_t size);
-
-// Query
-int32_t cy_variant_tag(cy_variant_t v);
-
-// Value access (caller is responsible for type safety)
-void* cy_variant_get(cy_variant_t* v);
-
-// Virtual dispatch helper
-void* cy_vtable_call(void* vtable, int32_t method_idx, 
-                     cy_variant_t* v, void** args);
-```
-
-**vtable Structure**: A static virtual method table (array of function pointers) generated at compile time for each variant type.
-
----
-
-## 7. Build
-
-### CMakeLists.txt
-
-```cmake
-cmake_minimum_required(VERSION 3.16)
-project(cy_support LANGUAGES CXX)
-
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-add_library(cy_support STATIC
-    src/cy_str.cpp
-    src/cy_list.cpp
-    src/cy_dict.cpp
-    src/cy_set.cpp
-    src/cy_variant.cpp
-    src/cy_gc.cpp
-    src/cy_exc.cpp
-)
-
-target_include_directories(cy_support PUBLIC include)
-```
-
-### Artifacts
-
-- `libcy_support.a` — linked into every Cy executable
-- `cy_support.h` — umbrella header referenced by compiler codegen
+`lljit/CMakeLists.txt` compiles the 6 `support/*.cpp` files directly into `lljit` alongside the native ORC LLJIT engine and embeds both the source list and a SHA-256 content hash into `lljit.cy_support_runtime_info()`. Whenever a file under `support/` changes, rebuild `lljit` (see [`lljit/README.md`](../../lljit/README.md) and [`README.md`](../../README.md)) so the embedded support archive and hash remain in sync.

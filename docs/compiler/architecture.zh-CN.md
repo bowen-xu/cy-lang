@@ -45,7 +45,7 @@
 │  main LLVM IR + std.cylib / static .cylib provider IRs                  │
 │  -> interface ABI manifest validation & table materialization           │
 │  -> lljit.link_ir_modules() + native support runtime symbol checks      │
-│  (support/*.cpp compiled directly into lljit; no support.ll fallback)   │
+│  (6 support/*.cpp sources compiled directly into lljit; no IR fallback)│
 └────────────────────────────────────────────────────┬────────────────────┘
                                                      │
                     ┌────────────────────────────────┴────────────────────────────────┐
@@ -83,7 +83,7 @@
 - 构造 `HirFunction`、`HirClass`、`HirVarDecl` 等声明。
 - 处理 `-16` 这类负数 literal 折叠。
 - 字符串 escape 解码。
-- 构造 type expression，如 primitive、tuple、`ref`、`cref`、`const`、`ptr`、`uref`、`vref`、array、variant 等。
+- 构造 type expression，如 primitive、tuple、`ref`、`cref`、`const`、`ptr`、`uref`、`vref`、array、variant 与泛型类类型（`HirGenericClassType`）；参数位专用的 `ilist[T]` 会解析为 `HirParam(type_annotation=HirGenericClassType("list", [T]), literal_list_only=True)`，而语言内建的定长数组/元组迭代器使用一等类型节点 `HirArrayIteratorType` 与 `HirTupleIteratorType`。
 
 ### Stage 3: 标准库 Prelude、Builtins 与 Imports
 
@@ -157,7 +157,7 @@ HIR 到 backend 的稳定契约包括：
 
 主要任务：
 
-- 函数、class method lowering。
+- 函数、class method lowering，以及跨标准库与用户泛型类统一传播的递归 `CallableStorageAbi` 元数据（`callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的类 `fields`）。
 - 表达式 lowering 到三地址码。
 - `if`、`while`、`for`、`break`、`continue` lowering。
 - tuple、class field、method call 的基础 lowering。
@@ -189,6 +189,7 @@ f64 / f32 -> _div_float64_float32
 - 声明所有 grounded/native support 函数。
 - 翻译 MIR basic blocks 和 instructions（包含零成本异常 `invoke` / `landingpad` / `resume`、`cyc/codegen/ptr_primitives_codegen.py` 中的指针与槽位生命周期指令，以及 `cyc/codegen/type_descriptor_codegen.py` 生成的去重 48 字节 `StdTypeDesc` 运行时类型描述符）。
 - 将 `Opcode.CALL` 翻译成 LLVM `call`（位于活动 EH 作用域内时翻译为 `invoke`）。
+- 通过 `cyc/codegen/debug_info_types.py` 在 `-g` 下发射 DWARF 调试类型，使用通用的 `HirPtrType` 指针映射与真实的源码级类名和字段（`str`、`list[T]`、`dict[K, V]`、`set[T]` 及所有用户泛型类）。
 - 处理 primitive/type 到 LLVM type 的映射。
 
 grounded runtime declarations 和 inline primitive definitions 都来自：
@@ -213,17 +214,17 @@ O1/O2/O3 后，`cyc/optimization.py` 的 residual checker 会拒绝任何仍引�
 
 ### Stage 7: 原生支持运行时与 Support 分层策略
 
-C++ 原生支持源码位于 `support/`（`basic_types.cpp`、`_print.cpp`、`_time.cpp`、`eh.cpp`、`memory.cpp`、`vref.cpp`、`list.cpp`、`hash_table.cpp`），直接编译内置进原生 `lljit` 后端（`lljit/`）。`cyc/support_runtime_policy.py` 强制执行三层支持策略：
+C++ 原生支持源码位于 `support/`（`basic_types.cpp`、`_print.cpp`、`_time.cpp`、`eh.cpp`、`memory.cpp`、`vref.cpp` 及对应头文件，共 6 份实现源码、导出 45 个原生运行时符号），直接编译内置进原生 `lljit` 后端（`lljit/`）。`cyc/support_runtime_policy.py` 强制执行三层支持策略：
 
 - **Tier A — Inline Primitives**：标记为 `GroundedFunction(kind=INLINE_PRIMITIVE, inline_policy=ALWAYS)` 的原语，由 `cyc/codegen/inline_builtins.py` 按需生成内部 `alwaysinline` IR，并在 O1–O3 后由 `cyc/optimization.py` 校验完全消除。
-- **Tier B — Bitcode Fragments**：显式保留的策略边界（尚未实现），明确禁止退回隐藏的 `support/support.ll` 兜底路径。
-- **Tier C — Native Runtime Symbols**：直接编译进 `lljit`，JIT 路径通过 `lljit.cy_support_runtime_symbols()` 解析进程符号，原生构建路径由内置 support 归档提供链接符号。`cyc/jit_backend.py` 会核验 `lljit` 内嵌的支持库源码哈希与 `support/` 一致，`cyc/support.py` 明确拒绝任何 `support/support.ll` 回退。
+- **Tier B — Bitcode Fragments**：显式保留的策略边界（尚未实现），明确禁止退回隐藏的旧预编译支持库 IR 兜底路径。
+- **Tier C — Native Runtime Symbols**：直接编译进 `lljit`，JIT 路径通过 `lljit.cy_support_runtime_symbols()` 解析进程符号，原生构建路径由内置 support 归档提供链接符号。`cyc/jit_backend.py` 会核验 `lljit` 内嵌的支持库源码哈希与 `support/` 一致，`cyc/support.py` 明确拒绝任何旧预编译支持库 IR 回退。
 
 ### Stage 8: LLVM 链接、`.cylib` 提供方与 Interface ABI 物化
 
 实现位置：`cyc/support.py` 的 `link_support_into_module()` 与 `cyc/cylib/link_plan.py` 的 `CylibLinkPlan`。
 
-当前不再通过 `llvmlite` 链接预生成的 `support/support.ll`，`link_support_into_module()` 按顺序完成：
+当前不再通过 `llvmlite` 链接旧预编译支持库 IR 文件，`link_support_into_module()` 按顺序完成：
 
 1. **按需链接 `stdlib/std.cylib`**：若主模块声明了未解析的 `std__*` 符号（且未通过 `--cylib-dynamic std` 强制切入 `.cyd` 动态轨），`std_provider_ir_for_linking()` 自动附加 `stdlib/std.cylib` 的预编译 `provider_ir`。
 2. **Interface ABI 校验与查表物化**：汇总主模块、依赖模块和 `.cylib` provider IR 中的 `@interface` 清单（`cyc/interface_abi.py`），物化跨模块 `vref` witness 查找索引、静态/构造表与结果布局表。
@@ -294,8 +295,8 @@ GroundedFunction(
 builtins/print.cy
   -> Monomorphizer 生成 print__va_*
   -> print__va_* 调用 value.__str__()
-  -> primitive __str__ grounding 到 _int64_to_str / _bool_to_str / ...
-  -> _print(cy_str_t)
+  -> primitive __str__ grounding 到 _int64_to_str / _bool_to_str / ...（返回 std.str）；str.__str__ 为 std.str 上的普通方法
+  -> _print(str)（按与 std.str 一致的 16 字节 {ptr, len} ABI 传值）
 ```
 
 `_print` 只对 `print` 和 `print__va_*` 可见，避免用户代码直接调用底层 `_print`。
