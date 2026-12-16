@@ -13,8 +13,8 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirFunction,
+    HirGenericClassType,
     HirListLiteral,
-    HirListType,
     HirNameRef,
     HirNewExpr,
     HirRefType,
@@ -269,7 +269,9 @@ class ConstructorInferenceMixin(_ConstructorInferenceHostBase):
                 for element in expr.args[0].elements
             ]
             initializer_elements = expr.args[0].elements
-            expr.args[0].resolved_type = HirListType(inner=target_type.inner)
+            expr.args[0].resolved_type = HirGenericClassType(
+                name="list", type_args=[target_type.inner]
+            )
         size = self._resolve_array_size(target_type.size)
         if size == "..." and initializer_elements is not None:
             size = len(initializer_elements)

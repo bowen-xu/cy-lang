@@ -233,11 +233,6 @@ class ExpressionInferenceHost(Protocol):
 
         ...
 
-    def expression_inference_is_dict_view_type(self, typ: HirType | None) -> bool:
-        """Declare the is dict view type host capability required for expression inference."""
-
-        ...
-
     def expression_inference_match_narrowed_expr_type(
         self, expr: HirExpression
     ) -> HirType | None:
@@ -465,10 +460,6 @@ class ExpressionInferenceAnalyzer(ExpressionInferenceMixin):
     @override
     def _is_class_interface_type(self, typ: HirType | None) -> bool:
         return self._host.expression_inference_is_class_interface_type(typ)
-
-    @override
-    def _is_dict_view_type(self, typ: HirType | None) -> bool:
-        return self._host.expression_inference_is_dict_view_type(typ)
 
     @override
     def _match_narrowed_expr_type(self, expr: HirExpression) -> HirType | None:

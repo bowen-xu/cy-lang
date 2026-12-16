@@ -15,6 +15,7 @@ from typing import (
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirAssign,
     HirAttr,
@@ -428,7 +429,7 @@ class FunctionLoweringHost(Protocol):
         clean_array_iterator_names: set[str] | None = None,
     ) -> bool: ...
     def _array_iterator_value_type(self, typ: HirType) -> HirType: ...
-    def _array_iterator_storage_type(self, iterator_type: HirType) -> HirUnresolvedType: ...
+    def _array_iterator_storage_type(self, iterator_type: HirType) -> HirArrayIteratorType: ...
     def _array_iterator_array_type(self, typ: HirType) -> HirArrayType: ...
     def _array_iterator_array_slot(
         self, iter_var: MirVar, iterator_type: HirType
@@ -826,9 +827,6 @@ class FunctionLoweringHost(Protocol):
         clean_list_names: set[str] | None = None,
         clean_dict_names: set[str] | None = None,
         clean_tuple_names: set[str] | None = None,
-    ) -> bool: ...
-    def _dict_runtime_storage_supports_zero_cost_fast_path(
-        self, typ: HirType | None
     ) -> bool: ...
     def _dict_view_iterator_decl_uses_clean_callable_storage(
         self,

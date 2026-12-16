@@ -11,10 +11,12 @@ from cyc.codegen.llvm_type_contracts import (
 )
 from cyc.codegen.llvm_type_host import LLVMTypeCodegenHost
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirCrefType,
     HirFuncType,
     HirRefType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -60,7 +62,7 @@ class LLVMTypeCodegenMirValueTypesMixin:
             return self._ptr_to(inner_type)
         if callable_storage_abi is not None and not isinstance(
             hir_type,
-            HirUnresolvedType,
+            (HirUnresolvedType, HirArrayIteratorType, HirTupleIteratorType),
         ):
             return self._llvm_type_for_callable_storage_abi(
                 hir_type,
@@ -76,10 +78,7 @@ class LLVMTypeCodegenMirValueTypesMixin:
                 hir_type,
                 callable_storage_abi=callable_storage_abi,
             )
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {
-            "tuple.iterator.storage",
-            "tuple.iterator",
-        }:
+        if isinstance(hir_type, HirTupleIteratorType):
             layout = tuple_iterator_layout(hir_type)
             tuple_type = HirTupleType(elements=list(layout.element_types))
             storage_type = self._struct_type(
@@ -93,13 +92,8 @@ class LLVMTypeCodegenMirValueTypesMixin:
                     self._int64,
                 ]
             )
-            if hir_type.name == "tuple.iterator":
-                return self._ptr_to(storage_type)
-            return storage_type
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {
-            "array.iterator.storage",
-            "array.iterator",
-        }:
+            return storage_type if hir_type.is_storage else self._ptr_to(storage_type)
+        if isinstance(hir_type, HirArrayIteratorType):
             layout = array_iterator_layout(hir_type)
             array_type = HirArrayType(inner=layout.element_type, size=layout.size)
             array_storage_type = self._llvm_type_for_callable_storage_abi(
@@ -109,9 +103,7 @@ class LLVMTypeCodegenMirValueTypesMixin:
             storage_type = self._struct_type(
                 [self._ptr_to(array_storage_type), self._int64]
             )
-            if hir_type.name == "array.iterator":
-                return self._ptr_to(storage_type)
-            return storage_type
+            return storage_type if hir_type.is_storage else self._ptr_to(storage_type)
         return self._llvm_type(hir_type)
 
     def _llvm_slice_type(self: LLVMTypeCodegenHost) -> object:

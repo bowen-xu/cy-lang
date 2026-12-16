@@ -9,14 +9,11 @@ from cyc.hir.nodes import (
     HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
-    HirIListType,
-    HirListType,
+    HirGenericClassType,
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -178,66 +175,32 @@ class TypeAssignabilityMixin(TypeCheckMixinBase):
     def _check_collection_assignable(
         self, declared: HirType, inferred: HirType
     ) -> bool | None:
-        if isinstance(declared, HirListType) and isinstance(inferred, HirListType):
-            if (
-                isinstance(inferred.inner, HirUnresolvedType)
-                and inferred.inner.name == "?"
-            ):
-                return True
-            self._check_assignable(declared.inner, inferred.inner)
-            return True
         if (
-            isinstance(inferred, HirListType)
-            and isinstance(inferred.inner, HirUnresolvedType)
-            and inferred.inner.name == "?"
-            and std_container_type_args(declared, self._classes, "list") is not None
-        ):
-            return True
-        if isinstance(declared, HirIListType):
-            inferred_std_list_args = std_container_type_args(
-                inferred, self._classes, "list"
+            isinstance(inferred, HirGenericClassType)
+            and inferred.name in {"list", "dict", "set"}
+            and any(
+                isinstance(arg, HirUnresolvedType) and arg.name == "?"
+                for arg in inferred.type_args
             )
-            if inferred_std_list_args is not None:
-                self._check_assignable(declared.inner, inferred_std_list_args[0])
-                return True
-            if not isinstance(inferred, HirListType):
-                raise self._type_error_cls(f"Cannot assign {inferred} to {declared}")
-            if (
-                isinstance(inferred.inner, HirUnresolvedType)
-                and inferred.inner.name == "?"
-            ):
-                return True
-            self._check_assignable(declared.inner, inferred.inner)
-            return True
-        if isinstance(declared, HirDictType) and isinstance(inferred, HirDictType):
-            if isinstance(inferred.key, HirUnresolvedType) and inferred.key.name == "?":
-                return True
-            self._check_hashable_runtime_type(declared.key, "dict key")
-            self._check_assignable(declared.key, inferred.key)
-            self._check_assignable(declared.value, inferred.value)
-            return True
-        if (
-            isinstance(inferred, HirDictType)
-            and isinstance(inferred.key, HirUnresolvedType)
-            and inferred.key.name == "?"
-            and std_container_type_args(declared, self._classes, "dict") is not None
+            and std_container_type_args(declared, self._classes, inferred.name)
+            is not None
         ):
             return True
-        if isinstance(declared, HirSetType) and isinstance(inferred, HirSetType):
-            if (
-                isinstance(inferred.inner, HirUnresolvedType)
-                and inferred.inner.name == "?"
+        if (
+            isinstance(declared, HirGenericClassType)
+            and isinstance(inferred, HirGenericClassType)
+            and declared.name == inferred.name
+            and len(declared.type_args) == len(inferred.type_args)
+        ):
+            if any(
+                isinstance(arg, HirUnresolvedType) and arg.name == "?"
+                for arg in inferred.type_args
             ):
                 return True
-            self._check_hashable_runtime_type(declared.inner, "set element")
-            self._check_assignable(declared.inner, inferred.inner)
-            return True
-        if (
-            isinstance(inferred, HirSetType)
-            and isinstance(inferred.inner, HirUnresolvedType)
-            and inferred.inner.name == "?"
-            and std_container_type_args(declared, self._classes, "set") is not None
-        ):
+            for declared_arg, inferred_arg in zip(
+                declared.type_args, inferred.type_args, strict=True
+            ):
+                self._check_assignable(declared_arg, inferred_arg)
             return True
         if isinstance(declared, HirFuncType) and isinstance(inferred, HirFuncType):
             if len(declared.params) != len(inferred.params):

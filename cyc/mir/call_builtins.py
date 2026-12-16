@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import cast
 
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirCall,
     HirCrefType,
@@ -14,7 +15,6 @@ from cyc.hir.nodes import (
     HirRefType,
     HirTupleType,
     HirType,
-    HirUnresolvedType,
     PrimitiveKind,
 )
 from cyc.mir.call_ordered_args import (
@@ -301,15 +301,14 @@ class BuiltinCallLoweringMixin:
     def _array_iterator_storage_type(
         self: FunctionLoweringHost,
         iterator_type: HirType,
-    ) -> HirUnresolvedType:
-        storage_type = HirUnresolvedType(name="array.iterator.storage")
-        storage_type.iterator_metadata.inner = self._array_iterator_value_type(
-            iterator_type
+    ) -> HirArrayIteratorType:
+        if not isinstance(iterator_type, HirArrayIteratorType):
+            raise TypeError(f"Expected an array iterator type, got {iterator_type}")
+        return HirArrayIteratorType(
+            inner=iterator_type.inner,
+            array_size=iterator_type.array_size,
+            is_storage=True,
         )
-        storage_type.iterator_metadata.array_size = (
-            cast(HirUnresolvedType, iterator_type).iterator_metadata.array_size
-        )
-        return storage_type
 
     def _materialize_iterator_rvalue_source(
         self: FunctionLoweringHost,

@@ -39,9 +39,8 @@ class _FunctionHirTypeLike(Protocol):
     return_type: object | None
 
 
-class _DictHirTypeLike(Protocol):
-    key: object
-    value: object
+class _ValueTypeHirTypeLike(Protocol):
+    value_type: object
 
 
 class _ArrayHirTypeLike(Protocol):
@@ -411,17 +410,10 @@ def hir_type_to_typeflow_type(
             else "NoneType"
         )
         return f"callable[[{params}], {result_type}]"
-    if kind == "HirListType":
-        return f"list[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
-    if kind == "HirIListType":
-        return f"ilist[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
-    if kind == "HirDictType":
-        dict_type = cast(_DictHirTypeLike, typ)
-        key_type = hir_type_to_typeflow_type(dict_type.key, classes=classes)
-        value_type = hir_type_to_typeflow_type(dict_type.value, classes=classes)
-        return f"dict[{key_type}, {value_type}]"
-    if kind == "HirSetType":
-        return f"set[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
+    if kind == "HirArrayIteratorType":
+        return f"iter[{hir_type_to_typeflow_type(cast(_InnerHirTypeLike, typ).inner, classes=classes)}]"
+    if kind == "HirTupleIteratorType":
+        return f"iter[{hir_type_to_typeflow_type(cast(_ValueTypeHirTypeLike, typ).value_type, classes=classes)}]"
     if kind == "HirArrayType":
         array_type = cast(_ArrayHirTypeLike, typ)
         element_type = hir_type_to_typeflow_type(array_type.inner, classes=classes)

@@ -14,7 +14,6 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirFuncType,
     HirGenericClassType,
-    HirIListType,
     HirNode,
     HirPrimitiveType,
     HirPtrType,
@@ -82,6 +81,63 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
         if index >= len(type_exprs):
             raise ValueError("type expression is missing a required argument")
         return type_exprs[index]
+
+    @override
+    def _visit_param_type(
+        self,
+        ctx: CyParser.Type_exprContext | None,
+    ) -> tuple[HirType, bool]:
+        """Visit a callable parameter type, lowering top-level ``ilist[T]`` to a flag."""
+        if ctx is None:
+            return HirUnresolvedType(name="?"), False
+        ilist_inner_ctx = self._extract_top_level_ilist_inner(ctx)
+        if ilist_inner_ctx is not None:
+            inner = self._visit_type(ilist_inner_ctx)
+            return (
+                attach_span_from_context(
+                    HirGenericClassType(name="list", type_args=[inner]),
+                    ctx,
+                ),
+                True,
+            )
+        return self._visit_type(ctx), False
+
+    def _extract_top_level_ilist_inner(
+        self,
+        ctx: CyParser.Type_exprContext,
+    ) -> CyParser.Type_exprContext | None:
+        """Return the inner type expression if ``ctx`` is a top-level ``ilist[T]``."""
+        current: CyParser.Type_exprContext = ctx
+        while True:
+            terms = cast(
+                CyParser.Type_termContext | list[CyParser.Type_termContext] | None,
+                current.type_term(),
+            )
+            if isinstance(terms, list):
+                if len(terms) != 1:
+                    return None
+                term = terms[0]
+            elif terms is not None:
+                term = terms
+            else:
+                return None
+            text = term.getText()
+            type_exprs = cast(
+                CyParser.Type_exprContext | list[CyParser.Type_exprContext] | None,
+                term.type_expr(),
+            )
+            if type_exprs is None:
+                expr_list: list[CyParser.Type_exprContext] = []
+            elif isinstance(type_exprs, list):
+                expr_list = type_exprs
+            else:
+                expr_list = [type_exprs]
+            if text.startswith("(") and text.endswith(")") and len(expr_list) == 1:
+                current = expr_list[0]
+                continue
+            if text.startswith("ilist["):
+                return self._type_expr_at(expr_list, 0)
+            return None
 
     @override
     def _visit_type(
@@ -179,7 +235,7 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
         if text.startswith("vref["):
             return HirVrefType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
         if text.startswith("ilist["):
-            return HirIListType(inner=self._visit_type(self._type_expr_at(type_exprs, 0)))
+            raise ValueError("ilist[T] is only valid as a callable parameter type")
         if text.startswith("tuple["):
             return HirTupleType(elements=[self._visit_type(t) for t in type_exprs])
         if text.startswith("array["):

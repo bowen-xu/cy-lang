@@ -6,10 +6,11 @@ from dataclasses import dataclass
 from typing import Protocol, TypedDict, cast
 
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirLiteral,
+    HirTupleIteratorType,
     HirType,
-    HirUnresolvedType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
@@ -93,22 +94,16 @@ class TupleIteratorLayout:
     element_types: tuple[HirType, ...]
 
 
-def array_iterator_layout(hir_type: HirUnresolvedType) -> ArrayIteratorLayout:
-    """Read explicit layout metadata written to the array iterator type during semantic/MIR phases."""
+def array_iterator_layout(hir_type: HirArrayIteratorType) -> ArrayIteratorLayout:
+    """Read explicit layout metadata carried by a built-in array iterator type."""
 
-    metadata = hir_type.iterator_metadata
-    if metadata.inner is None or metadata.array_size is None:
-        raise TypeError(f"{hir_type.name} is missing its array iterator layout")
-    return ArrayIteratorLayout(metadata.inner, metadata.array_size)
+    return ArrayIteratorLayout(hir_type.inner, hir_type.array_size)
 
 
-def tuple_iterator_layout(hir_type: HirUnresolvedType) -> TupleIteratorLayout:
-    """Read explicit layout metadata written to the tuple iterator type during semantic/MIR phases."""
+def tuple_iterator_layout(hir_type: HirTupleIteratorType) -> TupleIteratorLayout:
+    """Read explicit layout metadata carried by a built-in tuple iterator type."""
 
-    elements = hir_type.iterator_metadata.elements
-    if elements is None:
-        raise TypeError(f"{hir_type.name} is missing its tuple iterator layout")
-    return TupleIteratorLayout(elements)
+    return TupleIteratorLayout(hir_type.elements)
 
 
 def concrete_array_size(hir_type: HirArrayType) -> int:

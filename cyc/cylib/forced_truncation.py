@@ -21,14 +21,10 @@ from cyc.hir.type_nodes import (
     HirArrayType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
     HirPtrType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -149,9 +145,12 @@ def _record_generic_function(
     bindings: dict[str, HirType] = {}
     name_set = frozenset(generic_names)
     for t_param, i_param in zip(template.params, decl.params, strict=False):
+        concrete_param_type = (
+            i_param.surface_type_annotation or i_param.type_annotation or i_param.resolved_type
+        )
         _unify(
             t_param.type_annotation,
-            i_param.type_annotation or i_param.resolved_type,
+            concrete_param_type,
             name_set,
             bindings,
             classes,
@@ -204,9 +203,14 @@ def _record_generic_class(
             if t_method is None:
                 continue
             for t_param, i_param in zip(t_method.params, member.params, strict=False):
+                concrete_param_type = (
+                    i_param.surface_type_annotation
+                    or i_param.type_annotation
+                    or i_param.resolved_type
+                )
                 _unify(
                     t_param.type_annotation,
-                    i_param.type_annotation or i_param.resolved_type,
+                    concrete_param_type,
                     name_set,
                     bindings,
                     classes,
@@ -255,9 +259,6 @@ def _unify(
         HirVrefType,
         HirConstType,
         HirTypeObjectType,
-        HirListType,
-        HirIListType,
-        HirSetType,
         HirArrayType,
     )
     if (
@@ -266,10 +267,6 @@ def _unify(
         and type(pattern) is type(concrete)
     ):
         _unify(pattern.inner, concrete.inner, generic_names, bindings, classes)
-        return
-    if isinstance(pattern, HirDictType) and isinstance(concrete, HirDictType):
-        _unify(pattern.key, concrete.key, generic_names, bindings, classes)
-        _unify(pattern.value, concrete.value, generic_names, bindings, classes)
         return
     if isinstance(pattern, HirTupleType) and isinstance(concrete, HirTupleType):
         for p_elem, c_elem in zip(pattern.elements, concrete.elements, strict=False):
@@ -288,13 +285,26 @@ def _unify(
             _unify(p_arg, c_arg, generic_names, bindings, classes)
         _unify(pattern.return_type, concrete.return_type, generic_names, bindings, classes)
         return
-    if (
-        isinstance(pattern, HirGenericClassType)
-        and isinstance(concrete, HirGenericClassType)
-        and pattern.name == concrete.name
-    ):
-        for p_arg, c_arg in zip(pattern.type_args, concrete.type_args, strict=False):
-            _unify(p_arg, c_arg, generic_names, bindings, classes)
+    if isinstance(pattern, HirGenericClassType):
+        if isinstance(concrete, HirCrefType):
+            concrete = concrete.inner
+        if isinstance(concrete, HirGenericClassType) and pattern.name == concrete.name:
+            for p_arg, c_arg in zip(pattern.type_args, concrete.type_args, strict=False):
+                _unify(p_arg, c_arg, generic_names, bindings, classes)
+            return
+        if isinstance(concrete, HirUnresolvedType):
+            cls = classes.get(concrete.name)
+            if (
+                cls is not None
+                and cls.is_generic_class_instance
+                and cls.generic_class_template is not None
+                and cls.generic_class_template.name == pattern.name
+                and cls.generic_type_args
+            ):
+                for p_arg, c_arg in zip(
+                    pattern.type_args, cls.generic_type_args, strict=False
+                ):
+                    _unify(p_arg, c_arg, generic_names, bindings, classes)
 
 
 def _type_is_visible_to_provider(
@@ -311,17 +321,10 @@ def _type_is_visible_to_provider(
         HirVrefType,
         HirConstType,
         HirTypeObjectType,
-        HirListType,
-        HirIListType,
-        HirSetType,
         HirArrayType,
     )
     if isinstance(typ, single_inner_types):
         return _type_is_visible_to_provider(typ.inner, provider_module, classes)
-    if isinstance(typ, HirDictType):
-        return _type_is_visible_to_provider(
-            typ.key, provider_module, classes
-        ) and _type_is_visible_to_provider(typ.value, provider_module, classes)
     if isinstance(typ, HirTupleType):
         return all(
             _type_is_visible_to_provider(elem, provider_module, classes)

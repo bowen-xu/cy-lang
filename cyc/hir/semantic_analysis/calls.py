@@ -18,9 +18,7 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirGenericParam,
-    HirIListType,
     HirListLiteral,
-    HirListType,
     HirModule,
     HirNameRef,
     HirParam,
@@ -370,14 +368,24 @@ class CallInferenceMixin(
                     and cast(HirUnresolvedType, self._resolve_type(arg.index.resolved_type)).name == "slice"
                 )
             )
-            if (
+            if param.literal_list_only:
+                if not isinstance(arg, HirListLiteral):
+                    raise self._type_error_cls("ilist[T] parameter expects a list literal")
+                expected_list_type = (
+                    param_type.inner
+                    if isinstance(param_type, HirCrefType)
+                    else param_type
+                )
+                arg = self._infer_storage_expr(arg, expected_list_type)
+                check_param_type: HirType = expected_list_type
+            elif (
                 allow_rvalue_cref
                 and isinstance(param_type, HirCrefType)
                 and not isinstance(self._resolve_type(arg.resolved_type), HirCrefType)
                 and not is_addressable_lvalue
             ):
                 arg = self._coerce_argument_expr(arg, param_type.inner)
-                check_param_type: HirType = param_type.inner
+                check_param_type = param_type.inner
             else:
                 arg = self._coerce_argument_expr(arg, param_type)
                 check_param_type = param_type
@@ -398,11 +406,6 @@ class CallInferenceMixin(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
         expected_type = self._resolve_type(expected_type)
-        if isinstance(expected_type, HirIListType):
-            list_type = self._resolve_type(HirListType(inner=expected_type.inner))
-            if isinstance(expr, HirListLiteral):
-                return self._infer_storage_expr(expr, list_type)
-            raise self._type_error_cls("ilist[T] parameter expects a list literal")
         if (
             isinstance(expr, HirListLiteral)
             and std_container_type_args(expected_type, self._classes, "list") is not None

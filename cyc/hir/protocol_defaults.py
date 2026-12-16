@@ -61,6 +61,7 @@ def _clone_param(param: HirParam) -> HirParam:
         default=param.default,
         is_args=param.is_args,
         is_kwargs=param.is_kwargs,
+        literal_list_only=param.literal_list_only,
     )
 
 

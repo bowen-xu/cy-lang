@@ -7,25 +7,23 @@ from collections.abc import Callable
 from typing import override
 
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirAssociatedTypeRef,
     HirCall,
     HirClass,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFunction,
     HirFuncType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
     HirNameRef,
     HirParam,
     HirPrimitiveType,
     HirProtocolMethod,
     HirPtrType,
     HirRefType,
-    HirSetType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirUnionType,
@@ -133,16 +131,16 @@ class ProtocolAssociatedTypeMixin(ProtocolInferenceMixinBase):
                 HirCrefType,
                 HirVrefType,
                 HirConstType,
-                HirListType,
-                HirIListType,
-                HirSetType,
+                HirArrayType,
+                HirArrayIteratorType,
             ),
         ):
             return self._type_contains_associated_type_ref(typ.inner)
-        if isinstance(typ, HirDictType):
-            return self._type_contains_associated_type_ref(
-                typ.key
-            ) or self._type_contains_associated_type_ref(typ.value)
+        if isinstance(typ, HirTupleIteratorType):
+            return any(
+                self._type_contains_associated_type_ref(element)
+                for element in typ.elements
+            ) or self._type_contains_associated_type_ref(typ.value_type)
         if isinstance(typ, HirTupleType):
             return any(
                 self._type_contains_associated_type_ref(element)
@@ -181,16 +179,16 @@ class ProtocolAssociatedTypeMixin(ProtocolInferenceMixinBase):
                 HirCrefType,
                 HirVrefType,
                 HirConstType,
-                HirListType,
-                HirIListType,
-                HirSetType,
+                HirArrayType,
+                HirArrayIteratorType,
             ),
         ):
             return self._type_associated_type_ref_names(typ.inner)
-        if isinstance(typ, HirDictType):
-            return self._type_associated_type_ref_names(
-                typ.key
-            ) | self._type_associated_type_ref_names(typ.value)
+        if isinstance(typ, HirTupleIteratorType):
+            iter_names = set(self._type_associated_type_ref_names(typ.value_type))
+            for element in typ.elements:
+                iter_names |= self._type_associated_type_ref_names(element)
+            return iter_names
         if isinstance(typ, HirTupleType):
             tuple_names: set[str] = set()
             for element in typ.elements:
@@ -235,16 +233,16 @@ class ProtocolAssociatedTypeMixin(ProtocolInferenceMixinBase):
                 HirCrefType,
                 HirVrefType,
                 HirConstType,
-                HirListType,
-                HirIListType,
-                HirSetType,
+                HirArrayType,
+                HirArrayIteratorType,
             ),
         ):
             return self._type_mentions_associated_name(typ.inner, names)
-        if isinstance(typ, HirDictType):
-            return self._type_mentions_associated_name(
-                typ.key, names
-            ) or self._type_mentions_associated_name(typ.value, names)
+        if isinstance(typ, HirTupleIteratorType):
+            return any(
+                self._type_mentions_associated_name(element, names)
+                for element in typ.elements
+            ) or self._type_mentions_associated_name(typ.value_type, names)
         if isinstance(typ, HirTupleType):
             return any(
                 self._type_mentions_associated_name(element, names)
@@ -293,18 +291,14 @@ class ProtocolAssociatedTypeMixin(ProtocolInferenceMixinBase):
         if isinstance(typ, HirConstType):
             typ.inner = self._map_type(typ.inner, leaf_mapper)
             return typ
-        if isinstance(typ, HirListType):
+        if isinstance(typ, HirArrayIteratorType):
             typ.inner = self._map_type(typ.inner, leaf_mapper)
             return typ
-        if isinstance(typ, HirIListType):
-            typ.inner = self._map_type(typ.inner, leaf_mapper)
-            return typ
-        if isinstance(typ, HirSetType):
-            typ.inner = self._map_type(typ.inner, leaf_mapper)
-            return typ
-        if isinstance(typ, HirDictType):
-            typ.key = self._map_type(typ.key, leaf_mapper)
-            typ.value = self._map_type(typ.value, leaf_mapper)
+        if isinstance(typ, HirTupleIteratorType):
+            typ.elements = tuple(
+                self._map_type(element, leaf_mapper) for element in typ.elements
+            )
+            typ.value_type = self._map_type(typ.value_type, leaf_mapper)
             return typ
         if isinstance(typ, HirTupleType):
             typ.elements = [

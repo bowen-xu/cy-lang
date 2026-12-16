@@ -354,19 +354,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
         *,
         initialized: bool = True,
     ) -> None:
-        canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
-        if (
-            self._is_list_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
-            or self._is_hash_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
-            or self._is_dict_view_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
-        ) and not _register_dynamic_owned_entry(
-            cast(FunctionLoweringHost, cast(object, self)),
-            "iterator",
-            name,
-            canonical_type,
-            initialized=initialized,
-        ):
-            self._cleanup_vars.append(CleanupEntry("iterator", name, canonical_type))  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
+        _ = (name, value_type, initialized)
 
     def _register_owned_dict_view(
         self: CleanupLoweringContext,
@@ -375,15 +363,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
         *,
         initialized: bool = True,
     ) -> None:
-        canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
-        if self._is_dict_view_type(canonical_type) and not _register_dynamic_owned_entry(  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
-            cast(FunctionLoweringHost, cast(object, self)),
-            "dict_view",
-            name,
-            canonical_type,
-            initialized=initialized,
-        ):
-            self._cleanup_vars.append(CleanupEntry("dict_view", name, canonical_type))  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
+        _ = (name, value_type, initialized)
 
     def _register_uninitialized_owned_local(
         self: FunctionLoweringHost,
@@ -463,9 +443,6 @@ class CleanupOwnershipRegistrationLoweringMixin:
                 canonical_type.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
                 or canonical_type.name in self._external_dependency_value_type_names  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
                 or self._is_type_object_owned_result_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
-                or self._is_list_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
-                or self._is_hash_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
-                or self._is_dict_view_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
             )
         if isinstance(canonical_type, HirFuncType):
             return True

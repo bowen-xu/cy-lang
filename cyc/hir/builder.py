@@ -513,14 +513,20 @@ class HirBuilder(
     def _visit_param(self, ctx: CyParser.ParamContext) -> HirParam:
         name = _text(ctx.NAME()) if ctx.NAME() else "self"
         type_ann = None
+        literal_list_only = False
         default = None
         if ctx.type_expr():
-            type_ann = self._visit_type(ctx.type_expr())
+            type_ann, literal_list_only = self._visit_param_type(ctx.type_expr())
         if ctx.expr():
             expr_ctx = ctx.expr()
             if expr_ctx is not None:
                 default = cast(HirExpression, self.visit(expr_ctx))
-        param = HirParam(name=name, type_annotation=type_ann, default=default)
+        param = HirParam(
+            name=name,
+            type_annotation=type_ann,
+            default=default,
+            literal_list_only=literal_list_only,
+        )
         name_token: object | None = ctx.NAME() if ctx.NAME() else ctx.SELF()
         _ = attach_name_span_from_terminal(param, name_token)
         return attach_span_from_context(param, ctx)

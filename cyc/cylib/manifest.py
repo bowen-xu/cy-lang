@@ -80,16 +80,20 @@ class ParamSignature:
     annotation: str | None
     default: str | None = None
     kind: str = "positional"
+    literal_list_only: bool = False
 
     def to_json(self) -> dict[str, object]:
         """Encode as a JSON-compatible mapping."""
 
-        return {
+        payload: dict[str, object] = {
             "name": self.name,
             "annotation": self.annotation,
             "default": self.default,
             "kind": self.kind,
         }
+        if self.literal_list_only:
+            payload["literal_list_only"] = True
+        return payload
 
     @classmethod
     def from_json(cls, data: JsonObject) -> ParamSignature:
@@ -100,6 +104,7 @@ class ParamSignature:
             annotation=data.optional_text("annotation"),
             default=data.optional_text("default"),
             kind=data.text("kind"),
+            literal_list_only=data.optional_flag("literal_list_only", False),
         )
 
     def render(self) -> str:
@@ -107,8 +112,16 @@ class ParamSignature:
 
         prefix = "*" if self.kind == "args" else "**" if self.kind == "kwargs" else ""
         text = f"{prefix}{self.name}"
-        if self.annotation is not None:
-            text += f": {self.annotation}"
+        annotation = self.annotation
+        if (
+            self.literal_list_only
+            and annotation is not None
+            and annotation.startswith("list[")
+            and annotation.endswith("]")
+        ):
+            annotation = f"ilist[{annotation[len('list[') :]}"
+        if annotation is not None:
+            text += f": {annotation}"
         if self.default is not None:
             text += f" = {self.default}"
         return text

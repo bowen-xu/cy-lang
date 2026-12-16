@@ -8,6 +8,7 @@ from cyc.hir.class_assignment import clear_resolved_class_assignment
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.generic_binding import ResolvedGenericBindings, resolved_generic_bindings
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirAssign,
     HirAttr,
@@ -16,7 +17,6 @@ from cyc.hir.nodes import (
     HirClass,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirExprStmt,
     HirFor,
@@ -24,8 +24,6 @@ from cyc.hir.nodes import (
     HirGenericClassType,
     HirGenericParam,
     HirIf,
-    HirIListType,
-    HirListType,
     HirLiteral,
     HirMatch,
     HirMatchCase,
@@ -38,8 +36,8 @@ from cyc.hir.nodes import (
     HirProtocol,
     HirRefType,
     HirReturn,
-    HirSetType,
     HirStatement,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirTypeAlias,
@@ -262,16 +260,11 @@ class Monomorphizer:
                 HirVrefType,
                 HirConstType,
                 HirTypeObjectType,
-                HirListType,
-                HirIListType,
-                HirSetType,
+                HirArrayType,
+                HirArrayIteratorType,
             ),
         ):
             typ.inner = self._substitute_type_args(typ.inner, type_args)
-            return typ
-        if isinstance(typ, HirDictType):
-            typ.key = self._substitute_type_args(typ.key, type_args)
-            typ.value = self._substitute_type_args(typ.value, type_args)
             return typ
         if isinstance(typ, HirTupleType):
             typ.elements = [
@@ -279,8 +272,12 @@ class Monomorphizer:
                 for element in typ.elements
             ]
             return typ
-        if isinstance(typ, HirArrayType):
-            typ.inner = self._substitute_type_args(typ.inner, type_args)
+        if isinstance(typ, HirTupleIteratorType):
+            typ.elements = tuple(
+                self._substitute_type_args(element, type_args)
+                for element in typ.elements
+            )
+            typ.value_type = self._substitute_type_args(typ.value_type, type_args)
             return typ
         if isinstance(typ, (HirVariantType, HirUnionType)):
             typ.members = [

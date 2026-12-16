@@ -6,16 +6,14 @@ from typing import Protocol, overload, override
 
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirCall,
-    HirDictType,
     HirExpression,
     HirFunction,
-    HirListType,
-    HirSetType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
-    HirUnresolvedType,
 )
 from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
 
@@ -63,42 +61,14 @@ class BuiltinCallHost(Protocol):
         """Convert a builtin result to the declared storage type."""
         ...
 
-    def builtin_array_iterator_type(self, array_type: HirArrayType) -> HirUnresolvedType:
+    def builtin_array_iterator_type(self, array_type: HirArrayType) -> HirArrayIteratorType:
         """Return the array iterator type."""
-        ...
-
-    def builtin_dict_iterator_type(self, dict_type: HirDictType) -> HirUnresolvedType:
-        """Return the dict iterator type."""
-        ...
-
-    def builtin_dict_view_iterator_type(
-        self, view_type: HirUnresolvedType
-    ) -> HirUnresolvedType:
-        """Return the dict-view iterator type."""
-        ...
-
-    def builtin_dict_view_type(
-        self, dict_type: HirDictType, view_name: str
-    ) -> HirUnresolvedType:
-        """Return the dict view type."""
-        ...
-
-    def builtin_list_iterator_type(self, list_type: HirListType) -> HirUnresolvedType:
-        """Return the list iterator type."""
-        ...
-
-    def builtin_set_iterator_type(self, set_type: HirSetType) -> HirUnresolvedType:
-        """Return the set iterator type."""
         ...
 
     def builtin_tuple_iterator_type(
         self, tuple_type: HirTupleType
-    ) -> HirUnresolvedType:
+    ) -> HirTupleIteratorType:
         """Return the tuple iterator type."""
-        ...
-
-    def builtin_is_dict_view_type(self, typ: HirType | None) -> bool:
-        """Check whether a type is a dict view."""
         ...
 
     def builtin_is_supported_for_iterable_type(self, typ: HirType) -> bool:
@@ -180,38 +150,12 @@ class BuiltinCallAnalyzer(BuiltinCallInferenceMixin):
         return self._host.builtin_coerce_storage_value(expr, expected_type)
 
     @override
-    def _array_iterator_type(self, array_type: HirArrayType) -> HirUnresolvedType:
+    def _array_iterator_type(self, array_type: HirArrayType) -> HirArrayIteratorType:
         return self._host.builtin_array_iterator_type(array_type)
 
     @override
-    def _dict_iterator_type(self, dict_type: HirDictType) -> HirUnresolvedType:
-        return self._host.builtin_dict_iterator_type(dict_type)
-
-    @override
-    def _dict_view_iterator_type(self, view_type: HirUnresolvedType) -> HirUnresolvedType:
-        return self._host.builtin_dict_view_iterator_type(view_type)
-
-    @override
-    def _dict_view_type(
-        self, dict_type: HirDictType, view_name: str
-    ) -> HirUnresolvedType:
-        return self._host.builtin_dict_view_type(dict_type, view_name)
-
-    @override
-    def _list_iterator_type(self, list_type: HirListType) -> HirUnresolvedType:
-        return self._host.builtin_list_iterator_type(list_type)
-
-    @override
-    def _set_iterator_type(self, set_type: HirSetType) -> HirUnresolvedType:
-        return self._host.builtin_set_iterator_type(set_type)
-
-    @override
-    def _tuple_iterator_type(self, tuple_type: HirTupleType) -> HirUnresolvedType:
+    def _tuple_iterator_type(self, tuple_type: HirTupleType) -> HirTupleIteratorType:
         return self._host.builtin_tuple_iterator_type(tuple_type)
-
-    @override
-    def _is_dict_view_type(self, typ: HirType | None) -> bool:
-        return self._host.builtin_is_dict_view_type(typ)
 
     @override
     def _is_supported_for_iterable_type(self, typ: HirType) -> bool:

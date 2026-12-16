@@ -11,11 +11,11 @@ from cyc.hir.nodes import (
     HirFuncType,
     HirPrimitiveType,
     HirRefType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     PrimitiveKind,
 )
-from cyc.hir.type_nodes import HirIteratorTypeMetadata
 from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
@@ -72,7 +72,6 @@ if TYPE_CHECKING:
         def _coerce_tuple_iter_value(
             self, value: MirVar, value_type: HirType, target_type: HirType | None
         ) -> MirVar: ...
-        def _iterator_type_metadata(self, typ: HirType) -> HirIteratorTypeMetadata: ...
         @override
         def _enter_scope(self) -> None: ...
         @override
@@ -469,17 +468,14 @@ class TupleIteratorLoweringMixin:
 
     def _tuple_iterator_storage_type(
         self: _TupleIteratorLoopHost, iterator_type: HirType
-    ) -> HirType:
-        from cyc.hir.nodes import HirUnresolvedType
-
-        storage_type = HirUnresolvedType(name="tuple.iterator.storage")
-        storage_type.iterator_metadata.elements = self._iterator_type_metadata(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment calls shared lowering via host contract
-            iterator_type
-        ).elements
-        storage_type.iterator_metadata.value_type = self._tuple_iterator_value_type(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment calls shared lowering via host contract
-            iterator_type
+    ) -> HirTupleIteratorType:
+        if not isinstance(iterator_type, HirTupleIteratorType):
+            raise TypeError(f"Expected a tuple iterator type, got {iterator_type}")
+        return HirTupleIteratorType(
+            elements=iterator_type.elements,
+            value_type=iterator_type.value_type,
+            is_storage=True,
         )
-        return storage_type
 
     def _tuple_iterator_target_callable_abi(
         self: _TupleIteratorLoopHost,

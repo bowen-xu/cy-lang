@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import (
     HirArrayConsExpr,
+    HirArrayIteratorType,
     HirArrayType,
     HirAssociatedTypeRef,
     HirAttr,
@@ -17,17 +18,14 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirGenericClassConsExpr,
     HirGenericClassType,
     HirGenericClassTypeObjectExpr,
     HirHasattr,
-    HirIListType,
     HirIsinstance,
     HirKwStarArg,
     HirListLiteral,
-    HirListType,
     HirLiteral,
     HirNameRef,
     HirNewExpr,
@@ -36,11 +34,11 @@ from cyc.hir.nodes import (
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
-    HirSetType,
     HirSlice,
     HirStarArg,
     HirSubscript,
     HirTernary,
+    HirTupleIteratorType,
     HirTupleLiteral,
     HirTupleType,
     HirType,
@@ -263,13 +261,12 @@ class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
         elif isinstance(typ, HirConstrainedProtocolType):
             for associated_type in typ.associated_types.values():
                 self._resolve_type_exprs(associated_type)
-        elif isinstance(typ, (HirListType, HirIListType)):
+        elif isinstance(typ, HirArrayIteratorType):
             self._resolve_type_exprs(typ.inner)
-        elif isinstance(typ, HirDictType):
-            self._resolve_type_exprs(typ.key)
-            self._resolve_type_exprs(typ.value)
-        elif isinstance(typ, HirSetType):
-            self._resolve_type_exprs(typ.inner)
+        elif isinstance(typ, HirTupleIteratorType):
+            for element_type in typ.elements:
+                self._resolve_type_exprs(element_type)
+            self._resolve_type_exprs(typ.value_type)
         elif isinstance(typ, HirTupleType):
             for element_type in typ.elements:
                 self._resolve_type_exprs(element_type)

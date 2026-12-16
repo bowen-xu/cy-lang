@@ -47,6 +47,7 @@ class HirParam(HirNode):
     default: HirExpression | None = None
     is_args: bool = False  # *args
     is_kwargs: bool = False  # **kwargs
+    literal_list_only: bool = False
     declaration: HirVarDecl | None = field(default=None, repr=False)
     resolved_type: HirType | None = field(
         default=None,

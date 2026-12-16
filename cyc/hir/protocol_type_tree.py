@@ -3,17 +3,15 @@
 from __future__ import annotations
 
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
     HirPtrType,
     HirRefType,
-    HirSetType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirUnionType,
@@ -37,20 +35,18 @@ def protocol_type_children(typ: HirType) -> tuple[HirType, ...]:
     if isinstance(
         typ,
         (
+            HirArrayIteratorType,
             HirArrayType,
             HirConstType,
             HirCrefType,
-            HirIListType,
-            HirListType,
             HirPtrType,
             HirRefType,
-            HirSetType,
             HirVrefType,
         ),
     ):
         return (typ.inner,)
-    if isinstance(typ, HirDictType):
-        return (typ.key, typ.value)
+    if isinstance(typ, HirTupleIteratorType):
+        return (*typ.elements, typ.value_type)
     if isinstance(typ, HirFuncType):
         if typ.return_type is None:
             return tuple(typ.params)

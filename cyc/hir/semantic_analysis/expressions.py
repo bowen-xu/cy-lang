@@ -24,7 +24,6 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
@@ -34,7 +33,6 @@ from cyc.hir.nodes import (
     HirIsinstance,
     HirKwStarArg,
     HirListLiteral,
-    HirListType,
     HirLiteral,
     HirModule,
     HirNameRef,
@@ -45,7 +43,6 @@ from cyc.hir.nodes import (
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
-    HirSetType,
     HirSlice,
     HirStarArg,
     HirSubscript,
@@ -329,14 +326,6 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
 
         resolved_left = self._resolve_type(lt)
         resolved_right = self._resolve_type(rt)
-        if expr.op == "+" and isinstance(resolved_left, HirListType):
-            if not isinstance(resolved_right, HirListType):
-                raise self._type_error_cls(
-                    f"Cannot concatenate list with non-list: {lt} + {rt}"
-                )
-            self._check_assignable(resolved_left, resolved_right)
-            self._check_assignable(resolved_right, resolved_left)
-            return resolved_left
 
         unwrapped_left = (
             self._resolve_type(resolved_left.inner)
@@ -472,39 +461,10 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             return None
         if expr.op in ("in", "notin", "not in"):
             container = self._resolve_type(right_type)
-            if isinstance(container, HirDictType):
-                self._check_hashable_runtime_type(container.key, "dict key")
-                expr.left = self._coerce_storage_value(expr.left, container.key)
-                coerced_left_type = expr.left.resolved_type
-                assert coerced_left_type is not None
-                left_type = coerced_left_type
-                self._check_assignable(container.key, left_type)
-            elif isinstance(container, (HirArrayType, HirListType)):
-                self._check_assignable(container.inner, left_type)
-            elif isinstance(container, HirSetType):
-                self._check_hashable_runtime_type(container.inner, "set element")
-                expr.left = self._coerce_storage_value(expr.left, container.inner)
-                coerced_left_type = expr.left.resolved_type
-                assert coerced_left_type is not None
-                left_type = coerced_left_type
+            if isinstance(container, HirArrayType):
                 self._check_assignable(container.inner, left_type)
             elif isinstance(container, HirTupleType):
                 self._check_tuple_membership_comparable(left_type, container)
-            elif self._is_dict_view_type(container):
-                if not isinstance(container, HirUnresolvedType):
-                    raise self._type_error_cls(
-                        f"Expected a dict view type, got {container}"
-                    )
-                metadata = container.dict_view_metadata
-                if metadata.key is None or metadata.value is None:
-                    raise self._type_error_cls(
-                        f"{container} is missing its key/value type"
-                    )
-                if container.name == "dict.values":
-                    self._check_assignable(metadata.value, left_type)
-                else:
-                    item_type = HirTupleType(elements=[metadata.key, metadata.value])
-                    self._check_assignable(item_type, left_type)
             else:
                 contains_method = self._resolve_class_contains_method(
                     expr, container

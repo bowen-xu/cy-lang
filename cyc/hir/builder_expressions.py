@@ -362,9 +362,14 @@ class ExpressionBuilderMixin(
             for pc in param_nodes:
                 name = _text(pc.NAME()) if pc.NAME() else "x"
                 type_ann = None
+                literal_list_only = False
                 if pc.type_expr():
-                    type_ann = self._visit_type(pc.type_expr())
-                param = HirParam(name=name, type_annotation=type_ann)
+                    type_ann, literal_list_only = self._visit_param_type(pc.type_expr())
+                param = HirParam(
+                    name=name,
+                    type_annotation=type_ann,
+                    literal_list_only=literal_list_only,
+                )
                 _ = attach_name_span_from_terminal(param, pc.NAME())
                 params.append(attach_span_from_context(param, pc))
 

@@ -9,7 +9,6 @@ from .declaration_nodes import HirFunction, HirGenericParam
 from .expression_nodes import HirExpression, HirListLiteral
 from .type_identity import semantic_types_equal
 from .type_nodes import (
-    HirIListType,
     HirPrimitiveType,
     HirType,
     HirUnionType,
@@ -88,6 +87,8 @@ def matches_function(
                 continue
             return False
         arg_type, arg_expr = assigned_arg
+        if param.literal_list_only and not isinstance(arg_expr, HirListLiteral):
+            return False
         annotation = param.surface_type_annotation or param.type_annotation
         if annotation is None:
             continue
@@ -131,11 +132,7 @@ def match_specificity(
                 arg_expr.resolved_type,
                 resolve_type=resolve_type,
             )
-            if (
-                annotation is not None
-                and isinstance(resolve_type(annotation), HirIListType)
-                and isinstance(arg_expr, HirListLiteral)
-            ):
+            if param.literal_list_only and isinstance(arg_expr, HirListLiteral):
                 score += 11
         positional_count = len(arg_exprs)
     elif arg_types is not None:
@@ -164,11 +161,7 @@ def match_specificity(
             arg_type,
             resolve_type=resolve_type,
         )
-        if (
-            annotation is not None
-            and isinstance(resolve_type(annotation), HirIListType)
-            and isinstance(arg_expr, HirListLiteral)
-        ):
+        if param.literal_list_only and isinstance(arg_expr, HirListLiteral):
             score += 11
     return score
 
@@ -216,10 +209,6 @@ def matches_type_annotation(
         )
     try:
         annotation = resolve_type(annotation)
-        if isinstance(annotation, HirIListType) and not isinstance(
-            arg_expr, HirListLiteral
-        ):
-            return False
         if isinstance(annotation, HirUnionType):
             members = annotation.members
             return any(

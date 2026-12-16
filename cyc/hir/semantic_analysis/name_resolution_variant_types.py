@@ -9,15 +9,13 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFunction,
-    HirListType,
+    HirGenericClassType,
     HirNameRef,
     HirPrimitiveType,
     HirScope,
     HirSetLiteral,
-    HirSetType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -65,7 +63,10 @@ class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
                     return None
         assert key_type is not None
         assert value_type is not None
-        return HirDictType(key=copy.deepcopy(key_type), value=copy.deepcopy(value_type))
+        return HirGenericClassType(
+            name="dict",
+            type_args=[copy.deepcopy(key_type), copy.deepcopy(value_type)],
+        )
 
     @override
     def _static_set_literal_variant_member_type(
@@ -86,7 +87,9 @@ class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
             if not self._static_variant_member_types_match(elem_type, current):
                 return None
         assert elem_type is not None
-        return HirSetType(inner=copy.deepcopy(elem_type))
+        return HirGenericClassType(
+            name="set", type_args=[copy.deepcopy(elem_type)]
+        )
 
     @override
     def _static_variant_member_types_match(self, left: HirType, right: HirType) -> bool:
@@ -181,7 +184,7 @@ class VariantTypeNameResolutionMixin(StatementNameResolutionMixinBase):
             if isinstance(type_scope.lookup(typ.name), HirClass):
                 return typ
             return None
-        if isinstance(typ, (HirListType, HirDictType, HirSetType)):
+        if isinstance(typ, HirGenericClassType) and typ.name in {"list", "dict", "set"}:
             return typ
         if isinstance(typ, HirTupleType) and self._static_trivial_variant_member_type(
             typ

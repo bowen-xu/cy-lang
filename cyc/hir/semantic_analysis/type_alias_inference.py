@@ -6,27 +6,12 @@ import copy
 from collections.abc import Callable
 
 from cyc.hir.nodes import (
-    HirArrayType,
     HirClass,
-    HirConstType,
-    HirCrefType,
-    HirDictType,
-    HirFuncType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
     HirModule,
     HirProtocol,
-    HirPtrType,
-    HirRefType,
-    HirSetType,
-    HirTupleType,
     HirType,
     HirTypeAlias,
-    HirTypeObjectType,
-    HirUnionType,
-    HirVariantType,
-    HirVrefType,
 )
 
 __all__: list[str] = [
@@ -34,7 +19,6 @@ __all__: list[str] = [
     "collect_class_bindings",
     "collect_protocol_bindings",
     "collect_type_alias_bindings",
-    "contains_ilist_type",
     "resolve_type_alias",
 ]
 
@@ -88,44 +72,6 @@ def collect_type_alias_bindings(module: HirModule) -> dict[str, HirType]:
     }
 
 
-def contains_ilist_type(typ: HirType | None) -> bool:
-    """Check whether a type tree contains `ilist`, which is only allowed in callable parameters."""
-
-    if typ is None:
-        return False
-    if isinstance(typ, HirIListType):
-        return True
-    if isinstance(typ, HirGenericClassType):
-        return any(contains_ilist_type(type_arg) for type_arg in typ.type_args)
-    if isinstance(
-        typ,
-        (
-            HirPtrType,
-            HirRefType,
-            HirCrefType,
-            HirVrefType,
-            HirConstType,
-            HirTypeObjectType,
-            HirListType,
-            HirSetType,
-        ),
-    ):
-        return contains_ilist_type(typ.inner)
-    if isinstance(typ, HirDictType):
-        return contains_ilist_type(typ.key) or contains_ilist_type(typ.value)
-    if isinstance(typ, HirTupleType):
-        return any(contains_ilist_type(element) for element in typ.elements)
-    if isinstance(typ, HirArrayType):
-        return contains_ilist_type(typ.inner)
-    if isinstance(typ, HirFuncType):
-        return any(contains_ilist_type(param) for param in typ.params) or contains_ilist_type(
-            typ.return_type
-        )
-    if isinstance(typ, (HirVariantType, HirUnionType)):
-        return any(contains_ilist_type(member) for member in typ.members)
-    return False
-
-
 def resolve_type_alias(
     alias: HirTypeAlias,
     *,
@@ -140,8 +86,6 @@ def resolve_type_alias(
 
     if alias.name in classes or alias.name in protocols:
         raise type_error_cls(f"type alias {alias.name} redefines an existing type")
-    if contains_ilist_type(alias.target_type):
-        raise type_error_cls("ilist[T] is only valid as a callable parameter type")
     alias.declared_target_type = copy.deepcopy(alias.target_type)
     attach_type_alias_constructor_metadata(alias, classes)
     alias.target_type = storage_type_context(alias.target_type)

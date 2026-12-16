@@ -23,12 +23,11 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
+    HirGenericClassType,
     HirListLiteral,
-    HirListType,
     HirLiteral,
     HirModule,
     HirNameRef,
@@ -38,7 +37,6 @@ from cyc.hir.nodes import (
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
-    HirSetType,
     HirSlice,
     HirSubscript,
     HirTupleLiteral,
@@ -182,21 +180,6 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 expr.resolved_type = homogeneous
                 return True
             return False
-        if isinstance(obj_type, HirListType):
-            self._check_assignable(
-                HirPrimitiveType(kind=PrimitiveKind.INT64),
-                cast(HirType, expr.index.resolved_type),
-            )
-            expr.resolved_type = obj_type.inner
-            return True
-        if isinstance(obj_type, HirDictType):
-            self._check_hashable_runtime_type(obj_type.key, "dict key")
-            expr.index = self._coerce_storage_value(expr.index, obj_type.key)
-            self._check_assignable(
-                obj_type.key, cast(HirType, expr.index.resolved_type)
-            )
-            expr.resolved_type = obj_type.value
-            return True
         if obj_type is None:
             return False
         getitem = self._resolve_sequence_getitem(obj_type, expr)
@@ -521,9 +504,6 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
             )
         if isinstance(idx, HirSlice):
             self._infer_slice(idx)
-            if isinstance(obj_type, HirListType):
-                expr.resolved_type = narrowed_type or obj_type
-                return
             getitem = self._resolve_sequence_getitem(cast(HirType, obj_type), expr)
             if getitem is not None:
                 expr.resolved_getitem_function = getitem
@@ -537,10 +517,6 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 f"Slice subscript is not supported for {obj_type}"
             )
         if self._is_slice_type(self._resolve_type(idx.resolved_type)):
-            if isinstance(obj_type, HirListType):
-                expr.resolved_type = narrowed_type or obj_type
-                expr.is_slice_value_subscript = True
-                return
             getitem = self._resolve_sequence_getitem(cast(HirType, obj_type), expr)
             if getitem is not None:
                 expr.resolved_getitem_function = getitem
@@ -568,9 +544,7 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
     ) -> None:
         """Infer list/array/set/dict/tuple and resolved getitem subscripts."""
 
-        if isinstance(obj_type, HirListType):
-            expr.resolved_type = obj_type.inner
-        elif isinstance(obj_type, HirArrayType):
+        if isinstance(obj_type, HirArrayType):
             expr.resolved_type = obj_type.inner
             if (
                 isinstance(idx, HirLiteral)
@@ -582,40 +556,11 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                     raise self._type_error_cls(
                         f"Array index {idx.value} out of bounds for {obj_type}"
                     )
-        elif (
-            isinstance(obj_type, HirSetType)
-            or std_container_type_args(obj_type, self._classes, "set") is not None
-        ):
+        elif std_container_type_args(obj_type, self._classes, "set") is not None:
             raise self._type_error_cls(
                 "set[T] does not support subscript access; use 'value in set' "
                 + "or set.contains(value)"
             )
-        elif isinstance(obj_type, HirDictType):
-            self._check_hashable_runtime_type(obj_type.key, "dict key")
-            expr.index = self._coerce_storage_value(idx, obj_type.key)
-            self._check_assignable(
-                obj_type.key, cast(HirType, expr.index.resolved_type)
-            )
-            expr.resolved_type = obj_type.value
-            resolved_definition = (
-                expr.obj.resolved_def if isinstance(expr.obj, HirNameRef) else None
-            )
-            param_decl = (
-                resolved_definition.parameter_declaration
-                if isinstance(resolved_definition, HirVarDecl)
-                else None
-            )
-            if (
-                isinstance(param_decl, HirParam)
-                and param_decl.is_kwargs
-                and (
-                    not isinstance(expr.index, HirLiteral)
-                    or expr.index.kind != "str"
-                )
-            ):
-                raise self._type_error_cls(
-                    "**kwargs currently supports only string literal key access"
-                )
         elif (
             isinstance(obj_type, HirTupleType)
             and isinstance(idx, HirLiteral)
@@ -727,9 +672,13 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 self._coerce_storage_value(element, resolved_elem)
                 for element in expr.elements
             ]
-            expr.resolved_type = self._resolve_type(HirListType(inner=resolved_elem))
+            expr.resolved_type = self._resolve_type(
+                HirGenericClassType(name="list", type_args=[resolved_elem])
+            )
             return
-        expr.resolved_type = HirListType(inner=HirUnresolvedType(name="?"))
+        expr.resolved_type = HirGenericClassType(
+            name="list", type_args=[HirUnresolvedType(name="?")]
+        )
 
     def _infer_tuple_literal(self, expr: HirTupleLiteral) -> None:
         element_types: list[HirType] = []
@@ -762,14 +711,17 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 for key, value in expr.entries
             ]
             expr.resolved_type = self._resolve_type(
-                HirDictType(key=resolved_key, value=resolved_value)
+                HirGenericClassType(
+                    name="dict", type_args=[resolved_key, resolved_value]
+                )
             )
             return
-        expr.resolved_type = HirDictType(
-            key=key_type or HirUnresolvedType(name="?"),
-            value=value_type or HirUnresolvedType(name="?"),
+        unresolved_key = key_type or HirUnresolvedType(name="?")
+        unresolved_value = value_type or HirUnresolvedType(name="?")
+        expr.resolved_type = HirGenericClassType(
+            name="dict", type_args=[unresolved_key, unresolved_value]
         )
-        self._check_hashable_runtime_type(expr.resolved_type.key, "dict key")
+        self._check_hashable_runtime_type(unresolved_key, "dict key")
 
     def _infer_set_literal(self, expr: HirSetLiteral) -> None:
         elem_type = None
@@ -785,7 +737,10 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
                 self._coerce_storage_value(element, resolved_elem)
                 for element in expr.elements
             ]
-            expr.resolved_type = self._resolve_type(HirSetType(inner=resolved_elem))
+            expr.resolved_type = self._resolve_type(
+                HirGenericClassType(name="set", type_args=[resolved_elem])
+            )
             return
-        expr.resolved_type = HirSetType(inner=HirUnresolvedType(name="?"))
-        self._check_hashable_runtime_type(expr.resolved_type.inner, "set element")
+        unresolved_elem = HirUnresolvedType(name="?")
+        expr.resolved_type = HirGenericClassType(name="set", type_args=[unresolved_elem])
+        self._check_hashable_runtime_type(unresolved_elem, "set element")

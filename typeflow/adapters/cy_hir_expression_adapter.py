@@ -342,14 +342,10 @@ class CyHIRExpressionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
             params = ", ".join(self._adapt_type_name(param) for param in node.params)
             ret = self._adapt_type_name(node.return_type, "NoneType")
             return f"callable[[{params}], {ret}]"
-        if isinstance(node, cy.HirListType):
-            return f"list[{self._adapt_type_name(node.inner)}]"
-        if isinstance(node, cy.HirIListType):
-            return f"ilist[{self._adapt_type_name(node.inner)}]"
-        if isinstance(node, cy.HirDictType):
-            return f"dict[{self._adapt_type_name(node.key)}, {self._adapt_type_name(node.value)}]"
-        if isinstance(node, cy.HirSetType):
-            return f"set[{self._adapt_type_name(node.inner)}]"
+        if isinstance(node, cy.HirArrayIteratorType):
+            return f"iter[{self._adapt_type_name(node.inner)}]"
+        if isinstance(node, cy.HirTupleIteratorType):
+            return f"iter[{self._adapt_type_name(node.value_type)}]"
         if isinstance(node, cy.HirArrayType):
             return f"array[{self._adapt_type_name(node.inner)}, {self._array_size(node.size)}]"
         if isinstance(node, cy.HirTupleType):

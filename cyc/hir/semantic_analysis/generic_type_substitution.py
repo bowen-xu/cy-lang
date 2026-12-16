@@ -10,16 +10,14 @@ from cyc.hir.declaration_nodes import HirGenericParam
 from cyc.hir.generic_binding import resolved_generic_bindings
 from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
 from cyc.hir.type_nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
     HirPtrType,
     HirRefType,
-    HirSetType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -73,16 +71,12 @@ class GenericTypeSubstitutionMixin(GenericCallInferenceMixinBase):
                 HirCrefType,
                 HirVrefType,
                 HirConstType,
-                HirListType,
-                HirIListType,
-                HirSetType,
+                HirArrayType,
+                HirArrayIteratorType,
+                HirTypeObjectType,
             ),
         ):
             typ.inner = self._substitute_type_args(typ.inner, type_args)
-            return typ
-        if isinstance(typ, HirDictType):
-            typ.key = self._substitute_type_args(typ.key, type_args)
-            typ.value = self._substitute_type_args(typ.value, type_args)
             return typ
         if isinstance(typ, HirTupleType):
             typ.elements = [
@@ -90,11 +84,12 @@ class GenericTypeSubstitutionMixin(GenericCallInferenceMixinBase):
                 for element in typ.elements
             ]
             return typ
-        if isinstance(typ, HirArrayType):
-            typ.inner = self._substitute_type_args(typ.inner, type_args)
-            return typ
-        if isinstance(typ, HirTypeObjectType):
-            typ.inner = self._substitute_type_args(typ.inner, type_args)
+        if isinstance(typ, HirTupleIteratorType):
+            typ.elements = tuple(
+                self._substitute_type_args(element, type_args)
+                for element in typ.elements
+            )
+            typ.value_type = self._substitute_type_args(typ.value_type, type_args)
             return typ
         if isinstance(typ, (HirVariantType, HirUnionType)):
             typ.members = [

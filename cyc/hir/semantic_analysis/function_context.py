@@ -13,9 +13,7 @@ from cyc.hir.nodes import (
     HirClass,
     HirCrefType,
     HirFunction,
-    HirIListType,
     HirImport,
-    HirListType,
     HirModule,
     HirProtocol,
     HirType,
@@ -328,15 +326,16 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
         for param in func.params:
             if param.type_annotation:
                 original_param_type = self._resolve_type(param.type_annotation)
-                param.surface_type_annotation = original_param_type
-                if isinstance(original_param_type, HirIListType):
-                    list_storage = self._resolve_type(
-                        HirListType(inner=original_param_type.inner)
-                    )
-                    if isinstance(list_storage, HirUnresolvedType):
-                        original_param_type = HirCrefType(inner=list_storage)
-                    else:
-                        original_param_type = list_storage
+                if param.literal_list_only and isinstance(
+                    original_param_type, HirCrefType
+                ):
+                    param.surface_type_annotation = original_param_type.inner
+                else:
+                    param.surface_type_annotation = original_param_type
+                    if param.literal_list_only and isinstance(
+                        original_param_type, HirUnresolvedType
+                    ):
+                        original_param_type = HirCrefType(inner=original_param_type)
                 param.protocol_annotation = (
                     original_param_type
                     if self._is_protocol_type(original_param_type)

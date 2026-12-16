@@ -10,9 +10,9 @@ from cyc.hir.nodes import (
     HirCall,
     HirDictLiteral,
     HirExpression,
+    HirGenericClassType,
     HirIf,
     HirListLiteral,
-    HirListType,
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
@@ -390,4 +390,6 @@ class VariantJoinNameResolutionMixin(StatementNameResolutionMixinBase):
             if not self._static_variant_member_types_match(elem_type, current):
                 return None
         assert elem_type is not None
-        return HirListType(inner=copy.deepcopy(elem_type))
+        return HirGenericClassType(
+            name="list", type_args=[copy.deepcopy(elem_type)]
+        )

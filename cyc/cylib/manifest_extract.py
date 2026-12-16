@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from cyc.cylib.manifest import (
     ClassSignature,
@@ -11,6 +11,7 @@ from cyc.cylib.manifest import (
     FunctionSignature,
     GlobalSignature,
     LineSpan,
+    ParamSignature,
 )
 from cyc.cylib.source_template import (
     find_declaration_header,
@@ -147,11 +148,20 @@ class ManifestExtractor:
         exported_symbol = symbol_name if symbol_name in self._exported else None
         if not is_template and exported_symbol is not None and not decl.is_ellipsis_body:
             self._non_template_defs.append(header.keyword_line)
+        hir_literal_list_params = {
+            param.name for param in decl.params if param.literal_list_only
+        }
+        params: tuple[ParamSignature, ...] = tuple(
+            replace(param, literal_list_only=True)
+            if param.name in hir_literal_list_params and not param.literal_list_only
+            else param
+            for param in parsed.params
+        )
         return FunctionSignature(
             name=parsed.name,
             qualified_name=f"{owner.name}.{parsed.name}" if owner else parsed.name,
             symbol=exported_symbol,
-            params=parsed.params,
+            params=params,
             return_type=parsed.return_type,
             generic_params=parsed.generic_params,
             decorators=tuple(decl.decorators),

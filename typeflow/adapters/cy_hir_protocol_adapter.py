@@ -170,9 +170,22 @@ class CyHIRProtocolAdapter(  # pyright: ignore[reportImplicitAbstractClass]
         """Provide the adapt_param operation for TypeFlow."""
         if not isinstance(node, cy.HirParam):
             raise UnsupportedHIRNode(node)
+        literal_list_only = bool(optional_attribute(node, "literal_list_only", False))
+        raw_annotation = (
+            optional_attribute(node, "surface_type_annotation", None)
+            or node.type_annotation
+            if literal_list_only
+            else node.type_annotation
+        )
+        annotation = self.adapt_type(raw_annotation)
+        if literal_list_only and annotation is not None:
+            if annotation.startswith("cref[") and annotation.endswith("]"):
+                annotation = annotation[5:-1]
+            if annotation.startswith("list[") and annotation.endswith("]"):
+                annotation = f"ilist[{annotation[5:-1]}]"
         return FunctionParam(
             node.name,
-            self.adapt_type(node.type_annotation),
+            annotation,
             self.adapt_expr(node.default) if node.default is not None else None,
             bool(optional_attribute(node, "is_args", False)),
             bool(optional_attribute(node, "is_kwargs", False)),

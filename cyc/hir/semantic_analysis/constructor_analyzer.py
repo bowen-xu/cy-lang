@@ -13,9 +13,9 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirGenericClassConsExpr,
+    HirGenericClassType,
     HirGenericParam,
     HirListLiteral,
-    HirListType,
     HirNameRef,
     HirNewExpr,
     HirParam,
@@ -367,7 +367,9 @@ class ConstructorInferenceAnalyzer:
                 for element in expr.args[0].elements
             ]
             initializer_elements = expr.args[0].elements
-            expr.args[0].resolved_type = HirListType(inner=target_type.inner)
+            expr.args[0].resolved_type = HirGenericClassType(
+                name="list", type_args=[target_type.inner]
+            )
         size = self.host.resolve_constructor_array_size(target_type.size)
         if size == "..." and initializer_elements is not None:
             size = len(initializer_elements)

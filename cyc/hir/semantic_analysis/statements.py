@@ -12,7 +12,6 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirDel,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirExprStmt,
     HirFor,
@@ -20,7 +19,6 @@ from cyc.hir.nodes import (
     HirGlobal,
     HirIf,
     HirListLiteral,
-    HirListType,
     HirMatch,
     HirNameRef,
     HirNonlocal,
@@ -621,10 +619,8 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
             target.resolved_type = value.resolved_type
             return value
         self._infer_expr(target)
-        if isinstance(obj_type, (HirListType, HirArrayType)):
+        if isinstance(obj_type, HirArrayType):
             target.resolved_type = obj_type.inner
-        elif isinstance(obj_type, HirDictType):
-            target.resolved_type = obj_type.value
         resolved_getitem = target.resolved_getitem_function
         if isinstance(resolved_getitem, HirFunction):
             getitem_return = self._resolve_type(resolved_getitem.return_type)
@@ -659,24 +655,9 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
         if isinstance(target.index, HirSlice) or self._is_slice_type(
             self._resolve_type(target.index.resolved_type)
         ):
-            target_type = self._resolve_type(
-                obj_type if isinstance(obj_type, HirListType) else target.resolved_type
+            raise self._type_error_cls(
+                "Slice assignment currently requires list[T] = list[T]"
             )
-            value_type = self._resolve_type(value.resolved_type)
-            if not isinstance(target_type, HirListType) or not isinstance(
-                value_type, HirListType
-            ):
-                raise self._type_error_cls(
-                    "Slice assignment currently requires list[T] = list[T]"
-                )
-            self._check_assignable(target_type, value_type)
-            target.resolved_type = target_type
-            if isinstance(target.index, HirSlice):
-                self._check_simple_slice_assignment(target.index)
-            return value
-        obj_type = self._resolve_type(target.obj.resolved_type)
-        if isinstance(obj_type, HirDictType):
-            target.index = self._coerce_storage_value(target.index, obj_type.key)
         value = self._coerce_storage_value(
             value, cast(HirType, target.resolved_type)
         )
@@ -723,11 +704,4 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
         dict_args = std_container_type_args(owner_type, self._classes, "dict")
         if dict_args is not None:
             return dict_args[1]
-        if isinstance(owner_type, HirListType):
-            is_slice = isinstance(target.index, HirSlice) or self._is_slice_type(
-                self._resolve_type(target.index.resolved_type)
-            )
-            return owner_type if is_slice else owner_type.inner
-        if isinstance(owner_type, HirDictType):
-            return owner_type.value
         return None

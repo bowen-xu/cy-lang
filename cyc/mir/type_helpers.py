@@ -8,6 +8,7 @@ from cyc.grounding.grounded import GroundedFunction
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.class_layout import direct_nominal_base_names, is_interface_only_class
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirBinOp,
     HirClass,
@@ -15,10 +16,10 @@ from cyc.hir.nodes import (
     HirConstType,
     HirCrefType,
     HirFunction,
-    HirIteratorTypeMetadata,
     HirPrimitiveType,
     HirProtocol,
     HirRefType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirUnaryOp,
@@ -30,6 +31,7 @@ from cyc.hir.nodes import (
 from cyc.hir.type_identity import (
     semantic_type_spelling,
     semantic_types_equal,
+    std_container_type_args,
 )
 from cyc.hir.type_normalization import (
     is_variant_family_type,
@@ -65,7 +67,6 @@ if TYPE_CHECKING:
         def _is_set_iterator_type(self, typ: HirType | None) -> bool: ...
         def _is_dict_view_iterator_type(self, typ: HirType | None) -> bool: ...
         def _is_tuple_iterator_type(self, typ: HirType | None) -> bool: ...
-        def _iterator_type_metadata(self, typ: HirType) -> HirIteratorTypeMetadata: ...
         def _array_size(self, typ: HirType | None) -> int: ...
         def _protocol_has_member(self, protocol_name: str, member_name: str) -> bool: ...
         def _vref_class_interface_methods_for_target_name(
@@ -200,47 +201,21 @@ class MirTypeHelperMixin:
             return None
         if isinstance(typ, HirUnresolvedType) and typ.name in ("None", "NoneType"):
             return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        if self._is_list_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata.inner = _canonical_type_for_field(self._canonical_type(metadata.inner))  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+        if isinstance(typ, HirArrayIteratorType):
+            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
             return typ
-        if self._is_array_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata.inner = _canonical_type_for_field(self._canonical_type(metadata.inner))  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            return typ
-        if self._is_dict_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata.key = _canonical_type_for_field(self._canonical_type(metadata.key))  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata.value = _canonical_type_for_field(
-                self._canonical_type(metadata.value)  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            )
-            return typ
-        if self._is_set_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata.inner = _canonical_type_for_field(self._canonical_type(metadata.inner))  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            return typ
-        if self._is_dict_view_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-            metadata.key = _canonical_type_for_field(self._canonical_type(metadata.key))  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
-            metadata.value = _canonical_type_for_field(
-                self._canonical_type(metadata.value)  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
-            )
-            return typ
-        if self._is_tuple_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
-            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
-            if metadata.elements is None:
-                raise TypeError("tuple.iterator is missing its element types")
+        if isinstance(typ, HirTupleIteratorType):
             canonical_elements: list[HirType] = []
-            for item in metadata.elements:
+            for item in typ.elements:
                 element = self._canonical_type(item)  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
                 if element is None:
                     raise TypeError(
                         "tuple.iterator contains an unresolved empty element"
                     )
                 canonical_elements.append(element)
-            metadata.elements = tuple(canonical_elements)
-            metadata.value_type = _canonical_type_for_field(
-                self._canonical_type(metadata.value_type)  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
+            typ.elements = tuple(canonical_elements)
+            typ.value_type = _canonical_type_for_field(
+                self._canonical_type(typ.value_type)  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
             )
             return typ
         if isinstance(typ, HirArrayType):
@@ -547,47 +522,44 @@ class MirTypeHelperMixin:
         )
 
     def _is_list_iterator_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name == "list.iterator"
+        return (
+            std_container_type_args(typ, self._classes, "list_iterator") is not None  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+        )
 
     def _is_array_iterator_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name == "array.iterator"
-
-    def _iterator_type_metadata(
-        self: _TypeHelperHost, typ: HirType
-    ) -> HirIteratorTypeMetadata:
-        if not isinstance(typ, HirUnresolvedType):
-            raise TypeError(f"Expected an iterator type, got {typ}")
-        return typ.iterator_metadata
+        return isinstance(typ, HirArrayIteratorType)
 
     def _list_iterator_value_type(self: _TypeHelperHost, typ: HirType) -> HirType:
-        inner = self._iterator_type_metadata(typ).inner  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-        if inner is None:
-            raise TypeError("list.iterator is missing its element type")
-        return inner
+        args = std_container_type_args(typ, self._classes, "list_iterator")  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+        if args is None or len(args) != 1:
+            raise TypeError(f"Expected a stdlib list_iterator type, got {typ}")
+        return args[0]
 
     def _array_iterator_value_type(self: _TypeHelperHost, typ: HirType) -> HirType:
-        inner = self._iterator_type_metadata(typ).inner  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-        if inner is None:
-            raise TypeError("array.iterator is missing its element type")
-        return inner
+        if not isinstance(typ, HirArrayIteratorType):
+            raise TypeError(f"Expected an array iterator type, got {typ}")
+        return typ.inner
 
     def _array_iterator_array_type(
         self: _TypeHelperHost, typ: HirType
     ) -> HirArrayType:
-        inner = self._array_iterator_value_type(typ)  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-        size = self._iterator_type_metadata(typ).array_size  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-        if size is None:
-            raise TypeError("array.iterator is missing its array size")
-        return HirArrayType(inner=inner, size=size)
+        if not isinstance(typ, HirArrayIteratorType):
+            raise TypeError(f"Expected an array iterator type, got {typ}")
+        return HirArrayType(inner=typ.inner, size=typ.array_size)
 
     def _array_iterator_size(self: _TypeHelperHost, typ: HirType) -> int:
         return self._array_size(self._array_iterator_array_type(typ))  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
 
     def _is_dict_iterator_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name == "dict.iterator"
+        return (
+            std_container_type_args(typ, self._classes, "dict_key_iterator")  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+            is not None
+        )
 
     def _is_set_iterator_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name == "set.iterator"
+        return (
+            std_container_type_args(typ, self._classes, "set_iterator") is not None  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+        )
 
     def _is_hash_iterator_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
         return self._is_dict_iterator_type(typ) or self._is_set_iterator_type(typ)  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
@@ -595,62 +567,60 @@ class MirTypeHelperMixin:
     def _is_dict_view_iterator_type(
         self: _TypeHelperHost, typ: HirType | None
     ) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name in {
-            "dict.values.iterator",
-            "dict.items.iterator",
-        }
+        return (
+            std_container_type_args(typ, self._classes, "dict_value_iterator")  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+            is not None
+            or std_container_type_args(typ, self._classes, "dict_item_iterator")  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+            is not None
+        )
 
     def _is_dict_view_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name in {
-            "dict.values",
-            "dict.items",
-            "dict.values.storage",
-            "dict.items.storage",
-        }
+        return (
+            std_container_type_args(typ, self._classes, "dict_values") is not None  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+            or std_container_type_args(typ, self._classes, "dict_items") is not None  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+        )
 
     def _is_tuple_iterator_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
-        return isinstance(typ, HirUnresolvedType) and typ.name == "tuple.iterator"
+        return isinstance(typ, HirTupleIteratorType)
 
     def _dict_iterator_value_type(self: _TypeHelperHost, typ: HirType) -> HirType:
-        key = self._iterator_type_metadata(typ).key  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-        if key is None:
-            raise TypeError("dict.iterator is missing its key type")
-        return key
+        args = std_container_type_args(typ, self._classes, "dict_key_iterator")  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+        if args is None or len(args) != 2:
+            raise TypeError(f"Expected a stdlib dict_key_iterator type, got {typ}")
+        return args[0]
 
     def _set_iterator_value_type(self: _TypeHelperHost, typ: HirType) -> HirType:
-        inner = self._iterator_type_metadata(typ).inner  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-        if inner is None:
-            raise TypeError("set.iterator is missing its element type")
-        return inner
+        args = std_container_type_args(typ, self._classes, "set_iterator")  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+        if args is None or len(args) != 1:
+            raise TypeError(f"Expected a stdlib set_iterator type, got {typ}")
+        return args[0]
 
     def _dict_view_iterator_value_type(
         self: _TypeHelperHost, typ: HirType
     ) -> HirType:
-        metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-        key = metadata.key
-        value = metadata.value
-        if key is None or value is None:
-            iterator_name = (
-                typ.name if isinstance(typ, HirUnresolvedType) else "dict view iterator"
-            )
-            raise TypeError(f"{iterator_name} is missing its key/value type")
-        if isinstance(typ, HirUnresolvedType) and typ.name == "dict.values.iterator":
-            return value
-        return HirTupleType(elements=[key, value])
+        value_args = std_container_type_args(
+            typ,
+            self._classes,  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+            "dict_value_iterator",
+        )
+        if value_args is not None and len(value_args) == 2:
+            return value_args[1]
+        item_args = std_container_type_args(typ, self._classes, "dict_item_iterator")  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
+        if item_args is not None and len(item_args) == 2:
+            return HirTupleType(elements=[item_args[0], item_args[1]])
+        raise TypeError(f"Expected a stdlib dict view iterator type, got {typ}")
 
     def _tuple_iterator_tuple_type(
         self: _TypeHelperHost, typ: HirType
     ) -> HirTupleType:
-        elements = self._iterator_type_metadata(typ).elements  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-        if elements is None:
-            raise TypeError("tuple.iterator is missing its element types")
-        return HirTupleType(elements=list(elements))
+        if not isinstance(typ, HirTupleIteratorType):
+            raise TypeError(f"Expected a tuple iterator type, got {typ}")
+        return HirTupleType(elements=list(typ.elements))
 
     def _tuple_iterator_value_type(self: _TypeHelperHost, typ: HirType) -> HirType:
-        value_type = self._iterator_type_metadata(typ).value_type  # pyright: ignore[reportPrivateUsage]  # Narrow type-helper host contract
-        if value_type is None:
-            raise TypeError("tuple.iterator is missing its value type")
-        return value_type
+        if not isinstance(typ, HirTupleIteratorType):
+            raise TypeError(f"Expected a tuple iterator type, got {typ}")
+        return typ.value_type
 
     def _primitive_method_target(
         self: _TypeHelperHost,

@@ -8,18 +8,16 @@ from typing import cast, overload, override
 
 import cyc.hir.decorators as hir_decorators
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFunction,
     HirFuncType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
     HirRefType,
-    HirSetType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -191,21 +189,21 @@ class InterfaceSignatureNameResolutionMixin(BodyNameResolutionMixinBase):
                 typ.return_type,
             )
             return typ
-        if isinstance(typ, (HirListType, HirIListType, HirSetType)):
-            typ.inner = self._close_interface_default_generic_type(typ.inner)
-            return typ
-        if isinstance(typ, HirDictType):
-            typ.key = self._close_interface_default_generic_type(typ.key)
-            typ.value = self._close_interface_default_generic_type(typ.value)
-            return typ
         if isinstance(typ, HirTupleType):
             typ.elements = [
                 self._close_interface_default_generic_type(element)
                 for element in typ.elements
             ]
             return typ
-        if isinstance(typ, HirArrayType):
+        if isinstance(typ, (HirArrayType, HirArrayIteratorType)):
             typ.inner = self._close_interface_default_generic_type(typ.inner)
+            return typ
+        if isinstance(typ, HirTupleIteratorType):
+            typ.elements = tuple(
+                self._close_interface_default_generic_type(element)
+                for element in typ.elements
+            )
+            typ.value_type = self._close_interface_default_generic_type(typ.value_type)
             return typ
         if isinstance(typ, (HirVariantType, HirUnionType)):
             typ.members = [
@@ -280,20 +278,20 @@ class InterfaceSignatureNameResolutionMixin(BodyNameResolutionMixinBase):
                 typ.return_type,
                 position="return types",
             )
-        if isinstance(typ, (HirListType, HirIListType, HirSetType)):
-            return self._interface_open_type_reason(typ.inner)
-        if isinstance(typ, HirDictType):
-            return self._interface_open_type_reason(
-                typ.key,
-            ) or self._interface_open_type_reason(typ.value)
         if isinstance(typ, HirTupleType):
             for element in typ.elements:
                 reason = self._interface_open_type_reason(element)
                 if reason is not None:
                     return reason
             return None
-        if isinstance(typ, HirArrayType):
+        if isinstance(typ, (HirArrayType, HirArrayIteratorType)):
             return self._interface_open_type_reason(typ.inner)
+        if isinstance(typ, HirTupleIteratorType):
+            for element in typ.elements:
+                reason = self._interface_open_type_reason(element)
+                if reason is not None:
+                    return reason
+            return self._interface_open_type_reason(typ.value_type)
         if isinstance(typ, HirVariantType):
             for member in typ.members:
                 reason = self._interface_open_type_reason(member)

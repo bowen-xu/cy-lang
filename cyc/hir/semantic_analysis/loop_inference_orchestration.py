@@ -5,17 +5,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, overload, override
 
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
-    HirDictType,
     HirExpression,
     HirFor,
     HirFunction,
-    HirListType,
-    HirSetType,
     HirStatement,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
-    HirUnresolvedType,
 )
 from cyc.hir.semantic_analysis.loops import LoopInferenceMixin
 
@@ -243,45 +241,15 @@ class LoopInferenceAnalyzer(LoopInferenceMixin):
 
         self._infer_for_stmt(stmt)
 
-    def array_iterator_type(self, typ: HirArrayType) -> HirUnresolvedType:
+    def array_iterator_type(self, typ: HirArrayType) -> HirArrayIteratorType:
         """Return the array iterator type."""
 
         return self._array_iterator_type(typ)
 
-    def dict_iterator_type(self, typ: HirDictType) -> HirUnresolvedType:
-        """Return the dict iterator type."""
-
-        return self._dict_iterator_type(typ)
-
-    def dict_view_iterator_type(self, typ: HirUnresolvedType) -> HirUnresolvedType:
-        """Return the dict-view iterator type."""
-
-        return self._dict_view_iterator_type(typ)
-
-    def dict_view_type(self, typ: HirDictType, view_name: str) -> HirUnresolvedType:
-        """Return the dict view type."""
-
-        return self._dict_view_type(typ, view_name)
-
-    def list_iterator_type(self, typ: HirListType) -> HirUnresolvedType:
-        """Return the list iterator type."""
-
-        return self._list_iterator_type(typ)
-
-    def set_iterator_type(self, typ: HirSetType) -> HirUnresolvedType:
-        """Return the set iterator type."""
-
-        return self._set_iterator_type(typ)
-
-    def tuple_iterator_type(self, typ: HirTupleType) -> HirUnresolvedType:
+    def tuple_iterator_type(self, typ: HirTupleType) -> HirTupleIteratorType:
         """Return the tuple iterator type."""
 
         return self._tuple_iterator_type(typ)
-
-    def is_dict_view_type(self, typ: HirType | None) -> bool:
-        """Check whether a type is a dict view."""
-
-        return typ is not None and self._is_dict_view_type(typ)
 
     def is_supported_for_iterable_type(self, typ: HirType) -> bool:
         """Check whether a type is a supported for iterable."""

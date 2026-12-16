@@ -9,16 +9,12 @@ from cyc.hir.nodes import (
     HirCall,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
     HirGenericParam,
-    HirIListType,
-    HirListType,
     HirParam,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -29,7 +25,6 @@ from cyc.hir.nodes import (
 from cyc.hir.semantic_analysis.call_expression_host import (
     CallExpressionInferenceMixinBase,
 )
-from cyc.hir.type_identity import std_container_type_args
 
 __all__: list[str] = ["ClosedInterfaceCallMixin"]
 
@@ -222,27 +217,6 @@ class ClosedInterfaceCallMixin(CallExpressionInferenceMixinBase):
             return None
         if isinstance(expected, (HirRefType, HirCrefType, HirVrefType, HirFuncType)):
             return None
-        if isinstance(expected, (HirListType, HirIListType)):
-            actual_std_list = std_container_type_args(actual, self._classes, "list")
-            if actual_std_list is not None:
-                return self._closed_interface_value_mismatch(
-                    expected.inner, actual_std_list[0]
-                )
-            if isinstance(actual, (HirListType, HirIListType)):
-                if isinstance(actual.inner, HirUnresolvedType) and actual.inner.name == "?":
-                    return None
-                return self._closed_interface_value_mismatch(expected.inner, actual.inner)
-        if isinstance(expected, HirSetType) and isinstance(actual, HirSetType):
-            if isinstance(actual.inner, HirUnresolvedType) and actual.inner.name == "?":
-                return None
-            return self._closed_interface_value_mismatch(expected.inner, actual.inner)
-        if isinstance(expected, HirDictType) and isinstance(actual, HirDictType):
-            if isinstance(actual.key, HirUnresolvedType) and actual.key.name == "?":
-                return None
-            key_reason = self._closed_interface_value_mismatch(expected.key, actual.key)
-            if key_reason is not None:
-                return key_reason
-            return self._closed_interface_value_mismatch(expected.value, actual.value)
         if isinstance(expected, HirTupleType) and isinstance(actual, HirTupleType):
             if len(expected.elements) != len(actual.elements):
                 return None

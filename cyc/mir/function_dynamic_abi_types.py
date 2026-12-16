@@ -7,6 +7,7 @@ from typing import cast
 __all__: list[str] = ["FunctionDynamicAbiTypeAnalysisMixin"]
 
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirClass,
     HirConstType,
@@ -16,6 +17,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirRefType,
     HirTry,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -57,31 +59,13 @@ class FunctionDynamicAbiTypeAnalysisMixin:
             # clean slots; unknown or legacy wrapper storage stays outside the
             # clean fast path.
             return allow_top_level_dynamic_data
+        if isinstance(typ, HirArrayIteratorType):
+            return self._type_supports_zero_cost_fast_path(typ.inner)
+        if isinstance(typ, HirTupleIteratorType):
+            return self._type_supports_zero_cost_fast_path(typ.value_type)
         if isinstance(typ, HirUnresolvedType):
             if typ.name == "slice":
                 return True
-            if self._is_list_iterator_type(typ):
-                return self._type_supports_zero_cost_fast_path(
-                    self._list_iterator_value_type(typ)
-                )
-            if self._is_set_iterator_type(typ):
-                return self._type_supports_zero_cost_fast_path(
-                    self._set_iterator_value_type(typ)
-                )
-            if self._is_array_iterator_type(typ):
-                return self._type_supports_zero_cost_fast_path(
-                    self._array_iterator_value_type(typ)
-                )
-            if self._is_tuple_iterator_type(typ):
-                return self._type_supports_zero_cost_fast_path(
-                    self._tuple_iterator_value_type(typ)
-                )
-            if self._is_dict_iterator_type(typ):
-                return self._dict_runtime_storage_supports_zero_cost_fast_path(typ)
-            if self._is_dict_view_type(typ):
-                return self._dict_runtime_storage_supports_zero_cost_fast_path(typ)
-            if self._is_dict_view_iterator_type(typ):
-                return self._dict_runtime_storage_supports_zero_cost_fast_path(typ)
             if typ.name in (self)._classes:
                 return self._class_value_storage_supports_zero_cost_fast_path(
                     self._classes[typ.name]
@@ -188,25 +172,6 @@ class FunctionDynamicAbiTypeAnalysisMixin:
             )
         return False
 
-    def _dict_runtime_storage_supports_zero_cost_fast_path(
-        self: FunctionLoweringHost, typ: HirType | None
-    ) -> bool:
-        typ = self._canonical_type(typ)
-        if not isinstance(typ, HirUnresolvedType):
-            return False
-        if self._is_dict_view_type(typ):
-            key = typ.dict_view_metadata.key
-            value = typ.dict_view_metadata.value
-        else:
-            key = typ.iterator_metadata.key
-            value = typ.iterator_metadata.value
-        return (
-            key is not None
-            and value is not None
-            and self._runtime_container_element_supports_zero_cost_fast_path(key)
-            and self._runtime_container_element_supports_zero_cost_fast_path(value)
-        )
-
     def _runtime_container_element_supports_zero_cost_fast_path(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
@@ -303,18 +268,12 @@ class FunctionDynamicAbiTypeAnalysisMixin:
                 return any(contains(element) for element in current.elements)
             if is_variant_family_type(current):
                 return any(contains(member) for member in current.members)
+            if isinstance(current, HirArrayIteratorType):
+                return contains(current.inner)
+            if isinstance(current, HirTupleIteratorType):
+                return contains(current.value_type)
             if not isinstance(current, HirUnresolvedType):
                 return False
-            if self._is_list_iterator_type(current):
-                return contains(self._list_iterator_value_type(current))
-            if self._is_set_iterator_type(current):
-                return contains(self._set_iterator_value_type(current))
-            if self._is_array_iterator_type(current):
-                return contains(self._array_iterator_value_type(current))
-            if self._is_tuple_iterator_type(current):
-                return contains(self._tuple_iterator_value_type(current))
-            if self._is_dict_view_iterator_type(current):
-                return contains(self._dict_view_iterator_value_type(current))
             if current.name in active_classes:
                 return False
             cls = self._classes.get(current.name)

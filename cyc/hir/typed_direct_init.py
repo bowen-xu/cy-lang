@@ -12,22 +12,17 @@ from cyc.hir.nodes import (
     HirConstType,
     HirCrefExpr,
     HirCrefType,
-    HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirGenericClassConsExpr,
     HirGenericClassType,
     HirKwStarArg,
     HirListLiteral,
-    HirListType,
     HirLiteral,
     HirNameRef,
     HirPrimitiveType,
     HirPtrType,
     HirRefExpr,
     HirRefType,
-    HirSetLiteral,
-    HirSetType,
     HirType,
     HirUnionType,
     HirUnresolvedType,
@@ -74,8 +69,8 @@ def build_typed_direct_init(
     args = arglist.args
     kwargs = arglist.kwargs
     kw_unpack_args = arglist.kw_unpack_args
-    if isinstance(type_ann, (HirArrayType, HirListType, HirDictType, HirSetType)):
-        return _build_collection_direct_init(type_ann, args, kwargs, kw_unpack_args)
+    if isinstance(type_ann, HirArrayType):
+        return _build_array_direct_init(type_ann, args, kwargs, kw_unpack_args)
     if isinstance(
         type_ann,
         (
@@ -97,86 +92,36 @@ def build_typed_direct_init(
     raise ValueError(f"typed direct initialization is not supported for {type_ann}")
 
 
-def _build_collection_direct_init(
-    type_ann: HirArrayType | HirListType | HirDictType | HirSetType,
+def _build_array_direct_init(
+    type_ann: HirArrayType,
     args: list[HirExpression],
     kwargs: dict[str, HirExpression],
     kw_unpack_args: list[HirKwStarArg],
 ) -> HirExpression:
-    """Constructs declaration-site direct-initialization expressions for arrays and containers."""
+    """Construct declaration-site direct-initialization expressions for fixed-size arrays."""
 
-    if isinstance(type_ann, HirArrayType):
-        if kw_unpack_args:
-            raise ValueError(
-                "array direct initialization does not accept ** keyword unpacking"
-            )
-        if kwargs:
-            raise ValueError(
-                "array direct initialization does not accept keyword arguments"
-            )
-        if len(args) > 1:
-            raise ValueError(
-                "array direct initialization expects zero arguments or one list literal"
-            )
-        array_literal: HirListLiteral | None = None
-        if args:
-            candidate = args[0]
-            if not isinstance(candidate, HirListLiteral):
-                raise ValueError("array direct initialization expects a list literal")
-            array_literal = candidate
-        return HirArrayConsExpr(
-            element_type=type_ann.inner,
-            size=type_ann.size,
-            elements=array_literal.elements if array_literal is not None else [],
-            default_initialized=array_literal is None,
-        )
-    if isinstance(type_ann, HirListType):
-        if kw_unpack_args:
-            raise ValueError(
-                "list direct initialization does not accept ** keyword unpacking"
-            )
-        if kwargs:
-            raise ValueError(
-                "list direct initialization does not accept keyword arguments"
-            )
-        if len(args) > 1:
-            raise ValueError(
-                "list direct initialization expects zero arguments or one list literal"
-            )
-        if args and not isinstance(args[0], HirListLiteral):
-            raise ValueError("list direct initialization expects a list literal")
-        return args[0] if args else HirListLiteral(elements=[])
-    if isinstance(type_ann, HirDictType):
-        if kw_unpack_args:
-            raise ValueError(
-                "dict direct initialization does not accept ** keyword unpacking"
-            )
-        if kwargs:
-            raise ValueError(
-                "dict direct initialization does not accept keyword arguments"
-            )
-        if len(args) > 1:
-            raise ValueError(
-                "dict direct initialization expects zero arguments or one dict literal"
-            )
-        if args and not isinstance(args[0], HirDictLiteral):
-            raise ValueError("dict direct initialization expects a dict literal")
-        return args[0] if args else HirDictLiteral(entries=[])
     if kw_unpack_args:
         raise ValueError(
-            "set direct initialization does not accept ** keyword unpacking"
+            "array direct initialization does not accept ** keyword unpacking"
         )
     if kwargs:
-        raise ValueError(
-            "set direct initialization does not accept keyword arguments"
-        )
+        raise ValueError("array direct initialization does not accept keyword arguments")
     if len(args) > 1:
         raise ValueError(
-            "set direct initialization expects zero arguments or one set literal"
+            "array direct initialization expects zero arguments or one list literal"
         )
-    if args and not isinstance(args[0], HirSetLiteral):
-        raise ValueError("set direct initialization expects a set literal")
-    return args[0] if args else HirSetLiteral(elements=[])
+    array_literal: HirListLiteral | None = None
+    if args:
+        candidate = args[0]
+        if not isinstance(candidate, HirListLiteral):
+            raise ValueError("array direct initialization expects a list literal")
+        array_literal = candidate
+    return HirArrayConsExpr(
+        element_type=type_ann.inner,
+        size=type_ann.size,
+        elements=array_literal.elements if array_literal is not None else [],
+        default_initialized=array_literal is None,
+    )
 
 
 def _build_scalar_direct_init(

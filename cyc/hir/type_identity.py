@@ -10,20 +10,18 @@ from typing import TYPE_CHECKING
 
 from cyc.hir.expression_nodes import HirLiteral, HirNameRef
 from cyc.hir.type_nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirAssociatedTypeRef,
     HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
-    HirSetType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -47,7 +45,6 @@ __all__: list[str] = [
     "semantic_type_spelling",
     "semantic_types_equal",
     "std_class_template_name",
-    "std_container_legacy_type_view",
     "std_container_type_args",
     "storage_abi_type_key",
     "storage_abi_types_equal",
@@ -96,27 +93,6 @@ def std_container_type_args(
     if not cls.generic_type_args:
         return None
     return tuple(cls.generic_type_args)
-
-
-def std_container_legacy_type_view(
-    typ: HirType | None,
-    classes: Mapping[str, HirClass] | None,
-) -> HirType | None:
-    """Project an instantiated stdlib container class onto its legacy HIR container shape."""
-
-    if classes is None or not isinstance(typ, HirUnresolvedType):
-        return typ
-    cls = classes.get(typ.name)
-    if cls is None or not cls.is_generic_class_instance or not cls.generic_type_args:
-        return typ
-    template_name = std_class_template_name(cls)
-    if template_name == "list" and len(cls.generic_type_args) == 1:
-        return HirListType(inner=cls.generic_type_args[0])
-    if template_name == "dict" and len(cls.generic_type_args) == 2:
-        return HirDictType(key=cls.generic_type_args[0], value=cls.generic_type_args[1])
-    if template_name == "set" and len(cls.generic_type_args) == 1:
-        return HirSetType(inner=cls.generic_type_args[0])
-    return typ
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,17 +162,6 @@ def format_cy_source_type(typ: HirType | None) -> str:
         params = ", ".join(format_cy_source_type(param) for param in typ.params)
         return_type = format_cy_source_type(typ.return_type)
         return f"callable[[{params}], {return_type}]"
-    if isinstance(typ, HirListType):
-        return f"list[{format_cy_source_type(typ.inner)}]"
-    if isinstance(typ, HirIListType):
-        return f"ilist[{format_cy_source_type(typ.inner)}]"
-    if isinstance(typ, HirDictType):
-        return (
-            f"dict[{format_cy_source_type(typ.key)}, "
-            f"{format_cy_source_type(typ.value)}]"
-        )
-    if isinstance(typ, HirSetType):
-        return f"set[{format_cy_source_type(typ.inner)}]"
     if isinstance(typ, HirTupleType):
         elements = ", ".join(format_cy_source_type(item) for item in typ.elements)
         return f"tuple[{elements}]"
@@ -205,6 +170,16 @@ def format_cy_source_type(typ: HirType | None) -> str:
             f"array[{format_cy_source_type(typ.inner)}, "
             f"{_array_size_spelling(typ.size)}]"
         )
+    if isinstance(typ, HirArrayIteratorType):
+        suffix = ".storage" if typ.is_storage else ""
+        return (
+            f"array.iterator{suffix}[{format_cy_source_type(typ.inner)}, "
+            f"{typ.array_size}]"
+        )
+    if isinstance(typ, HirTupleIteratorType):
+        suffix = ".storage" if typ.is_storage else ""
+        elements = ", ".join(format_cy_source_type(item) for item in typ.elements)
+        return f"tuple.iterator{suffix}[{elements}]"
     if isinstance(typ, HirVariantType):
         members = ", ".join(format_cy_source_type(item) for item in typ.members)
         return f"variant[{members}]"
@@ -269,17 +244,6 @@ def format_cy_source_type_with_classes(
         )
         return_type = format_cy_source_type_with_classes(typ.return_type, classes)
         return f"callable[[{params}], {return_type}]"
-    if isinstance(typ, HirListType):
-        return f"list[{format_cy_source_type_with_classes(typ.inner, classes)}]"
-    if isinstance(typ, HirIListType):
-        return f"ilist[{format_cy_source_type_with_classes(typ.inner, classes)}]"
-    if isinstance(typ, HirDictType):
-        return (
-            f"dict[{format_cy_source_type_with_classes(typ.key, classes)}, "
-            f"{format_cy_source_type_with_classes(typ.value, classes)}]"
-        )
-    if isinstance(typ, HirSetType):
-        return f"set[{format_cy_source_type_with_classes(typ.inner, classes)}]"
     if isinstance(typ, HirTupleType):
         elements = ", ".join(
             format_cy_source_type_with_classes(item, classes) for item in typ.elements
@@ -290,6 +254,19 @@ def format_cy_source_type_with_classes(
             f"array[{format_cy_source_type_with_classes(typ.inner, classes)}, "
             f"{_array_size_spelling(typ.size)}]"
         )
+    if isinstance(typ, HirArrayIteratorType):
+        suffix = ".storage" if typ.is_storage else ""
+        return (
+            f"array.iterator{suffix}"
+            f"[{format_cy_source_type_with_classes(typ.inner, classes)}, "
+            f"{typ.array_size}]"
+        )
+    if isinstance(typ, HirTupleIteratorType):
+        suffix = ".storage" if typ.is_storage else ""
+        elements = ", ".join(
+            format_cy_source_type_with_classes(item, classes) for item in typ.elements
+        )
+        return f"tuple.iterator{suffix}[{elements}]"
     if isinstance(typ, HirVariantType):
         members = ", ".join(
             format_cy_source_type_with_classes(item, classes) for item in typ.members
@@ -344,22 +321,18 @@ def semantic_type_spelling(typ: HirType) -> str:
             else semantic_type_spelling(typ.return_type)
         )
         return f"HirFuncType(params=[{params}], return_type={return_type})"
-    if isinstance(typ, HirListType):
-        return f"list[{semantic_type_spelling(typ.inner)}]"
-    if isinstance(typ, HirIListType):
-        return f"ilist[{semantic_type_spelling(typ.inner)}]"
-    if isinstance(typ, HirDictType):
-        return (
-            f"dict[{semantic_type_spelling(typ.key)}, "
-            f"{semantic_type_spelling(typ.value)}]"
-        )
-    if isinstance(typ, HirSetType):
-        return f"set[{semantic_type_spelling(typ.inner)}]"
     if isinstance(typ, HirTupleType):
         elements = ", ".join(semantic_type_spelling(item) for item in typ.elements)
         return f"tuple[{elements}]"
     if isinstance(typ, HirArrayType):
         return f"array[{semantic_type_spelling(typ.inner)}, {_array_size_spelling(typ.size)}]"
+    if isinstance(typ, HirArrayIteratorType):
+        suffix = ".storage" if typ.is_storage else ""
+        return f"array.iterator{suffix}[{semantic_type_spelling(typ.inner)}, {typ.array_size}]"
+    if isinstance(typ, HirTupleIteratorType):
+        suffix = ".storage" if typ.is_storage else ""
+        elements = ", ".join(semantic_type_spelling(item) for item in typ.elements)
+        return f"tuple.iterator{suffix}[{elements}]"
     if isinstance(typ, HirVariantType):
         members = ", ".join(semantic_type_spelling(item) for item in typ.members)
         return f"variant[{members}]"
@@ -433,19 +406,6 @@ def _type_key(typ: HirType, *, storage_abi: bool) -> CanonicalTypeKey:
         return CanonicalTypeKey(
             "callable", (*params, CanonicalTypeKey("returns", (return_type,)))
         )
-    if isinstance(typ, (HirListType, HirIListType)):
-        kind = "list" if storage_abi or isinstance(typ, HirListType) else "ilist"
-        return _unary_key(kind, typ.inner, storage_abi=storage_abi)
-    if isinstance(typ, HirDictType):
-        return CanonicalTypeKey(
-            "dict",
-            (
-                _type_key(typ.key, storage_abi=storage_abi),
-                _type_key(typ.value, storage_abi=storage_abi),
-            ),
-        )
-    if isinstance(typ, HirSetType):
-        return _unary_key("set", typ.inner, storage_abi=storage_abi)
     if isinstance(typ, HirTupleType):
         return CanonicalTypeKey(
             "tuple",
@@ -459,6 +419,27 @@ def _type_key(typ: HirType, *, storage_abi: bool) -> CanonicalTypeKey:
             (
                 _type_key(typ.inner, storage_abi=storage_abi),
                 _array_size_key(typ.size),
+            ),
+        )
+    if isinstance(typ, HirArrayIteratorType):
+        return CanonicalTypeKey(
+            "array_iterator_storage" if typ.is_storage else "array_iterator",
+            (
+                _type_key(typ.inner, storage_abi=storage_abi),
+                typ.array_size,
+            ),
+        )
+    if isinstance(typ, HirTupleIteratorType):
+        return CanonicalTypeKey(
+            "tuple_iterator_storage" if typ.is_storage else "tuple_iterator",
+            (
+                *(
+                    _type_key(element, storage_abi=storage_abi)
+                    for element in typ.elements
+                ),
+                CanonicalTypeKey(
+                    "value", (_type_key(typ.value_type, storage_abi=storage_abi),)
+                ),
             ),
         )
     if isinstance(typ, HirVariantType):

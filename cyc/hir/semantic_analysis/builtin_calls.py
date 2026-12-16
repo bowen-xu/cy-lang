@@ -10,13 +10,10 @@ from cyc.hir.nodes import (
     HirAttr,
     HirCall,
     HirCrefType,
-    HirDictType,
     HirExpression,
-    HirListType,
     HirNameRef,
     HirPrimitiveType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -74,16 +71,16 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         resolved_obj_type = self._resolve_type(obj_type)
         if isinstance(resolved_obj_type, HirCrefType):
             inner_type = self._resolve_type(resolved_obj_type.inner)
-            mutating_methods = {"append", "add", "remove"}
-            readonly_builtin_methods = {"contains", "values", "items"}
+            readonly_builtin_methods = {"contains"}
             primitive_method = self._primitive_method_target(
                 inner_type, callee.name
             )
 
-            if callee.name in mutating_methods:
-                raise self._type_error_cls("Cannot call non-const method through cref")
             if (
-                callee.name not in readonly_builtin_methods
+                not (
+                    isinstance(inner_type, (HirArrayType, HirTupleType))
+                    and callee.name in readonly_builtin_methods
+                )
                 and primitive_method is False
             ):
                 return False
@@ -92,32 +89,11 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             obj_type = callee.obj.resolved_type
             resolved_obj_type = self._resolve_type(obj_type)
 
-        if isinstance(resolved_obj_type, HirListType) and callee.name == "append":
-            self._infer_list_append(expr, resolved_obj_type)
-            return True
-        if isinstance(resolved_obj_type, HirSetType) and callee.name == "add":
-            self._infer_set_add(expr, resolved_obj_type)
-            return True
         if (
-            isinstance(
-                resolved_obj_type,
-                (HirListType, HirArrayType, HirTupleType, HirDictType, HirSetType),
-            )
+            isinstance(resolved_obj_type, (HirArrayType, HirTupleType))
             and callee.name == "contains"
         ):
             self._infer_contains(expr, resolved_obj_type)
-            return True
-        if (
-            isinstance(resolved_obj_type, (HirDictType, HirSetType))
-            and callee.name == "remove"
-        ):
-            self._infer_remove(expr, resolved_obj_type)
-            return True
-        if isinstance(resolved_obj_type, HirDictType) and callee.name in {
-            "values",
-            "items",
-        }:
-            self._infer_dict_view_call(expr, resolved_obj_type)
             return True
 
         primitive_method = self._primitive_method_function(obj_type, callee.name, expr.args)
@@ -143,9 +119,7 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
         arg_type = self._resolve_type(expr.args[0].resolved_type)
         if arg_type is None:
             raise self._type_error_cls("len argument has no inferred type")
-        if isinstance(
-            arg_type, (HirListType, HirArrayType, HirTupleType, HirDictType, HirSetType)
-        ) or self._is_dict_view_type(arg_type):
+        if isinstance(arg_type, (HirArrayType, HirTupleType)):
             expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
             return
         len_method = self._len_protocol_method(original_arg, arg_type)
@@ -216,23 +190,11 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
                 else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
             )
             return
-        if isinstance(arg_type, HirListType):
-            expr.resolved_type = self._list_iterator_type(arg_type)
-            return
         if isinstance(arg_type, HirArrayType):
             expr.resolved_type = self._array_iterator_type(arg_type)
             return
         if isinstance(arg_type, HirTupleType):
             expr.resolved_type = self._tuple_iterator_type(arg_type)
-            return
-        if isinstance(arg_type, HirDictType):
-            expr.resolved_type = self._dict_iterator_type(arg_type)
-            return
-        if isinstance(arg_type, HirSetType):
-            expr.resolved_type = self._set_iterator_type(arg_type)
-            return
-        if isinstance(arg_type, HirUnresolvedType) and self._is_dict_view_type(arg_type):
-            expr.resolved_type = self._dict_view_iterator_type(arg_type)
             return
         raise self._type_error_cls(
             "iter currently supports list[T], array[T, N], tuple[...], dict[K, V], "
@@ -254,108 +216,24 @@ class BuiltinCallInferenceMixin(_BuiltinCallInferenceHostBase):
             self._check_assignable(int64_type, arg_type)
         expr.resolved_type = HirUnresolvedType(name="range")
 
-    @override
-    def _infer_list_append(self, expr: HirCall, list_type: HirListType) -> None:
-        if len(expr.args) != 1 or expr.kwargs:
-            raise self._type_error_cls(
-                "list.append expects exactly one positional argument"
-            )
-        expr.args[0] = self._coerce_storage_value(expr.args[0], list_type.inner)
-        arg_type = expr.args[0].resolved_type
-        if arg_type is None:
-            raise self._type_error_cls("list.append argument has no inferred type")
-        self._check_assignable(list_type.inner, arg_type)
-        expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-
-    @override
-    def _infer_set_add(self, expr: HirCall, set_type: HirSetType) -> None:
-        if len(expr.args) != 1 or expr.kwargs:
-            raise self._type_error_cls(
-                "set.add expects exactly one positional argument"
-            )
-        self._check_hashable_runtime_type(set_type.inner, "set element")
-        expr.args[0] = self._coerce_storage_value(expr.args[0], set_type.inner)
-        arg_type = expr.args[0].resolved_type
-        if arg_type is None:
-            raise self._type_error_cls("set.add argument has no inferred type")
-        self._check_assignable(set_type.inner, arg_type)
-        expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-
     def _infer_contains(
         self,
         expr: HirCall,
-        collection_type: HirListType
-        | HirArrayType
-        | HirTupleType
-        | HirDictType
-        | HirSetType,
+        collection_type: HirArrayType | HirTupleType,
     ) -> None:
         if len(expr.args) != 1 or expr.kwargs:
             callee = cast(HirAttr, expr.callee)
             raise self._type_error_cls(
                 f"{callee.name} expects exactly one positional argument"
             )
-        if isinstance(collection_type, HirDictType):
-            key_type = collection_type.key
-            self._check_hashable_runtime_type(key_type, "dict key")
-            expr.args[0] = self._coerce_storage_value(expr.args[0], key_type)
-            arg_type = expr.args[0].resolved_type
-            if arg_type is None:
-                raise self._type_error_cls("contains argument has no inferred type")
-            self._check_assignable(key_type, arg_type)
-        elif isinstance(collection_type, HirSetType):
-            key_type = collection_type.inner
-            self._check_hashable_runtime_type(key_type, "set element")
-            expr.args[0] = self._coerce_storage_value(expr.args[0], key_type)
-            arg_type = expr.args[0].resolved_type
-            if arg_type is None:
-                raise self._type_error_cls("contains argument has no inferred type")
-            self._check_assignable(key_type, arg_type)
-        elif isinstance(collection_type, (HirListType, HirArrayType)):
-            arg_type = expr.args[0].resolved_type
-            if arg_type is None:
-                raise self._type_error_cls("contains argument has no inferred type")
-            self._check_assignable(collection_type.inner, arg_type)
-        else:
-            arg_type = expr.args[0].resolved_type
-            if arg_type is None:
-                raise self._type_error_cls("contains argument has no inferred type")
-            self._check_tuple_membership_comparable(
-                arg_type, collection_type
-            )
-        expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-
-    @override
-    def _infer_remove(
-        self, expr: HirCall, collection_type: HirDictType | HirSetType
-    ) -> None:
-        if len(expr.args) != 1 or expr.kwargs:
-            callee = cast(HirAttr, expr.callee)
-            raise self._type_error_cls(
-                f"{callee.name} expects exactly one positional argument"
-            )
-        key_type = (
-            collection_type.key
-            if isinstance(collection_type, HirDictType)
-            else collection_type.inner
-        )
-        self._check_hashable_runtime_type(
-            key_type,
-            "dict key" if isinstance(collection_type, HirDictType) else "set element",
-        )
-        expr.args[0] = self._coerce_storage_value(expr.args[0], key_type)
         arg_type = expr.args[0].resolved_type
         if arg_type is None:
-            raise self._type_error_cls("remove argument has no inferred type")
-        self._check_assignable(key_type, arg_type)
+            raise self._type_error_cls("contains argument has no inferred type")
+        if isinstance(collection_type, HirArrayType):
+            self._check_assignable(collection_type.inner, arg_type)
+        else:
+            self._check_tuple_membership_comparable(arg_type, collection_type)
         expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-
-    @override
-    def _infer_dict_view_call(self, expr: HirCall, dict_type: HirDictType) -> None:
-        callee = cast(HirAttr, expr.callee)
-        if expr.args or expr.kwargs:
-            raise self._type_error_cls(f"dict.{callee.name} expects no arguments")
-        expr.resolved_type = self._dict_view_type(dict_type, callee.name)
 
     @override
     def _infer_alloc_call(self, expr: HirCall) -> None:

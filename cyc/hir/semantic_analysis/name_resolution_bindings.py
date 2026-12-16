@@ -11,6 +11,7 @@ from cyc.hir.decorators import (
 )
 from cyc.hir.interface_keys import (
     InterfaceTypeSignatureKey,
+    interface_param_signature_key,
     interface_type_signature_key,
 )
 from cyc.hir.module_imports import decl_public_name
@@ -163,7 +164,7 @@ class TopLevelNameBindingMixin(_TopLevelNameBindingHostBase):
         self, func: HirFunction
     ) -> tuple[InterfaceTypeSignatureKey, ...]:
         return tuple(
-            interface_type_signature_key(param.type_annotation) for param in func.params
+            interface_param_signature_key(param) for param in func.params
         )
 
     def _build_global_scope(self) -> HirScope:

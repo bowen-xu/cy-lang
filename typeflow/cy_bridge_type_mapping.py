@@ -220,15 +220,11 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> HirType:
     from cyc.hir.nodes import (
         HirArrayType,
         HirCrefType,
-        HirDictType,
         HirFuncType,
         HirGenericClassType,
-        HirIListType,
-        HirListType,
         HirPrimitiveType,
         HirPtrType,
         HirRefType,
-        HirSetType,
         HirTupleType,
         HirTypeObjectType,
         HirUnionType,
@@ -294,20 +290,21 @@ def cy_hir_type_from_type_key(typ: TypeKey) -> HirType:
         if not typ.args:
             return HirUrefType()
         return HirUrefType()
-    if typ.kind == TypeKind.LIST:
-        return HirListType(inner=single_inner(typ))
-    if typ.kind == TypeKind.ILIST:
-        return HirIListType(inner=single_inner(typ))
+    if typ.kind in {TypeKind.LIST, TypeKind.ILIST}:
+        return HirGenericClassType(name="list", type_args=[single_inner(typ)])
     if typ.kind == TypeKind.SET:
-        return HirSetType(inner=single_inner(typ))
+        return HirGenericClassType(name="set", type_args=[single_inner(typ)])
     if typ.kind == TypeKind.DICT:
         if len(typ.args) != 2:
             raise CyTypeFlowBridgeError(
                 f"dict TypeFlow type expects 2 arguments: {typ}"
             )
-        return HirDictType(
-            key=cy_hir_type_from_type_key(typ.args[0]),
-            value=cy_hir_type_from_type_key(typ.args[1]),
+        return HirGenericClassType(
+            name="dict",
+            type_args=[
+                cy_hir_type_from_type_key(typ.args[0]),
+                cy_hir_type_from_type_key(typ.args[1]),
+            ],
         )
     if typ.kind == TypeKind.TUPLE:
         return HirTupleType(

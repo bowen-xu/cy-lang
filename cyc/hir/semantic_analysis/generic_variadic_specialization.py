@@ -16,7 +16,7 @@ from cyc.hir.semantic_analysis.generated_names import GeneratedNameAllocator
 from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
 from cyc.hir.statement_nodes import HirVarDecl
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
-from cyc.hir.type_nodes import HirDictType, HirType, HirUnresolvedType
+from cyc.hir.type_nodes import HirGenericClassType, HirType, HirUnresolvedType
 
 __all__: list[str] = ["VariadicSpecializationMixin"]
 
@@ -366,9 +366,12 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
             )
         value_type = self._resolve_type(value_annotation)
         dict_type = self._resolve_type(
-            HirDictType(
-                key=HirUnresolvedType(name="str"),
-                value=copy.deepcopy(value_type),
+            HirGenericClassType(
+                name="dict",
+                type_args=[
+                    HirUnresolvedType(name="str"),
+                    copy.deepcopy(value_type),
+                ],
             )
         )
         param = HirParam(

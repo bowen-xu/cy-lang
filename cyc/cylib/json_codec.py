@@ -68,6 +68,16 @@ class JsonObject:
             raise CylibFormatError(f"{self._context}.{key}: expected boolean")
         return value
 
+    def optional_flag(self, key: str, default: bool = False) -> bool:
+        """Return an optional boolean field, defaulting when absent."""
+
+        if key not in self._values:
+            return default
+        value = self._values[key]
+        if not isinstance(value, bool):
+            raise CylibFormatError(f"{self._context}.{key}: expected boolean")
+        return value
+
     def texts(self, key: str) -> tuple[str, ...]:
         """Return a required list of strings."""
 

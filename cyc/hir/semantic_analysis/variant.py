@@ -18,21 +18,17 @@ from cyc.hir.nodes import (
     HirCrefExpr,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
     HirGenericClassType,
-    HirIListType,
     HirListLiteral,
-    HirListType,
     HirNameRef,
     HirPrimitiveType,
     HirPtrType,
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
-    HirSetType,
     HirTupleLiteral,
     HirTupleType,
     HirType,
@@ -87,10 +83,6 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
         raise TypeError(f"Expected variant target type, got {typ}")
 
     def _storage_type_context(self, typ: HirType) -> HirType:
-        if isinstance(typ, HirIListType):
-            raise self._type_error_cls(
-                "ilist[T] is only valid as a callable parameter type"
-            )
         if isinstance(typ, HirUnresolvedType):
             resolved = self._resolve_type(typ)
             if resolved is not typ:
@@ -113,16 +105,6 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
         if isinstance(typ, HirVariantType):
             typ.members = [self._storage_type_context(member) for member in typ.members]
             return normalize_variant_type(typ, self._resolve_type)
-        if isinstance(typ, HirListType):
-            typ.inner = self._storage_type_context(typ.inner)
-            return self._resolve_type(typ)
-        if isinstance(typ, HirDictType):
-            typ.key = self._storage_type_context(typ.key)
-            typ.value = self._storage_type_context(typ.value)
-            return self._resolve_type(typ)
-        if isinstance(typ, HirSetType):
-            typ.inner = self._storage_type_context(typ.inner)
-            return self._resolve_type(typ)
         if isinstance(typ, HirTupleType):
             typ.elements = [
                 self._storage_type_context(element) for element in typ.elements
@@ -149,12 +131,7 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
                 self._storage_type_context(typ.return_type) if typ.return_type else None
             )
             return self._resolve_type(typ)
-        typ = self._resolve_type(typ)
-        if isinstance(typ, HirIListType):
-            raise self._type_error_cls(
-                "ilist[T] is only valid as a callable parameter type"
-            )
-        return typ
+        return self._resolve_type(typ)
 
     @override
     def _select_variant_member(
@@ -248,21 +225,6 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
     ) -> HirExpression:
         expected_type = self._resolve_type(expected_type)
         if isinstance(expr, HirListLiteral):
-            if isinstance(expected_type, HirListType):
-                expr.elements = [
-                    self._coerce_storage_value(element, expected_type.inner)
-                    for element in expr.elements
-                ]
-                expr.resolved_type = expected_type
-                return expr
-            if isinstance(expected_type, HirIListType):
-                list_type = self._resolve_type(HirListType(inner=expected_type.inner))
-                expr.elements = [
-                    self._coerce_storage_value(element, expected_type.inner)
-                    for element in expr.elements
-                ]
-                expr.resolved_type = list_type
-                return expr
             list_args = std_container_type_args(expected_type, self._classes, "list")
             if list_args is not None:
                 expr.elements = [
@@ -279,16 +241,6 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
                     expr = self._coerce_storage_value(expr, expected_type.inner)
                     return self._coerce_argument_expr(expr, expected_type)
         if isinstance(expr, HirDictLiteral):
-            if isinstance(expected_type, HirDictType):
-                expr.entries = [
-                    (
-                        self._coerce_storage_value(key, expected_type.key),
-                        self._coerce_storage_value(value, expected_type.value),
-                    )
-                    for key, value in expr.entries
-                ]
-                expr.resolved_type = expected_type
-                return expr
             dict_args = std_container_type_args(expected_type, self._classes, "dict")
             if dict_args is not None:
                 expr.entries = [
@@ -308,13 +260,6 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
                     expr = self._coerce_storage_value(expr, expected_type.inner)
                     return self._coerce_argument_expr(expr, expected_type)
         if isinstance(expr, HirSetLiteral):
-            if isinstance(expected_type, HirSetType):
-                expr.elements = [
-                    self._coerce_storage_value(element, expected_type.inner)
-                    for element in expr.elements
-                ]
-                expr.resolved_type = expected_type
-                return expr
             set_args = std_container_type_args(expected_type, self._classes, "set")
             if set_args is not None:
                 expr.elements = [
@@ -373,21 +318,6 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
     ) -> HirExpression:
         expected_type = self._resolve_type(expected_type)
         if isinstance(expr, HirListLiteral):
-            if isinstance(expected_type, HirListType):
-                expr.elements = [
-                    self._infer_and_coerce_storage_child(element, expected_type.inner)
-                    for element in expr.elements
-                ]
-                expr.resolved_type = expected_type
-                return expr
-            if isinstance(expected_type, HirIListType):
-                list_type = self._resolve_type(HirListType(inner=expected_type.inner))
-                expr.elements = [
-                    self._infer_and_coerce_storage_child(element, expected_type.inner)
-                    for element in expr.elements
-                ]
-                expr.resolved_type = list_type
-                return expr
             list_args = std_container_type_args(expected_type, self._classes, "list")
             if list_args is not None:
                 expr.elements = [
@@ -403,19 +333,6 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
                 if inner_list_args is not None:
                     return self._infer_storage_expr(expr, expected_type.inner)
         if isinstance(expr, HirDictLiteral):
-            if isinstance(expected_type, HirDictType):
-                self._check_hashable_runtime_type(expected_type.key, "dict key")
-                expr.entries = [
-                    (
-                        self._infer_and_coerce_storage_child(key, expected_type.key),
-                        self._infer_and_coerce_storage_child(
-                            value, expected_type.value
-                        ),
-                    )
-                    for key, value in expr.entries
-                ]
-                expr.resolved_type = expected_type
-                return expr
             dict_args = std_container_type_args(expected_type, self._classes, "dict")
             if dict_args is not None:
                 self._check_hashable_runtime_type(dict_args[0], "dict key")
@@ -435,14 +352,6 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
                 if inner_dict_args is not None:
                     return self._infer_storage_expr(expr, expected_type.inner)
         if isinstance(expr, HirSetLiteral):
-            if isinstance(expected_type, HirSetType):
-                self._check_hashable_runtime_type(expected_type.inner, "set element")
-                expr.elements = [
-                    self._infer_and_coerce_storage_child(element, expected_type.inner)
-                    for element in expr.elements
-                ]
-                expr.resolved_type = expected_type
-                return expr
             set_args = std_container_type_args(expected_type, self._classes, "set")
             if set_args is not None:
                 self._check_hashable_runtime_type(set_args[0], "set element")

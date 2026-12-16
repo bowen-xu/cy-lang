@@ -6,6 +6,7 @@ import copy
 from collections.abc import Iterable, Iterator
 
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirAssign,
     HirBinOp,
@@ -14,23 +15,20 @@ from cyc.hir.nodes import (
     HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFor,
     HirFunction,
     HirFuncType,
     HirGenericClassConsExpr,
     HirGenericClassType,
-    HirIListType,
     HirImport,
-    HirListType,
     HirModule,
     HirNameRef,
     HirNode,
     HirParam,
     HirPtrType,
     HirRefType,
-    HirSetType,
     HirSubscript,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -320,17 +318,17 @@ def _type_class_refs(
             HirVrefType,
             HirConstType,
             HirTypeObjectType,
-            HirListType,
-            HirIListType,
-            HirSetType,
             HirArrayType,
+            HirArrayIteratorType,
         ),
     ):
         return _type_class_refs(typ.inner, origin_decl, modules_by_name)
-    if isinstance(typ, HirDictType):
-        return _type_class_refs(
-            typ.key, origin_decl, modules_by_name
-        ) + _type_class_refs(typ.value, origin_decl, modules_by_name)
+    if isinstance(typ, HirTupleIteratorType):
+        iter_refs: list[HirNameRef] = []
+        for element in typ.elements:
+            iter_refs.extend(_type_class_refs(element, origin_decl, modules_by_name))
+        iter_refs.extend(_type_class_refs(typ.value_type, origin_decl, modules_by_name))
+        return iter_refs
     if isinstance(typ, HirTupleType):
         tuple_refs: list[HirNameRef] = []
         for element in typ.elements:

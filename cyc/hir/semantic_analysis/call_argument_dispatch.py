@@ -12,7 +12,6 @@ from cyc.hir.nodes import (
     HirCallSourceEntry,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
@@ -105,16 +104,12 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
             source_type = self._resolve_type(source.resolved_type)
             key_type: HirType | None = None
             val_type: HirType | None = None
-            if isinstance(source_type, HirDictType):
-                key_type = self._resolve_type(source_type.key)
-                val_type = self._resolve_type(source_type.value)
-            else:
-                std_dict_args = std_container_type_args(
-                    source_type, self._classes, "dict"
-                )
-                if std_dict_args is not None and len(std_dict_args) == 2:
-                    key_type = self._resolve_type(std_dict_args[0])
-                    val_type = self._resolve_type(std_dict_args[1])
+            std_dict_args = std_container_type_args(
+                source_type, self._classes, "dict"
+            )
+            if std_dict_args is not None and len(std_dict_args) == 2:
+                key_type = self._resolve_type(std_dict_args[0])
+                val_type = self._resolve_type(std_dict_args[1])
             if not (key_type is not None and val_type is not None and is_str_hir_type(key_type)):
                 raise self._type_error_cls(
                     "call keyword unpacking with ** currently requires a dict literal "

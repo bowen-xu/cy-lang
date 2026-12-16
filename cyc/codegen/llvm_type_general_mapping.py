@@ -14,6 +14,7 @@ from cyc.codegen.llvm_type_contracts import (
 )
 from cyc.codegen.llvm_type_host import LLVMTypeCodegenHost
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirConstType,
     HirCrefType,
@@ -21,6 +22,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -111,76 +113,22 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
                 self._llvm_type(hir_type.inner),
                 concrete_array_size(hir_type),
             )
+        if isinstance(hir_type, HirArrayIteratorType):
+            layout = array_iterator_layout(hir_type)
+            array_type = HirArrayType(inner=layout.element_type, size=layout.size)
+            storage_type = self._struct_type(
+                [self._ptr_to(self._llvm_type(array_type)), self._int64]
+            )
+            return storage_type if hir_type.is_storage else self._ptr_to(storage_type)
+        if isinstance(hir_type, HirTupleIteratorType):
+            layout = tuple_iterator_layout(hir_type)
+            tuple_type = HirTupleType(elements=list(layout.element_types))
+            storage_type = self._struct_type(
+                [self._ptr_to(self._llvm_type(tuple_type)), self._int64]
+            )
+            return storage_type if hir_type.is_storage else self._ptr_to(storage_type)
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "slice":
             return self._llvm_slice_type()
-        if (
-            isinstance(hir_type, HirUnresolvedType)
-            and hir_type.name == "list.iterator.storage"
-        ):
-            return self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
-            )
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "list.iterator":
-            storage_type = self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
-            )
-            return self._ptr_to(storage_type)
-        if (
-            isinstance(hir_type, HirUnresolvedType)
-            and hir_type.name == "array.iterator.storage"
-        ):
-            layout = array_iterator_layout(hir_type)
-            array_type = HirArrayType(inner=layout.element_type, size=layout.size)
-            return self._struct_type(
-                [self._ptr_to(self._llvm_type(array_type)), self._int64]
-            )
-        if (
-            isinstance(hir_type, HirUnresolvedType)
-            and hir_type.name == "array.iterator"
-        ):
-            layout = array_iterator_layout(hir_type)
-            array_type = HirArrayType(inner=layout.element_type, size=layout.size)
-            storage_type = self._struct_type(
-                [self._ptr_to(self._llvm_type(array_type)), self._int64]
-            )
-            return self._ptr_to(storage_type)
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {
-            "dict.iterator.storage",
-            "set.iterator.storage",
-        }:
-            return self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
-            )
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "dict.iterator":
-            storage_type = self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
-            )
-            return self._ptr_to(storage_type)
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "set.iterator":
-            storage_type = self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
-            )
-            return self._ptr_to(storage_type)
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {
-            "dict.values.iterator.storage",
-            "dict.items.iterator.storage",
-        }:
-            return self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
-            )
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {
-            "dict.values.iterator",
-            "dict.items.iterator",
-        }:
-            storage_type = self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
-            )
-            return self._ptr_to(storage_type)
-        if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {
-            "dict.values.view.storage",
-            "dict.items.view.storage",
-        }:
-            return self._struct_type([self._ptr_to(self._int8), self._int64])
         if (
             isinstance(hir_type, HirUnresolvedType)
             and hir_type.name == EXCEPTION_OBJECT_TYPE_NAME
@@ -195,25 +143,6 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
             return self._struct_type(
                 [self._llvm_type(field.type) for field in EXCEPTION_RECORD_FIELDS]
             )
-        if (
-            isinstance(hir_type, HirUnresolvedType)
-            and hir_type.name == "tuple.iterator.storage"
-        ):
-            layout = tuple_iterator_layout(hir_type)
-            tuple_type = HirTupleType(elements=list(layout.element_types))
-            return self._struct_type(
-                [self._ptr_to(self._llvm_type(tuple_type)), self._int64]
-            )
-        if (
-            isinstance(hir_type, HirUnresolvedType)
-            and hir_type.name == "tuple.iterator"
-        ):
-            layout = tuple_iterator_layout(hir_type)
-            tuple_type = HirTupleType(elements=list(layout.element_types))
-            storage_type = self._struct_type(
-                [self._ptr_to(self._llvm_type(tuple_type)), self._int64]
-            )
-            return self._ptr_to(storage_type)
         if (
             isinstance(hir_type, HirUnresolvedType)
             and hir_type.name in self._class_types

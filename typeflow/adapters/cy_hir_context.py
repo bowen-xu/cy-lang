@@ -86,20 +86,18 @@ CY_HIR_DIRECT_EXPRESSION_NODES = frozenset(
 )
 CY_HIR_DIRECT_TYPE_NODES = frozenset(
     {
+        "HirArrayIteratorType",
         "HirArrayType",
         "HirAssociatedTypeRef",
         "HirConstrainedProtocolType",
         "HirConstType",
         "HirCrefType",
-        "HirDictType",
         "HirFuncType",
         "HirGenericClassType",
-        "HirIListType",
-        "HirListType",
         "HirPrimitiveType",
         "HirPtrType",
         "HirRefType",
-        "HirSetType",
+        "HirTupleIteratorType",
         "HirTupleType",
         "HirTypeObjectType",
         "HirUnionType",
@@ -130,9 +128,7 @@ CY_HIR_CALL_ARGUMENT_NODES = frozenset(
 CY_HIR_METADATA_NODES = frozenset(
     {
         "HirDecorator",
-        "HirDictViewTypeMetadata",
         "HirExpression",
-        "HirIteratorTypeMetadata",
         "HirNode",
         "HirScope",
         "HirStatement",

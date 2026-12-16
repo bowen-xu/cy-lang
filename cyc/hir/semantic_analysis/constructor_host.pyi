@@ -10,11 +10,9 @@ from cyc.hir.nodes import (
     HirFunction,
     HirGenericClassConsExpr,
     HirGenericParam,
-    HirListType,
     HirNewExpr,
     HirParam,
     HirType,
-    HirUnresolvedType,
 )
 from cyc.hir.semantic_analysis.type_check_host import TypeCheckMixinBase
 
@@ -65,7 +63,6 @@ class ConstructorInferenceHost(TypeCheckMixinBase):
     def _function_has_class_constraint_params(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool: ...
-    def _list_iterator_type(self, list_type: HirListType) -> HirUnresolvedType: ...
     def _monomorphize_class_constraint_params(
         self,
         func: HirFunction,

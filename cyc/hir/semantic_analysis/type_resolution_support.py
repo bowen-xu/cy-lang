@@ -6,22 +6,20 @@ import copy
 from typing import cast, overload, override
 
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirAssociatedTypeRef,
     HirClass,
     HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
     HirScope,
-    HirSetType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirTypeAlias,
@@ -99,6 +97,12 @@ class TypeResolutionSupportMixin(TypeCheckMixinBase):
             }
             return t
         if isinstance(t, HirGenericClassType):
+            if any(
+                isinstance(arg, HirUnresolvedType) and arg.name == "?"
+                for arg in t.type_args
+            ):
+                t.type_args = [self._resolve_type(arg) for arg in t.type_args]
+                return t
             return self._resolve_generic_class_type(t)
         if isinstance(t, HirRefType):
             t.inner = self._resolve_type(t.inner)
@@ -129,47 +133,19 @@ class TypeResolutionSupportMixin(TypeCheckMixinBase):
         if isinstance(t, HirTypeObjectType):
             t.inner = self._resolve_type(t.inner)
             return t
-        if isinstance(t, HirListType):
-            t.inner = self._resolve_type(t.inner)
-            if (
-                "list" in self._classes
-                and not (isinstance(t.inner, HirUnresolvedType) and t.inner.name == "?")
-            ):
-                return self._resolve_generic_class_type(
-                    HirGenericClassType(name="list", type_args=[t.inner])
-                )
-            return t
-        if isinstance(t, HirIListType):
-            t.inner = self._resolve_type(t.inner)
-            return t
-        if isinstance(t, HirDictType):
-            t.key = self._resolve_type(t.key)
-            t.value = self._resolve_type(t.value)
-            if (
-                "dict" in self._classes
-                and not (isinstance(t.key, HirUnresolvedType) and t.key.name == "?")
-                and not (isinstance(t.value, HirUnresolvedType) and t.value.name == "?")
-            ):
-                return self._resolve_generic_class_type(
-                    HirGenericClassType(name="dict", type_args=[t.key, t.value])
-                )
-            return t
-        if isinstance(t, HirSetType):
-            t.inner = self._resolve_type(t.inner)
-            if (
-                "set" in self._classes
-                and not (isinstance(t.inner, HirUnresolvedType) and t.inner.name == "?")
-            ):
-                return self._resolve_generic_class_type(
-                    HirGenericClassType(name="set", type_args=[t.inner])
-                )
-            return t
         if isinstance(t, HirTupleType):
             t.elements = [self._resolve_type(e) for e in t.elements]
             return t
         if isinstance(t, HirArrayType):
             t.inner = self._resolve_type(t.inner)
             t.size = self._resolve_array_size(t.size)
+            return t
+        if isinstance(t, HirArrayIteratorType):
+            t.inner = self._resolve_type(t.inner)
+            return t
+        if isinstance(t, HirTupleIteratorType):
+            t.elements = tuple(self._resolve_type(e) for e in t.elements)
+            t.value_type = self._resolve_type(t.value_type)
             return t
         if isinstance(t, HirVariantType):
             t.members = [self._resolve_type(m) for m in t.members]

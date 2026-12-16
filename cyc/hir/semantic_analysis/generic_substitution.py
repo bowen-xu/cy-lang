@@ -65,18 +65,14 @@ from cyc.hir.statement_nodes import (
     HirWhile,
 )
 from cyc.hir.traversal import clone_hir_subtree, direct_hir_children
-from cyc.hir.type_identity import semantic_type_spelling, std_container_type_args
+from cyc.hir.type_identity import semantic_type_spelling
 from cyc.hir.type_nodes import (
     HirArrayType,
     HirCrefType,
-    HirDictType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
     HirNode,
     HirPtrType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -227,49 +223,6 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
                             ann_arg, actual_arg, generic_names, type_args
                         )
                     return
-            if (
-                annotation.name == "list"
-                and len(annotation.type_args) == 1
-                and isinstance(actual, HirListType)
-            ):
-                self._bind_generic_arg_types(
-                    annotation.type_args[0], actual.inner, generic_names, type_args
-                )
-                return
-            if (
-                annotation.name == "set"
-                and len(annotation.type_args) == 1
-                and isinstance(actual, HirSetType)
-            ):
-                self._bind_generic_arg_types(
-                    annotation.type_args[0], actual.inner, generic_names, type_args
-                )
-                return
-            if (
-                annotation.name == "dict"
-                and len(annotation.type_args) == 2
-                and isinstance(actual, HirDictType)
-            ):
-                self._bind_generic_arg_types(
-                    annotation.type_args[0], actual.key, generic_names, type_args
-                )
-                self._bind_generic_arg_types(
-                    annotation.type_args[1], actual.value, generic_names, type_args
-                )
-                return
-            return
-        if isinstance(annotation, HirIListType):
-            std_list_args = std_container_type_args(actual, self._classes, "list")
-            if std_list_args is not None:
-                self._bind_generic_arg_types(
-                    annotation.inner, std_list_args[0], generic_names, type_args
-                )
-                return
-            if isinstance(actual, HirListType):
-                self._bind_generic_arg_types(
-                    annotation.inner, actual.inner, generic_names, type_args
-                )
-                return
             return
         if isinstance(
             annotation, (HirPtrType, HirRefType, HirCrefType, HirVrefType)
@@ -292,24 +245,6 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
         if isinstance(annotation, HirArrayType) and isinstance(actual, HirArrayType):
             self._bind_generic_arg_types(
                 annotation.inner, actual.inner, generic_names, type_args
-            )
-            return
-        if isinstance(annotation, HirListType) and isinstance(actual, HirListType):
-            self._bind_generic_arg_types(
-                annotation.inner, actual.inner, generic_names, type_args
-            )
-            return
-        if isinstance(annotation, HirSetType) and isinstance(actual, HirSetType):
-            self._bind_generic_arg_types(
-                annotation.inner, actual.inner, generic_names, type_args
-            )
-            return
-        if isinstance(annotation, HirDictType) and isinstance(actual, HirDictType):
-            self._bind_generic_arg_types(
-                annotation.key, actual.key, generic_names, type_args
-            )
-            self._bind_generic_arg_types(
-                annotation.value, actual.value, generic_names, type_args
             )
             return
         resolved_annotation = self._resolve_type(annotation)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import TypedDict, cast
 
 from cyc.hir.nodes import HirType, HirUnresolvedType
@@ -13,13 +12,11 @@ from cyc.mir.ir import MirOperand, MirVar
 __all__: list[str] = [
     "HEAP_ITERATOR_STORAGE_NAMES",
     "HEAP_ITERATOR_TYPE_NAMES",
-    "ContainerCleanupIteratorType",
     "ContainerCleanupMetadata",
     "OwnedArrayDestructorMetadata",
     "container_kind",
     "container_type",
     "is_heap_iterator_type",
-    "iterator_type_layout",
     "mir_var_from_operand",
     "optional_container_cleanup_metadata",
     "required_cleanup_operand",
@@ -61,15 +58,6 @@ class OwnedArrayDestructorMetadata(TypedDict):
 
     array_type: HirType
     callable_storage_abi: CallableStorageAbi | None
-
-
-@dataclass
-class ContainerCleanupIteratorType(HirUnresolvedType):
-    """Declare the complete HIR layout metadata required for iterator/view storage lowering."""
-
-    inner: HirType | None = None
-    key: HirType | None = None
-    value: HirType | None = None
 
 
 def optional_container_cleanup_metadata(raw: object) -> ContainerCleanupMetadata:
@@ -115,30 +103,3 @@ def container_type(metadata: ContainerCleanupMetadata) -> HirType:
     if hir_type is None:
         raise TypeError("container cleanup metadata requires type")
     return hir_type
-
-
-def iterator_type_layout(hir_type: HirType) -> ContainerCleanupIteratorType:
-    """Narrow the iterator/view HIR type and copy producer-declared layout metadata."""
-
-    if not isinstance(hir_type, HirUnresolvedType):
-        raise TypeError(f"Unsupported iterator cleanup type: {hir_type}")
-    if hir_type.name.startswith(("list.", "set.", "array.")):
-        inner = hir_type.iterator_metadata.inner
-        if inner is None:
-            raise TypeError(f"{hir_type} is missing its iterator element type")
-        return ContainerCleanupIteratorType(name=hir_type.name, inner=inner)
-    if hir_type.name.startswith("dict."):
-        if ".iterator" in hir_type.name:
-            key = hir_type.iterator_metadata.key
-            value = hir_type.iterator_metadata.value
-        else:
-            key = hir_type.dict_view_metadata.key
-            value = hir_type.dict_view_metadata.value
-        if key is None or value is None:
-            raise TypeError(f"{hir_type} is missing its key/value type")
-        return ContainerCleanupIteratorType(
-            name=hir_type.name,
-            key=key,
-            value=value,
-        )
-    return ContainerCleanupIteratorType(name=hir_type.name)

@@ -9,7 +9,6 @@ from cyc.hir.nodes import (
     HirCrefExpr,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
@@ -17,12 +16,10 @@ from cyc.hir.nodes import (
     HirGenericClassType,
     HirGenericClassTypeObjectExpr,
     HirListLiteral,
-    HirListType,
     HirNameRef,
     HirPrimitiveType,
     HirRefExpr,
     HirSetLiteral,
-    HirSetType,
     HirType,
     HirTypeAlias,
     HirTypeObjectType,
@@ -434,9 +431,6 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
         ):
             return
         resolved_decl = decl_type
-        if isinstance(resolved_decl, (HirListType, HirDictType, HirSetType)):
-            decl.initializer.resolved_type = resolved_decl
-            return
         if (
             (
                 isinstance(decl.initializer, HirListLiteral)

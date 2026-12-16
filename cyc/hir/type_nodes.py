@@ -17,23 +17,19 @@ from cyc.hir.scope_contract import (
 from cyc.hir.source_location import SourceSpan
 
 __all__: list[str] = [
+    "HirArrayIteratorType",
     "HirArrayType",
     "HirAssociatedTypeRef",
     "HirConstType",
     "HirConstrainedProtocolType",
     "HirCrefType",
-    "HirDictType",
-    "HirDictViewTypeMetadata",
     "HirFuncType",
     "HirGenericClassType",
-    "HirIListType",
-    "HirIteratorTypeMetadata",
-    "HirListType",
     "HirNode",
     "HirPrimitiveType",
     "HirPtrType",
     "HirRefType",
-    "HirSetType",
+    "HirTupleIteratorType",
     "HirTupleType",
     "HirType",
     "HirTypeObjectType",
@@ -127,48 +123,11 @@ class HirType(HirNode):
         del memo
 
 
-@dataclass(slots=True)
-class HirDictViewTypeMetadata:
-    """Store the key and value types of a dict view type."""
-
-    key: HirType | None = None
-    value: HirType | None = None
-
-
-@dataclass(slots=True)
-class HirIteratorTypeMetadata:
-    """Store the resolved element type and container shape of a built-in iterator type."""
-
-    inner: HirType | None = None
-    array_size: int | None = None
-    key: HirType | None = None
-    value: HirType | None = None
-    elements: tuple[HirType, ...] | None = None
-    value_type: HirType | None = None
-
-
 @dataclass
 class HirUnresolvedType(HirType):
     """Represent a type name not yet bound to a named declaration."""
 
     name: str
-    dict_view_metadata: HirDictViewTypeMetadata = field(
-        default_factory=HirDictViewTypeMetadata,
-        init=False,
-        repr=False,
-        compare=False,
-    )
-    iterator_metadata: HirIteratorTypeMetadata = field(
-        default_factory=HirIteratorTypeMetadata,
-        init=False,
-        repr=False,
-        compare=False,
-    )
-
-    @override
-    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
-        self.dict_view_metadata = copy.deepcopy(self.dict_view_metadata, memo)
-        self.iterator_metadata = copy.deepcopy(self.iterator_metadata, memo)
 
     @override
     def __repr__(self) -> str:
@@ -300,68 +259,6 @@ class HirFuncType(HirType):
 
 
 @dataclass
-class HirListType(HirType):
-    """Mutable list type."""
-
-    inner: HirType
-
-    @override
-    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
-        self.inner = copy.deepcopy(self.inner, memo)
-
-    @override
-    def __repr__(self) -> str:
-        return f"list[{self.inner}]"
-
-
-@dataclass
-class HirIListType(HirType):
-    """Initializer-list parameter surface; lowered to list[T] at callable boundaries."""
-
-    inner: HirType
-
-    @override
-    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
-        self.inner = copy.deepcopy(self.inner, memo)
-
-    @override
-    def __repr__(self) -> str:
-        return f"ilist[{self.inner}]"
-
-
-@dataclass
-class HirDictType(HirType):
-    """Key-value map type."""
-
-    key: HirType
-    value: HirType
-
-    @override
-    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
-        self.key = copy.deepcopy(self.key, memo)
-        self.value = copy.deepcopy(self.value, memo)
-
-    @override
-    def __repr__(self) -> str:
-        return f"dict[{self.key}, {self.value}]"
-
-
-@dataclass
-class HirSetType(HirType):
-    """Set type."""
-
-    inner: HirType
-
-    @override
-    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
-        self.inner = copy.deepcopy(self.inner, memo)
-
-    @override
-    def __repr__(self) -> str:
-        return f"set[{self.inner}]"
-
-
-@dataclass
 class HirTupleType(HirType):
     """Fixed-length heterogeneous tuple type."""
 
@@ -391,6 +288,44 @@ class HirArrayType(HirType):
     @override
     def __repr__(self) -> str:
         return f"array[{self.inner}, {self.size}]"
+
+
+@dataclass
+class HirArrayIteratorType(HirType):
+    """Built-in iterator type for fixed-length arrays."""
+
+    inner: HirType
+    array_size: int
+    is_storage: bool = False
+
+    @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.inner = copy.deepcopy(self.inner, memo)
+
+    @override
+    def __repr__(self) -> str:
+        suffix = ".storage" if self.is_storage else ""
+        return f"array.iterator{suffix}[{self.inner}, {self.array_size}]"
+
+
+@dataclass
+class HirTupleIteratorType(HirType):
+    """Built-in iterator type for fixed-length tuples."""
+
+    elements: tuple[HirType, ...]
+    value_type: HirType
+    is_storage: bool = False
+
+    @override
+    def _deepcopy_type_fields(self, memo: dict[int, object]) -> None:
+        self.elements = tuple(copy.deepcopy(element, memo) for element in self.elements)
+        self.value_type = copy.deepcopy(self.value_type, memo)
+
+    @override
+    def __repr__(self) -> str:
+        suffix = ".storage" if self.is_storage else ""
+        elems = ", ".join(repr(element) for element in self.elements)
+        return f"tuple.iterator{suffix}[{elems}]"
 
 
 @dataclass

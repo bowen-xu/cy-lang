@@ -17,6 +17,7 @@ from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.nodes import (
     HirArrayConsExpr,
+    HirArrayIteratorType,
     HirArrayType,
     HirAssign,
     HirAssociatedTypeDecl,
@@ -28,7 +29,6 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFor,
     HirFunction,
@@ -38,7 +38,6 @@ from cyc.hir.nodes import (
     HirGenericParam,
     HirIf,
     HirListLiteral,
-    HirListType,
     HirLiteral,
     HirMatch,
     HirMatchCase,
@@ -53,11 +52,11 @@ from cyc.hir.nodes import (
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
-    HirSetType,
     HirSlice,
     HirStatement,
     HirSubscript,
     HirTry,
+    HirTupleIteratorType,
     HirTupleLiteral,
     HirTupleType,
     HirType,
@@ -1119,11 +1118,6 @@ class TypeInferrer(
         """Compatibility entry point: delegate to the loop inference analyzer."""
 
         self._loop_inference_analyzer.infer_for_stmt(stmt)
-
-    def _is_dict_view_type(self, typ: HirType | None) -> bool:
-        """Compatibility entry point: delegate dict view detection to the loop analyzer."""
-
-        return self._loop_inference_analyzer.is_dict_view_type(typ)
 
     # Protocol-inference host contract.  Protocol declaration, class
     # interface and runtime surface recursion stay inside the analyzer.
@@ -4001,11 +3995,6 @@ class TypeInferrer(
 
         return self._is_class_interface_type(typ)
 
-    def expression_inference_is_dict_view_type(self, typ: HirType | None) -> bool:
-        """Provide is dict view type support for expression inference collaborators."""
-
-        return self._is_dict_view_type(typ)
-
     def expression_inference_match_narrowed_expr_type(
         self, expr: HirExpression
     ) -> HirType | None:
@@ -4918,49 +4907,15 @@ class TypeInferrer(
 
         return self._coerce_storage_value(expr, expected_type)
 
-    def builtin_array_iterator_type(self, typ: HirArrayType) -> HirUnresolvedType:
+    def builtin_array_iterator_type(self, typ: HirArrayType) -> HirArrayIteratorType:
         """Return the array iterator type."""
 
         return self._loop_inference_analyzer.array_iterator_type(typ)
 
-    def builtin_dict_iterator_type(self, typ: HirDictType) -> HirUnresolvedType:
-        """Return the dict iterator type."""
-
-        return self._loop_inference_analyzer.dict_iterator_type(typ)
-
-    def builtin_dict_view_iterator_type(
-        self, typ: HirUnresolvedType
-    ) -> HirUnresolvedType:
-        """Return the dict-view iterator type."""
-
-        return self._loop_inference_analyzer.dict_view_iterator_type(typ)
-
-    def builtin_dict_view_type(
-        self, typ: HirDictType, view_name: str
-    ) -> HirUnresolvedType:
-        """Return the dict view type."""
-
-        return self._loop_inference_analyzer.dict_view_type(typ, view_name)
-
-    def builtin_list_iterator_type(self, typ: HirListType) -> HirUnresolvedType:
-        """Return the list iterator type."""
-
-        return self._loop_inference_analyzer.list_iterator_type(typ)
-
-    def builtin_set_iterator_type(self, typ: HirSetType) -> HirUnresolvedType:
-        """Return the set iterator type."""
-
-        return self._loop_inference_analyzer.set_iterator_type(typ)
-
-    def builtin_tuple_iterator_type(self, typ: HirTupleType) -> HirUnresolvedType:
+    def builtin_tuple_iterator_type(self, typ: HirTupleType) -> HirTupleIteratorType:
         """Return the tuple iterator type."""
 
         return self._loop_inference_analyzer.tuple_iterator_type(typ)
-
-    def builtin_is_dict_view_type(self, typ: HirType | None) -> bool:
-        """Determine whether a type is a dict view."""
-
-        return self._loop_inference_analyzer.is_dict_view_type(typ)
 
     def builtin_is_supported_for_iterable_type(self, typ: HirType) -> bool:
         """Determine whether a type supports builtin iterable."""

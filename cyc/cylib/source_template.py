@@ -504,10 +504,17 @@ def _parse_param(text: str) -> ParamSignature:
     pieces = split_top_level(text, "=")
     if len(pieces) > 1:
         head, default = pieces[0], "=".join(pieces[1:]).strip()
-    name, _, annotation = head.partition(":")
+    name, _, raw_annotation = head.partition(":")
+    annotation = raw_annotation.strip() or None
+    literal_list_only = (
+        annotation is not None
+        and annotation.startswith("ilist[")
+        and annotation.endswith("]")
+    )
     return ParamSignature(
         name=name.strip(),
-        annotation=annotation.strip() or None,
+        annotation=annotation,
         default=default,
         kind=kind,
+        literal_list_only=literal_list_only,
     )

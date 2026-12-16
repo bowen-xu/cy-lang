@@ -9,22 +9,20 @@ from cyc.hir.decorators import (
     decorators_mark_staticmethod,
 )
 from cyc.hir.nodes import (
+    HirArrayIteratorType,
     HirArrayType,
     HirAssociatedTypeRef,
     HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFunction,
     HirFuncType,
     HirGenericClassType,
-    HirIListType,
-    HirListType,
     HirParam,
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
-    HirSetType,
+    HirTupleIteratorType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -42,6 +40,7 @@ __all__: list[str] = [
     "InterfaceTypeSignatureKey",
     "interface_method_call_key",
     "interface_method_slot_key",
+    "interface_param_signature_key",
     "interface_receiver_key",
     "interface_type_signature_key",
     "interface_value_params",
@@ -126,27 +125,6 @@ def interface_type_signature_key(
             "type",
             interface_type_signature_key(typ.inner, resolve_type=resolve_type),
         )
-    if isinstance(typ, HirListType):
-        return (
-            "list",
-            interface_type_signature_key(typ.inner, resolve_type=resolve_type),
-        )
-    if isinstance(typ, HirIListType):
-        return (
-            "ilist",
-            interface_type_signature_key(typ.inner, resolve_type=resolve_type),
-        )
-    if isinstance(typ, HirSetType):
-        return (
-            "set",
-            interface_type_signature_key(typ.inner, resolve_type=resolve_type),
-        )
-    if isinstance(typ, HirDictType):
-        return (
-            "dict",
-            interface_type_signature_key(typ.key, resolve_type=resolve_type),
-            interface_type_signature_key(typ.value, resolve_type=resolve_type),
-        )
     if isinstance(typ, HirTupleType):
         return (
             "tuple",
@@ -161,6 +139,21 @@ def interface_type_signature_key(
             "array",
             interface_type_signature_key(typ.inner, resolve_type=resolve_type),
             size_key,
+        )
+    if isinstance(typ, HirArrayIteratorType):
+        return (
+            "array_iterator_storage" if typ.is_storage else "array_iterator",
+            interface_type_signature_key(typ.inner, resolve_type=resolve_type),
+            typ.array_size,
+        )
+    if isinstance(typ, HirTupleIteratorType):
+        return (
+            "tuple_iterator_storage" if typ.is_storage else "tuple_iterator",
+            tuple(
+                interface_type_signature_key(element, resolve_type=resolve_type)
+                for element in typ.elements
+            ),
+            interface_type_signature_key(typ.value_type, resolve_type=resolve_type),
         )
     if isinstance(typ, HirFuncType):
         return (
@@ -208,6 +201,39 @@ def interface_type_signature_key(
     return ("canonical", semantic_type_key(typ))
 
 
+def interface_param_signature_key(
+    param: HirParam,
+    *,
+    resolve_type: Callable[[HirType], HirType] | None = None,
+) -> InterfaceTypeSignatureKey:
+    """Return the closed interface signature key for a single parameter."""
+
+    if param.literal_list_only:
+        typ = param.surface_type_annotation or param.type_annotation
+        if typ is not None and resolve_type is not None:
+            typ = resolve_type(typ)
+        if isinstance(typ, HirCrefType):
+            typ = typ.inner
+        if (
+            isinstance(typ, HirGenericClassType)
+            and typ.name == "list"
+            and len(typ.type_args) == 1
+        ):
+            return (
+                "ilist",
+                interface_type_signature_key(
+                    typ.type_args[0], resolve_type=resolve_type
+                ),
+            )
+        return (
+            "ilist",
+            interface_type_signature_key(typ, resolve_type=resolve_type),
+        )
+    return interface_type_signature_key(
+        param.type_annotation, resolve_type=resolve_type
+    )
+
+
 def interface_method_call_key(
     method: HirFunction,
     *,
@@ -218,9 +244,7 @@ def interface_method_call_key(
     return (
         interface_receiver_key(method),
         tuple(
-            interface_type_signature_key(
-                param.type_annotation, resolve_type=resolve_type
-            )
+            interface_param_signature_key(param, resolve_type=resolve_type)
             for param in interface_value_params(method)
         ),
     )
