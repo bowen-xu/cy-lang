@@ -245,12 +245,12 @@ Cy 使用一套对**官方标准库**和**用户自定义库**完全通用的机
 # 重新生成 stdlib/unicode_tables.cy 并构建 stdlib/std.cylib + stdlib/std.cyi（默认 -O2）
 python tools/build_stdlib.py
 
-# 仅检查 stdlib/unicode_tables.cy 是否与 cyc/codegen/unicode_grapheme_data.py 同步
+# 仅检查 stdlib/unicode_tables.cy 是否与 tools/unicode_grapheme_data.py 同步
 python tools/build_stdlib.py --check-tables
 ```
 
 `tools/build_stdlib.py` 的步骤如下：
-1. 从 `cyc/codegen/unicode_grapheme_data.py` 生成无状态的平衡二分查找谓词模块 `stdlib/unicode_tables.cy`，覆盖 Unicode UAX #29 与 UCD InCB 属性。
+1. 从 `tools/unicode_grapheme_data.py` 生成无状态的平衡二分查找谓词模块 `stdlib/unicode_tables.cy`，覆盖 Unicode UAX #29 与 UCD InCB 属性。
 2. 将 `slice.cy`、`unicode_tables.cy`、`str.cy`、`raw_containers.cy`、`iterators.cy`、`list.cy`、`dict.cy`、`set.cy` 组装为单一 `std` 模块（`stdlib/std.cy` 为顶层导出门面）。
 3. 以 `linkage=Linkage.STATIC`、`opt_level=2`、`emit_cyi=True`、`load_std_prelude=False`、`prune_private_template_functions=True` 调用 `CylibBuilder`，写出 `stdlib/std.cylib` 与只读 `stdlib/std.cyi`。
 

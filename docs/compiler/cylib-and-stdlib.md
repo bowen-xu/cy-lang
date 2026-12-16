@@ -246,12 +246,12 @@ Implementation: `stdlib/*.cy`, `stdlib/std.cylib`, `stdlib/std.cyi`, `tools/buil
 # Regenerate stdlib/unicode_tables.cy and rebuild stdlib/std.cylib + stdlib/std.cyi (default -O2)
 python tools/build_stdlib.py
 
-# Verify stdlib/unicode_tables.cy matches cyc/codegen/unicode_grapheme_data.py without rebuilding
+# Verify stdlib/unicode_tables.cy matches tools/unicode_grapheme_data.py without rebuilding
 python tools/build_stdlib.py --check-tables
 ```
 
 `tools/build_stdlib.py`:
-1. Generates `stdlib/unicode_tables.cy` from `cyc/codegen/unicode_grapheme_data.py` as stateless balanced binary-search predicates for Unicode UAX #29 and UCD InCB properties.
+1. Generates `stdlib/unicode_tables.cy` from `tools/unicode_grapheme_data.py` as stateless balanced binary-search predicates for Unicode UAX #29 and UCD InCB properties.
 2. Assembles `slice.cy`, `unicode_tables.cy`, `str.cy`, `raw_containers.cy`, `iterators.cy`, `list.cy`, `dict.cy`, and `set.cy` into a single `std` module (`stdlib/std.cy` documents the root exports).
 3. Invokes `CylibBuilder` with `linkage=Linkage.STATIC`, `opt_level=2`, `emit_cyi=True`, `load_std_prelude=False`, and `prune_private_template_functions=True`, producing `stdlib/std.cylib` and read-only `stdlib/std.cyi`.
 
