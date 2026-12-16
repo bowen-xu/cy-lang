@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
     NotRequired,
@@ -38,14 +37,12 @@ from cyc.mir.cleanup_models import (
 from cyc.mir.constructor_cleanup_state import (
     ConstructorCleanupContext as _ConstructorCleanupContext,
 )
-from cyc.mir.expression_helper_contract import CallableStorageMetadata
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
 __all__: list[str] = [
     "ArrayCleanupMetadata",
     "AssignmentLoweringHost",
     "CallableFreeMetadata",
-    "DictSetPayload",
     "TupleDestroyMetadata",
     "callable_storage_abi",
     "resolved_sequence_setitem",
@@ -57,12 +54,6 @@ class TupleDestroyMetadata(TypedDict):
 
     tuple_type: HirTupleType
     callable_storage_abi: CallableStorageAbi | None
-    tuple_elem_callable_abis: tuple[str | None, ...] | None
-    tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None
-    tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    )
-    tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None
     active_unwind: NotRequired[bool]
 
 
@@ -81,30 +72,6 @@ class CallableFreeMetadata(TypedDict):
 
     type: HirType
     active_unwind: NotRequired[bool]
-
-
-@dataclass(frozen=True, slots=True)
-class DictSetPayload:
-    """Encapsulate fixed fields and callable metadata extensions for dict assignment."""
-
-    key_type: HirType
-    value_type: HirType
-    key: MirVar
-    value: MirVar
-    callable_storage_abi: CallableStorageAbi | None
-    callable_metadata: CallableStorageMetadata
-
-    def as_metadata(self) -> dict[str, object]:
-        """Return the stable metadata dictionary consumed by MIR DICT_SET."""
-
-        return {
-            "key_type": self.key_type,
-            "value_type": self.value_type,
-            "key": self.key,
-            "value": self.value,
-            **self.callable_metadata,
-            "callable_storage_abi": self.callable_storage_abi,
-        }
 
 
 def callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:
@@ -297,12 +264,6 @@ if TYPE_CHECKING:
             initialized_fields: list[str] | None = None,
         ) -> None: ...
 
-        def _project_dict_value_callable_metadata(
-            self,
-            dict_var: MirVar | None,
-            dict_callable_storage_abi: CallableStorageAbi | None = None,
-        ) -> CallableStorageMetadata: ...
-
         def _is_lowerable_lvalue_expr(self, expression: HirExpression) -> bool: ...
 
         def _lower_subscript_addr(self, expr: HirSubscript) -> MirVar | None: ...
@@ -490,12 +451,6 @@ if TYPE_CHECKING:
         ) -> CallableStorageAbi | None: ...
 
         def _array_static_size_value(self, array_type: HirArrayType) -> int: ...
-
-        def _container_free_callable_metadata(
-            self,
-            container_var: MirVar,
-            kind: str,
-        ) -> CallableStorageMetadata: ...
 
         def _emit_class_destructor_for_addr(
             self,

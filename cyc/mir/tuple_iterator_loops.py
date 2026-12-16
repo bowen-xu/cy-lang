@@ -20,6 +20,7 @@ from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 if TYPE_CHECKING:
+    from cyc.mir.callable_storage_abi import CallableStorageAbi
     from cyc.mir.lower_host import LoweringHost
 
 __all__: list[str] = ["TupleIteratorLoweringMixin"]
@@ -62,6 +63,9 @@ if TYPE_CHECKING:
         def _copy_callable_storage_abi(self, target: MirVar, source: MirVar | None) -> None: ...
         def _increment_int64_slot(self, slot: MirVar, name: str) -> None: ...
         def _load_int64(self, slot: MirVar, prefix: str) -> MirVar: ...
+        def _tuple_child_callable_storage_abi(
+            self, abi: CallableStorageAbi | None, index: int
+        ) -> CallableStorageAbi | None: ...
         def _tuple_elem_addr(
             self, tuple_ptr: MirVar, elem_type: HirType, index: int, name: str
         ) -> MirVar: ...
@@ -485,13 +489,13 @@ class TupleIteratorLoweringMixin:
     ) -> str | None:
         if not isinstance(self._canonical_type(target_type), HirFuncType):
             return None
-        elem_callable_abis = iter_var.tuple_elem_callable_abis
-        if elem_callable_abis is None or len(elem_callable_abis) < len(
-            tuple_type.elements
-        ):
+        storage_abi = iter_var.callable_storage_abi
+        if storage_abi is None or storage_abi.kind != "tuple":
             return None
-        if all(
-            abi == "clean" for abi in elem_callable_abis[: len(tuple_type.elements)]
-        ):
-            return "clean"
-        return None
+        if not tuple_type.elements:
+            return None
+        for index in range(len(tuple_type.elements)):
+            child = self._tuple_child_callable_storage_abi(storage_abi, index)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment calls shared helper via host contract
+            if child is None or child.kind != "callable":
+                return None
+        return "clean"

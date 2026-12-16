@@ -29,14 +29,9 @@ from cyc.mir.call_class_snapshots import (
     release_call_class_arg_snapshots,
     snapshot_by_value_class_arg,
 )
-from cyc.mir.callable_storage_abi import (
-    CallableStorageAbi,
-    project_callable_storage_fields_for_abi,
-)
 from cyc.mir.expression_contract import (
     ExpressionLoweringResult,
     grounded_function_symbol,
-    mir_callable_storage_abi,
 )
 from cyc.mir.ir import (
     MirInstr,
@@ -340,34 +335,6 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
             else (*operand_types, expr.resolved_type)
         )
         return any(self._type_requires_inline_primitive_operator(typ) for typ in types)
-
-    def _list_concat_callable_storage_abi(
-        self,
-        left: MirVar,
-        right: MirVar,
-    ) -> CallableStorageAbi | None:
-        left_abi = mir_callable_storage_abi(left)
-        right_abi = mir_callable_storage_abi(right)
-        if left_abi is not None and left_abi == right_abi and left_abi.kind == "list":
-            return left_abi
-        return None
-
-    def _list_concat_callable_storage_metadata(
-        self,
-        left: MirVar,
-        right: MirVar,
-        callable_storage_abi: CallableStorageAbi | None,
-    ) -> dict[str, object]:
-        metadata = project_callable_storage_fields_for_abi(callable_storage_abi)
-        left_metadata = self._project_list_element_callable_metadata(left)
-        right_metadata = self._project_list_element_callable_metadata(right)
-        for key, left_value in left_metadata.items():
-            if metadata.get(key) is not None:
-                continue
-            right_value = right_metadata.get(key)
-            if left_value is not None and left_value == right_value:
-                metadata[key] = left_value
-        return metadata
 
     def _lower_operator_call_expr(self, expr: HirBinOp) -> ExpressionLoweringResult:
         receiver_is_lvalue = self._is_lowerable_lvalue_expr(expr.left)

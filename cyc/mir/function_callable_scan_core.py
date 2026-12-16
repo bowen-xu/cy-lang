@@ -17,7 +17,6 @@ from cyc.hir.nodes import (
     HirFunction,
     HirFuncType,
     HirListLiteral,
-    HirListType,
     HirModule,
     HirNameRef,
     HirNewExpr,
@@ -25,7 +24,6 @@ from cyc.hir.nodes import (
     HirRefExpr,
     HirReturn,
     HirSetLiteral,
-    HirSetType,
     HirStatement,
     HirTupleLiteral,
     HirTupleType,
@@ -34,7 +32,7 @@ from cyc.hir.nodes import (
     HirVariantConsExpr,
 )
 from cyc.hir.protocol_defaults import protocol_default_function
-from cyc.hir.type_identity import std_container_legacy_type_view
+from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
 )
@@ -247,21 +245,20 @@ class FunctionCallableScanCoreMixin:
             self._collect_legacy_callable_boundary_target(expr, names)
 
         # Step 2: Recurse on storage construction via child rules without re-traversing descendants.
-        expected_view = std_container_legacy_type_view(
-            context.expected_type, self._classes
-        )
         if isinstance(expr, HirListLiteral):
+            list_args = std_container_type_args(
+                context.expected_type, self._classes, "list"
+            )
             element_expected = (
-                expected_view.inner
-                if isinstance(expected_view, (HirListType, HirSetType))
-                else None
+                list_args[0] if list_args is not None and len(list_args) == 1 else None
             )
             self._collect_legacy_callable_storage_target_names_from_sequence(
                 expr.elements,
                 names,
                 element_expected=element_expected,
-                context=context,
-                storage_kind="list",
+                allow_clean_callable=context.field_pointer_allows_clean_callable(
+                    "__data"
+                ),
             )
             return
         if isinstance(expr, HirTupleLiteral):
@@ -270,17 +267,19 @@ class FunctionCallableScanCoreMixin:
             )
             return
         if isinstance(expr, HirSetLiteral):
+            set_args = std_container_type_args(
+                context.expected_type, self._classes, "set"
+            )
             element_expected = (
-                expected_view.inner
-                if isinstance(expected_view, HirSetType)
-                else None
+                set_args[0] if set_args is not None and len(set_args) == 1 else None
             )
             self._collect_legacy_callable_storage_target_names_from_sequence(
                 expr.elements,
                 names,
                 element_expected=element_expected,
-                context=context,
-                storage_kind="set",
+                allow_clean_callable=context.field_pointer_allows_clean_callable(
+                    "__elems"
+                ),
             )
             return
         if isinstance(expr, HirArrayConsExpr):
@@ -293,8 +292,7 @@ class FunctionCallableScanCoreMixin:
                 expr.elements,
                 names,
                 element_expected=element_expected,
-                context=context,
-                storage_kind="array",
+                allow_clean_callable=context.child_allows_clean_callable("array", 0),
             )
             return
         if isinstance(expr, HirDictLiteral):

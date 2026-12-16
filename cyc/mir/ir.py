@@ -22,9 +22,7 @@ from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
 from cyc.mir.exception_lowering_mode import ExceptionLoweringMode
 from cyc.mir.module_abi import MirCallableAbiMetadata
 
-CleanupOwnershipKind = Literal[
-    "list", "dict", "set", "array", "variant", "class", "iterator"
-]
+CleanupOwnershipKind = Literal["array", "variant", "class"]
 
 # -- shared constants ---------------------------------------------------------
 
@@ -215,113 +213,10 @@ class MirVar:
         False  # True only for callable values known to require legacy storage
     )
     callable_storage_abi: CallableStorageAbi | None = None
-    list_elem_callable_abi: str | None = (
-        None  # "clean" when list[callable] elements use clean callable layout
-    )
-    list_elem_list_elem_callable_abi: str | None = (
-        None  # "clean" when list[list[callable]] inner elements use clean callable layout
-    )
-    list_elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = (
-        None  # list[tuple[callable]] element tuple ABI metadata
-    )
-    list_elem_tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    ) = None  # list[tuple[tuple[callable]]] element tuple-tuple ABI metadata
-    list_elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = (
-        None  # list[tuple[list[callable]]] element tuple-list ABI metadata
-    )
-    list_elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = (
-        None  # list[tuple[dict[..., callable]]] element tuple-dict ABI metadata
-    )
-    list_elem_dict_value_callable_abi: str | None = (
-        None  # "clean" when list[dict[..., callable]] value layout is clean
-    )
-    list_elem_dict_value_list_elem_callable_abi: str | None = (
-        None  # "clean" when list[dict[..., list[callable]]] value-list layout is clean
-    )
-    list_elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = (
-        None  # list[dict[..., tuple[callable]]] value tuple ABI metadata
-    )
-    list_elem_dict_value_tuple_elem_list_elem_callable_abis: (
-        tuple[str | None, ...] | None
-    ) = None  # list[dict[..., tuple[list[callable]]]] value tuple-list ABI metadata
-    list_elem_dict_value_tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    ) = None  # list[dict[..., tuple[tuple[callable]]]] value tuple-tuple ABI metadata
-    list_elem_dict_value_tuple_elem_dict_value_callable_abis: (
-        tuple[str | None, ...] | None
-    ) = None  # list[dict[..., tuple[dict[..., callable]]]] value tuple-dict ABI metadata
-    set_elem_callable_abi: str | None = (
-        None  # "clean" when set[callable] elements use clean callable layout
-    )
-    set_elem_list_elem_callable_abi: str | None = None
-    set_elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    set_elem_tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    ) = None
-    set_elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
-    set_elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
-    set_elem_dict_value_callable_abi: str | None = None
-    set_elem_dict_value_list_elem_callable_abi: str | None = None
-    set_elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    set_elem_dict_value_tuple_elem_list_elem_callable_abis: (
-        tuple[str | None, ...] | None
-    ) = None
-    set_elem_dict_value_tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    ) = None
-    set_elem_dict_value_tuple_elem_dict_value_callable_abis: (
-        tuple[str | None, ...] | None
-    ) = None
-    dict_value_callable_abi: str | None = (
-        None  # "clean" when dict[..., callable] values use clean callable layout
-    )
-    dict_value_list_elem_callable_abi: str | None = (
-        None  # "clean" when dict[..., list[callable]] value elements use clean callable layout
-    )
-    dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = (
-        None  # dict[..., tuple[callable]] value tuple ABI metadata
-    )
-    dict_value_tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    ) = None  # dict[..., tuple[tuple[callable]]] value tuple-tuple ABI metadata
-    dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = (
-        None  # dict[..., tuple[list[callable]]] value tuple-list ABI metadata
-    )
-    dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = (
-        None  # dict[..., tuple[dict[..., callable]]] value tuple-dict ABI metadata
-    )
-    tuple_elem_callable_abis: tuple[str | None, ...] | None = (
-        None  # per-element callable ABI metadata for tuple storage
-    )
-    tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    ) = None  # per-element tuple[callable] ABI metadata for tuple storage
-    tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = (
-        None  # per-element list[callable] ABI metadata for tuple storage
-    )
-    tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = (
-        None  # per-element dict[..., callable] ABI metadata for tuple storage
-    )
-    tuple_elem_ref_inner_callable_abis: tuple[str | None, ...] | None = (
-        None  # per-element ref[callable]/cref[callable] inner ABI metadata for tuple storage
-    )
     ref_inner_callable_abi: str | None = (
         None  # "clean" when ref[callable]/cref[callable] points at clean callable storage
     )
     ref_inner_callable_storage_abi: CallableStorageAbi | None = None
-    ref_inner_tuple_elem_callable_abis: tuple[str | None, ...] | None = (
-        None  # ref[tuple[callable]] inner tuple ABI metadata
-    )
-    ref_inner_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = (
-        None  # ref[tuple[list[callable]]] inner tuple-list ABI metadata
-    )
-    ref_inner_tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    ) = None  # ref[tuple[tuple[callable]]] inner tuple-tuple ABI metadata
-    ref_inner_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = (
-        None  # ref[tuple[dict[..., callable]]] inner tuple-dict ABI metadata
-    )
     vref_abi: str | None = (
         None  # "clean" when vref dynamic dispatch may use clean slots
     )
@@ -591,20 +486,8 @@ class MirFunction:
     return_type: HirType | None = None
     return_callable_abi: str | None = None
     return_callable_storage_abi: CallableStorageAbi | None = None
-    return_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    return_tuple_elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None
     return_ref_inner_callable_abi: str | None = None
     return_ref_inner_callable_storage_abi: CallableStorageAbi | None = None
-    return_ref_inner_tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    return_ref_inner_tuple_elem_list_elem_callable_abis: (
-        tuple[str | None, ...] | None
-    ) = None
-    return_ref_inner_tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    ) = None
-    return_ref_inner_tuple_elem_dict_value_callable_abis: (
-        tuple[str | None, ...] | None
-    ) = None
     exception_lowering_mode: ExceptionLoweringMode | None = None
     explicit_exception_abi_reason: ExceptionAbiFallbackReason | None = None
     personality: str | None = None
@@ -676,7 +559,6 @@ class MirGlobalVar:
     type: object | None = None
     callable_abi: str | None = None
     callable_storage_abi: CallableStorageAbi | None = None
-    tuple_elem_callable_abis: tuple[str | None, ...] | None = None
     is_external_declaration: bool = False
 
 

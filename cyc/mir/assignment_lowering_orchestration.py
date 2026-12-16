@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import cast
 
 from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.hir.match_narrowing import match_expr_key
@@ -13,13 +13,13 @@ from cyc.hir.nodes import (
     HirAttr,
     HirBinOp,
     HirCall,
-    HirDictType,
+    HirCrefType,
     HirExpression,
     HirFuncType,
-    HirListType,
     HirNameRef,
     HirPrimitiveType,
-    HirSetType,
+    HirPtrType,
+    HirRefType,
     HirSubscript,
     HirTupleLiteral,
     HirTupleType,
@@ -313,19 +313,6 @@ class AssignmentLoweringOrchestrator:
             self._overwrite_cleanup_host, addr, array_type
         )
 
-    def emit_assignment_container_destructor(
-        self,
-        addr: MirVar,
-        storage_type: HirType,
-        container_type: HirListType | HirDictType | HirSetType,
-        kind: Literal["list", "dict", "set"],
-    ) -> None:
-        """Emit overwrite destruction for list/dict/set."""
-
-        AssignmentOverwriteCleanupMixin._emit_assignment_container_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
-            self._overwrite_cleanup_host, addr, storage_type, container_type, kind
-        )
-
     def emit_assignment_callable_destructor(
         self,
         addr: MirVar,
@@ -457,13 +444,22 @@ class AssignmentOrchestrationMixin:
         if isinstance(stmt.target, HirSubscript) and not (
             self._is_slice_assignment_target(stmt.target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
         ):
-            target_obj_type = self._canonical_type(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
-                self._expr_storage_type_hint(stmt.target.obj)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
-            )
-            if isinstance(target_obj_type, (HirListType, HirArrayType)):
-                value_expected_type = target_obj_type.inner
-            elif isinstance(target_obj_type, HirDictType):
-                value_expected_type = target_obj_type.value
+            setitem_fn = resolved_sequence_setitem(stmt.target)
+            if setitem_fn is not None and len(setitem_fn.params) >= 2:
+                raw_param_type = (
+                    setitem_fn.params[-1].type_annotation
+                    or setitem_fn.params[-1].resolved_type
+                )
+                param_type = self._canonical_type(raw_param_type)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
+                if isinstance(param_type, (HirRefType, HirCrefType)):
+                    param_type = self._canonical_type(param_type.inner)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
+                value_expected_type = param_type
+            else:
+                target_obj_type = self._canonical_type(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
+                    self._expr_storage_type_hint(stmt.target.obj)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
+                )
+                if isinstance(target_obj_type, (HirArrayType, HirPtrType)):
+                    value_expected_type = target_obj_type.inner
             if value_expected_type is not None:
                 value_allow_clean_callable = (
                     self._type_can_use_clean_callable_storage_context(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract

@@ -14,14 +14,11 @@ from cyc.hir.nodes import (
     HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFunction,
     HirIteratorTypeMetadata,
-    HirListType,
     HirPrimitiveType,
     HirProtocol,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnaryOp,
@@ -247,16 +244,6 @@ class MirTypeHelperMixin:
             )
             return typ
         if isinstance(typ, HirArrayType):
-            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
-            return typ
-        if isinstance(typ, HirListType):
-            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
-            return typ
-        if isinstance(typ, HirDictType):
-            typ.key = _canonical_type_for_field(self._canonical_type(typ.key))  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
-            typ.value = _canonical_type_for_field(self._canonical_type(typ.value))  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
-            return typ
-        if isinstance(typ, HirSetType):
             typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))  # pyright: ignore[reportPrivateUsage]  # narrow type-helper host contract
             return typ
         if isinstance(typ, HirVrefType):

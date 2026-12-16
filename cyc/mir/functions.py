@@ -5,10 +5,6 @@ from cyc.mir.exception_context import ExceptionAbiContextMixin
 from cyc.mir.function_callable_container_analysis import (
     FunctionCallableContainerAnalysisMixin,
 )
-from cyc.mir.function_callable_list_analysis import FunctionCallableListAnalysisMixin
-from cyc.mir.function_callable_mapping_analysis import (
-    FunctionCallableMappingAnalysisMixin,
-)
 from cyc.mir.function_callable_reference_analysis import (
     FunctionCallableReferenceAnalysisMixin,
 )
@@ -20,7 +16,6 @@ from cyc.mir.function_callable_scan_expressions import (
     FunctionCallableExpressionScanMixin,
 )
 from cyc.mir.function_callable_storage_returns import FunctionCallableStorageReturnMixin
-from cyc.mir.function_callable_tuple_analysis import FunctionCallableTupleAnalysisMixin
 from cyc.mir.function_callable_type_queries import FunctionCallableTypeQueryMixin
 from cyc.mir.function_declaration_lowering import FunctionDeclarationLoweringMixin
 from cyc.mir.function_dynamic_abi_calls import FunctionDynamicAbiCallAnalysisMixin
@@ -71,9 +66,6 @@ class FunctionLoweringMixin(
     FunctionCallableReturnAnalysisMixin,
     FunctionCallableStorageReturnMixin,
     FunctionCallableReferenceAnalysisMixin,
-    FunctionCallableListAnalysisMixin,
-    FunctionCallableMappingAnalysisMixin,
-    FunctionCallableTupleAnalysisMixin,
     FunctionCallableContainerAnalysisMixin,
     FunctionCallableTypeQueryMixin,
     FunctionDeclarationLoweringMixin,

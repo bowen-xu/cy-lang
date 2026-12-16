@@ -8,14 +8,12 @@ from typing import TYPE_CHECKING, Protocol
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssign,
-    HirDictType,
-    HirListType,
     HirNameRef,
-    HirSetType,
     HirStatement,
     HirTupleType,
     HirVarDecl,
 )
+from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.function_host import FunctionLoweringHost
 
 __all__: list[str] = ["CallableTrackingMixin"]
@@ -240,7 +238,10 @@ class CallableTrackingMixin:
         target_type = self._canonical_type(
             self._runtime_callable_assignment_target_type(stmt.target, None)
         )
-        if context.list_names is not None and isinstance(target_type, HirListType):
+        if (
+            context.list_names is not None
+            and std_container_type_args(target_type, self._classes, "list") is not None
+        ):
             if self._expr_is_clean_callable_list_value(
                 stmt.value,
                 context.callable_names,
@@ -251,7 +252,10 @@ class CallableTrackingMixin:
                 context.list_names.add(target_name)
             else:
                 context.list_names.discard(target_name)
-        if context.dict_names is not None and isinstance(target_type, HirDictType):
+        if (
+            context.dict_names is not None
+            and std_container_type_args(target_type, self._classes, "dict") is not None
+        ):
             if self._expr_is_clean_callable_dict_value(
                 stmt.value,
                 context.callable_names,
@@ -262,7 +266,10 @@ class CallableTrackingMixin:
                 context.dict_names.add(target_name)
             else:
                 context.dict_names.discard(target_name)
-        if context.set_names is not None and isinstance(target_type, HirSetType):
+        if (
+            context.set_names is not None
+            and std_container_type_args(target_type, self._classes, "set") is not None
+        ):
             if self._expr_is_clean_callable_set_value(
                 stmt.value,
                 context.callable_names,

@@ -174,10 +174,6 @@ class DynamicCleanupLoweringMixin:
             guarded_fields=guarded_fields,
             callable_abi=ptr_var.callable_abi,
             callable_storage_abi=mir_callable_storage_abi(ptr_var),
-            tuple_elem_callable_abis=ptr_var.tuple_elem_callable_abis,
-            tuple_elem_list_elem_callable_abis=ptr_var.tuple_elem_list_elem_callable_abis,
-            tuple_elem_tuple_elem_callable_abis=ptr_var.tuple_elem_tuple_elem_callable_abis,
-            tuple_elem_dict_value_callable_abis=ptr_var.tuple_elem_dict_value_callable_abis,
         )
         block.instructions.append(
             MirInstr(

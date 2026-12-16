@@ -25,10 +25,7 @@ from cyc.mir.assignment_value_staging import (
     replace_throwing_owned_value,
     staged_owned_assignment,
 )
-from cyc.mir.callable_storage_abi import (
-    CallableStorageAbi,
-    project_callable_storage_fields_for_abi,
-)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_control_flow_host import MatchControlFlowHost
@@ -697,9 +694,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         callable_storage_abi = self._callable_storage_abi_for_clean_signature(bind_type)  # pyright: ignore[reportPrivateUsage]  # Narrow match-binding host contract
         if callable_storage_abi is None:
             return {}
-        metadata = project_callable_storage_fields_for_abi(callable_storage_abi)
-        metadata["callable_storage_abi"] = callable_storage_abi
-        return metadata
+        return {"callable_storage_abi": callable_storage_abi}
 
     @override
     def _mark_match_binding_clean_callable_value(

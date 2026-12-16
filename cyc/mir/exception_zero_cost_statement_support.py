@@ -5,17 +5,15 @@ from __future__ import annotations
 from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirRaise,
-    HirSetType,
     HirTry,
     HirTupleType,
     HirVarDecl,
 )
+from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.exception_finally_host import ExceptionFinallyHost
 
 __all__: list[str] = ["ExceptionZeroCostStatementSupportMixin"]
@@ -230,7 +228,10 @@ class ExceptionZeroCostStatementSupportMixin:
             clean_callable_dict_view_iterator_names,
         ):
             return True
-        if not isinstance(typ, (HirListType, HirDictType, HirSetType)):
+        if not any(
+            std_container_type_args(typ, self._classes, name) is not None
+            for name in ("list", "dict", "set")
+        ):
             return False
         if (
             self._list_decl_uses_clean_callable_storage(

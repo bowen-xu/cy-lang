@@ -227,6 +227,7 @@ class TypeObjectStaticCallLoweringMixin:
             clean_callable_storage_abi_for_type(
                 typ,
                 canonical_type=self._canonical_type,
+                classes=self._classes,
             )
             is not None
         )

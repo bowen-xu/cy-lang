@@ -6,11 +6,8 @@ from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
     HirArrayType,
     HirClass,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -214,10 +211,7 @@ class CleanupClassDestructorLoweringMixin:
         visiting: set[str],
     ) -> bool:
         canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow class-cleanup host contract
-        if isinstance(
-            canonical_type,
-            (HirListType, HirDictType, HirSetType, HirFuncType),
-        ):
+        if isinstance(canonical_type, HirFuncType):
             return True
         if isinstance(canonical_type, HirArrayType):
             return self._type_cleanup_has_effect(  # pyright: ignore[reportPrivateUsage]  # Narrow class-cleanup host contract

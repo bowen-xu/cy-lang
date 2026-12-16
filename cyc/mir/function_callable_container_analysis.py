@@ -1,6 +1,8 @@
-"""Function container callable storage analysis."""
+"""Unified recursive callable storage analysis for functions."""
 
 from __future__ import annotations
+
+from collections.abc import Mapping
 
 __all__: list[str] = ["FunctionCallableContainerAnalysisMixin"]
 
@@ -8,251 +10,46 @@ from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
     HirAttr,
+    HirBinOp,
     HirCall,
     HirCrefExpr,
+    HirCrefLoadExpr,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
     HirListLiteral,
-    HirListType,
     HirNameRef,
     HirParam,
+    HirPtrType,
     HirRefExpr,
     HirRefType,
     HirSetLiteral,
-    HirSetType,
+    HirSlice,
     HirSubscript,
     HirTupleLiteral,
     HirTupleType,
     HirType,
+    HirUnresolvedType,
     HirVariantConsExpr,
 )
-from cyc.hir.type_identity import semantic_types_equal, std_container_legacy_type_view
+from cyc.hir.type_identity import semantic_types_equal, std_container_type_args
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.function_host import FunctionLoweringHost
 
 
+def _merged_clean_names(*groups: set[str] | None) -> set[str]:
+    merged: set[str] = set()
+    for group in groups:
+        if group:
+            merged.update(group)
+    return merged
+
+
 class FunctionCallableContainerAnalysisMixin:
-    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
-
-    def _expr_is_clean_callable_tuple_literal(
-        self: FunctionLoweringHost,
-        expr: HirTupleLiteral,
-        clean_locals: set[str] | None,
-        clean_tuple_names: set[str] | None,
-        clean_list_names: set[str] | None,
-        clean_dict_names: set[str] | None,
-    ) -> bool:
-        """Prove callable storage ABI for each element of a tuple literal in declaration order."""
-
-        tuple_type = self._canonical_type((expr).resolved_type)
-        if not isinstance(tuple_type, HirTupleType):
-            return False
-        expected_storage_abi = self._callable_storage_abi_for_clean_signature(
-            tuple_type
-        )
-        if (
-            expected_storage_abi is not None
-            and (expected_storage_abi).kind == "tuple"
-            and self._expr_matches_clean_callable_storage(
-                expr,
-                tuple_type,
-                expected_storage_abi,
-                clean_locals,
-            )
-        ):
-            return True
-        for index, element_type in enumerate(tuple_type.elements):
-            element_type = std_container_legacy_type_view(
-                self._canonical_type(element_type), self._classes
-            )
-            if isinstance(element_type, HirFuncType):
-                if index >= len(
-                    expr.elements
-                ) or not self._expr_is_clean_callable_value(
-                    expr.elements[index], clean_locals
-                ):
-                    return False
-                continue
-            if isinstance(element_type, HirListType) and isinstance(
-                self._canonical_type(element_type.inner), HirFuncType
-            ):
-                if index >= len(
-                    expr.elements
-                ) or not self._expr_is_clean_callable_list_value(
-                    expr.elements[index],
-                    clean_locals,
-                    clean_tuple_names=clean_tuple_names,
-                ):
-                    return False
-                continue
-            if (
-                isinstance(element_type, HirTupleType)
-                and self._tuple_type_callable_abis_for_clean_signature(element_type)
-                is not None
-            ):
-                if index >= len(
-                    expr.elements
-                ) or not self._expr_is_clean_callable_tuple_value(
-                    expr.elements[index],
-                    clean_locals,
-                    clean_tuple_names,
-                    clean_list_names=clean_list_names,
-                    clean_dict_names=clean_dict_names,
-                ):
-                    return False
-                continue
-            if (
-                isinstance(element_type, HirDictType)
-                and (
-                    self._dict_value_callable_abi_for_clean_signature(element_type)
-                    == "clean"
-                    or self._dict_value_list_elem_callable_abi_for_clean_signature(
-                        element_type
-                    )
-                    is not None
-                    or self._dict_value_tuple_callable_abis_for_clean_signature(
-                        element_type
-                    )
-                    is not None
-                    or self._dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-                        element_type
-                    )
-                    is not None
-                    or self._dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-                        element_type
-                    )
-                    is not None
-                    or self._dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-                        element_type
-                    )
-                    is not None
-                )
-                and (
-                    index >= len(expr.elements)
-                    or not self._expr_is_clean_callable_dict_value(
-                        expr.elements[index],
-                        clean_locals,
-                        clean_dict_names=clean_dict_names,
-                        clean_tuple_names=clean_tuple_names,
-                        clean_list_names=clean_list_names,
-                    )
-                )
-            ):
-                return False
-        return True
-
-    def _expr_is_clean_callable_array_value(
-        self: FunctionLoweringHost,
-        expr: HirExpression | None,
-        clean_locals: set[str] | None = None,
-        clean_array_names: set[str] | None = None,
-    ) -> bool:
-        if isinstance(expr, HirNameRef):
-            return expr.name in (clean_array_names or set())
-        if expr is None:
-            return False
-        array_type = self._canonical_type((expr).resolved_type)
-        if not isinstance(array_type, HirArrayType):
-            return False
-        expected = self._callable_storage_abi_for_clean_signature(array_type)
-        if expected is None or (expected).kind != "array":
-            return False
-        if isinstance(expr, HirCall):
-            if self._expr_is_clean_ref_callable_storage_deref(expr, "array"):
-                return True
-            if self._call_has_runtime_kwargs_unpack(expr):
-                return False
-            return self._call_returns_clean_callable_storage_matching(expr, expected)
-        if isinstance(expr, HirArrayConsExpr):
-            child = self._array_element_callable_storage_abi(None, expected)
-            return all(
-                self._expr_matches_clean_callable_storage(
-                    element, array_type.inner, child, clean_locals
-                )
-                for element in expr.elements
-            )
-        if isinstance(expr, HirAttr):
-            field_abi = self._class_field_clean_callable_storage_abi(
-                self._class_hint_for_expr(expr.obj),
-                expr.name,
-                array_type,
-            )
-            return field_abi is not None and field_abi.describe() == expected.describe()
-        return False
-
-    def _expr_is_clean_callable_set_value(
-        self: FunctionLoweringHost,
-        expr: HirExpression | None,
-        clean_locals: set[str] | None = None,
-        clean_set_names: set[str] | None = None,
-    ) -> bool:
-        if isinstance(expr, HirNameRef):
-            return expr.name in (clean_set_names or set())
-        if isinstance(expr, HirAttr):
-            field_type = self._class_field_type_for_attr(expr) or (expr).resolved_type
-            return self._class_field_clean_callable_storage_abi_kind(
-                self._class_hint_for_expr(expr.obj),
-                expr.name,
-                field_type,
-                "set",
-            )
-        if isinstance(expr, HirCall):
-            if self._expr_is_clean_ref_callable_storage_deref(expr, "set"):
-                return True
-            if self._call_has_runtime_kwargs_unpack(expr):
-                return False
-            targets = self._call_target_functions(expr)
-            return bool(targets) and all(
-                self._function_returns_clean_callable_set_value(resolved)
-                for resolved in targets
-            )
-        if not isinstance(expr, HirSetLiteral):
-            return False
-        set_type = std_container_legacy_type_view(
-            self._canonical_type((expr).resolved_type), self._classes
-        )
-        if not isinstance(set_type, HirSetType):
-            return False
-        expected = self._callable_storage_abi_for_clean_signature(set_type)
-        if expected is None or (expected).kind != "set":
-            return False
-        if self._set_elem_callable_abi_for_clean_signature(set_type) == "clean":
-            return all(
-                self._expr_is_clean_callable_value(element, clean_locals)
-                for element in expr.elements
-            )
-        return self._set_literal_matches_clean_callable_storage(
-            expr, set_type, clean_locals
-        )
-
-    def _set_literal_matches_clean_callable_storage(
-        self: FunctionLoweringHost,
-        expr: HirSetLiteral,
-        set_type: HirType,
-        clean_locals: set[str] | None = None,
-    ) -> bool:
-        canonical_set_type = std_container_legacy_type_view(
-            self._canonical_type(set_type), self._classes
-        )
-        if canonical_set_type is None:
-            return False
-        set_type = canonical_set_type
-        if not isinstance(set_type, HirSetType):
-            return False
-        expected_child = self._callable_storage_abi_for_clean_signature(set_type.inner)
-        if expected_child is None:
-            return False
-        return all(
-            self._expr_matches_clean_callable_storage(
-                element, set_type.inner, expected_child, clean_locals
-            )
-            for element in expr.elements
-        )
+    """Evaluate recursive clean callable storage provenance across all type constructors."""
 
     def _expr_matches_clean_callable_storage(
         self: FunctionLoweringHost,
@@ -260,10 +57,9 @@ class FunctionCallableContainerAnalysisMixin:
         typ: HirType,
         expected: CallableStorageAbi | None,
         clean_locals: set[str] | None = None,
+        clean_storage_names: Mapping[str, str] | set[str] | None = None,
     ) -> bool:
-        canonical_type = std_container_legacy_type_view(
-            self._canonical_type(typ), self._classes
-        )
+        canonical_type = self._canonical_type(typ)
         if canonical_type is None:
             return False
         typ = canonical_type
@@ -271,9 +67,17 @@ class FunctionCallableContainerAnalysisMixin:
             return True
         if expected.kind == "callable":
             return self._expr_is_clean_callable_value(expr, clean_locals)
+        if expr is None:
+            return False
+        if isinstance(expr, HirNameRef):
+            if isinstance(clean_storage_names, Mapping):
+                return clean_storage_names.get(expr.name) == expected.describe()
+            if isinstance(clean_storage_names, set):
+                return expr.name in clean_storage_names
+            return False
         if isinstance(expr, HirAttr):
             attr_type = self._canonical_type(
-                self._class_field_type_for_attr(expr) or (expr).resolved_type
+                self._class_field_type_for_attr(expr) or expr.resolved_type
             )
             if not semantic_types_equal(attr_type, typ):
                 return False
@@ -282,13 +86,62 @@ class FunctionCallableContainerAnalysisMixin:
                 expr.name,
                 attr_type,
             )
-            return field_abi is not None and field_abi.describe() == expected.describe()
-        if isinstance(expr, HirNameRef):
+            if field_abi is not None and field_abi.describe() == expected.describe():
+                return True
+            obj_type = self._canonical_type(expr.obj.resolved_type)
+            obj_abi = self._callable_storage_abi_for_clean_signature(obj_type)
+            if (
+                obj_type is not None
+                and obj_abi is not None
+                and (nested := obj_abi.field(expr.name)) is not None
+                and nested.describe() == expected.describe()
+            ):
+                return self._expr_matches_clean_callable_storage(
+                    expr.obj,
+                    obj_type,
+                    obj_abi,
+                    clean_locals,
+                    clean_storage_names,
+                )
             return False
+        if isinstance(expr, HirCrefLoadExpr):
+            result_abi = self._callable_storage_abi_for_clean_signature(
+                expr.resolved_type
+            )
+            return (
+                result_abi is not None
+                and result_abi.describe() == expected.describe()
+                and self._expr_is_clean_ref_callable_storage_source(expr.source)
+            )
         if isinstance(expr, HirCall):
             if self._expr_is_clean_ref_callable_storage_deref(expr, expected.kind):
                 return True
-            return self._call_returns_clean_callable_storage_matching(expr, expected)
+            if self._call_returns_clean_callable_storage_matching(expr, expected):
+                return True
+            if expected.kind == "fields":
+                ctor = self._resolved_constructor_for_call(expr)
+                if isinstance(
+                    ctor, HirFunction
+                ) and self._function_supports_zero_cost_fast_path(ctor):
+                    return self._constructor_call_args_match_clean_callable_storage(
+                        expr, ctor, clean_locals, clean_storage_names
+                    )
+            return False
+        if isinstance(expr, HirSubscript):
+            return self._subscript_matches_clean_callable_storage(
+                expr, typ, expected, clean_locals, clean_storage_names
+            )
+        if isinstance(expr, HirBinOp) and expr.op == "+":
+            result_abi = self._callable_storage_abi_for_clean_signature(
+                expr.resolved_type
+            )
+            if result_abi is None or result_abi.describe() != expected.describe():
+                return False
+            return self._expr_matches_clean_callable_storage(
+                expr.left, typ, expected, clean_locals, clean_storage_names
+            ) and self._expr_matches_clean_callable_storage(
+                expr.right, typ, expected, clean_locals, clean_storage_names
+            )
         if (
             expected.kind == "ref"
             and isinstance(typ, (HirRefType, HirCrefType))
@@ -296,7 +149,7 @@ class FunctionCallableContainerAnalysisMixin:
         ):
             child = self._ref_inner_callable_storage_abi(None, expected)
             return self._expr_matches_clean_callable_storage(
-                expr.target, typ.inner, child, clean_locals
+                expr.target, typ.inner, child, clean_locals, clean_storage_names
             )
         if (
             expected.kind == "tuple"
@@ -315,45 +168,10 @@ class FunctionCallableContainerAnalysisMixin:
                     typ.elements[index],
                     child,
                     clean_locals,
+                    clean_storage_names,
                 ):
                     return False
             return True
-        if (
-            expected.kind == "list"
-            and isinstance(typ, HirListType)
-            and isinstance(expr, HirListLiteral)
-        ):
-            child = self._list_element_callable_storage_abi(None, expected)
-            return all(
-                self._expr_matches_clean_callable_storage(
-                    element, typ.inner, child, clean_locals
-                )
-                for element in expr.elements
-            )
-        if (
-            expected.kind == "dict_value"
-            and isinstance(typ, HirDictType)
-            and isinstance(expr, HirDictLiteral)
-        ):
-            child = self._dict_value_callable_storage_abi(None, expected)
-            return all(
-                self._expr_matches_clean_callable_storage(
-                    value, typ.value, child, clean_locals
-                )
-                for _key, value in expr.entries
-            )
-        if (
-            expected.kind == "set"
-            and isinstance(typ, HirSetType)
-            and isinstance(expr, HirSetLiteral)
-        ):
-            child = self._set_element_callable_storage_abi(None, expected)
-            return all(
-                self._expr_matches_clean_callable_storage(
-                    element, typ.inner, child, clean_locals
-                )
-                for element in expr.elements
-            )
         if (
             expected.kind == "array"
             and isinstance(typ, HirArrayType)
@@ -362,7 +180,11 @@ class FunctionCallableContainerAnalysisMixin:
             child = self._array_element_callable_storage_abi(None, expected)
             return all(
                 self._expr_matches_clean_callable_storage(
-                    element, typ.inner, child, clean_locals
+                    element,
+                    typ.inner,
+                    child,
+                    clean_locals,
+                    clean_storage_names,
                 )
                 for element in expr.elements
             )
@@ -371,7 +193,7 @@ class FunctionCallableContainerAnalysisMixin:
             and is_variant_family_type(typ)
             and isinstance(expr, HirVariantConsExpr)
         ):
-            index = (expr).selected_index
+            index = expr.selected_index
             if index is None or index < 0 or index >= len(typ.members):
                 return False
             if not self._callable_storage_has_child_coverage(
@@ -382,9 +204,364 @@ class FunctionCallableContainerAnalysisMixin:
             if child is None:
                 return True
             return self._expr_matches_clean_callable_storage(
-                expr.value, typ.members[index], child, clean_locals
+                expr.value,
+                typ.members[index],
+                child,
+                clean_locals,
+                clean_storage_names,
+            )
+        if expected.kind == "fields" and isinstance(typ, HirUnresolvedType):
+            return self._container_literal_matches_clean_callable_storage(
+                expr, typ, expected, clean_locals, clean_storage_names
             )
         return False
+
+    def _constructor_call_args_match_clean_callable_storage(
+        self: FunctionLoweringHost,
+        expr: HirCall,
+        ctor: HirFunction,
+        clean_locals: set[str] | None,
+        clean_storage_names: Mapping[str, str] | set[str] | None,
+    ) -> bool:
+        params = [
+            param
+            for param in ctor.params
+            if not param.is_args and not param.is_kwargs
+        ]
+        receiver_offset = 1 if params and params[0].name == "self" else 0
+        for index, arg in enumerate(expr.args):
+            param_index = index + receiver_offset
+            if param_index >= len(params):
+                continue
+            param_type = self._canonical_type(
+                params[param_index].type_annotation or params[param_index].resolved_type
+            )
+            if param_type is None:
+                continue
+            param_abi = self._callable_storage_abi_for_clean_signature(param_type)
+            if param_abi is None:
+                continue
+            if not self._expr_matches_clean_callable_storage(
+                arg, param_type, param_abi, clean_locals, clean_storage_names
+            ):
+                return False
+        for name, arg in (expr.kwargs or {}).items():
+            matched_param = next(
+                (param for param in params if param.name == name), None
+            )
+            if matched_param is None:
+                continue
+            param_type = self._canonical_type(
+                matched_param.type_annotation or matched_param.resolved_type
+            )
+            if param_type is None:
+                continue
+            param_abi = self._callable_storage_abi_for_clean_signature(param_type)
+            if param_abi is None:
+                continue
+            if not self._expr_matches_clean_callable_storage(
+                arg, param_type, param_abi, clean_locals, clean_storage_names
+            ):
+                return False
+        return True
+
+    def _container_literal_matches_clean_callable_storage(
+        self: FunctionLoweringHost,
+        expr: HirExpression,
+        typ: HirUnresolvedType,
+        expected: CallableStorageAbi,
+        clean_locals: set[str] | None,
+        clean_storage_names: Mapping[str, str] | set[str] | None,
+    ) -> bool:
+        if isinstance(expr, HirListLiteral):
+            list_args = std_container_type_args(typ, self._classes, "list")
+            if list_args is None or len(list_args) != 1:
+                return False
+            elem_type = list_args[0]
+            elem_abi = self._callable_storage_abi_for_clean_signature(elem_type)
+            if elem_abi is None:
+                return False
+            return all(
+                self._expr_matches_clean_callable_storage(
+                    element,
+                    elem_type,
+                    elem_abi,
+                    clean_locals,
+                    clean_storage_names,
+                )
+                for element in expr.elements
+            )
+        if isinstance(expr, HirSetLiteral):
+            set_args = std_container_type_args(typ, self._classes, "set")
+            if set_args is None or len(set_args) != 1:
+                return False
+            elem_type = set_args[0]
+            elem_abi = self._callable_storage_abi_for_clean_signature(elem_type)
+            if elem_abi is None:
+                return False
+            return all(
+                self._expr_matches_clean_callable_storage(
+                    element,
+                    elem_type,
+                    elem_abi,
+                    clean_locals,
+                    clean_storage_names,
+                )
+                for element in expr.elements
+            )
+        if isinstance(expr, HirDictLiteral):
+            dict_args = std_container_type_args(typ, self._classes, "dict")
+            if dict_args is None or len(dict_args) != 2:
+                return False
+            key_type, val_type = dict_args
+            key_abi = self._callable_storage_abi_for_clean_signature(key_type)
+            val_abi = self._callable_storage_abi_for_clean_signature(val_type)
+            if key_abi is None and val_abi is None:
+                return False
+            for key_expr, val_expr in expr.entries:
+                if key_abi is not None and not self._expr_matches_clean_callable_storage(
+                    key_expr,
+                    key_type,
+                    key_abi,
+                    clean_locals,
+                    clean_storage_names,
+                ):
+                    return False
+                if val_abi is not None and not self._expr_matches_clean_callable_storage(
+                    val_expr,
+                    val_type,
+                    val_abi,
+                    clean_locals,
+                    clean_storage_names,
+                ):
+                    return False
+            return expected.has_clean_callable()
+        return False
+
+    def _subscript_matches_clean_callable_storage(
+        self: FunctionLoweringHost,
+        expr: HirSubscript,
+        result_type: HirType,
+        expected: CallableStorageAbi,
+        clean_locals: set[str] | None,
+        clean_storage_names: Mapping[str, str] | set[str] | None,
+    ) -> bool:
+        obj_type = self._canonical_type(expr.obj.resolved_type)
+        if obj_type is None:
+            return False
+        obj_abi = self._callable_storage_abi_for_clean_signature(obj_type)
+        if obj_abi is None:
+            return False
+        is_slice = isinstance(expr.index, HirSlice) or expr.is_slice_value_subscript
+        if is_slice:
+            return (
+                obj_abi.describe() == expected.describe()
+                and self._expr_matches_clean_callable_storage(
+                    expr.obj,
+                    obj_type,
+                    obj_abi,
+                    clean_locals,
+                    clean_storage_names,
+                )
+            )
+        if isinstance(obj_type, HirPtrType):
+            child = self._ref_inner_callable_storage_abi(None, obj_abi)
+            return (
+                child is not None
+                and child.describe() == expected.describe()
+                and self._expr_is_clean_ref_callable_storage_source(expr.obj)
+            )
+        if not self._expr_matches_clean_callable_storage(
+            expr.obj,
+            obj_type,
+            obj_abi,
+            clean_locals,
+            clean_storage_names,
+        ):
+            return False
+        if isinstance(obj_type, HirArrayType):
+            child = self._array_element_callable_storage_abi(None, obj_abi)
+            return child is not None and child.describe() == expected.describe()
+        if isinstance(obj_type, HirTupleType):
+            static_child = self._tuple_static_subscript_callable_storage_child_abi(
+                expr, obj_abi
+            )
+            if static_child is not None:
+                return static_child.describe() == expected.describe()
+            return any(
+                child is not None and child.describe() == expected.describe()
+                for child in self._tuple_child_callable_storage_abis(obj_abi)
+            )
+        if isinstance(obj_type, HirUnresolvedType):
+            result_abi = self._callable_storage_abi_for_clean_signature(result_type)
+            if result_abi is None or result_abi.describe() != expected.describe():
+                return False
+            list_args = std_container_type_args(obj_type, self._classes, "list")
+            if list_args is not None and len(list_args) == 1:
+                elem_abi = self._callable_storage_abi_for_clean_signature(list_args[0])
+                return elem_abi is not None and elem_abi.describe() == expected.describe()
+            dict_args = std_container_type_args(obj_type, self._classes, "dict")
+            if dict_args is not None and len(dict_args) == 2:
+                val_abi = self._callable_storage_abi_for_clean_signature(dict_args[1])
+                return val_abi is not None and val_abi.describe() == expected.describe()
+            getitem_fn = expr.resolved_getitem_function
+            if isinstance(getitem_fn, HirFunction):
+                return (
+                    self._function_returns_clean_callable_value(getitem_fn)
+                    if expected.kind == "callable"
+                    else self._function_returns_clean_callable_storage_value(getitem_fn)
+                )
+        return False
+
+    def _expr_is_clean_callable_list_value(
+        self: FunctionLoweringHost,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_list_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+    ) -> bool:
+        if expr is None:
+            return False
+        list_type = self._canonical_type(expr.resolved_type)
+        if not self._type_is_top_level_callable_list(list_type):
+            return False
+        assert list_type is not None
+        expected = self._callable_storage_abi_for_clean_signature(list_type)
+        return self._expr_matches_clean_callable_storage(
+            expr,
+            list_type,
+            expected,
+            clean_locals,
+            _merged_clean_names(clean_list_names, clean_tuple_names, clean_dict_names),
+        )
+
+    def _expr_is_clean_callable_dict_value(
+        self: FunctionLoweringHost,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+        clean_list_names: set[str] | None = None,
+    ) -> bool:
+        if expr is None:
+            return False
+        dict_type = self._canonical_type(expr.resolved_type)
+        if not self._type_is_top_level_callable_dict_value(dict_type):
+            return False
+        assert dict_type is not None
+        expected = self._callable_storage_abi_for_clean_signature(dict_type)
+        return self._expr_matches_clean_callable_storage(
+            expr,
+            dict_type,
+            expected,
+            clean_locals,
+            _merged_clean_names(clean_dict_names, clean_tuple_names, clean_list_names),
+        )
+
+    def _expr_is_clean_callable_set_value(
+        self: FunctionLoweringHost,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_set_names: set[str] | None = None,
+    ) -> bool:
+        if expr is None:
+            return False
+        set_type = self._canonical_type(expr.resolved_type)
+        if not self._type_is_top_level_callable_set(set_type):
+            return False
+        assert set_type is not None
+        expected = self._callable_storage_abi_for_clean_signature(set_type)
+        return self._expr_matches_clean_callable_storage(
+            expr,
+            set_type,
+            expected,
+            clean_locals,
+            clean_set_names,
+        )
+
+    def _expr_is_clean_callable_tuple_value(
+        self: FunctionLoweringHost,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+        *,
+        clean_list_names: set[str] | None = None,
+        clean_dict_names: set[str] | None = None,
+    ) -> bool:
+        if expr is None:
+            return False
+        tuple_type = self._canonical_type(expr.resolved_type)
+        if not self._type_is_top_level_callable_tuple(tuple_type):
+            return False
+        assert tuple_type is not None
+        expected = self._callable_storage_abi_for_clean_signature(tuple_type)
+        return self._expr_matches_clean_callable_storage(
+            expr,
+            tuple_type,
+            expected,
+            clean_locals,
+            _merged_clean_names(clean_tuple_names, clean_list_names, clean_dict_names),
+        )
+
+    def _expr_is_clean_callable_array_value(
+        self: FunctionLoweringHost,
+        expr: HirExpression | None,
+        clean_locals: set[str] | None = None,
+        clean_array_names: set[str] | None = None,
+    ) -> bool:
+        if expr is None:
+            return False
+        array_type = self._canonical_type(expr.resolved_type)
+        if not self._type_is_top_level_callable_array(array_type):
+            return False
+        assert array_type is not None
+        expected = self._callable_storage_abi_for_clean_signature(array_type)
+        return self._expr_matches_clean_callable_storage(
+            expr,
+            array_type,
+            expected,
+            clean_locals,
+            clean_array_names,
+        )
+
+    def _expr_is_clean_callable_list_element(
+        self: FunctionLoweringHost,
+        expr: HirExpression | None,
+        clean_list_names: set[str] | None = None,
+        *,
+        clean_dict_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+    ) -> bool:
+        if not isinstance(expr, HirSubscript):
+            return False
+        if not isinstance(self._canonical_type(expr.resolved_type), HirFuncType):
+            return False
+        return self._expr_is_clean_callable_list_value(
+            expr.obj,
+            clean_list_names=clean_list_names,
+            clean_dict_names=clean_dict_names,
+            clean_tuple_names=clean_tuple_names,
+        )
+
+    def _expr_is_clean_callable_dict_element(
+        self: FunctionLoweringHost,
+        expr: HirExpression | None,
+        clean_dict_names: set[str] | None = None,
+        *,
+        clean_list_names: set[str] | None = None,
+        clean_tuple_names: set[str] | None = None,
+    ) -> bool:
+        if not isinstance(expr, HirSubscript):
+            return False
+        if not isinstance(self._canonical_type(expr.resolved_type), HirFuncType):
+            return False
+        return self._expr_is_clean_callable_dict_value(
+            expr.obj,
+            clean_dict_names=clean_dict_names,
+            clean_tuple_names=clean_tuple_names,
+            clean_list_names=clean_list_names,
+        )
 
     def _expr_is_clean_callable_tuple_element(
         self: FunctionLoweringHost,
@@ -396,7 +573,7 @@ class FunctionCallableContainerAnalysisMixin:
     ) -> bool:
         if not isinstance(expr, HirSubscript):
             return False
-        if not isinstance(self._canonical_type((expr).resolved_type), HirFuncType):
+        if not isinstance(self._canonical_type(expr.resolved_type), HirFuncType):
             return False
         return self._expr_is_clean_callable_tuple_value(
             expr.obj,
@@ -413,7 +590,7 @@ class FunctionCallableContainerAnalysisMixin:
     ) -> bool:
         if not isinstance(expr, HirSubscript):
             return False
-        if not isinstance(self._canonical_type((expr).resolved_type), HirFuncType):
+        if not isinstance(self._canonical_type(expr.resolved_type), HirFuncType):
             return False
         return self._expr_is_clean_callable_array_value(
             expr.obj,
@@ -426,18 +603,18 @@ class FunctionCallableContainerAnalysisMixin:
     ) -> set[str]:
         if not isinstance(func, HirFunction):
             return set()
-        by_ref_ids = {id(captured) for captured in (func).captured_by_ref}
+        by_ref_ids = {id(captured) for captured in func.captured_by_ref}
         return {
             decl.name
             for decl in [
-                *(func).params,
+                *func.params,
                 *(
                     captured
-                    for captured in (func).captured_vars
+                    for captured in func.captured_vars
                     if id(captured) not in by_ref_ids
                 ),
             ]
-            if isinstance(decl.type_annotation or (decl).resolved_type, HirFuncType)
+            if isinstance(decl.type_annotation or decl.resolved_type, HirFuncType)
             and not (
                 isinstance(decl, HirParam)
                 and self._callable_param_has_later_legacy_redefinition(decl, func)
@@ -451,8 +628,8 @@ class FunctionCallableContainerAnalysisMixin:
             return set()
         return {
             param.name
-            for param in (func).params
-            if isinstance(param.type_annotation or (param).resolved_type, HirFuncType)
+            for param in func.params
+            if isinstance(param.type_annotation or param.resolved_type, HirFuncType)
             and self._callable_param_has_later_legacy_redefinition(param, func)
         }
 
@@ -460,7 +637,7 @@ class FunctionCallableContainerAnalysisMixin:
         self: FunctionLoweringHost, typ: HirType | None, kind: str
     ) -> bool:
         abi = self._callable_storage_abi_for_clean_signature(typ)
-        return abi is not None and (abi).kind == kind
+        return abi is not None and abi.kind == kind
 
     def _type_has_clean_callable_storage(
         self: FunctionLoweringHost, typ: HirType | None

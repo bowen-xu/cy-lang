@@ -18,17 +18,14 @@ from cyc.hir.nodes import (
     HirClass,
     HirConstrainedProtocolType,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirModule,
     HirNewExpr,
     HirProtocol,
     HirProtocolMethod,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirTypeObjectType,
@@ -244,7 +241,10 @@ class FunctionVrefSurfaceMixin:
                 )
 
     def _collect_runtime_vref_target_names_from_type(
-        self: FunctionLoweringHost, typ: HirType | None, names: set[str]
+        self: FunctionLoweringHost,
+        typ: HirType | None,
+        names: set[str],
+        seen_classes: frozenset[str] = frozenset(),
     ) -> None:
         typ = self._canonical_type(typ)
         if typ is None:
@@ -257,7 +257,9 @@ class FunctionVrefSurfaceMixin:
                 key = self._protocol_runtime_key(inner)
                 if key is not None:
                     names.add(key)
-            self._collect_runtime_vref_target_names_from_type(inner, names)
+            self._collect_runtime_vref_target_names_from_type(
+                inner, names, seen_classes
+            )
             return
         if isinstance(
             typ,
@@ -266,24 +268,43 @@ class FunctionVrefSurfaceMixin:
                 HirRefType,
                 HirCrefType,
                 HirArrayType,
-                HirListType,
-                HirSetType,
             ),
         ):
-            self._collect_runtime_vref_target_names_from_type(typ.inner, names)
-        elif isinstance(typ, HirDictType):
-            self._collect_runtime_vref_target_names_from_type(typ.key, names)
-            self._collect_runtime_vref_target_names_from_type(typ.value, names)
+            self._collect_runtime_vref_target_names_from_type(
+                typ.inner, names, seen_classes
+            )
         elif isinstance(typ, HirTupleType):
             for element in typ.elements:
-                self._collect_runtime_vref_target_names_from_type(element, names)
+                self._collect_runtime_vref_target_names_from_type(
+                    element, names, seen_classes
+                )
         elif is_variant_family_type(typ):
             for member in typ.members:
-                self._collect_runtime_vref_target_names_from_type(member, names)
+                self._collect_runtime_vref_target_names_from_type(
+                    member, names, seen_classes
+                )
         elif isinstance(typ, HirFuncType):
-            self._collect_runtime_vref_target_names_from_type(typ.return_type, names)
+            self._collect_runtime_vref_target_names_from_type(
+                typ.return_type, names, seen_classes
+            )
             for param in typ.params:
-                self._collect_runtime_vref_target_names_from_type(param, names)
+                self._collect_runtime_vref_target_names_from_type(
+                    param, names, seen_classes
+                )
+        elif isinstance(typ, HirUnresolvedType) and typ.name not in seen_classes:
+            cls = self._classes.get(typ.name)
+            if cls is None:
+                return
+            next_seen = seen_classes | {cls.name}
+            for type_arg in cls.generic_type_args:
+                self._collect_runtime_vref_target_names_from_type(
+                    type_arg, names, next_seen
+                )
+            fields = cls.field_types or cls.direct_field_types
+            for field_type in fields.values():
+                self._collect_runtime_vref_target_names_from_type(
+                    field_type, names, next_seen
+                )
 
     def _vref_class_interface_methods(
         self: FunctionLoweringHost, cls: HirClass

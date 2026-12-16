@@ -109,7 +109,6 @@ class MirCallableStorageState:
 
     expected_clean_callable_type_stack: list[HirType | None]
     expected_clean_container_type_stack: list[HirType]
-    expected_tuple_elem_callable_abis_stack: list[tuple[str | None, ...]]
     force_legacy_callable_value_stack: list[bool]
 
     @classmethod
@@ -119,7 +118,6 @@ class MirCallableStorageState:
         return cls(
             expected_clean_callable_type_stack=[],
             expected_clean_container_type_stack=[],
-            expected_tuple_elem_callable_abis_stack=[],
             force_legacy_callable_value_stack=[],
         )
 
@@ -225,3 +223,14 @@ class LegacyCallableScanContext:
 
         child = self.child_abi(kind, index)
         return child is not None and child.has_clean_callable()
+
+    def field_pointer_allows_clean_callable(self, field_name: str) -> bool:
+        """Report whether a class storage pointer field permits clean callable elements."""
+
+        if self.storage_abi is None or self.storage_abi.kind != "fields":
+            return False
+        field_abi = self.storage_abi.field(field_name)
+        if field_abi is None:
+            return False
+        pointee_abi = field_abi.child("ref")
+        return pointee_abi is not None and pointee_abi.has_clean_callable()

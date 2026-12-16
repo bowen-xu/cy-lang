@@ -11,13 +11,10 @@ from cyc.hir.nodes import (
     HirClass,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirPrimitiveType,
     HirRefType,
-    HirSetType,
     HirTry,
     HirTupleType,
     HirType,
@@ -27,6 +24,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirVrefType,
 )
+from cyc.hir.type_identity import std_container_type_args
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.function_host import FunctionLoweringHost
 
@@ -135,26 +133,6 @@ class FunctionDynamicAbiTypeAnalysisMixin:
             return self._runtime_container_element_supports_zero_cost_fast_path(
                 typ.inner
             )
-        if isinstance(typ, (HirListType, HirDictType, HirSetType)):
-            if (
-                allow_top_level_dynamic_data
-                and self._type_is_clean_vref_storage_container(typ)
-            ):
-                return True
-            if allow_top_level_dynamic_data and (
-                self._type_is_top_level_callable_list(typ)
-                or self._type_is_top_level_callable_dict_value(typ)
-            ):
-                return True
-            if (
-                allow_top_level_dynamic_data
-                and self._type_contains_raw_dynamic_callable_storage(typ)
-            ):
-                return True
-            return (
-                allow_top_level_dynamic_data
-                and self._runtime_container_signature_supports_zero_cost_fast_path(typ)
-            )
         if isinstance(typ, HirTupleType):
             if allow_top_level_dynamic_data and self._type_is_top_level_callable_tuple(
                 typ
@@ -190,20 +168,23 @@ class FunctionDynamicAbiTypeAnalysisMixin:
     def _runtime_container_signature_supports_zero_cost_fast_path(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        typ = cast(HirType, self._canonical_type(typ))
-        if isinstance(typ, HirListType):
+        canonical = self._canonical_type(typ)
+        list_args = std_container_type_args(canonical, self._classes, "list")
+        if list_args is not None and len(list_args) == 1:
             return self._runtime_container_element_supports_zero_cost_fast_path(
-                typ.inner
+                list_args[0]
             )
-        if isinstance(typ, HirSetType):
+        set_args = std_container_type_args(canonical, self._classes, "set")
+        if set_args is not None and len(set_args) == 1:
             return self._runtime_container_element_supports_zero_cost_fast_path(
-                typ.inner
+                set_args[0]
             )
-        if isinstance(typ, HirDictType):
+        dict_args = std_container_type_args(canonical, self._classes, "dict")
+        if dict_args is not None and len(dict_args) == 2:
             return self._runtime_container_element_supports_zero_cost_fast_path(
-                typ.key
+                dict_args[0]
             ) and self._runtime_container_element_supports_zero_cost_fast_path(
-                typ.value
+                dict_args[1]
             )
         return False
 
@@ -238,9 +219,7 @@ class FunctionDynamicAbiTypeAnalysisMixin:
             or self._type_is_top_level_callable_dict_value(typ)
         ):
             return True
-        if self._type_contains_explicit_dynamic_exception_abi(typ):
-            return False
-        if isinstance(typ, HirUnresolvedType) and typ.name in (self)._classes:
+        if isinstance(typ, HirUnresolvedType) and typ.name in self._classes:
             return self._class_value_storage_supports_zero_cost_fast_path(
                 self._classes[typ.name]
             )
@@ -249,8 +228,6 @@ class FunctionDynamicAbiTypeAnalysisMixin:
             and typ.name in (self)._external_dependency_value_type_names
         ):
             return True
-        if isinstance(typ, (HirListType, HirDictType, HirSetType)):
-            return self._runtime_container_signature_supports_zero_cost_fast_path(typ)
         if isinstance(typ, HirArrayType):
             return self._runtime_container_element_supports_zero_cost_fast_path(
                 typ.inner
@@ -265,6 +242,8 @@ class FunctionDynamicAbiTypeAnalysisMixin:
                 self._runtime_container_element_supports_zero_cost_fast_path(member)
                 for member in typ.members
             )
+        if self._type_contains_explicit_dynamic_exception_abi(typ):
+            return False
         if self._type_needs_cleanup(typ):
             return False
         return self._type_supports_zero_cost_fast_path(
@@ -308,23 +287,18 @@ class FunctionDynamicAbiTypeAnalysisMixin:
                 return True
             if isinstance(current, (HirUrefType, HirTypeObjectType)):
                 return False
-            if self._type_is_top_level_callable_list(
-                current
-            ) or self._type_is_top_level_callable_tuple(current):
-                return False
             if (
-                isinstance(current, HirDictType)
-                and self._type_has_top_level_callable_storage_kind(current, "dict_value")
-                and not contains(current.key)
+                self._type_is_top_level_callable_list(current)
+                or self._type_is_top_level_callable_tuple(current)
+                or self._type_is_top_level_callable_dict_value(current)
+                or self._type_is_top_level_callable_set(current)
             ):
                 return False
             if isinstance(
                 current,
-                (HirConstType, HirRefType, HirCrefType, HirArrayType, HirListType, HirSetType),
+                (HirConstType, HirRefType, HirCrefType, HirArrayType),
             ):
                 return contains(current.inner)
-            if isinstance(current, HirDictType):
-                return contains(current.key) or contains(current.value)
             if isinstance(current, HirTupleType):
                 return any(contains(element) for element in current.elements)
             if is_variant_family_type(current):
@@ -409,6 +383,4 @@ class FunctionDynamicAbiTypeAnalysisMixin:
             return self._runtime_container_element_supports_zero_cost_fast_path(
                 typ.inner
             )
-        if isinstance(typ, (HirListType, HirDictType, HirSetType)):
-            return self._runtime_container_signature_supports_zero_cost_fast_path(typ)
         return False

@@ -8,15 +8,11 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirNameRef,
     HirRefType,
-    HirSetType,
-    HirTupleType,
     HirType,
     HirUnresolvedType,
     HirVrefType,
@@ -75,19 +71,13 @@ class ExpressionValueContextMixin:
         if allow_clean_callable and isinstance(expected_type, HirFuncType):
             self._expected_clean_callable_type_stack.append(expected_type)
         container_depth = len(self._expected_clean_container_type_stack)
-        if allow_clean_callable and isinstance(
-            expected_type, (HirListType, HirDictType, HirTupleType, HirSetType)
+        if (
+            allow_clean_callable
+            and expected_type is not None
+            and self._callable_storage_abi_for_clean_signature(expected_type)
+            is not None
         ):
             self._expected_clean_container_type_stack.append(expected_type)
-        tuple_depth = len(self._expected_tuple_elem_callable_abis_stack)
-        if allow_clean_callable and isinstance(expected_type, HirTupleType):
-            expected_tuple_abis = self._tuple_type_callable_abis_for_clean_signature(
-                expected_type
-            )
-            if expected_tuple_abis is not None:
-                self._expected_tuple_elem_callable_abis_stack.append(
-                    expected_tuple_abis
-                )
         if force_legacy:
             self._force_legacy_callable_value_stack.append(True)
         try:
@@ -96,7 +86,6 @@ class ExpressionValueContextMixin:
             del self._expected_clean_callable_type_stack[expected_depth:]
             del self._expected_clean_container_type_stack[container_depth:]
             del self._force_legacy_callable_value_stack[legacy_depth:]
-            del self._expected_tuple_elem_callable_abis_stack[tuple_depth:]
 
     def _force_legacy_callable_value_active(self: ExpressionHelperHost) -> bool:
         return bool(self._force_legacy_callable_value_stack)

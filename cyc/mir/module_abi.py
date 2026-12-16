@@ -17,13 +17,6 @@ class ClassCallableFieldStorageMetadata:
 
     clean_field_names: frozenset[str]
     field_storage_abis: Mapping[str, CallableStorageAbi]
-    tuple_field_abis: Mapping[str, tuple[str | None, ...]]
-    list_field_abis: Mapping[str, str]
-    nested_list_field_abis: Mapping[str, str]
-    list_tuple_field_abis: Mapping[str, tuple[str | None, ...]]
-    dict_field_abis: Mapping[str, str]
-    dict_list_field_abis: Mapping[str, str]
-    dict_tuple_field_abis: Mapping[str, tuple[str | None, ...]]
 
 
 @dataclass(slots=True)

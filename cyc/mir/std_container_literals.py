@@ -461,6 +461,8 @@ def lower_std_container_literal_expr(
         slot = host._current_func.new_var(f"{kind_prefix}_heap")
         slot.type = expr.resolved_type
         slot.type_hint = cls.name
+        if host._current_function_uses_zero_cost_exception_abi():
+            host._mark_clean_callable_storage_abi(slot, expr.resolved_type)
         host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.HEAP_ALLOC_TEMP,
@@ -496,6 +498,11 @@ def lower_std_container_literal_expr(
     slot = host._current_func.new_var(kind_prefix)
     slot.type = expr.resolved_type
     slot.type_hint = cls.name
+    if (
+        expr.resolved_type is not None
+        and host._current_function_uses_zero_cost_exception_abi()
+    ):
+        host._mark_clean_callable_storage_abi(slot, expr.resolved_type)
     _insert_entry_alloca(host, slot)
     if (
         host._loop_stack

@@ -1,7 +1,7 @@
 """Declare full lowerer capabilities consumed by constructor-expression fragments."""
 
 from collections.abc import Mapping, Sequence
-from typing import Protocol, override
+from typing import Protocol
 
 from cyc.hir.nodes import (
     HirArrayConsExpr,
@@ -15,7 +15,6 @@ from cyc.hir.nodes import (
     HirRefExpr,
     HirSetLiteral,
     HirTupleLiteral,
-    HirTupleType,
     HirType,
     HirUnsafeCastExpr,
     HirVariantConsExpr,
@@ -23,16 +22,13 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.expression_contract import ExpressionLoweringResult
-from cyc.mir.expression_helper_contract import (
-    CallableStorageMetadata,
-    NestedCallableAbis,
-    OptionalCallableAbis,
-)
+from cyc.mir.expression_helper_contract import CallableStorageMetadata
 from cyc.mir.expression_helper_host import ExpressionHelperHost
 from cyc.mir.ir import MirFunction, MirVar
 from cyc.mir.variant_contract import TypeObjectConstructorCase
 
 __all__: list[str] = ["ConstructorExpressionHost"]
+
 
 class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
     """Declare capabilities consumed by constructor-expression fragments from the host lowerer."""
@@ -49,69 +45,13 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
         expr: HirExpression,
         typ: HirType | None,
     ) -> CallableStorageAbi | None: ...
-    def _tuple_literal_supports_clean_callable_abis(
+    def _expr_matches_clean_callable_storage(
         self,
-        expr: HirTupleLiteral,
-        tuple_type: HirType | None,
-        tuple_elem_callable_abis: OptionalCallableAbis | None,
-    ) -> bool: ...
-    def _tuple_literal_supports_clean_list_elem_callable_abis(
-        self,
-        expr: HirTupleLiteral,
-        tuple_type: HirType | None,
-        tuple_elem_list_elem_callable_abis: OptionalCallableAbis | None,
-    ) -> bool: ...
-    def _tuple_literal_supports_clean_tuple_elem_callable_abis(
-        self,
-        expr: HirTupleLiteral,
-        tuple_type: HirType | None,
-        tuple_elem_tuple_elem_callable_abis: NestedCallableAbis | None,
-    ) -> bool: ...
-    def _tuple_literal_supports_clean_dict_value_callable_abis(
-        self,
-        expr: HirTupleLiteral,
-        tuple_type: HirType | None,
-        tuple_elem_dict_value_callable_abis: OptionalCallableAbis | None,
-    ) -> bool: ...
-    def _list_literal_elements_support_clean_tuple_callable_abis(
-        self,
-        expr: HirListLiteral,
-        typ: HirType | None,
-    ) -> bool: ...
-    def _list_literal_elements_support_clean_tuple_list_elem_callable_abis(
-        self,
-        expr: HirListLiteral,
-        typ: HirType | None,
-    ) -> bool: ...
-    def _list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(
-        self,
-        expr: HirListLiteral,
-        list_type: HirType | None,
-    ) -> bool: ...
-    def _list_literal_elements_support_clean_tuple_dict_value_callable_abis(
-        self,
-        expr: HirListLiteral,
-        list_type: HirType | None,
-    ) -> bool: ...
-    def _dict_literal_values_support_clean_tuple_callable_abis(
-        self,
-        expr: HirDictLiteral,
-        dict_type: HirType | None,
-    ) -> bool: ...
-    def _dict_literal_values_support_clean_tuple_list_elem_callable_abis(
-        self,
-        expr: HirDictLiteral,
-        dict_type: HirType | None,
-    ) -> bool: ...
-    def _dict_literal_values_support_clean_tuple_tuple_elem_callable_abis(
-        self,
-        expr: HirDictLiteral,
-        dict_type: HirType | None,
-    ) -> bool: ...
-    def _dict_literal_values_support_clean_tuple_dict_value_callable_abis(
-        self,
-        expr: HirDictLiteral,
-        dict_type: HirType | None,
+        expr: HirExpression | None,
+        typ: HirType,
+        expected: CallableStorageAbi | None,
+        clean_locals: set[str] | None = None,
+        clean_storage_names: Mapping[str, str] | set[str] | None = None,
     ) -> bool: ...
     def _lower_tuple_literal(
         self, expr: HirTupleLiteral
@@ -212,52 +152,12 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
         array_var: MirVar | None,
         array_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageAbi | None: ...
-    def _list_element_callable_storage_abi(
-        self,
-        list_var: MirVar | None,
-        list_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageAbi | None: ...
-    def _dict_value_callable_storage_abi(
-        self,
-        dict_var: MirVar | None,
-        dict_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageAbi | None: ...
-    def _set_element_callable_storage_abi(
-        self,
-        set_var: MirVar | None,
-        set_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageAbi | None: ...
-    def _merge_callable_storage_metadata(
-        self,
-        projected_fields: Mapping[str, object],
-        fallback_fields: Mapping[str, object],
-    ) -> CallableStorageMetadata: ...
-    def _project_list_element_callable_metadata(
-        self,
-        list_var: MirVar | None,
-        list_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageMetadata: ...
-    def _project_dict_value_callable_metadata(
-        self,
-        dict_var: MirVar | None,
-        dict_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageMetadata: ...
-    def _project_set_element_callable_metadata(
-        self,
-        set_var: MirVar | None,
-        set_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageMetadata: ...
     def _project_tuple_element_callable_metadata(
         self,
         tuple_var: MirVar | None,
         index: int,
         tuple_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageMetadata: ...
-    def _tuple_literal_callable_abis(
-        self,
-        expr: HirTupleLiteral,
-        tuple_type: HirTupleType,
-    ) -> OptionalCallableAbis: ...
     def _prepare_tuple_literal_metadata(
         self,
         expr: HirTupleLiteral,
@@ -271,54 +171,6 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
         tuple_storage_abi: CallableStorageAbi | None,
         tuple_metadata: CallableStorageMetadata,
     ) -> None: ...
-    def _tuple_type_ref_inner_callable_abis_for_clean_signature(
-        self,
-        typ: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    @override
-    def _list_elem_dict_value_callable_abi_for_clean_signature(
-        self,
-        typ: HirType | None,
-    ) -> str | None: ...
-    def _list_elem_dict_tuple_callable_abis_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _list_elem_dict_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
-        typ: HirType | None,
-    ) -> NestedCallableAbis | None: ...
-    def _list_elem_dict_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
-        typ: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _list_elem_dict_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _set_elem_callable_abi_for_clean_signature(
-        self,
-        typ: HirType | None,
-    ) -> str | None: ...
-    def _expr_is_clean_callable_dict_value(
-        self,
-        expr: HirExpression | None,
-        clean_locals: set[str] | None = None,
-        clean_dict_names: set[str] | None = None,
-        clean_tuple_names: set[str] | None = None,
-        clean_list_names: set[str] | None = None,
-    ) -> bool: ...
-    @override
-    def _list_value_matches_elem_list_callable_abi(
-        self,
-        value: MirVar,
-        value_type: HirType | None,
-    ) -> bool: ...
-    def _value_matches_dict_value_list_callable_abi(
-        self,
-        value: MirVar,
-        value_type: HirType | None,
-    ) -> bool: ...
     def _register_type_object_constructor_table(
         self,
         *,

@@ -11,15 +11,12 @@ from cyc.hir.nodes import (
     HirCall,
     HirConstType,
     HirCrefLoadExpr,
-    HirDictType,
     HirExpression,
     HirFor,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirPrimitiveType,
     HirPtrType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -28,10 +25,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.type_normalization import is_variant_family_type
-from cyc.mir.callable_storage_abi import (
-    clean_callable_storage_abi_for_type,
-    project_callable_storage_fields_for_abi,
-)
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.eh import (
     MirEndCatchInstr,
@@ -238,7 +232,7 @@ def _type_acquires_ownership_on_ptr_init(
         canonical = host._canonical_type(canonical.inner)
     if canonical is None:
         return False
-    if isinstance(canonical, (HirFuncType, HirListType, HirDictType, HirSetType)):
+    if isinstance(canonical, HirFuncType):
         return True
     if isinstance(canonical, HirArrayType):
         return _type_acquires_ownership_on_ptr_init(host, canonical.inner, visiting)
@@ -832,11 +826,10 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             return
         if abi.kind == "ref":
             var.ref_inner_callable_storage_abi = abi.child("ref")
-        projected = project_callable_storage_fields_for_abi(abi)
         self._apply_projected_callable_storage_metadata(
             var,
             value_type,
-            {**projected, "callable_storage_abi": abi},
+            {"callable_storage_abi": abi},
         )
 
     def _is_vref_type(self: _IteratorLoopHost, typ: HirType | None) -> bool:

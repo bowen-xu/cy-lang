@@ -17,23 +17,21 @@ from cyc.hir.nodes import (
     HirClass,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirModule,
     HirProtocol,
+    HirPtrType,
     HirRefType,
-    HirSetType,
     HirTry,
     HirTupleType,
     HirType,
     HirTypeAlias,
+    HirUnresolvedType,
     HirVarDecl,
     HirVrefType,
 )
 from cyc.hir.symbol_identity import FunctionCapability
-from cyc.hir.type_identity import std_container_legacy_type_view
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 from cyc.mir.exception_abi_reason import (
@@ -181,11 +179,7 @@ class FunctionZeroCostEligibilityMixin:
         if (
             not self._type_supports_zero_cost_fast_path(func.return_type)
             and not self._type_can_use_clean_callable_storage_context(func.return_type)
-            and not self._function_returns_clean_callable_list_value(func)
-            and not self._function_returns_clean_callable_dict_value(func)
-            and not self._function_returns_clean_callable_set_value(func)
-            and not self._function_returns_clean_callable_tuple_value(func)
-            and not self._function_returns_clean_callable_array_value(func)
+            and not self._function_returns_clean_callable_storage_value(func)
             and not self._type_is_top_level_vref_list(func.return_type)
             and not self._type_is_top_level_vref_dict_value(func.return_type)
             and not self._type_is_top_level_vref_tuple(func.return_type)
@@ -369,36 +363,45 @@ class FunctionZeroCostEligibilityMixin:
     def _type_contains_runtime_callable_storage(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        typ = std_container_legacy_type_view(self._canonical_type(typ), self._classes)
-        if typ is None:
+        active_classes: set[str] = set()
+
+        def contains(current: HirType | None) -> bool:
+            current = self._canonical_type(current)
+            if current is None:
+                return False
+            if isinstance(current, HirFuncType):
+                return True
+            if isinstance(
+                current,
+                (
+                    HirConstType,
+                    HirPtrType,
+                    HirRefType,
+                    HirCrefType,
+                    HirVrefType,
+                    HirArrayType,
+                ),
+            ):
+                return contains(current.inner)
+            if isinstance(current, HirTupleType):
+                return any(contains(element) for element in current.elements)
+            if is_variant_family_type(current):
+                return any(contains(member) for member in current.members)
+            if isinstance(current, HirUnresolvedType):
+                if current.name in active_classes:
+                    return False
+                cls = self._classes.get(current.name)
+                if cls is None:
+                    return False
+                active_classes.add(current.name)
+                try:
+                    fields = cls.field_types or cls.direct_field_types
+                    return any(contains(field_type) for field_type in fields.values())
+                finally:
+                    active_classes.remove(current.name)
             return False
-        if isinstance(typ, HirFuncType):
-            return True
-        if isinstance(typ, HirConstType):
-            return self._type_contains_runtime_callable_storage(typ.inner)
-        if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
-            return self._type_contains_runtime_callable_storage(typ.inner)
-        if isinstance(typ, HirArrayType):
-            return self._type_contains_runtime_callable_storage(typ.inner)
-        if isinstance(typ, HirListType):
-            return self._type_contains_runtime_callable_storage(typ.inner)
-        if isinstance(typ, HirDictType):
-            return self._type_contains_runtime_callable_storage(
-                typ.key
-            ) or self._type_contains_runtime_callable_storage(typ.value)
-        if isinstance(typ, HirSetType):
-            return self._type_contains_runtime_callable_storage(typ.inner)
-        if isinstance(typ, HirTupleType):
-            return any(
-                self._type_contains_runtime_callable_storage(element)
-                for element in typ.elements
-            )
-        if is_variant_family_type(typ):
-            return any(
-                self._type_contains_runtime_callable_storage(member)
-                for member in typ.members
-            )
-        return False
+
+        return contains(typ)
 
     def _exception_class_matches_builtin_base(
         self: FunctionLoweringHost, cls_name: str

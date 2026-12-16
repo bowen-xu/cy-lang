@@ -17,7 +17,6 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
-from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lower_contract import (
     ReturnCopyPayload,
@@ -207,7 +206,6 @@ class ReturnDispatchLoweringOrchestrator:
                     value=ReturnCopyPayload(
                         value_type=return_type,
                         callable_storage_abi=value.callable_storage_abi,
-                        callable_metadata={},
                     ).as_metadata(),
                 ),
             )
@@ -224,6 +222,7 @@ class ReturnDispatchLoweringOrchestrator:
 
         copied_value = mir_function.new_var("class_ret")
         copied_value.type = return_type
+        self.host._copy_callable_storage_abi_preserving_existing(copied_value, value)
         copied_value.mark_cleanup_resource_owned("class")
         self.host._current_block.instructions.append(
             MirInstr(
@@ -314,12 +313,12 @@ class ReturnDispatchLoweringOrchestrator:
         copied_value.type = return_type
         host._copy_callable_storage_abi_preserving_existing(copied_value, loaded_value)
         copied_value.callable_storage_abi = return_storage_abi
-        return_metadata = project_callable_storage_fields_for_abi(return_storage_abi)
-        host._apply_projected_callable_storage_metadata(
-            copied_value,
-            return_type,
-            return_metadata,
-        )
+        if return_storage_abi is not None:
+            host._apply_projected_callable_storage_metadata(
+                copied_value,
+                return_type,
+                {"callable_storage_abi": return_storage_abi},
+            )
         host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.ARRAY_COPY,
@@ -330,7 +329,6 @@ class ReturnDispatchLoweringOrchestrator:
                     value=ReturnCopyPayload(
                         value_type=return_type,
                         callable_storage_abi=return_storage_abi,
-                        callable_metadata=return_metadata,
                     ).as_metadata(),
                 ),
             )

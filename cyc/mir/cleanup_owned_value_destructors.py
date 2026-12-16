@@ -6,15 +6,11 @@ from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
-    HirListType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnionType,
-    HirUnresolvedType,
     HirUrefType,
     HirVariantType,
     HirVrefType,
@@ -32,26 +28,6 @@ from cyc.mir.cleanup_contract import (
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["CleanupOwnedValueDestructorLoweringMixin"]
-
-
-def _iterator_underlying_container_type(
-    iterator_type: HirUnresolvedType,
-) -> HirType | None:
-    """Return the underlying container type potentially owned by a heap-saved iterator."""
-
-    meta = iterator_type.iterator_metadata
-    if iterator_type.name == "list.iterator" and meta.inner is not None:
-        return HirListType(inner=meta.inner)
-    if iterator_type.name == "set.iterator" and meta.inner is not None:
-        return HirSetType(inner=meta.inner)
-    if (
-        iterator_type.name
-        in {"dict.iterator", "dict.values.iterator", "dict.items.iterator"}
-        and meta.key is not None
-        and meta.value is not None
-    ):
-        return HirDictType(key=meta.key, value=meta.value)
-    return None
 
 
 class CleanupOwnedValueDestructorLoweringMixin:
@@ -82,12 +58,8 @@ class CleanupOwnedValueDestructorLoweringMixin:
         typ = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
         if isinstance(typ, (HirRefType, HirCrefType, HirUrefType, HirVrefType)):
             return False
-        if isinstance(typ, (HirListType, HirSetType, HirArrayType)):
+        if isinstance(typ, HirArrayType):
             return self._owned_cleanup_has_user_destructor(typ.inner, visiting)  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
-        if isinstance(typ, HirDictType):
-            return self._owned_cleanup_has_user_destructor(  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
-                typ.key, visiting
-            ) or self._owned_cleanup_has_user_destructor(typ.value, visiting)  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
         if isinstance(typ, HirTupleType):
             return any(
                 self._owned_cleanup_has_user_destructor(member, visiting)  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
@@ -100,10 +72,6 @@ class CleanupOwnedValueDestructorLoweringMixin:
             )
         if isinstance(typ, HirFuncType):
             return True
-        if isinstance(typ, HirUnresolvedType):
-            underlying = _iterator_underlying_container_type(typ)
-            if underlying is not None:
-                return self._owned_cleanup_has_user_destructor(underlying, visiting)  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
         class_name = self._class_name_from_type(typ)  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
         if class_name is None:
             return self._type_needs_cleanup(typ)  # pyright: ignore[reportPrivateUsage]  # cleanup collaborates via narrow host contract
@@ -285,16 +253,6 @@ class CleanupOwnedValueDestructorLoweringMixin:
         payload = TupleCleanupPayload(
             tuple_type=tuple_type,
             callable_storage_abi=mir_callable_storage_abi(allocation),
-            tuple_elem_callable_abis=allocation.tuple_elem_callable_abis,
-            tuple_elem_list_elem_callable_abis=(
-                allocation.tuple_elem_list_elem_callable_abis
-            ),
-            tuple_elem_tuple_elem_callable_abis=(
-                allocation.tuple_elem_tuple_elem_callable_abis
-            ),
-            tuple_elem_dict_value_callable_abis=(
-                allocation.tuple_elem_dict_value_callable_abis
-            ),
         )
         if self._owned_cleanup_may_unwind(tuple_type):  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup host
             self._emit_aggregate_destructor_for_addr(allocation, payload)  # pyright: ignore[reportPrivateUsage]  # Narrow cleanup host

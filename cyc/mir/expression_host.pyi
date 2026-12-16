@@ -31,11 +31,9 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirVariantType,
 )
-from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupKind
 from cyc.mir.exception_abi import ExceptionObjectSlots
 from cyc.mir.expression_contract import ExpressionLoweringResult
-from cyc.mir.expression_helper_contract import CallableStorageMetadata
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["ExpressionLoweringContext"]
@@ -250,11 +248,6 @@ class ExpressionLoweringContext(Protocol):
     def _type_requires_inline_primitive_operator(
         self, _typ: HirType | None
     ) -> bool: ...
-    def _project_list_element_callable_metadata(
-        self,
-        list_var: MirVar | None,
-        list_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageMetadata: ...
     def _apply_projected_callable_storage_metadata(
         self,
         _target: MirVar,
@@ -267,11 +260,7 @@ class ExpressionLoweringContext(Protocol):
         result_type: HirType | None,
         *,
         returns_clean_callable: bool = False,
-        returns_clean_list: bool = False,
-        returns_clean_dict: bool = False,
-        returns_clean_set: bool = False,
-        returns_clean_tuple: bool = False,
-        returns_clean_array: bool = False,
+        returns_clean_storage: bool = False,
     ) -> None: ...
     def _materialize_owned_call_args(
         self,

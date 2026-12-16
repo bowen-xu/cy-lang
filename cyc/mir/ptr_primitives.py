@@ -22,10 +22,7 @@ from cyc.mir.call_ordered_args import (
     OrderedCallLoweringHost,
     ensure_remaining_call_unpack_temps,
 )
-from cyc.mir.callable_storage_abi import (
-    clean_callable_storage_abi_for_type,
-    project_callable_storage_fields_for_abi,
-)
+from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.class_assign import (
     ClassAssignLoweringHost,
     emit_class_assign_call,
@@ -46,18 +43,17 @@ def _attach_storage_abi(
     abi = clean_callable_storage_abi_for_type(
         hir_type,
         canonical_type=host._canonical_type,
-        classes=getattr(host, "_classes", None),
+        classes=host._classes,
     )
     var.callable_storage_abi = abi
     if abi is None or hir_type is None:
         return
     if abi.kind == "ref":
         var.ref_inner_callable_storage_abi = abi.child("ref")
-    projected = project_callable_storage_fields_for_abi(abi)
     host._apply_projected_callable_storage_metadata(
         var,
         hir_type,
-        {**projected, "callable_storage_abi": abi},
+        {"callable_storage_abi": abi},
     )
 
 
@@ -98,7 +94,7 @@ def lower_ptr_intrinsic_call(
         abi = clean_callable_storage_abi_for_type(
             elem_type,
             canonical_type=host._canonical_type,
-            classes=getattr(host, "_classes", None),
+            classes=host._classes,
         )
         host._current_block.instructions.append(
             MirInstr(
@@ -281,7 +277,7 @@ def lower_ptr_intrinsic_call(
         abi = clean_callable_storage_abi_for_type(
             elem_type,
             canonical_type=host._canonical_type,
-            classes=getattr(host, "_classes", None),
+            classes=host._classes,
         )
         host._current_block.instructions.append(
             MirInstr(
@@ -556,7 +552,7 @@ def _lower_ptr_init(
     elem_clean_abi = clean_callable_storage_abi_for_type(
         elem_type,
         canonical_type=host._canonical_type,
-        classes=getattr(host, "_classes", None),
+        classes=host._classes,
     )
     if isinstance(elem_type, HirFuncType) or elem_clean_abi is not None:
         val_var, _ = host._lower_expr_with_callable_abi_context(

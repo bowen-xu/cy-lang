@@ -4,9 +4,6 @@ from __future__ import annotations
 
 from abc import ABC
 
-from cyc.mir.constructor_expression_callable_abi_collections import (
-    ConstructorCallableAbiCollectionMixin,
-)
 from cyc.mir.constructor_expression_callable_abi_tuples import (
     ConstructorCallableAbiTupleMixin,
 )
@@ -33,7 +30,6 @@ class ConstructorExpressionLoweringMixin(
     ConstructorSetArrayLiteralMixin,
     ConstructorVariantReferenceMixin,
     ConstructorCallableAbiTupleMixin,
-    ConstructorCallableAbiCollectionMixin,
     ConstructorReferenceAddressMixin,
     ABC,
 ):

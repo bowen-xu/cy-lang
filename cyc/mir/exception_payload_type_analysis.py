@@ -5,24 +5,22 @@ from __future__ import annotations
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
+    HirClass,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFuncType,
-    HirIListType,
     HirListLiteral,
-    HirListType,
     HirNameRef,
     HirRefType,
     HirSetLiteral,
-    HirSetType,
     HirTupleLiteral,
     HirTupleType,
     HirType,
     HirUnresolvedType,
 )
 from cyc.hir.traversal import direct_hir_children
+from cyc.hir.type_identity import std_container_type_args
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
 from cyc.mir.exception_record_queries import expression_references_names
@@ -91,7 +89,7 @@ class ExceptionPayloadTypeAnalysisMixin:
                 class_name,
                 active_type_ids,
             )
-        child_types = _payload_child_types(canonical_type)
+        child_types = _payload_child_types(canonical_type, self._classes)
         return any(
             self._type_contains_ref_to_user_exception_class(
                 child,
@@ -102,13 +100,14 @@ class ExceptionPayloadTypeAnalysisMixin:
         )
 
 
-def _payload_child_types(typ: HirType) -> tuple[HirType, ...]:
+def _payload_child_types(
+    typ: HirType,
+    classes: dict[str, HirClass],
+) -> tuple[HirType, ...]:
     """Return subtypes within a type that may still carry payload references."""
 
-    if isinstance(typ, (HirListType, HirIListType, HirSetType, HirArrayType)):
+    if isinstance(typ, HirArrayType):
         return (typ.inner,)
-    if isinstance(typ, HirDictType):
-        return (typ.key, typ.value)
     if isinstance(typ, HirTupleType):
         return tuple(typ.elements)
     if is_variant_family_type(typ):
@@ -119,6 +118,10 @@ def _payload_child_types(typ: HirType) -> tuple[HirType, ...]:
             if typ.return_type is None
             else (*typ.params, typ.return_type)
         )
+    for template_name in ("list", "dict", "set"):
+        args = std_container_type_args(typ, classes, template_name)
+        if args is not None:
+            return args
     return tuple(
         child for child in direct_hir_children(typ) if isinstance(child, HirType)
     )

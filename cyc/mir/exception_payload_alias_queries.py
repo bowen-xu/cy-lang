@@ -14,18 +14,14 @@ from cyc.hir.nodes import (
     HirCrefExpr,
     HirCrefLoadExpr,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirExprStmt,
     HirFunction,
-    HirIListType,
     HirListLiteral,
-    HirListType,
     HirNameRef,
     HirParam,
     HirRefExpr,
     HirSetLiteral,
-    HirSetType,
     HirStatement,
     HirSubscript,
     HirTupleLiteral,
@@ -33,6 +29,7 @@ from cyc.hir.nodes import (
     HirType,
     HirVarDecl,
 )
+from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.exception_contract import RECORD_ONLY_BINDING_FIELDS
 from cyc.mir.exception_payload_borrow_host import PayloadBorrowHost
 
@@ -174,19 +171,17 @@ class PayloadAliasQueries:
         if len(raw_args) != 1 or raw_args[0] is not arg:
             return False
         typ = self.canonical_type(arg.resolved_type)
-        if not isinstance(
-            typ,
-            (
-                HirListType,
-                HirIListType,
-                HirDictType,
-                HirTupleType,
-                HirSetType,
-                HirArrayType,
-            ),
-        ):
+        if not self._is_container_type(typ):
             return False
         return self.type_contains_ref_to_user_exception_class(typ, caught_name)
+
+    def _is_container_type(self, typ: HirType | None) -> bool:
+        if isinstance(typ, (HirTupleType, HirArrayType)):
+            return True
+        return any(
+            std_container_type_args(typ, self.host._classes, name) is not None
+            for name in ("list", "dict", "set")
+        )
 
     def payload_ref_call_param_for_arg(
         self, call: HirCall, target: HirFunction, arg: HirExpression
@@ -232,16 +227,8 @@ class PayloadAliasQueries:
     ) -> bool:
         """Determine whether a type is a user exception payload reference container."""
         typ = self.canonical_type(typ)
-        return isinstance(
-            typ,
-            (
-                HirListType,
-                HirIListType,
-                HirDictType,
-                HirTupleType,
-                HirSetType,
-                HirArrayType,
-            ),
+        return self._is_container_type(
+            typ
         ) and self.type_contains_ref_to_user_exception_class(typ, caught_name)
 
     def return_syntactically_escapes_user_exception_payload_ref(

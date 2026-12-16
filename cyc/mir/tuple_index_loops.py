@@ -14,10 +14,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
-from cyc.mir.callable_storage_abi import (
-    CallableStorageAbi,
-    project_callable_storage_fields_for_abi,
-)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
 if TYPE_CHECKING:
@@ -171,11 +168,12 @@ class TupleIndexLoopLoweringMixin:
                 source,
             )
             alloc.callable_storage_abi = target_callable_storage_abi
-            self._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment calls shared lowering via narrow host contract
-                alloc,
-                target_type,
-                project_callable_storage_fields_for_abi(target_callable_storage_abi),
-            )
+            if target_callable_storage_abi is not None:
+                self._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment calls shared lowering via narrow host contract
+                    alloc,
+                    target_type,
+                    {"callable_storage_abi": target_callable_storage_abi},
+                )
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -358,10 +356,6 @@ class TupleIndexLoopLoweringMixin:
                         "selected_index": selected_index,
                         "value_type": value_type,
                         "callable_storage_abi": value.callable_storage_abi,
-                        "tuple_elem_callable_abis": value.tuple_elem_callable_abis,
-                        "tuple_elem_tuple_elem_callable_abis": (
-                            value.tuple_elem_tuple_elem_callable_abis
-                        ),
                     },
                 ),
             )

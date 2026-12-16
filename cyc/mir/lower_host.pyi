@@ -19,7 +19,6 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirWhile,
 )
-from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_models import CleanupEntry
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
@@ -150,21 +149,6 @@ class LoweringHost(Protocol):
         _target: MirVar,
         _source: MirVar | None,
     ) -> None: ...
-    def _project_list_element_callable_metadata(
-        self,
-        _value: MirVar | None,
-        _storage_abi: CallableStorageAbi | None = None,
-    ) -> dict[str, object]: ...
-    def _project_dict_value_callable_metadata(
-        self,
-        _value: MirVar | None,
-        _storage_abi: CallableStorageAbi | None = None,
-    ) -> dict[str, object]: ...
-    def _project_set_element_callable_metadata(
-        self,
-        _value: MirVar | None,
-        _storage_abi: CallableStorageAbi | None = None,
-    ) -> dict[str, object]: ...
     def _apply_projected_callable_storage_metadata(
         self,
         _target: MirVar,

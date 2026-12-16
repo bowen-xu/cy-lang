@@ -6,13 +6,9 @@ from typing import cast
 
 from cyc.hir.nodes import (
     HirCall,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
-    HirListType,
-    HirSetType,
-    HirTupleType,
     HirType,
     HirUrefType,
     HirVrefType,
@@ -107,10 +103,7 @@ class AttributeCallVrefAndPrimitiveLoweringMixin:
             result,
             result_type,
             returns_clean_callable=isinstance(result_type, HirFuncType),
-            returns_clean_list=isinstance(result_type, HirListType),
-            returns_clean_dict=isinstance(result_type, HirDictType),
-            returns_clean_set=isinstance(result_type, HirSetType),
-            returns_clean_tuple=isinstance(result_type, HirTupleType),
+            returns_clean_storage=True,
         )
         self._mark_ref_inner_clean_callable_storage_abi(result, result_type)
 

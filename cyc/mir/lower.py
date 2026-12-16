@@ -16,7 +16,7 @@ metadata rather than redo name/type/overload decisions.
 
 from collections.abc import Sequence
 from contextlib import AbstractContextManager
-from typing import Literal, cast, override
+from typing import cast, override
 
 from cyc.hir.class_assignment import ClassAssignmentOwner
 from cyc.hir.nodes import (
@@ -26,7 +26,6 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirDel,
-    HirDictType,
     HirExpression,
     HirFor,
     HirFunction,
@@ -34,7 +33,6 @@ from cyc.hir.nodes import (
     HirHasattr,
     HirIf,
     HirIsinstance,
-    HirListType,
     HirMatch,
     HirMatchCase,
     HirModule,
@@ -44,7 +42,6 @@ from cyc.hir.nodes import (
     HirRaise,
     HirRefType,
     HirReturn,
-    HirSetType,
     HirStatement,
     HirSubscript,
     HirTry,
@@ -186,8 +183,8 @@ from cyc.mir.variables import (
     lower_runtime_function_alias_decl_kernel,
     lower_var_initializer_kernel,
     lower_var_redefinition_kernel,
-    tuple_initializer_source_callable_abis_kernel,
-    tuple_iterator_decl_callable_abis_kernel,
+    tuple_initializer_source_callable_storage_abi_kernel,
+    tuple_iterator_decl_callable_storage_abi_kernel,
 )
 from cyc.mir.variants import VariantLoweringMixin
 
@@ -623,23 +620,23 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
             current_func,
         )
 
-    def _tuple_iterator_decl_callable_abis(
+    def _tuple_iterator_decl_callable_storage_abi(
         self,
         decl: HirVarDecl,
         decl_type: HirType | None,
-    ) -> tuple[str | None, ...] | None:
-        """Query the tuple iterator ABI via the variable kernel."""
+    ) -> CallableStorageAbi | None:
+        """Query the tuple iterator callable storage ABI via the variable kernel."""
 
-        return tuple_iterator_decl_callable_abis_kernel(
+        return tuple_iterator_decl_callable_storage_abi_kernel(
             cast(FunctionLoweringHost, cast(object, self)), decl, decl_type
         )
 
-    def _tuple_initializer_source_callable_abis(
+    def _tuple_initializer_source_callable_storage_abi(
         self, initializer: HirExpression | None
-    ) -> tuple[str | None, ...] | None:
-        """Query the tuple initializer ABI via the variable kernel."""
+    ) -> CallableStorageAbi | None:
+        """Query the tuple initializer callable storage ABI via the variable kernel."""
 
-        return tuple_initializer_source_callable_abis_kernel(
+        return tuple_initializer_source_callable_storage_abi_kernel(
             cast(FunctionLoweringHost, cast(object, self)), initializer
         )
 
@@ -956,19 +953,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
 
         self._assignment_orchestrator.emit_assignment_array_destructor(
             addr, array_type
-        )
-
-    def _emit_assignment_container_destructor(
-        self,
-        addr: MirVar,
-        storage_type: HirType,
-        container_type: HirListType | HirDictType | HirSetType,
-        kind: Literal["list", "dict", "set"],
-    ) -> None:
-        """Emit container overwrite destruction via the assignment collaborator."""
-
-        self._assignment_orchestrator.emit_assignment_container_destructor(
-            addr, storage_type, container_type, kind
         )
 
     def _emit_assignment_callable_destructor(

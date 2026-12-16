@@ -11,7 +11,6 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirRefExpr,
@@ -20,7 +19,7 @@ from cyc.hir.nodes import (
     HirVariantConsExpr,
     HirVrefType,
 )
-from cyc.hir.type_identity import std_container_legacy_type_view
+from cyc.hir.type_identity import std_container_type_args
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
@@ -39,20 +38,16 @@ class FunctionCallableExpressionScanMixin:
     ) -> None:
         """Scan dict literals using separate storage constraints for keys and values."""
 
-        expected_view = std_container_legacy_type_view(
-            context.expected_type, self._classes
+        dict_args = std_container_type_args(
+            context.expected_type, self._classes, "dict"
         )
         key_expected = (
-            expected_view.key
-            if isinstance(expected_view, HirDictType)
-            else None
+            dict_args[0] if dict_args is not None and len(dict_args) == 2 else None
         )
         value_expected = (
-            expected_view.value
-            if isinstance(expected_view, HirDictType)
-            else None
+            dict_args[1] if dict_args is not None and len(dict_args) == 2 else None
         )
-        value_allows_clean = context.child_allows_clean_callable("dict_value", 0)
+        value_allows_clean = context.field_pointer_allows_clean_callable("__values")
         for key, value in expr.entries:
             self._collect_legacy_callable_storage_target_names_from_expr(
                 key,
@@ -149,12 +144,10 @@ class FunctionCallableExpressionScanMixin:
         names: set[str],
         *,
         element_expected: HirType | None,
-        context: _LegacyCallableScanContext,
-        storage_kind: str,
+        allow_clean_callable: bool,
     ) -> None:
         """Recursively scan a list, set, or array literal using the same element ABI."""
 
-        allow_clean_callable = context.child_allows_clean_callable(storage_kind, 0)
         for element in elements:
             self._collect_legacy_callable_storage_target_names_from_expr(
                 element,

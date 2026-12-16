@@ -9,22 +9,15 @@ from typing import Literal, Protocol
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
-    HirDictType,
     HirFuncType,
-    HirListType,
     HirPrimitiveType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
-    HirUnresolvedType,
     PrimitiveKind,
 )
 from cyc.hir.type_normalization import is_variant_family_type
-from cyc.mir.callable_storage_abi import (
-    CallableStorageAbi,
-    project_callable_storage_fields_for_abi,
-)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.ir import (
     CleanupOwnershipKind,
@@ -78,10 +71,6 @@ def copy_pointee_callable_storage_abi(
         )
         if inner_abi is not None:
             dest.callable_storage_abi = inner_abi
-            for field_name, field_value in project_callable_storage_fields_for_abi(
-                inner_abi
-            ).items():
-                setattr(dest, field_name, field_value)
             if inner_abi.kind == "callable" and isinstance(value_type, HirFuncType):
                 dest.callable_abi = "clean"
         if source.ref_inner_callable_abi is not None and isinstance(
@@ -170,21 +159,6 @@ class DynamicSlotOwnedReplacementHost(OwnedAssignmentStagingHost, Protocol):
     ) -> None: ...
 
 
-_HEAP_ITERATOR_NAMES: frozenset[str] = frozenset({
-    "list.iterator",
-    "dict.iterator",
-    "set.iterator",
-    "dict.values.iterator",
-    "dict.items.iterator",
-})
-
-
-def _is_heap_iterator_type(typ: HirType | None) -> bool:
-    """Determine whether a type is a heap-allocated iterator requiring shared refcount management."""
-
-    return isinstance(typ, HirUnresolvedType) and typ.name in _HEAP_ITERATOR_NAMES
-
-
 def throwing_owned_replacement_kind(
     host: OwnedAssignmentStagingHost,
     target_type: HirType | None,
@@ -195,13 +169,7 @@ def throwing_owned_replacement_kind(
     if target_type is None:
         return None
     kind: CleanupOwnershipKind | Literal["tuple"]
-    if isinstance(target_type, HirListType):
-        kind = "list"
-    elif isinstance(target_type, HirDictType):
-        kind = "dict"
-    elif isinstance(target_type, HirSetType):
-        kind = "set"
-    elif isinstance(target_type, HirTupleType) and host._tuple_needs_cleanup(target_type):  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host
+    if isinstance(target_type, HirTupleType) and host._tuple_needs_cleanup(target_type):  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host
         kind = "tuple"
     elif isinstance(target_type, HirArrayType) and host._type_needs_cleanup(target_type):  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host
         kind = "array"
@@ -210,8 +178,6 @@ def throwing_owned_replacement_kind(
         and host._variant_needs_cleanup(target_type)  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host
     ):
         kind = "variant"
-    elif _is_heap_iterator_type(target_type):
-        kind = "iterator"
     else:
         class_name = host._class_name_from_type(target_type)  # pyright: ignore[reportPrivateUsage]  # narrow assignment host
         if class_name is None or not host._class_needs_owned_value_copy(class_name):  # pyright: ignore[reportPrivateUsage]  # narrow assignment host
@@ -248,11 +214,7 @@ def replace_throwing_owned_value(
     retired = function.new_var("retired_owner")
     retired.type = resolved_type
     copy_pointee_callable_storage_abi(host, retired, address, resolved_type)
-    if (
-        retired.callable_storage_abi is None
-        and retired.callable_abi is None
-        and retired.tuple_elem_callable_abis is None
-    ):
+    if retired.callable_storage_abi is None and retired.callable_abi is None:
         copy_pointee_callable_storage_abi(host, retired, value, resolved_type)
     entry = function.entry_block or block
     entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=retired))
@@ -424,14 +386,9 @@ def staged_owned_assignment(
         class_name is not None
         and host._class_needs_owned_value_copy(class_name)  # pyright: ignore[reportPrivateUsage]  # narrow assignment host contract
     )
-    is_heap_iterator = _is_heap_iterator_type(value_type)
     supported = (
         is_owned_class
-        or is_heap_iterator
-        or isinstance(
-            value_type,
-            (HirListType, HirDictType, HirSetType, HirTupleType, HirArrayType, HirFuncType),
-        )
+        or isinstance(value_type, (HirTupleType, HirArrayType, HirFuncType))
         or (value_type is not None and is_variant_family_type(value_type))
     )
     if not supported:
@@ -487,14 +444,7 @@ def staged_owned_assignment(
         host._register_initialized_class_cleanup(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host contract
             slot.name, class_name
         )
-    elif is_heap_iterator:
-        host._register_owned_iterator(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host contract
-            slot.name, value_type
-        )
     else:
-        host._register_owned_container(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host contract
-            slot.name, value_type
-        )
         host._register_owned_array(  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host contract
             slot.name, value_type
         )
@@ -515,18 +465,10 @@ def staged_owned_assignment(
     host._copy_callable_storage_abi(staged, slot)  # pyright: ignore[reportPrivateUsage]  # Narrow assignment host contract
     if is_owned_class:
         staged.mark_cleanup_resource_owned("class")
-    elif is_heap_iterator:
-        staged.mark_cleanup_resource_owned("iterator")
     elif isinstance(value_type, HirFuncType):
         staged.mark_callable_environment_owned()
     elif isinstance(value_type, HirTupleType):
         staged.mark_tuple_environment_owned()
-    elif isinstance(value_type, HirListType):
-        staged.mark_cleanup_resource_owned("list")
-    elif isinstance(value_type, HirDictType):
-        staged.mark_cleanup_resource_owned("dict")
-    elif isinstance(value_type, HirSetType):
-        staged.mark_cleanup_resource_owned("set")
     elif isinstance(value_type, HirArrayType):
         staged.mark_cleanup_resource_owned("array")
     else:

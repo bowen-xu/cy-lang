@@ -7,13 +7,11 @@ __all__: list[str] = ["ExpressionResultStorageMixin"]
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
-    HirListType,
+    HirPtrType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
 )
@@ -36,52 +34,29 @@ class ExpressionResultStorageMixin:
         result_type: HirType | None,
         *,
         returns_clean_callable: bool = False,
-        returns_clean_list: bool = False,
-        returns_clean_dict: bool = False,
-        returns_clean_set: bool = False,
-        returns_clean_tuple: bool = False,
-        returns_clean_array: bool = False,
+        returns_clean_storage: bool = False,
     ) -> None:
         result_type = self._canonical_type(result_type)
         if isinstance(result_type, HirFuncType):
             result.mark_callable_environment_owned(True)
-            if returns_clean_callable:
+            if returns_clean_callable or returns_clean_storage:
                 result.callable_abi = "clean"
-            return
-        if isinstance(result_type, HirListType):
-            result.mark_cleanup_resource_owned("list")
-            if returns_clean_list:
-                self._mark_clean_callable_list_storage_abi(result, result_type)
-            return
-        if isinstance(result_type, HirDictType):
-            result.mark_cleanup_resource_owned("dict")
-            if returns_clean_dict:
-                self._mark_clean_callable_dict_storage_abi(result, result_type)
-            return
-        if isinstance(result_type, HirSetType):
-            result.mark_cleanup_resource_owned("set")
-            if returns_clean_set:
-                self._mark_clean_callable_set_storage_abi(result, result_type)
+                result.callable_storage_abi = CallableStorageAbi.callable()
             return
         if isinstance(result_type, HirTupleType):
-            if returns_clean_tuple:
-                self._mark_clean_callable_tuple_storage_abi(result, result_type)
+            if returns_clean_storage:
+                self._mark_clean_callable_storage_abi(result, result_type)
             if self._tuple_needs_cleanup(result_type):
                 result.mark_tuple_environment_owned(True)
             return
         if isinstance(result_type, HirArrayType):
-            if returns_clean_array:
+            if returns_clean_storage:
                 self._mark_clean_callable_storage_abi(result, result_type)
             return
+        if returns_clean_storage:
+            self._mark_clean_callable_storage_abi(result, result_type)
         if self._tuple_needs_cleanup(result_type):
             result.mark_tuple_environment_owned(True)
-            return
-        if (
-            self._is_list_iterator_type(result_type)
-            or self._is_hash_iterator_type(result_type)
-            or self._is_dict_view_iterator_type(result_type)
-        ):
-            result.mark_cleanup_resource_owned("iterator")
             return
         if self._class_name_from_type(result_type) is not None:
             result.mark_cleanup_resource_owned("class")
@@ -100,16 +75,9 @@ class ExpressionResultStorageMixin:
             result_type,
             returns_clean_callable=isinstance(result_type, HirFuncType)
             and self._function_returns_clean_callable_value(func),
-            returns_clean_list=isinstance(result_type, HirListType)
-            and self._function_returns_clean_callable_list_value(func),
-            returns_clean_dict=isinstance(result_type, HirDictType)
-            and self._function_returns_clean_callable_dict_value(func),
-            returns_clean_set=isinstance(result_type, HirSetType)
-            and self._function_returns_clean_callable_set_value(func),
-            returns_clean_tuple=isinstance(result_type, HirTupleType)
-            and self._function_returns_clean_callable_tuple_value(func),
-            returns_clean_array=isinstance(result_type, HirArrayType)
-            and self._function_returns_clean_callable_array_value(func),
+            returns_clean_storage=self._function_returns_clean_callable_storage_value(
+                func
+            ),
         )
         self._mark_ref_inner_callable_result_storage_abi_from_functions(
             result, result_type, [func]
@@ -131,31 +99,9 @@ class ExpressionResultStorageMixin:
             and all(
                 self._function_returns_clean_callable_value(func) for func in funcs
             ),
-            returns_clean_list=isinstance(result_type, HirListType)
-            and has_funcs
+            returns_clean_storage=has_funcs
             and all(
-                self._function_returns_clean_callable_list_value(func) for func in funcs
-            ),
-            returns_clean_dict=isinstance(result_type, HirDictType)
-            and has_funcs
-            and all(
-                self._function_returns_clean_callable_dict_value(func) for func in funcs
-            ),
-            returns_clean_set=isinstance(result_type, HirSetType)
-            and has_funcs
-            and all(
-                self._function_returns_clean_callable_set_value(func) for func in funcs
-            ),
-            returns_clean_tuple=isinstance(result_type, HirTupleType)
-            and has_funcs
-            and all(
-                self._function_returns_clean_callable_tuple_value(func)
-                for func in funcs
-            ),
-            returns_clean_array=isinstance(result_type, HirArrayType)
-            and has_funcs
-            and all(
-                self._function_returns_clean_callable_array_value(func)
+                self._function_returns_clean_callable_storage_value(func)
                 for func in funcs
             ),
         )
@@ -170,7 +116,9 @@ class ExpressionResultStorageMixin:
         funcs: list[HirFunction],
     ) -> None:
         result_type = self._canonical_type(result_type)
-        if not funcs or not isinstance(result_type, (HirRefType, HirCrefType)):
+        if not funcs or not isinstance(
+            result_type, (HirRefType, HirCrefType, HirPtrType)
+        ):
             return
         if not all(
             self._function_returns_clean_ref_callable_storage_value(func)
@@ -188,26 +136,6 @@ class ExpressionResultStorageMixin:
         result.ref_inner_callable_storage_abi = ref_storage_abi
         self._apply_projected_callable_storage_metadata(result, result_type, projected)
 
-    def _mark_clean_callable_list_storage_abi(
-        self: FunctionLoweringHost, result: MirVar, list_type: HirListType
-    ) -> None:
-        self._mark_clean_callable_storage_abi(result, list_type)
-
-    def _mark_clean_callable_dict_storage_abi(
-        self: FunctionLoweringHost, result: MirVar, dict_type: HirDictType
-    ) -> None:
-        self._mark_clean_callable_storage_abi(result, dict_type)
-
-    def _mark_clean_callable_set_storage_abi(
-        self: FunctionLoweringHost, result: MirVar, set_type: HirSetType
-    ) -> None:
-        self._mark_clean_callable_storage_abi(result, set_type)
-
-    def _mark_clean_callable_tuple_storage_abi(
-        self: FunctionLoweringHost, result: MirVar, tuple_type: HirTupleType
-    ) -> None:
-        self._mark_clean_callable_storage_abi(result, tuple_type)
-
     def _mark_clean_callable_storage_abi(
         self: FunctionLoweringHost, result: MirVar, typ: HirType | None
     ) -> None:
@@ -219,12 +147,6 @@ class ExpressionResultStorageMixin:
             typ,
             callable_storage_metadata_for_abi(callable_storage_abi),
         )
-        if isinstance(typ, HirTupleType):
-            tuple_ref_inner_abis = (
-                self._tuple_type_ref_inner_callable_abis_for_clean_signature(typ)
-            )
-            if tuple_ref_inner_abis is not None:
-                result.tuple_elem_ref_inner_callable_abis = tuple_ref_inner_abis
 
     def _callable_storage_abi_for_clean_signature(
         self: FunctionLoweringHost,
@@ -233,14 +155,14 @@ class ExpressionResultStorageMixin:
         return clean_callable_storage_abi_for_type(
             typ,
             canonical_type=lambda value: self._canonical_type(value),
-            classes=getattr(self, "_classes", None),
+            classes=self._classes,
         )
 
     def _mark_ref_inner_clean_callable_storage_abi(
         self: FunctionLoweringHost, result: MirVar, ref_type: HirType | None
     ) -> None:
         ref_type = self._canonical_type(ref_type)
-        if not isinstance(ref_type, (HirRefType, HirCrefType)):
+        if not isinstance(ref_type, (HirRefType, HirCrefType, HirPtrType)):
             return
         inner_type = self._canonical_type(ref_type.inner)
         callable_storage_abi = self._callable_storage_abi_for_clean_signature(
@@ -284,28 +206,7 @@ class ExpressionResultStorageMixin:
         return (
             isinstance(typ, HirFuncType)
             or self._callable_storage_abi_for_clean_signature(typ) is not None
-            or self._tuple_type_ref_inner_callable_abis_for_clean_signature(typ)
-            is not None
         )
-
-    def _tuple_type_ref_inner_callable_abis_for_clean_signature(
-        self: FunctionLoweringHost,
-        typ: HirType | None,
-    ) -> tuple[str | None, ...] | None:
-        tuple_type = self._canonical_type(typ)
-        if not isinstance(tuple_type, HirTupleType):
-            return None
-        values: list[str | None] = []
-        for elem_type in tuple_type.elements:
-            elem_type = self._canonical_type(elem_type)
-            if isinstance(elem_type, (HirRefType, HirCrefType)) and isinstance(
-                self._canonical_type(elem_type.inner), HirFuncType
-            ):
-                values.append("clean")
-            else:
-                values.append(None)
-        result = tuple(values)
-        return result if any(value is not None for value in result) else None
 
     def _copy_callable_storage_abi(
         self: FunctionLoweringHost,
@@ -356,7 +257,7 @@ def _copy_callable_storage_metadata(
     *,
     preserve_existing: bool,
 ) -> None:
-    """Copy fixed callable storage compatibility fields still consumed by the backend."""
+    """Copy recursive and boundary callable storage metadata between MIR variables."""
 
     target.callable_storage_abi = _selected_metadata_value(
         source.callable_storage_abi,
@@ -367,237 +268,12 @@ def _copy_callable_storage_metadata(
         source.callable_abi, target.callable_abi, preserve_existing
     )
     target.legacy_callable_boundary = source.legacy_callable_boundary
-    target.list_elem_callable_abi = _selected_metadata_value(
-        source.list_elem_callable_abi, target.list_elem_callable_abi, preserve_existing
-    )
-    target.list_elem_list_elem_callable_abi = _selected_metadata_value(
-        source.list_elem_list_elem_callable_abi,
-        target.list_elem_list_elem_callable_abi,
-        preserve_existing,
-    )
-    target.list_elem_tuple_elem_callable_abis = _selected_metadata_value(
-        source.list_elem_tuple_elem_callable_abis,
-        target.list_elem_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.list_elem_tuple_elem_tuple_elem_callable_abis = _selected_metadata_value(
-        source.list_elem_tuple_elem_tuple_elem_callable_abis,
-        target.list_elem_tuple_elem_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.list_elem_tuple_elem_list_elem_callable_abis = _selected_metadata_value(
-        source.list_elem_tuple_elem_list_elem_callable_abis,
-        target.list_elem_tuple_elem_list_elem_callable_abis,
-        preserve_existing,
-    )
-    target.list_elem_tuple_elem_dict_value_callable_abis = _selected_metadata_value(
-        source.list_elem_tuple_elem_dict_value_callable_abis,
-        target.list_elem_tuple_elem_dict_value_callable_abis,
-        preserve_existing,
-    )
-    target.list_elem_dict_value_callable_abi = _selected_metadata_value(
-        source.list_elem_dict_value_callable_abi,
-        target.list_elem_dict_value_callable_abi,
-        preserve_existing,
-    )
-    target.list_elem_dict_value_list_elem_callable_abi = _selected_metadata_value(
-        source.list_elem_dict_value_list_elem_callable_abi,
-        target.list_elem_dict_value_list_elem_callable_abi,
-        preserve_existing,
-    )
-    target.list_elem_dict_value_tuple_elem_callable_abis = _selected_metadata_value(
-        source.list_elem_dict_value_tuple_elem_callable_abis,
-        target.list_elem_dict_value_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.list_elem_dict_value_tuple_elem_list_elem_callable_abis = (
-        _selected_metadata_value(
-            source.list_elem_dict_value_tuple_elem_list_elem_callable_abis,
-            target.list_elem_dict_value_tuple_elem_list_elem_callable_abis,
-            preserve_existing,
-        )
-    )
-    target.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
-        _selected_metadata_value(
-            source.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            target.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            preserve_existing,
-        )
-    )
-    target.list_elem_dict_value_tuple_elem_dict_value_callable_abis = (
-        _selected_metadata_value(
-            source.list_elem_dict_value_tuple_elem_dict_value_callable_abis,
-            target.list_elem_dict_value_tuple_elem_dict_value_callable_abis,
-            preserve_existing,
-        )
-    )
-    _copy_set_storage_metadata(target, source, preserve_existing=preserve_existing)
-    _copy_dict_tuple_ref_metadata(target, source, preserve_existing=preserve_existing)
-
-
-def _copy_set_storage_metadata(
-    target: MirVar,
-    source: MirVar,
-    *,
-    preserve_existing: bool,
-) -> None:
-    """Copy fixed callable metadata for set storage."""
-
-    target.set_elem_callable_abi = _selected_metadata_value(
-        source.set_elem_callable_abi, target.set_elem_callable_abi, preserve_existing
-    )
-    target.set_elem_list_elem_callable_abi = _selected_metadata_value(
-        source.set_elem_list_elem_callable_abi,
-        target.set_elem_list_elem_callable_abi,
-        preserve_existing,
-    )
-    target.set_elem_tuple_elem_callable_abis = _selected_metadata_value(
-        source.set_elem_tuple_elem_callable_abis,
-        target.set_elem_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.set_elem_tuple_elem_tuple_elem_callable_abis = _selected_metadata_value(
-        source.set_elem_tuple_elem_tuple_elem_callable_abis,
-        target.set_elem_tuple_elem_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.set_elem_tuple_elem_list_elem_callable_abis = _selected_metadata_value(
-        source.set_elem_tuple_elem_list_elem_callable_abis,
-        target.set_elem_tuple_elem_list_elem_callable_abis,
-        preserve_existing,
-    )
-    target.set_elem_tuple_elem_dict_value_callable_abis = _selected_metadata_value(
-        source.set_elem_tuple_elem_dict_value_callable_abis,
-        target.set_elem_tuple_elem_dict_value_callable_abis,
-        preserve_existing,
-    )
-    target.set_elem_dict_value_callable_abi = _selected_metadata_value(
-        source.set_elem_dict_value_callable_abi,
-        target.set_elem_dict_value_callable_abi,
-        preserve_existing,
-    )
-    target.set_elem_dict_value_list_elem_callable_abi = _selected_metadata_value(
-        source.set_elem_dict_value_list_elem_callable_abi,
-        target.set_elem_dict_value_list_elem_callable_abi,
-        preserve_existing,
-    )
-    target.set_elem_dict_value_tuple_elem_callable_abis = _selected_metadata_value(
-        source.set_elem_dict_value_tuple_elem_callable_abis,
-        target.set_elem_dict_value_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.set_elem_dict_value_tuple_elem_list_elem_callable_abis = (
-        _selected_metadata_value(
-            source.set_elem_dict_value_tuple_elem_list_elem_callable_abis,
-            target.set_elem_dict_value_tuple_elem_list_elem_callable_abis,
-            preserve_existing,
-        )
-    )
-    target.set_elem_dict_value_tuple_elem_tuple_elem_callable_abis = (
-        _selected_metadata_value(
-            source.set_elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            target.set_elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            preserve_existing,
-        )
-    )
-    target.set_elem_dict_value_tuple_elem_dict_value_callable_abis = (
-        _selected_metadata_value(
-            source.set_elem_dict_value_tuple_elem_dict_value_callable_abis,
-            target.set_elem_dict_value_tuple_elem_dict_value_callable_abis,
-            preserve_existing,
-        )
-    )
-
-
-def _copy_dict_tuple_ref_metadata(
-    target: MirVar,
-    source: MirVar,
-    *,
-    preserve_existing: bool,
-) -> None:
-    """Copy fixed callable metadata for dict, tuple, and ref storage."""
-
-    target.dict_value_callable_abi = _selected_metadata_value(
-        source.dict_value_callable_abi,
-        target.dict_value_callable_abi,
-        preserve_existing,
-    )
-    target.dict_value_list_elem_callable_abi = _selected_metadata_value(
-        source.dict_value_list_elem_callable_abi,
-        target.dict_value_list_elem_callable_abi,
-        preserve_existing,
-    )
-    target.dict_value_tuple_elem_callable_abis = _selected_metadata_value(
-        source.dict_value_tuple_elem_callable_abis,
-        target.dict_value_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.dict_value_tuple_elem_tuple_elem_callable_abis = _selected_metadata_value(
-        source.dict_value_tuple_elem_tuple_elem_callable_abis,
-        target.dict_value_tuple_elem_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.dict_value_tuple_elem_list_elem_callable_abis = _selected_metadata_value(
-        source.dict_value_tuple_elem_list_elem_callable_abis,
-        target.dict_value_tuple_elem_list_elem_callable_abis,
-        preserve_existing,
-    )
-    target.dict_value_tuple_elem_dict_value_callable_abis = _selected_metadata_value(
-        source.dict_value_tuple_elem_dict_value_callable_abis,
-        target.dict_value_tuple_elem_dict_value_callable_abis,
-        preserve_existing,
-    )
-    target.tuple_elem_callable_abis = _selected_metadata_value(
-        source.tuple_elem_callable_abis,
-        target.tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.tuple_elem_tuple_elem_callable_abis = _selected_metadata_value(
-        source.tuple_elem_tuple_elem_callable_abis,
-        target.tuple_elem_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.tuple_elem_list_elem_callable_abis = _selected_metadata_value(
-        source.tuple_elem_list_elem_callable_abis,
-        target.tuple_elem_list_elem_callable_abis,
-        preserve_existing,
-    )
-    target.tuple_elem_dict_value_callable_abis = _selected_metadata_value(
-        source.tuple_elem_dict_value_callable_abis,
-        target.tuple_elem_dict_value_callable_abis,
-        preserve_existing,
-    )
-    target.tuple_elem_ref_inner_callable_abis = _selected_metadata_value(
-        source.tuple_elem_ref_inner_callable_abis,
-        target.tuple_elem_ref_inner_callable_abis,
-        preserve_existing,
-    )
     target.ref_inner_callable_abi = _selected_metadata_value(
         source.ref_inner_callable_abi, target.ref_inner_callable_abi, preserve_existing
     )
     target.ref_inner_callable_storage_abi = _selected_metadata_value(
         source.ref_inner_callable_storage_abi,
         target.ref_inner_callable_storage_abi,
-        preserve_existing,
-    )
-    target.ref_inner_tuple_elem_callable_abis = _selected_metadata_value(
-        source.ref_inner_tuple_elem_callable_abis,
-        target.ref_inner_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.ref_inner_tuple_elem_list_elem_callable_abis = _selected_metadata_value(
-        source.ref_inner_tuple_elem_list_elem_callable_abis,
-        target.ref_inner_tuple_elem_list_elem_callable_abis,
-        preserve_existing,
-    )
-    target.ref_inner_tuple_elem_tuple_elem_callable_abis = _selected_metadata_value(
-        source.ref_inner_tuple_elem_tuple_elem_callable_abis,
-        target.ref_inner_tuple_elem_tuple_elem_callable_abis,
-        preserve_existing,
-    )
-    target.ref_inner_tuple_elem_dict_value_callable_abis = _selected_metadata_value(
-        source.ref_inner_tuple_elem_dict_value_callable_abis,
-        target.ref_inner_tuple_elem_dict_value_callable_abis,
         preserve_existing,
     )
 

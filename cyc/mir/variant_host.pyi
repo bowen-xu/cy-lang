@@ -6,6 +6,7 @@ from typing import Protocol
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirCall,
+    HirClass,
     HirExpression,
     HirFunction,
     HirParam,
@@ -37,6 +38,7 @@ class VariantLoweringHost(Protocol):
     def _cleanup_vars(self) -> list[CleanupEntry]: ...
     @_cleanup_vars.setter
     def _cleanup_vars(self, value: list[CleanupEntry]) -> None: ...
+    _classes: Mapping[str, HirClass]
     _class_fields: Mapping[str, object]
     _module_name: str | None
     @property

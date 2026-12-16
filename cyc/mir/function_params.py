@@ -32,17 +32,6 @@ __all__: list[str] = [
 ]
 
 
-_HEAP_ITERATOR_TYPE_NAMES: frozenset[str] = frozenset(
-    {
-        "list.iterator",
-        "dict.iterator",
-        "set.iterator",
-        "dict.values.iterator",
-        "dict.items.iterator",
-    }
-)
-
-
 def _active_function(host: FunctionLoweringHost) -> MirFunction:
     """Return the current MIR function, rejecting parameter lowering outside a function context."""
 
@@ -92,11 +81,19 @@ class FunctionParamLoweringOrchestrator:
         if not func.params:
             return
         self_param = func.params[0]
+        self_type = host._param_declared_type(self_param)
         self_var = MirVar(
             name=f"%{self_param.name}",
-            type=host._param_declared_type(self_param),
+            type=self_type,
             type_hint=cls_name,
         )
+        if (
+            self_type is not None
+            and host._current_function_uses_zero_cost_exception_abi()
+        ):
+            if isinstance(self_type, (HirRefType, HirCrefType)):
+                host._mark_ref_inner_clean_callable_storage_abi(self_var, self_type)
+            host._mark_clean_callable_storage_abi(self_var, self_type)
         mir_function = _active_function(host)
         mir_function.locals.append(self_var)
         mir_function.params.append(self_var)
@@ -212,18 +209,12 @@ class FunctionParamLoweringOrchestrator:
             MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
         )
         borrowed_capture = id(param) in host._capture_parameter_modes.by_value_ids
-        is_heap_iterator = (
-            isinstance(param_type, HirUnresolvedType)
-            and param_type.name in _HEAP_ITERATOR_TYPE_NAMES
-        )
         if isinstance(param_type, HirFuncType):
             param_var.mark_callable_environment_owned(True)
         elif isinstance(param_type, HirTupleType):
             param_var.mark_tuple_environment_owned(True)
         elif is_variant_family_type(param_type):
             param_var.mark_cleanup_resource_owned("variant")
-        elif is_heap_iterator:
-            param_var.mark_cleanup_resource_owned("iterator")
         stored_value = param_var
         if force_legacy_callable_storage:
             message = (
@@ -244,12 +235,9 @@ class FunctionParamLoweringOrchestrator:
             return
         if isinstance(param_type, HirFuncType):
             host._register_owned_callable(param.name, param_declared_type)
-        host._register_owned_container(param.name, param_declared_type)
         host._register_owned_array(param.name, param_declared_type)
         host._register_owned_tuple(param.name, param_declared_type)
         host._register_owned_variant(param.name, param_declared_type)
-        if is_heap_iterator:
-            host._register_owned_iterator(param.name, param_declared_type)
 
     def materialize_class_param(
         self,
@@ -277,6 +265,7 @@ class FunctionParamLoweringOrchestrator:
             type=_required_param_type(host, param),
             type_hint=cls_name,
         )
+        host._copy_callable_storage_abi(alloc_var, param_var)
         mir_function = _active_function(host)
         current_block = _active_block(host)
         mir_function.locals.append(alloc_var)

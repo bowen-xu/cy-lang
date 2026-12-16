@@ -9,14 +9,11 @@ __all__: list[str] = ["FunctionProtocolZeroCostAnalysisMixin"]
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
-    HirDictType,
     HirFor,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirNameRef,
     HirRaise,
-    HirSetType,
     HirStatement,
     HirTry,
     HirTupleType,
@@ -29,73 +26,6 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 class FunctionProtocolZeroCostAnalysisMixin:
     """Encapsulate MIR lowering behavior for zero_cost_support."""
-
-    def _class_field_clean_callable_dict_value_abi(
-        self: FunctionLoweringHost,
-        class_name: str | None,
-        field_name: str,
-        field_type: HirType | None,
-    ) -> str | None:
-        if self._dict_value_callable_abi_for_clean_signature(field_type) != "clean":
-            return None
-        if class_name is None:
-            return self._clean_callable_field_metadata_without_class_hint(
-                field_name,
-                field_type,
-                lambda metadata: metadata.dict_field_abis,
-            )
-        cls = (self)._classes.get(class_name)
-        if cls is None:
-            return None
-        metadata = self.function_class_callable_storage.get(cls.name)
-        return None if metadata is None else metadata.dict_field_abis.get(field_name)
-
-    def _class_field_clean_callable_dict_tuple_abis(
-        self: FunctionLoweringHost,
-        class_name: str | None,
-        field_name: str,
-        field_type: HirType | None,
-    ) -> tuple[str | None, ...] | None:
-        if self._dict_value_tuple_callable_abis_for_clean_signature(field_type) is None:
-            return None
-        if class_name is None:
-            return self._clean_callable_field_metadata_without_class_hint(
-                field_name,
-                field_type,
-                lambda metadata: metadata.dict_tuple_field_abis,
-            )
-        cls = (self)._classes.get(class_name)
-        if cls is None:
-            return None
-        metadata = self.function_class_callable_storage.get(cls.name)
-        return (
-            None if metadata is None else metadata.dict_tuple_field_abis.get(field_name)
-        )
-
-    def _class_field_clean_callable_dict_list_elem_abi(
-        self: FunctionLoweringHost,
-        class_name: str | None,
-        field_name: str,
-        field_type: HirType | None,
-    ) -> str | None:
-        if (
-            self._dict_value_list_elem_callable_abi_for_clean_signature(field_type)
-            != "clean"
-        ):
-            return None
-        if class_name is None:
-            return self._clean_callable_field_metadata_without_class_hint(
-                field_name,
-                field_type,
-                lambda metadata: metadata.dict_list_field_abis,
-            )
-        cls = (self)._classes.get(class_name)
-        if cls is None:
-            return None
-        metadata = self.function_class_callable_storage.get(cls.name)
-        return (
-            None if metadata is None else metadata.dict_list_field_abis.get(field_name)
-        )
 
     def _zero_cost_try_nested_raise_ids(
         self: FunctionLoweringHost,
@@ -339,40 +269,9 @@ class FunctionProtocolZeroCostAnalysisMixin:
             return True
         if self._type_is_clean_vref_storage_container(typ):
             return self._function_allows_owned_runtime_container_fast_path(current_func)
-        if self._local_exact_class_value_decl_supports_zero_cost_fast_path(stmt, typ):
-            return True
-        if not isinstance(typ, (HirListType, HirDictType, HirSetType)):
-            return False
-        if self._list_decl_uses_clean_callable_storage(
-            stmt,
-            self._clean_callable_param_names(current_func),
-            clean_callable_list_names,
-            clean_callable_tuple_names,
-        ):
-            return self._function_signature_supports_no_unwind_container_fast_path(
-                current_func
-            )
-        if self._dict_decl_uses_clean_callable_storage(
-            stmt,
-            self._clean_callable_param_names(current_func),
-            clean_list_names=clean_callable_list_names,
-            clean_dict_names=clean_callable_dict_names,
-            clean_tuple_names=clean_callable_tuple_names,
-        ):
-            return self._function_signature_supports_no_unwind_container_fast_path(
-                current_func
-            )
-        if self._set_decl_uses_clean_callable_storage(
-            stmt,
-            self._clean_callable_param_names(current_func),
-            clean_callable_set_names,
-        ):
-            return self._function_signature_supports_no_unwind_container_fast_path(
-                current_func
-            )
-        if self._type_contains_explicit_dynamic_exception_abi(typ):
-            return False
-        return self._function_allows_owned_runtime_container_fast_path(current_func)
+        return self._local_exact_class_value_decl_supports_zero_cost_fast_path(
+            stmt, typ
+        )
 
     def _local_exact_class_value_decl_supports_zero_cost_fast_path(
         self: FunctionLoweringHost,

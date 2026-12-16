@@ -6,13 +6,10 @@ from typing import Literal, cast
 
 from cyc.hir.nodes import (
     HirArrayType,
-    HirDictType,
     HirFuncType,
-    HirListType,
     HirLiteral,
     HirPrimitiveType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -252,21 +249,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
         *,
         initialized: bool = True,
     ) -> None:
-        canonical_type = self._canonical_type(value_type)
-        if isinstance(canonical_type, HirListType):
-            if not _register_dynamic_owned_entry(
-                self, "list", name, canonical_type, initialized=initialized
-            ):
-                self._cleanup_vars.append(CleanupEntry("list", name, canonical_type))
-        elif isinstance(canonical_type, HirDictType):
-            if not _register_dynamic_owned_entry(
-                self, "dict", name, canonical_type, initialized=initialized
-            ):
-                self._cleanup_vars.append(CleanupEntry("dict", name, canonical_type))
-        elif isinstance(canonical_type, HirSetType) and not _register_dynamic_owned_entry(
-            self, "set", name, canonical_type, initialized=initialized
-        ):
-            self._cleanup_vars.append(CleanupEntry("set", name, canonical_type))
+        _ = (name, value_type, initialized)
 
     def _register_owned_array(
         self: FunctionLoweringHost,
@@ -484,10 +467,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
                 or self._is_hash_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
                 or self._is_dict_view_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
             )
-        if isinstance(
-            canonical_type,
-            (HirListType, HirDictType, HirSetType, HirFuncType),
-        ):
+        if isinstance(canonical_type, HirFuncType):
             return True
         if isinstance(canonical_type, HirArrayType):
             return self._type_needs_cleanup(canonical_type.inner)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract

@@ -35,6 +35,7 @@ from cyc.mir.assignment_value_staging import (
     replace_throwing_owned_value,
     staged_owned_assignment,
 )
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -58,8 +59,8 @@ __all__: list[str] = [
     "lower_runtime_function_alias_decl_kernel",
     "lower_var_initializer_kernel",
     "lower_var_redefinition_kernel",
-    "tuple_initializer_source_callable_abis_kernel",
-    "tuple_iterator_decl_callable_abis_kernel",
+    "tuple_initializer_source_callable_storage_abi_kernel",
+    "tuple_iterator_decl_callable_storage_abi_kernel",
 ]
 
 
@@ -156,51 +157,34 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint
             )
         )
+        canonical_decl_type = self._canonical_type(decl_type)
         declared_storage_abi = self._callable_storage_abi_for_clean_signature(
             storage_type
         )
+        if isinstance(canonical_decl_type, HirTupleType) and isinstance(
+            decl.initializer, HirTupleLiteral
+        ):
+            declared_storage_abi = self._literal_callable_storage_abi(
+                decl.initializer,
+                canonical_decl_type,
+            )
+        elif declared_storage_abi is None and isinstance(
+            canonical_decl_type, HirTupleType
+        ):
+            declared_storage_abi = self._tuple_initializer_source_callable_storage_abi(
+                decl.initializer
+            )
+        tuple_iter_storage_abi = self._tuple_iterator_decl_callable_storage_abi(
+            decl, decl_type
+        )
+        if tuple_iter_storage_abi is not None:
+            declared_storage_abi = tuple_iter_storage_abi
         if declared_storage_abi is not None:
             self._apply_projected_callable_storage_metadata(
                 alloc_var,
                 storage_type,
                 {"callable_storage_abi": declared_storage_abi},
             )
-        if isinstance(self._canonical_type(decl_type), HirTupleType) and isinstance(
-            decl.initializer, HirTupleLiteral
-        ):
-            alloc_var.tuple_elem_callable_abis = self._tuple_literal_callable_abis(
-                decl.initializer,
-                cast(HirTupleType, self._canonical_type(decl_type)),
-            )
-            alloc_var.tuple_elem_list_elem_callable_abis = (
-                self._tuple_type_list_elem_callable_abis_for_clean_signature(
-                    self._canonical_type(decl_type)
-                )
-            )
-            alloc_var.tuple_elem_tuple_elem_callable_abis = (
-                self._tuple_type_tuple_elem_callable_abis_for_clean_signature(
-                    self._canonical_type(decl_type)
-                )
-            )
-            if (
-                alloc_var.tuple_elem_list_elem_callable_abis is not None
-                and not self._tuple_literal_supports_clean_list_elem_callable_abis(
-                    decl.initializer,
-                    self._canonical_type(decl_type),
-                    alloc_var.tuple_elem_list_elem_callable_abis,
-                )
-            ):
-                alloc_var.tuple_elem_list_elem_callable_abis = None
-        if isinstance(self._canonical_type(decl_type), HirTupleType):
-            alloc_var.tuple_elem_callable_abis = (
-                alloc_var.tuple_elem_callable_abis
-                or self._tuple_initializer_source_callable_abis(decl.initializer)
-            )
-        tuple_iter_callable_abis = self._tuple_iterator_decl_callable_abis(
-            decl, decl_type
-        )
-        if tuple_iter_callable_abis is not None:
-            alloc_var.tuple_elem_callable_abis = tuple_iter_callable_abis
         force_legacy_callable_storage = isinstance(
             self._canonical_type(decl_type), HirFuncType
         ) and self._callable_decl_has_later_legacy_redefinition(decl)
@@ -316,7 +300,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 allow_clean_callable=False,
             )
         elif (
-            alloc_var.tuple_elem_callable_abis is not None
+            alloc_var.callable_storage_abi is not None
             or self._type_can_use_clean_callable_storage_context(decl_type)
             or self._type_is_top_level_callable_list(decl_type)
             or self._type_is_top_level_callable_dict_value(decl_type)
@@ -602,11 +586,12 @@ class VariableLoweringMixin(FunctionLoweringHost):
         )
 
     @override
-    def _tuple_iterator_decl_callable_abis(
+    @override
+    def _tuple_iterator_decl_callable_storage_abi(
         self: FunctionLoweringHost,
         decl: HirVarDecl,
         decl_type: HirType | None,
-    ) -> tuple[str | None, ...] | None:
+    ) -> CallableStorageAbi | None:
         iterator_type = self._canonical_type(decl_type)
         if not self._is_tuple_iterator_type(iterator_type):
             return None
@@ -623,26 +608,26 @@ class VariableLoweringMixin(FunctionLoweringHost):
         if isinstance(source, HirNameRef):
             source_alloc = self._var_map.get(source.name)
             return (
-                source_alloc.tuple_elem_callable_abis
+                source_alloc.callable_storage_abi
                 if source_alloc is not None
                 else None
             )
         if isinstance(source, HirTupleLiteral):
-            return self._tuple_literal_callable_abis(
+            return self._literal_callable_storage_abi(
                 source,
                 self._tuple_iterator_tuple_type(iterator_type),
             )
         return None
 
     @override
-    def _tuple_initializer_source_callable_abis(
+    def _tuple_initializer_source_callable_storage_abi(
         self: FunctionLoweringHost,
         initializer: HirExpression | None,
-    ) -> tuple[str | None, ...] | None:
+    ) -> CallableStorageAbi | None:
         if isinstance(initializer, HirNameRef):
             source_alloc = self._var_map.get(initializer.name)
             return (
-                source_alloc.tuple_elem_callable_abis
+                source_alloc.callable_storage_abi
                 if source_alloc is not None
                 else None
             )
@@ -651,12 +636,18 @@ class VariableLoweringMixin(FunctionLoweringHost):
             if isinstance(obj, HirNameRef):
                 source_alloc = self._var_map.get(obj.name)
                 if source_alloc is not None:
-                    list_abis = source_alloc.list_elem_tuple_elem_callable_abis
-                    if list_abis is not None:
-                        return list_abis
-                    dict_abis = source_alloc.dict_value_tuple_elem_callable_abis
-                    if dict_abis is not None:
-                        return dict_abis
+                    storage_abi = source_alloc.callable_storage_abi
+                    if storage_abi is not None and storage_abi.kind == "fields":
+                        for field_name in ("__data", "__values"):
+                            field_abi = storage_abi.field(field_name)
+                            if field_abi is not None and field_abi.kind == "ref":
+                                elem_abi = field_abi.child("ref")
+                                if elem_abi is not None and elem_abi.kind == "tuple":
+                                    return elem_abi
+                    if storage_abi is not None and storage_abi.kind == "array":
+                        elem_abi = storage_abi.child("array")
+                        if elem_abi is not None and elem_abi.kind == "tuple":
+                            return elem_abi
         return None
 
     @override
@@ -898,25 +889,25 @@ def callable_name_has_later_legacy_assignment_kernel(
     )
 
 
-def tuple_iterator_decl_callable_abis_kernel(
+def tuple_iterator_decl_callable_storage_abi_kernel(
     host: FunctionLoweringHost,
     decl: HirVarDecl,
     decl_type: HirType | None,
-) -> tuple[str | None, ...] | None:
-    """Query the tuple iterator ABI via an explicit host contract."""
+) -> CallableStorageAbi | None:
+    """Query the tuple iterator callable storage ABI via an explicit host contract."""
 
-    return VariableLoweringMixin._tuple_iterator_decl_callable_abis(  # pyright: ignore[reportPrivateUsage]  # Module facade invoking compatibility kernel
+    return VariableLoweringMixin._tuple_iterator_decl_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # Module facade invoking compatibility kernel
         host, decl, decl_type
     )
 
 
-def tuple_initializer_source_callable_abis_kernel(
+def tuple_initializer_source_callable_storage_abi_kernel(
     host: FunctionLoweringHost,
     initializer: HirExpression | None,
-) -> tuple[str | None, ...] | None:
-    """Query the tuple initializer ABI through an explicit host contract."""
+) -> CallableStorageAbi | None:
+    """Query the tuple initializer callable storage ABI through an explicit host contract."""
 
-    return VariableLoweringMixin._tuple_initializer_source_callable_abis(  # pyright: ignore[reportPrivateUsage]  # Module facade invokes compatibility kernel
+    return VariableLoweringMixin._tuple_initializer_source_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # Module facade invokes compatibility kernel
         host, initializer
     )
 

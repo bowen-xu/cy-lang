@@ -2,23 +2,18 @@
 
 from __future__ import annotations
 
-from typing import TypedDict, cast
+from typing import TypedDict
 
-from cyc.mir.callable_storage_abi import (
-    CallableStorageAbi,
-    project_callable_storage_fields_for_abi,
-)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 __all__: list[str] = [
     "CallableStorageMetadata",
-    "NestedCallableAbis",
     "OptionalCallableAbis",
     "callable_storage_metadata_for_abi",
 ]
 
 
 OptionalCallableAbis = tuple[str | None, ...]
-NestedCallableAbis = tuple[OptionalCallableAbis | None, ...]
 
 
 class CallableStorageMetadata(TypedDict, total=False):
@@ -27,49 +22,31 @@ class CallableStorageMetadata(TypedDict, total=False):
     callable_storage_abi: CallableStorageAbi | None
     callable_abi: str | None
     legacy_callable_boundary: bool
-    elem_callable_abi: str | None
-    elem_list_elem_callable_abi: str | None
-    elem_tuple_elem_callable_abis: OptionalCallableAbis | None
-    elem_tuple_elem_list_elem_callable_abis: OptionalCallableAbis | None
-    elem_tuple_elem_tuple_elem_callable_abis: NestedCallableAbis | None
-    elem_tuple_elem_dict_value_callable_abis: OptionalCallableAbis | None
-    elem_dict_value_callable_abi: str | None
-    elem_dict_value_list_elem_callable_abi: str | None
-    elem_dict_value_tuple_elem_callable_abis: OptionalCallableAbis | None
-    elem_dict_value_tuple_elem_list_elem_callable_abis: OptionalCallableAbis | None
-    elem_dict_value_tuple_elem_tuple_elem_callable_abis: NestedCallableAbis | None
-    elem_dict_value_tuple_elem_dict_value_callable_abis: OptionalCallableAbis | None
-    elem_ref_inner_callable_abi: str | None
-    value_callable_abi: str | None
-    value_list_elem_callable_abi: str | None
-    value_tuple_elem_callable_abis: OptionalCallableAbis | None
-    value_tuple_elem_list_elem_callable_abis: OptionalCallableAbis | None
-    value_tuple_elem_tuple_elem_callable_abis: NestedCallableAbis | None
-    value_tuple_elem_dict_value_callable_abis: OptionalCallableAbis | None
-    value_ref_inner_callable_abi: str | None
-    tuple_elem_callable_abis: OptionalCallableAbis | None
-    tuple_elem_list_elem_callable_abis: OptionalCallableAbis | None
-    tuple_elem_tuple_elem_callable_abis: NestedCallableAbis | None
-    tuple_elem_dict_value_callable_abis: OptionalCallableAbis | None
-    tuple_elem_ref_inner_callable_abis: OptionalCallableAbis | None
     ref_inner_callable_abi: str | None
-    ref_inner_tuple_elem_callable_abis: OptionalCallableAbis | None
-    ref_inner_tuple_elem_list_elem_callable_abis: OptionalCallableAbis | None
-    ref_inner_tuple_elem_tuple_elem_callable_abis: NestedCallableAbis | None
-    ref_inner_tuple_elem_dict_value_callable_abis: OptionalCallableAbis | None
+    ref_inner_callable_storage_abi: CallableStorageAbi | None
 
 
 def callable_storage_metadata_for_abi(
     abi: CallableStorageAbi | None,
 ) -> CallableStorageMetadata:
-    """Adapt a recursive ABI into the fixed payload consumed by current MIR lowering.
+    """Build minimal MIR storage metadata directly from a recursive ABI node.
 
     Args:
         abi: Authoritative recursive callable storage ABI.
 
     Returns:
-        Typed compatibility field projection.
+        Minimal metadata carrying the recursive ABI and direct callable/ref flags.
     """
 
-    projected = project_callable_storage_fields_for_abi(abi)
-    return cast(CallableStorageMetadata, cast(object, projected))
+    if abi is None:
+        return {}
+    metadata: CallableStorageMetadata = {"callable_storage_abi": abi}
+    if abi.kind == "callable":
+        metadata["callable_abi"] = "clean"
+    elif abi.kind == "ref":
+        inner = abi.child("ref")
+        if inner is not None:
+            metadata["ref_inner_callable_storage_abi"] = inner
+            if inner.kind == "callable":
+                metadata["ref_inner_callable_abi"] = "clean"
+    return metadata

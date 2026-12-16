@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, cast, override
+from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -26,19 +25,11 @@ else:
 __all__: list[str] = ["ExpressionCallableChildProjectionMixin"]
 
 
-def _preferred[ValueT](
-    projected: ValueT | None, fallback: ValueT | None
-) -> ValueT | None:
-    """Return the recursive ABI projection first, or preserve legacy compatibility fields."""
-
-    return projected if projected is not None else fallback
-
-
 class ExpressionCallableChildProjectionMixin(
     _ExpressionCallableChildProjectionHostBase,
     ABC,
 ):
-    """Project child ABIs for list, dict, set, array, tuple, and variant."""
+    """Project child ABIs for ref, array, tuple, variant, and class fields."""
 
     def _has_registered_cleanup_owner(
         self, variable_name: str
@@ -67,32 +58,36 @@ class ExpressionCallableChildProjectionMixin(
     ) -> bool:
         return len(self._callable_storage_children_for(abi, expected_kind)) >= count
 
-    def _list_element_callable_storage_abi(
+    def _field_callable_storage_abi(
         self,
-        list_var: MirVar | None,
-        list_callable_storage_abi: CallableStorageAbi | None = None,
+        owner_var: MirVar | None,
+        field_name: str,
+        owner_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageAbi | None:
-        if list_callable_storage_abi is None and list_var is not None:
-            list_callable_storage_abi = list_var.callable_storage_abi
-        return self._callable_storage_child_abi(list_callable_storage_abi, "list")
+        if owner_callable_storage_abi is None and owner_var is not None:
+            owner_callable_storage_abi = (
+                owner_var.ref_inner_callable_storage_abi
+                or owner_var.callable_storage_abi
+            )
+        ref_inner_abi = self._ref_inner_callable_storage_abi(
+            None, owner_callable_storage_abi
+        )
+        if ref_inner_abi is not None:
+            owner_callable_storage_abi = ref_inner_abi
+        if owner_callable_storage_abi is None:
+            return None
+        return owner_callable_storage_abi.field(field_name)
 
-    def _dict_value_callable_storage_abi(
+    def _project_field_callable_metadata(
         self,
-        dict_var: MirVar | None,
-        dict_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageAbi | None:
-        if dict_callable_storage_abi is None and dict_var is not None:
-            dict_callable_storage_abi = dict_var.callable_storage_abi
-        return self._callable_storage_child_abi(dict_callable_storage_abi, "dict_value")
-
-    def _set_element_callable_storage_abi(
-        self,
-        set_var: MirVar | None,
-        set_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageAbi | None:
-        if set_callable_storage_abi is None and set_var is not None:
-            set_callable_storage_abi = set_var.callable_storage_abi
-        return self._callable_storage_child_abi(set_callable_storage_abi, "set")
+        owner_var: MirVar | None,
+        field_name: str,
+        owner_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> CallableStorageMetadata:
+        field_abi = self._field_callable_storage_abi(
+            owner_var, field_name, owner_callable_storage_abi
+        )
+        return callable_storage_metadata_for_abi(field_abi)
 
     @override
     def _ref_inner_callable_storage_abi(
@@ -104,246 +99,12 @@ class ExpressionCallableChildProjectionMixin(
             ref_callable_storage_abi = ref_var.callable_storage_abi
         return self._callable_storage_child_abi(ref_callable_storage_abi, "ref")
 
-    def _merge_callable_storage_metadata(
-        self,
-        projected_fields: Mapping[str, object],
-        fallback_fields: Mapping[str, object],
-    ) -> CallableStorageMetadata:
-        merged = {
-            key: projected_fields.get(key)
-            if projected_fields.get(key) is not None
-            else value
-            for key, value in fallback_fields.items()
-        }
-        return cast(CallableStorageMetadata, cast(object, merged))
-
-    def _project_list_element_callable_metadata(
-        self,
-        list_var: MirVar | None,
-        list_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageMetadata:
-        if list_callable_storage_abi is None and list_var is not None:
-            list_callable_storage_abi = list_var.callable_storage_abi
-        projected = callable_storage_metadata_for_abi(list_callable_storage_abi)
-        element_abi = self._list_element_callable_storage_abi(
-            list_var, list_callable_storage_abi
-        )
-        metadata = CallableStorageMetadata(
-            elem_callable_abi=_preferred(
-                projected.get("elem_callable_abi"),
-                None if list_var is None else list_var.list_elem_callable_abi,
-            ),
-            elem_list_elem_callable_abi=_preferred(
-                projected.get("elem_list_elem_callable_abi"),
-                None if list_var is None else list_var.list_elem_list_elem_callable_abi,
-            ),
-            elem_tuple_elem_callable_abis=_preferred(
-                projected.get("elem_tuple_elem_callable_abis"),
-                None
-                if list_var is None
-                else list_var.list_elem_tuple_elem_callable_abis,
-            ),
-            elem_tuple_elem_list_elem_callable_abis=_preferred(
-                projected.get("elem_tuple_elem_list_elem_callable_abis"),
-                None
-                if list_var is None
-                else list_var.list_elem_tuple_elem_list_elem_callable_abis,
-            ),
-            elem_tuple_elem_tuple_elem_callable_abis=_preferred(
-                projected.get("elem_tuple_elem_tuple_elem_callable_abis"),
-                None
-                if list_var is None
-                else list_var.list_elem_tuple_elem_tuple_elem_callable_abis,
-            ),
-            elem_tuple_elem_dict_value_callable_abis=_preferred(
-                projected.get("elem_tuple_elem_dict_value_callable_abis"),
-                None
-                if list_var is None
-                else list_var.list_elem_tuple_elem_dict_value_callable_abis,
-            ),
-            elem_dict_value_callable_abi=_preferred(
-                projected.get("elem_dict_value_callable_abi"),
-                None
-                if list_var is None
-                else list_var.list_elem_dict_value_callable_abi,
-            ),
-            elem_dict_value_list_elem_callable_abi=_preferred(
-                projected.get("elem_dict_value_list_elem_callable_abi"),
-                None
-                if list_var is None
-                else list_var.list_elem_dict_value_list_elem_callable_abi,
-            ),
-            elem_dict_value_tuple_elem_callable_abis=_preferred(
-                projected.get("elem_dict_value_tuple_elem_callable_abis"),
-                None
-                if list_var is None
-                else list_var.list_elem_dict_value_tuple_elem_callable_abis,
-            ),
-            elem_dict_value_tuple_elem_list_elem_callable_abis=_preferred(
-                projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis"),
-                None
-                if list_var is None
-                else list_var.list_elem_dict_value_tuple_elem_list_elem_callable_abis,
-            ),
-            elem_dict_value_tuple_elem_tuple_elem_callable_abis=_preferred(
-                projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis"),
-                None
-                if list_var is None
-                else list_var.list_elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            ),
-            elem_dict_value_tuple_elem_dict_value_callable_abis=_preferred(
-                projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis"),
-                None
-                if list_var is None
-                else list_var.list_elem_dict_value_tuple_elem_dict_value_callable_abis,
-            ),
-            callable_storage_abi=element_abi,
-            elem_ref_inner_callable_abi=self._ref_inner_callable_abi_for_storage_abi(
-                element_abi
-            ),
-        )
-        return metadata
-
-    def _project_dict_value_callable_metadata(
-        self,
-        dict_var: MirVar | None,
-        dict_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageMetadata:
-        if dict_callable_storage_abi is None and dict_var is not None:
-            dict_callable_storage_abi = dict_var.callable_storage_abi
-        projected = callable_storage_metadata_for_abi(dict_callable_storage_abi)
-        value_abi = self._dict_value_callable_storage_abi(
-            dict_var, dict_callable_storage_abi
-        )
-        return CallableStorageMetadata(
-            value_callable_abi=_preferred(
-                projected.get("value_callable_abi"),
-                None if dict_var is None else dict_var.dict_value_callable_abi,
-            ),
-            value_list_elem_callable_abi=_preferred(
-                projected.get("value_list_elem_callable_abi"),
-                None
-                if dict_var is None
-                else dict_var.dict_value_list_elem_callable_abi,
-            ),
-            value_tuple_elem_callable_abis=_preferred(
-                projected.get("value_tuple_elem_callable_abis"),
-                None
-                if dict_var is None
-                else dict_var.dict_value_tuple_elem_callable_abis,
-            ),
-            value_tuple_elem_list_elem_callable_abis=_preferred(
-                projected.get("value_tuple_elem_list_elem_callable_abis"),
-                None
-                if dict_var is None
-                else dict_var.dict_value_tuple_elem_list_elem_callable_abis,
-            ),
-            value_tuple_elem_tuple_elem_callable_abis=_preferred(
-                projected.get("value_tuple_elem_tuple_elem_callable_abis"),
-                None
-                if dict_var is None
-                else dict_var.dict_value_tuple_elem_tuple_elem_callable_abis,
-            ),
-            value_tuple_elem_dict_value_callable_abis=_preferred(
-                projected.get("value_tuple_elem_dict_value_callable_abis"),
-                None
-                if dict_var is None
-                else dict_var.dict_value_tuple_elem_dict_value_callable_abis,
-            ),
-            callable_storage_abi=value_abi,
-            value_ref_inner_callable_abi=self._ref_inner_callable_abi_for_storage_abi(
-                value_abi
-            ),
-        )
-
     def _ref_inner_callable_abi_for_storage_abi(
         self,
         abi: CallableStorageAbi | None,
     ) -> str | None:
         child = self._ref_inner_callable_storage_abi(None, abi)
         return "clean" if child is not None and child.kind == "callable" else None
-
-    def _project_set_element_callable_metadata(
-        self,
-        set_var: MirVar | None,
-        set_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageMetadata:
-        if set_callable_storage_abi is None and set_var is not None:
-            set_callable_storage_abi = set_var.callable_storage_abi
-        projected = callable_storage_metadata_for_abi(set_callable_storage_abi)
-        element_abi = self._set_element_callable_storage_abi(
-            set_var, set_callable_storage_abi
-        )
-        return CallableStorageMetadata(
-            elem_callable_abi=_preferred(
-                projected.get("elem_callable_abi"),
-                None if set_var is None else set_var.set_elem_callable_abi,
-            ),
-            elem_list_elem_callable_abi=_preferred(
-                projected.get("elem_list_elem_callable_abi"),
-                None if set_var is None else set_var.set_elem_list_elem_callable_abi,
-            ),
-            elem_tuple_elem_callable_abis=_preferred(
-                projected.get("elem_tuple_elem_callable_abis"),
-                None if set_var is None else set_var.set_elem_tuple_elem_callable_abis,
-            ),
-            elem_tuple_elem_list_elem_callable_abis=_preferred(
-                projected.get("elem_tuple_elem_list_elem_callable_abis"),
-                None
-                if set_var is None
-                else set_var.set_elem_tuple_elem_list_elem_callable_abis,
-            ),
-            elem_tuple_elem_tuple_elem_callable_abis=_preferred(
-                projected.get("elem_tuple_elem_tuple_elem_callable_abis"),
-                None
-                if set_var is None
-                else set_var.set_elem_tuple_elem_tuple_elem_callable_abis,
-            ),
-            elem_tuple_elem_dict_value_callable_abis=_preferred(
-                projected.get("elem_tuple_elem_dict_value_callable_abis"),
-                None
-                if set_var is None
-                else set_var.set_elem_tuple_elem_dict_value_callable_abis,
-            ),
-            elem_dict_value_callable_abi=_preferred(
-                projected.get("elem_dict_value_callable_abi"),
-                None if set_var is None else set_var.set_elem_dict_value_callable_abi,
-            ),
-            elem_dict_value_list_elem_callable_abi=_preferred(
-                projected.get("elem_dict_value_list_elem_callable_abi"),
-                None
-                if set_var is None
-                else set_var.set_elem_dict_value_list_elem_callable_abi,
-            ),
-            elem_dict_value_tuple_elem_callable_abis=_preferred(
-                projected.get("elem_dict_value_tuple_elem_callable_abis"),
-                None
-                if set_var is None
-                else set_var.set_elem_dict_value_tuple_elem_callable_abis,
-            ),
-            elem_dict_value_tuple_elem_list_elem_callable_abis=_preferred(
-                projected.get("elem_dict_value_tuple_elem_list_elem_callable_abis"),
-                None
-                if set_var is None
-                else set_var.set_elem_dict_value_tuple_elem_list_elem_callable_abis,
-            ),
-            elem_dict_value_tuple_elem_tuple_elem_callable_abis=_preferred(
-                projected.get("elem_dict_value_tuple_elem_tuple_elem_callable_abis"),
-                None
-                if set_var is None
-                else set_var.set_elem_dict_value_tuple_elem_tuple_elem_callable_abis,
-            ),
-            elem_dict_value_tuple_elem_dict_value_callable_abis=_preferred(
-                projected.get("elem_dict_value_tuple_elem_dict_value_callable_abis"),
-                None
-                if set_var is None
-                else set_var.set_elem_dict_value_tuple_elem_dict_value_callable_abis,
-            ),
-            callable_storage_abi=element_abi,
-            elem_ref_inner_callable_abi=self._ref_inner_callable_abi_for_storage_abi(
-                element_abi
-            ),
-        )
 
     def _array_element_callable_storage_abi(
         self,
@@ -379,29 +140,6 @@ class ExpressionCallableChildProjectionMixin(
             callable_storage_metadata_for_abi(element_abi),
         )
         return element_abi
-
-    def _container_free_callable_metadata(
-        self,
-        container_var: MirVar,
-        kind: str,
-    ) -> CallableStorageMetadata:
-        storage_abi = container_var.callable_storage_abi
-        if kind == "list":
-            metadata = self._project_list_element_callable_metadata(
-                container_var, storage_abi
-            )
-        elif kind == "dict":
-            metadata = self._project_dict_value_callable_metadata(
-                container_var, storage_abi
-            )
-        elif kind == "set":
-            metadata = self._project_set_element_callable_metadata(
-                container_var, storage_abi
-            )
-        else:
-            metadata = CallableStorageMetadata()
-        metadata["callable_storage_abi"] = storage_abi
-        return metadata
 
     @override
     def _tuple_child_callable_storage_abi(

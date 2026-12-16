@@ -9,16 +9,14 @@ from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirNameRef,
     HirRaise,
-    HirSetType,
     HirTupleType,
 )
+from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.eh import MirThrowTerminator
 from cyc.mir.exception_contract import CleanCallableAnalysisContext
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
@@ -138,49 +136,27 @@ class ExceptionRaiseCallableContextMixin:
             typ = self._canonical_type(mir_hir_type(var))
             if isinstance(typ, HirFuncType) and var.callable_abi == "clean":
                 context["clean_callable_names"].add(name)
-            if isinstance(typ, HirListType) and (
-                var.list_elem_callable_abi == "clean"
-                or var.list_elem_tuple_elem_callable_abis is not None
-            ):
+            if var.callable_storage_abi is None:
+                continue
+            if std_container_type_args(typ, self._classes, "list") is not None:
                 context["clean_callable_list_names"].add(name)
-            if isinstance(typ, HirDictType) and (
-                var.dict_value_callable_abi == "clean"
-                or var.dict_value_list_elem_callable_abi == "clean"
-                or var.dict_value_tuple_elem_callable_abis is not None
-            ):
+            if std_container_type_args(typ, self._classes, "dict") is not None:
                 context["clean_callable_dict_names"].add(name)
-            if isinstance(typ, HirSetType) and var.set_elem_callable_abi == "clean":
+            if std_container_type_args(typ, self._classes, "set") is not None:
                 context["clean_callable_set_names"].add(name)
-            if (
-                isinstance(typ, HirTupleType)
-                and var.tuple_elem_callable_abis is not None
-            ):
+            if isinstance(typ, HirTupleType):
                 context["clean_callable_tuple_names"].add(name)
-            if isinstance(typ, HirArrayType) and var.callable_storage_abi is not None:
+            if isinstance(typ, HirArrayType):
                 context["clean_callable_array_names"].add(name)
-            if self._is_list_iterator_type(typ) and (
-                var.list_elem_callable_abi == "clean"
-                or var.list_elem_tuple_elem_callable_abis is not None
-            ):
+            if self._is_list_iterator_type(typ):
                 context["clean_callable_list_iterator_names"].add(name)
-            if self._is_set_iterator_type(typ) and var.set_elem_callable_abi == "clean":
+            if self._is_set_iterator_type(typ):
                 context["clean_callable_set_iterator_names"].add(name)
-            if (
-                self._is_tuple_iterator_type(typ)
-                and var.tuple_elem_callable_abis is not None
-            ):
+            if self._is_tuple_iterator_type(typ):
                 context["clean_callable_tuple_iterator_names"].add(name)
-            if (
-                self._is_array_iterator_type(typ)
-                and var.callable_storage_abi is not None
-            ):
+            if self._is_array_iterator_type(typ):
                 context["clean_callable_array_iterator_names"].add(name)
-            if self._is_dict_view_iterator_type(typ) and (
-                var.dict_value_callable_abi == "clean"
-                or var.dict_value_list_elem_callable_abi == "clean"
-                or var.dict_value_tuple_elem_callable_abis is not None
-                or var.tuple_elem_callable_abis is not None
-            ):
+            if self._is_dict_view_iterator_type(typ):
                 context["clean_callable_dict_view_iterator_names"].add(name)
         return context
 

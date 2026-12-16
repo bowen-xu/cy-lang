@@ -83,10 +83,6 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
                         "value_type": expr.value.resolved_type,
                         "callable_storage_abi": value_var.callable_storage_abi,
                         "callable_abi": value_var.callable_abi,
-                        "tuple_elem_callable_abis": value_var.tuple_elem_callable_abis,
-                        "tuple_elem_tuple_elem_callable_abis": (
-                            value_var.tuple_elem_tuple_elem_callable_abis
-                        ),
                     },
                 ),
             )

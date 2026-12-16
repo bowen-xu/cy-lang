@@ -7,12 +7,6 @@ from abc import ABC
 from cyc.mir.expression_callable_child_projection import (
     ExpressionCallableChildProjectionMixin,
 )
-from cyc.mir.expression_container_metadata_application import (
-    ExpressionContainerMetadataApplicationMixin,
-)
-from cyc.mir.expression_container_signature_metadata import (
-    ExpressionContainerSignatureMetadataMixin,
-)
 from cyc.mir.expression_projected_metadata import ExpressionProjectedMetadataMixin
 from cyc.mir.expression_result_storage import ExpressionResultStorageMixin
 from cyc.mir.expression_scalar_operators import ExpressionScalarOperatorMixin
@@ -27,8 +21,6 @@ class ExpressionHelperMixin(
     ExpressionCallableChildProjectionMixin,
     ExpressionProjectedMetadataMixin,
     ExpressionSignatureMetadataMixin,
-    ExpressionContainerMetadataApplicationMixin,
-    ExpressionContainerSignatureMetadataMixin,
     ExpressionValueContextMixin,
     ExpressionScalarOperatorMixin,
     ABC,

@@ -14,7 +14,6 @@ from cyc.hir.nodes import (
     HirBinOp,
     HirCall,
     HirClass,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
@@ -22,12 +21,10 @@ from cyc.hir.nodes import (
     HirGenericClassTypeObjectExpr,
     HirHasattr,
     HirIsinstance,
-    HirListType,
     HirLiteral,
     HirNameRef,
     HirProtocol,
     HirRefType,
-    HirSetType,
     HirSlice,
     HirSubscript,
     HirTernary,
@@ -291,9 +288,6 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
         expr_storage_type = self._canonical_type(expr.resolved_type or alloc_type)
         aggregate_value_types = (
             HirFuncType,
-            HirListType,
-            HirDictType,
-            HirSetType,
             HirTupleType,
         )
         if (

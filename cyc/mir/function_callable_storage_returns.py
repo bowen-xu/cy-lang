@@ -18,6 +18,7 @@ from cyc.hir.nodes import (
     HirRefExpr,
     HirRefType,
     HirReturn,
+    HirSubscript,
     HirType,
     HirVarDecl,
 )
@@ -31,126 +32,23 @@ class FunctionCallableStorageReturnMixin:
     def _function_returns_clean_callable_array_value(
         self: FunctionLoweringHost, func: HirFunction
     ) -> bool:
-        return_type = self._canonical_type((func).return_type)
-        if not self._type_is_top_level_callable_array(return_type):
-            return False
-        clean_callable_names: set[str] = self._clean_callable_param_names(func)
-        clean_callable_array_names: set[str] = self._clean_callable_array_param_names(
-            func
-        )
-        saw_return = False
-        for stmt in self._walk_reachable_statements(func.body):
-            if isinstance(stmt, HirVarDecl):
-                if self._array_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_names,
-                    clean_callable_array_names,
-                ):
-                    clean_callable_array_names.add(stmt.name)
-                else:
-                    clean_callable_array_names.discard(stmt.name)
-                decl_type = stmt.type_annotation or (stmt).resolved_type
-                if isinstance(self._canonical_type(decl_type), HirFuncType):
-                    if self._expr_is_clean_callable_value(
-                        stmt.initializer, clean_callable_names
-                    ):
-                        clean_callable_names.add(stmt.name)
-                    else:
-                        clean_callable_names.discard(stmt.name)
-            elif isinstance(stmt, HirAssign):
-                target_name = (
-                    stmt.target.name if isinstance(stmt.target, HirNameRef) else None
-                )
-                if (
-                    target_name in clean_callable_names
-                    and not self._expr_is_clean_callable_value(
-                        stmt.value, clean_callable_names
-                    )
-                ):
-                    clean_callable_names.discard(target_name)
-                if (
-                    target_name in clean_callable_array_names
-                    and not self._expr_is_clean_callable_array_value(
-                        stmt.value,
-                        clean_callable_names,
-                        clean_callable_array_names,
-                    )
-                ):
-                    clean_callable_array_names.discard(target_name)
-            elif isinstance(stmt, HirReturn) and stmt.value is not None:
-                saw_return = True
-                if not self._expr_is_clean_callable_array_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_array_names,
-                ):
-                    return False
-        return self._clean_callable_return_layout_has_verified_exits(func, saw_return)
+        return self._type_is_top_level_callable_array(
+            func.return_type
+        ) and self._function_returns_clean_callable_storage_value(func)
 
     def _function_returns_clean_callable_tuple_value(
         self: FunctionLoweringHost, func: HirFunction
     ) -> bool:
-        if not self._type_is_top_level_callable_tuple((func).return_type):
-            return False
-        clean_callable_names: set[str] = self._clean_callable_param_names(func)
-        clean_callable_tuple_names: set[str] = self._clean_callable_tuple_param_names(
-            func
-        )
-        saw_return = False
-        for stmt in self._walk_reachable_statements(func.body):
-            if isinstance(stmt, HirVarDecl):
-                if self._tuple_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_callable_names,
-                    clean_callable_tuple_names,
-                ):
-                    clean_callable_tuple_names.add(stmt.name)
-                else:
-                    clean_callable_tuple_names.discard(stmt.name)
-                decl_type = stmt.type_annotation or (stmt).resolved_type
-                if isinstance(self._canonical_type(decl_type), HirFuncType):
-                    if self._expr_is_clean_callable_value(
-                        stmt.initializer, clean_callable_names
-                    ):
-                        clean_callable_names.add(stmt.name)
-                    else:
-                        clean_callable_names.discard(stmt.name)
-            elif isinstance(stmt, HirAssign):
-                target_name = (
-                    stmt.target.name if isinstance(stmt.target, HirNameRef) else None
-                )
-                if (
-                    target_name in clean_callable_names
-                    and not self._expr_is_clean_callable_value(
-                        stmt.value, clean_callable_names
-                    )
-                ):
-                    clean_callable_names.discard(target_name)
-                if (
-                    target_name in clean_callable_tuple_names
-                    and not self._expr_is_clean_callable_tuple_value(
-                        stmt.value,
-                        clean_callable_names,
-                        clean_callable_tuple_names,
-                    )
-                ):
-                    clean_callable_tuple_names.discard(target_name)
-            elif isinstance(stmt, HirReturn) and stmt.value is not None:
-                saw_return = True
-                if not self._expr_is_clean_callable_tuple_value(
-                    stmt.value,
-                    clean_callable_names,
-                    clean_callable_tuple_names,
-                ):
-                    return False
-        return self._clean_callable_return_layout_has_verified_exits(func, saw_return)
+        return self._type_is_top_level_callable_tuple(
+            func.return_type
+        ) and self._function_returns_clean_callable_storage_value(func)
 
     def _function_returns_clean_callable_storage_value(
         self: FunctionLoweringHost, func: HirFunction
     ) -> bool:
-        return_type = self._canonical_type((func).return_type)
+        return_type = self._canonical_type(func.return_type)
         expected = self._callable_storage_abi_for_clean_signature(return_type)
-        if expected is None or (expected).kind in {"callable", "ref"}:
+        if expected is None or expected.kind in {"callable", "ref"}:
             return False
         if (
             func.provenance.is_std_prelude
@@ -163,7 +61,7 @@ class FunctionCallableStorageReturnMixin:
         for stmt in self._walk_reachable_statements(func.body):
             if isinstance(stmt, HirVarDecl):
                 decl_type = self._canonical_type(
-                    stmt.type_annotation or (stmt).resolved_type
+                    stmt.type_annotation or stmt.resolved_type
                 )
                 if decl_type is None:
                     _ = clean_storage_names.pop(stmt.name, None)
@@ -172,7 +70,7 @@ class FunctionCallableStorageReturnMixin:
                 decl_abi = self._callable_storage_abi_for_clean_signature(decl_type)
                 if (
                     decl_abi is not None
-                    and (decl_abi).kind not in {"callable", "ref"}
+                    and decl_abi.kind not in {"callable", "ref"}
                     and self._expr_is_clean_callable_storage_value(
                         stmt.initializer,
                         decl_type,
@@ -184,7 +82,7 @@ class FunctionCallableStorageReturnMixin:
                     clean_storage_names[stmt.name] = decl_abi.describe()
                 else:
                     _ = clean_storage_names.pop(stmt.name, None)
-                if isinstance(self._canonical_type(decl_type), HirFuncType):
+                if isinstance(decl_type, HirFuncType):
                     if self._expr_is_clean_callable_value(
                         stmt.initializer, clean_callable_names
                     ):
@@ -203,7 +101,7 @@ class FunctionCallableStorageReturnMixin:
                 ):
                     clean_callable_names.discard(target_name)
                 if target_name in clean_storage_names:
-                    target_type = self._canonical_type((stmt.target).resolved_type)
+                    target_type = self._canonical_type(stmt.target.resolved_type)
                     if target_type is None:
                         _ = clean_storage_names.pop(target_name, None)
                         continue
@@ -244,12 +142,20 @@ class FunctionCallableStorageReturnMixin:
     ) -> dict[str, str]:
         if not isinstance(func, HirFunction):
             return {}
+        by_ref_ids = {id(captured) for captured in func.captured_by_ref}
         names: dict[str, str] = {}
-        for param in (func).params:
-            typ = self._canonical_type(param.type_annotation or (param).resolved_type)
+        for decl in [
+            *func.params,
+            *(
+                captured
+                for captured in func.captured_vars
+                if id(captured) not in by_ref_ids
+            ),
+        ]:
+            typ = self._canonical_type(decl.type_annotation or decl.resolved_type)
             abi = self._callable_storage_abi_for_clean_signature(typ)
-            if abi is not None and (abi).kind not in {"callable", "ref"}:
-                names[param.name] = abi.describe()
+            if abi is not None and abi.kind not in {"callable", "ref"}:
+                names[decl.name] = abi.describe()
         return names
 
     def _expr_is_clean_callable_storage_value(
@@ -264,13 +170,12 @@ class FunctionCallableStorageReturnMixin:
             return False
         if isinstance(expr, HirNameRef):
             return clean_storage_names.get(expr.name) == expected.describe()
-        if isinstance(expr, HirCall):
-            return self._call_returns_clean_callable_storage_matching(expr, expected)
         return self._expr_matches_clean_callable_storage(
             expr,
             typ,
             expected,
             clean_callable_names,
+            clean_storage_names,
         )
 
     def _call_returns_clean_callable_storage_matching(
@@ -282,7 +187,7 @@ class FunctionCallableStorageReturnMixin:
             return False
         if self._vref_dynamic_call_can_use_clean_abi(expr):
             result_abi = self._callable_storage_abi_for_clean_signature(
-                (expr).resolved_type
+                expr.resolved_type
             )
             if result_abi is not None and result_abi.describe() == expected.describe():
                 return True
@@ -292,7 +197,7 @@ class FunctionCallableStorageReturnMixin:
             and (
                 (
                     target_abi := self._callable_storage_abi_for_clean_signature(
-                        (target).return_type
+                        target.return_type
                     )
                 )
                 is not None
@@ -312,7 +217,7 @@ class FunctionCallableStorageReturnMixin:
     def _function_returns_clean_ref_callable_storage_value(
         self: FunctionLoweringHost, func: HirFunction
     ) -> bool:
-        return_type = self._canonical_type((func).return_type)
+        return_type = self._canonical_type(func.return_type)
         if not isinstance(return_type, (HirRefType, HirCrefType)):
             return False
         if self._callable_storage_abi_for_clean_signature(return_type.inner) is None:
@@ -336,9 +241,7 @@ class FunctionCallableStorageReturnMixin:
     def _clean_callable_return_layout_has_verified_exits(
         self: FunctionLoweringHost, func: HirFunction, saw_return: bool
     ) -> bool:
-        return saw_return or not self._function_support_body_can_fallthrough(
-            (func).body
-        )
+        return saw_return or not self._function_support_body_can_fallthrough(func.body)
 
     def _clean_ref_callable_storage_param_names(
         self: FunctionLoweringHost, func: HirFunction | None
@@ -346,8 +249,8 @@ class FunctionCallableStorageReturnMixin:
         if not isinstance(func, HirFunction):
             return set()
         names: set[str] = set()
-        for param in (func).params:
-            typ = self._canonical_type(param.type_annotation or (param).resolved_type)
+        for param in func.params:
+            typ = self._canonical_type(param.type_annotation or param.resolved_type)
             if (
                 isinstance(typ, (HirRefType, HirCrefType))
                 and self._callable_storage_abi_for_clean_signature(typ.inner)
@@ -365,7 +268,7 @@ class FunctionCallableStorageReturnMixin:
             return expr.name in (clean_ref_names or set())
         if isinstance(expr, HirAttr):
             attr_type = self._canonical_type(
-                self._class_field_type_for_attr(expr) or (expr).resolved_type
+                self._class_field_type_for_attr(expr) or expr.resolved_type
             )
             if (
                 isinstance(attr_type, (HirRefType, HirCrefType))
@@ -395,7 +298,7 @@ class FunctionCallableStorageReturnMixin:
                 for target in targets
             )
         if isinstance(expr, (HirRefExpr, HirCrefExpr)):
-            ref_type = self._canonical_type((expr).resolved_type)
+            ref_type = self._canonical_type(expr.resolved_type)
             if not isinstance(ref_type, (HirRefType, HirCrefType)):
                 return False
             inner_abi = self._callable_storage_abi_for_clean_signature(ref_type.inner)
@@ -416,7 +319,7 @@ class FunctionCallableStorageReturnMixin:
         if self._expr_is_clean_ref_callable_deref(expr):
             return True
         if isinstance(expr, HirCrefLoadExpr):
-            result_type = self._canonical_type((expr).resolved_type)
+            result_type = self._canonical_type(expr.resolved_type)
             return isinstance(
                 result_type, HirFuncType
             ) and self._expr_is_clean_ref_callable_storage_source(expr.source)
@@ -444,13 +347,26 @@ class FunctionCallableStorageReturnMixin:
             return self._class_field_uses_clean_callable_storage(
                 self._class_hint_for_expr(expr.obj),
                 expr.name,
-                self._class_field_type_for_attr(expr) or (expr).resolved_type,
+                self._class_field_type_for_attr(expr) or expr.resolved_type,
             )
+        if isinstance(expr, HirSubscript):
+            result_type = self._canonical_type(expr.resolved_type)
+            if isinstance(result_type, HirFuncType):
+                getitem_fn = expr.resolved_getitem_function
+                if isinstance(getitem_fn, HirFunction):
+                    return self._function_returns_clean_callable_value(getitem_fn)
+                return self._subscript_matches_clean_callable_storage(
+                    expr,
+                    result_type,
+                    CallableStorageAbi.callable(),
+                    clean_locals,
+                    None,
+                )
         if isinstance(expr, HirCall):
             if self._call_has_runtime_kwargs_unpack(expr):
                 return False
             if isinstance(
-                self._canonical_type((expr).resolved_type), HirFuncType
+                self._canonical_type(expr.resolved_type), HirFuncType
             ) and self._vref_dynamic_call_can_use_clean_abi(expr):
                 return True
             targets = self._call_target_functions(expr)

@@ -11,16 +11,13 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirNameRef,
     HirParam,
     HirPtrType,
     HirRefType,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -40,7 +37,6 @@ from cyc.mir.call_ordered_args import (
     lower_ordered_call_arguments,
     scheduled_unpack_temp_ids,
 )
-from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.cleanup_contract import ClassCleanupMetadata, CleanupEntry
 from cyc.mir.eh import (
     MirInvokeTerminator,
@@ -265,7 +261,11 @@ class CallExpressionLoweringMixin(
 
         if isinstance(expr.callee, HirNameRef):
             callee_name = expr.callee.name
-            grounded = self._grounding.function(callee_name)
+            grounded = (
+                self._grounding.function(callee_name)
+                if self._grounding.is_function(callee_name)
+                else None
+            )
             if grounded is not None:
                 ensure_remaining_call_unpack_temps(
                     cast(OrderedCallLoweringHost, cast(object, self)), expr
@@ -540,9 +540,6 @@ class CallExpressionLoweringMixin(
                 copy_v.type = param_type
                 self._copy_callable_storage_abi_preserving_existing(copy_v, arg_var)
                 tuple_storage_abi = arg_var.callable_storage_abi
-                tuple_metadata = project_callable_storage_fields_for_abi(
-                    tuple_storage_abi
-                )
                 self._current_block.instructions.append(
                     MirInstr(
                         opcode=Opcode.TUPLE_COPY,
@@ -553,7 +550,6 @@ class CallExpressionLoweringMixin(
                             value={
                                 "type": param_type,
                                 "callable_storage_abi": tuple_storage_abi,
-                                **tuple_metadata,
                             },
                         ),
                     )
@@ -568,9 +564,7 @@ class CallExpressionLoweringMixin(
                         else mir_hir_type(arg_expr)
                     ),
                     transfer_callable_ownership=transfer_callable_ownership,
-                    transfer_container_ownership=isinstance(
-                        param_type, (HirListType, HirDictType, HirSetType)
-                    ),
+                    transfer_container_ownership=False,
                     transfer_tuple_ownership=isinstance(param_type, HirTupleType),
                     transfer_variant_ownership=is_variant_family_type(param_type),
                 )

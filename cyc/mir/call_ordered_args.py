@@ -10,7 +10,6 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirLiteral,
@@ -305,14 +304,10 @@ def _emit_runtime_kw_param_lookup(
         if param.name not in compatible_map.get(temp_name, set()):
             continue
         std_dict_cls = _std_dict_class(host, dict_type)
-        if std_dict_cls is not None:
-            dict_key_type = std_dict_cls.generic_type_args[0]
-            dict_val_type = std_dict_cls.generic_type_args[1]
-        elif isinstance(dict_type, HirDictType):
-            dict_key_type = dict_type.key
-            dict_val_type = dict_type.value
-        else:
+        if std_dict_cls is None:
             continue
+        dict_key_type = std_dict_cls.generic_type_args[0]
+        dict_val_type = std_dict_cls.generic_type_args[1]
         key_var = host._current_func.new_var(f"kw_key_{param.name}")
         key_var.type = dict_key_type
         host._current_block.instructions.append(

@@ -413,20 +413,12 @@ class CleanupScopeStackLoweringMixin:
     ) -> bool:
         if allocation is None:
             return False
-        if kind == "list":
-            return allocation.cleanup_ownership_was_moved("list")
-        if kind == "dict":
-            return allocation.cleanup_ownership_was_moved("dict")
-        if kind == "set":
-            return allocation.cleanup_ownership_was_moved("set")
         if kind == "array":
             return allocation.cleanup_ownership_was_moved("array")
         if kind == "variant":
             return allocation.cleanup_ownership_was_moved("variant")
         if kind == "class":
             return allocation.cleanup_ownership_was_moved("class")
-        if kind == "iterator":
-            return allocation.cleanup_ownership_was_moved("iterator")
         if kind == "callable":
             return allocation.callable_environment_was_moved
         if kind == "tuple":

@@ -191,12 +191,6 @@ class TupleCleanupPayload(TypedDict):
 
     tuple_type: HirTupleType
     callable_storage_abi: CallableStorageAbi | None
-    tuple_elem_callable_abis: tuple[str | None, ...] | None
-    tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None
-    tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    )
-    tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None
     active_unwind: NotRequired[bool]
 
 

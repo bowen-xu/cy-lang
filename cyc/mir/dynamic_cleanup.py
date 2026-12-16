@@ -74,12 +74,6 @@ class DynamicCleanupPushPayload:
     guarded_fields: bool = False
     callable_abi: str | None = None
     callable_storage_abi: CallableStorageAbi | None = None
-    tuple_elem_callable_abis: tuple[str | None, ...] | None = None
-    tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None
-    tuple_elem_tuple_elem_callable_abis: (
-        tuple[tuple[str | None, ...] | None, ...] | None
-    ) = None
-    tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None
 
 
 def _expr_may_create_temporary(expr: HirExpression | None) -> bool:

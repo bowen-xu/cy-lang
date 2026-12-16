@@ -21,7 +21,6 @@ from cyc.mir.call_ordered_args import (
     OrderedCallLoweringHost,
     ensure_remaining_call_unpack_temps,
 )
-from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.std_container_literals import stage_rvalue_class_receiver
@@ -296,7 +295,7 @@ class BuiltinCallLoweringMixin:
         self._apply_projected_callable_storage_metadata(
             target,
             array_type,
-            project_callable_storage_fields_for_abi(callable_storage_abi),
+            {"callable_storage_abi": callable_storage_abi},
         )
 
     def _array_iterator_storage_type(

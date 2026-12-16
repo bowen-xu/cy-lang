@@ -11,18 +11,15 @@ from cyc.hir.nodes import (
     HirClass,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
     HirFor,
     HirFunction,
     HirGenericClassConsExpr,
     HirListLiteral,
-    HirListType,
     HirNameRef,
     HirRaise,
     HirRefType,
     HirSetLiteral,
-    HirSetType,
     HirStatement,
     HirSubscript,
     HirTry,
@@ -151,23 +148,11 @@ class ExceptionUnwindTargetAnalysisMixin:
         self: ExceptionUnwindHost,
         call: HirCall,
     ) -> bool:
-        """Check whether a call is a container runtime method known to MIR not to unwind."""
+        """Check whether a call is a pointer intrinsic known to MIR not to unwind."""
 
         if call.ptr_intrinsic_kind is not None:
             return call.class_assign_function is None
-        callee = call.callee
-        if not isinstance(callee, HirAttr):
-            return False
-        receiver_type = self._canonical_type(callee.obj.resolved_type)
-        if isinstance(receiver_type, HirListType) and callee.name == "append":
-            return True
-        if isinstance(receiver_type, HirSetType) and callee.name in {"add", "remove"}:
-            return True
-        return isinstance(receiver_type, HirDictType) and callee.name in {
-            "remove",
-            "values",
-            "items",
-        }
+        return False
 
     def _call_is_known_no_unwind_builtin_name(
         self: ExceptionUnwindHost,
@@ -188,7 +173,7 @@ class ExceptionUnwindTargetAnalysisMixin:
             and not call.kwargs
         ):
             source_type = self._canonical_type(call.args[0].resolved_type)
-            return isinstance(source_type, (HirListType, HirTupleType))
+            return isinstance(source_type, HirTupleType)
         return False
 
     def _call_is_known_no_unwind_ref_deref(

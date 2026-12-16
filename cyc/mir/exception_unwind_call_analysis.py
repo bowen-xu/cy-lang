@@ -4,16 +4,12 @@ from __future__ import annotations
 
 from cyc.hir.nodes import (
     HirAttr,
-    HirBinOp,
     HirCall,
     HirClass,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirNameRef,
-    HirSetType,
     HirStatement,
-    HirSubscript,
     HirVarDecl,
 )
 from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
@@ -171,31 +167,6 @@ class ExceptionUnwindCallAnalysisMixin:
     ) -> set[str] | None:
         """Collect exceptions that resolved metadata targets of an expression may propagate."""
 
-        container: HirExpression | None = None
-        if isinstance(expression, HirSubscript):
-            container = expression.obj
-            expected = (HirDictType,)
-        elif isinstance(expression, HirBinOp) and expression.op in (
-            "in",
-            "notin",
-            "not in",
-        ):
-            container = expression.right
-            expected = (HirDictType, HirSetType)
-        elif (
-            isinstance(expression, HirCall)
-            and isinstance(expression.callee, HirAttr)
-            and expression.callee.name == "contains"
-        ):
-            container = expression.callee.obj
-            expected = (HirDictType, HirSetType)
-        else:
-            expected = ()
-        if container is not None and isinstance(
-            self._canonical_type(container.resolved_type), expected
-        ):
-            # Callbacks are held by runtime containers; the type alone cannot prove they will not throw.
-            return None
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         return self._metadata_targets_unwind_exception_names(
             self._metadata_expr_target_functions(expression),

@@ -6,6 +6,7 @@ from typing import Protocol, overload
 from cyc.hir.exception_effects import ExceptionEffectReason, ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirCall,
+    HirClass,
     HirExpression,
     HirFunction,
     HirIf,
@@ -26,6 +27,7 @@ __all__: list[str] = ["ExceptionAnalysisHost"]
 class ExceptionAnalysisHost(Protocol):
     """Provide host capabilities required by exception purity analysis for static checking."""
 
+    _classes: dict[str, HirClass]
     _class_fields: dict[str, dict[str, int]]
     @property
     def _control_flow_effect_summary_cache(self) -> dict[int, ExceptionEffectSummary]: ...

@@ -52,7 +52,7 @@ class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase, ABC):
             force_legacy_callable,
         )
 
-        # 2. The tuple itself is an address value; this temporary assumes ownership of elements requiring destruction.
+        # The tuple itself is an address value; this temporary assumes ownership of elements requiring destruction.
         tuple_var = mir_function.new_var("tuple")
         tuple_var.type = expr.resolved_type
         tuple_var.callable_storage_abi = tuple_storage_abi
@@ -82,96 +82,14 @@ class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase, ABC):
         tuple_type: HirType | None,
         force_legacy_callable: bool,
     ) -> tuple[CallableStorageAbi | None, CallableStorageMetadata]:
-        """Project the callable ABI of a tuple literal and narrow it by actual element capabilities."""
-        # 1. Project each layer of callable ABI from the static tuple type, then narrow with the actual literal shape.
-        tuple_element_callable_abis = (
-            self._tuple_literal_callable_abis(expr, tuple_type)
-            if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
-            else None
-        )
-        tuple_element_list_element_callable_abis = (
-            self._tuple_type_list_elem_callable_abis_for_clean_signature(tuple_type)
-            if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
-            else None
-        )
-        tuple_element_tuple_element_callable_abis = (
-            self._tuple_type_tuple_elem_callable_abis_for_clean_signature(tuple_type)
-            if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
-            else None
-        )
-        tuple_element_dict_value_callable_abis = (
-            self._tuple_type_dict_value_callable_abis_for_clean_signature(tuple_type)
-            if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
-            else None
-        )
-        tuple_element_ref_inner_callable_abis = (
-            self._tuple_type_ref_inner_callable_abis_for_clean_signature(tuple_type)
-            if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
-            else None
-        )
-        expected_tuple_stack = self._expected_tuple_elem_callable_abis_stack
-        if expected_tuple_stack and not force_legacy_callable:
-            expected_tuple_abis = expected_tuple_stack[-1]
-            if self._tuple_literal_supports_clean_callable_abis(
-                expr,
-                tuple_type,
-                expected_tuple_abis,
-            ):
-                tuple_element_callable_abis = expected_tuple_abis
-            else:
-                tuple_element_callable_abis = None
-        if (
-            tuple_element_list_element_callable_abis is not None
-            and not self._tuple_literal_supports_clean_list_elem_callable_abis(
-                expr,
-                tuple_type,
-                tuple_element_list_element_callable_abis,
-            )
-        ):
-            tuple_element_list_element_callable_abis = None
-        if (
-            tuple_element_tuple_element_callable_abis is not None
-            and not self._tuple_literal_supports_clean_tuple_elem_callable_abis(
-                expr,
-                tuple_type,
-                tuple_element_tuple_element_callable_abis,
-            )
-        ):
-            tuple_element_tuple_element_callable_abis = None
-        if (
-            tuple_element_dict_value_callable_abis is not None
-            and not self._tuple_literal_supports_clean_dict_value_callable_abis(
-                expr,
-                tuple_type,
-                tuple_element_dict_value_callable_abis,
-            )
-        ):
-            tuple_element_dict_value_callable_abis = None
+        """Project recursive callable storage ABI for a tuple literal."""
 
         tuple_storage_abi = (
             self._literal_callable_storage_abi(expr, tuple_type)
             if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
             else None
         )
-        tuple_metadata = self._merge_callable_storage_metadata(
-            callable_storage_metadata_for_abi(tuple_storage_abi),
-            {
-                "tuple_elem_callable_abis": tuple_element_callable_abis,
-                "tuple_elem_list_elem_callable_abis": (
-                    tuple_element_list_element_callable_abis
-                ),
-                "tuple_elem_tuple_elem_callable_abis": (
-                    tuple_element_tuple_element_callable_abis
-                ),
-                "tuple_elem_dict_value_callable_abis": (
-                    tuple_element_dict_value_callable_abis
-                ),
-                "tuple_elem_ref_inner_callable_abis": (
-                    tuple_element_ref_inner_callable_abis
-                ),
-            },
-        )
-        return tuple_storage_abi, tuple_metadata
+        return tuple_storage_abi, callable_storage_metadata_for_abi(tuple_storage_abi)
 
     @override
     def _lower_tuple_literal_elements(
@@ -182,20 +100,8 @@ class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase, ABC):
         tuple_metadata: CallableStorageMetadata,
     ) -> None:
         """Lower and write each literal element into a stable tuple field."""
-        tuple_element_callable_abis = tuple_metadata.get("tuple_elem_callable_abis")
-        tuple_element_list_element_callable_abis = tuple_metadata.get(
-            "tuple_elem_list_elem_callable_abis"
-        )
-        tuple_element_tuple_element_callable_abis = tuple_metadata.get(
-            "tuple_elem_tuple_elem_callable_abis"
-        )
-        tuple_element_dict_value_callable_abis = tuple_metadata.get(
-            "tuple_elem_dict_value_callable_abis"
-        )
-        tuple_element_ref_inner_callable_abis = tuple_metadata.get(
-            "tuple_elem_ref_inner_callable_abis"
-        )
 
+        _ = tuple_metadata
         element_types = (
             expr.resolved_type.elements
             if isinstance(expr.resolved_type, HirTupleType)
@@ -217,31 +123,6 @@ class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase, ABC):
                 allow_clean_callable=(
                     element_storage_abi is not None
                     and element_storage_abi.has_clean_callable()
-                )
-                or (
-                    tuple_element_callable_abis is not None
-                    and index < len(tuple_element_callable_abis)
-                    and tuple_element_callable_abis[index] == "clean"
-                )
-                or (
-                    tuple_element_list_element_callable_abis is not None
-                    and index < len(tuple_element_list_element_callable_abis)
-                    and tuple_element_list_element_callable_abis[index] == "clean"
-                )
-                or (
-                    tuple_element_tuple_element_callable_abis is not None
-                    and index < len(tuple_element_tuple_element_callable_abis)
-                    and tuple_element_tuple_element_callable_abis[index] is not None
-                )
-                or (
-                    tuple_element_dict_value_callable_abis is not None
-                    and index < len(tuple_element_dict_value_callable_abis)
-                    and tuple_element_dict_value_callable_abis[index] == "clean"
-                )
-                or (
-                    tuple_element_ref_inner_callable_abis is not None
-                    and index < len(tuple_element_ref_inner_callable_abis)
-                    and tuple_element_ref_inner_callable_abis[index] == "clean"
                 ),
             )
             element_address = self._current_func.new_var("tup_gep")

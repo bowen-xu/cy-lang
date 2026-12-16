@@ -8,13 +8,10 @@ from typing import TYPE_CHECKING, Protocol, cast, override
 from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
-    HirDictType,
     HirFor,
     HirFunction,
     HirFuncType,
-    HirListType,
     HirNameRef,
-    HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
@@ -401,12 +398,6 @@ class LoopLoweringMixin(
         canonical = self._canonical_type(value_type)
         if isinstance(canonical, HirFuncType):
             var.mark_callable_environment_owned(True)
-        elif isinstance(canonical, HirListType):
-            var.mark_cleanup_resource_owned("list")
-        elif isinstance(canonical, HirDictType):
-            var.mark_cleanup_resource_owned("dict")
-        elif isinstance(canonical, HirSetType):
-            var.mark_cleanup_resource_owned("set")
         elif isinstance(canonical, HirTupleType):
             var.mark_tuple_environment_owned(True)
         elif isinstance(canonical, HirArrayType):

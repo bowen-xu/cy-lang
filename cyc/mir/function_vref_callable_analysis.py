@@ -14,7 +14,6 @@ from cyc.hir.nodes import (
     HirClass,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
@@ -92,18 +91,11 @@ class FunctionVrefCallableAnalysisMixin:
             return False
         if self._expr_creates_cleanup_temporary(arg.index):
             return False
-        dict_type = self._canonical_type((arg.obj).resolved_type)
-        dict_key_type: HirType | None = None
-        dict_val_type: HirType | None = None
-        if isinstance(dict_type, HirDictType):
-            dict_key_type = dict_type.key
-            dict_val_type = dict_type.value
-        else:
-            std_dict_args = std_container_type_args(dict_type, self._classes, "dict")
-            if std_dict_args is not None and len(std_dict_args) == 2:
-                dict_key_type, dict_val_type = std_dict_args
-        if dict_key_type is None or dict_val_type is None:
+        dict_type = self._canonical_type(arg.obj.resolved_type)
+        std_dict_args = std_container_type_args(dict_type, self._classes, "dict")
+        if std_dict_args is None or len(std_dict_args) != 2:
             return False
+        dict_key_type, dict_val_type = std_dict_args
         if self._type_contains_explicit_dynamic_exception_abi(dict_key_type):
             return False
         if self._type_contains_explicit_dynamic_exception_abi(dict_val_type):

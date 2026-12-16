@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 __all__: list[str] = ["FunctionModuleTableMixin"]
 
@@ -15,7 +15,6 @@ from cyc.hir.nodes import (
     HirModule,
     HirProtocol,
     HirRefType,
-    HirTupleType,
     HirType,
     HirUnresolvedType,
 )
@@ -38,71 +37,6 @@ from cyc.vref_abi import (
     type_object_constructor_table_symbol,
     type_object_static_witness_table_symbol,
 )
-
-
-@dataclass(frozen=True, slots=True)
-class _RefReturnCallableProjection:
-    """Strongly typed projection of a ref return value across existing fixed-depth fields."""
-
-    direct: str | None = None
-    tuple_elements: tuple[str | None, ...] | None = None
-    tuple_list_elements: tuple[str | None, ...] | None = None
-    tuple_tuple_elements: tuple[tuple[str | None, ...] | None, ...] | None = None
-    tuple_dict_values: tuple[str | None, ...] | None = None
-
-
-def _direct_callable_abi(abi: CallableStorageAbi | None) -> str | None:
-    return "clean" if abi is not None and abi.kind == "callable" else None
-
-
-def _tuple_callable_abis(
-    abi: CallableStorageAbi | None,
-) -> tuple[str | None, ...] | None:
-    if abi is None or abi.kind != "tuple":
-        return None
-    projected = tuple(
-        _direct_callable_abi(child) for child in abi.children_for("tuple")
-    )
-    return projected if any(value is not None for value in projected) else None
-
-
-def _project_ref_return_callable_storage(
-    ref_abi: CallableStorageAbi,
-) -> _RefReturnCallableProjection:
-    inner = ref_abi.child("ref")
-    if inner is None:
-        return _RefReturnCallableProjection()
-    tuple_children = inner.children_for("tuple")
-    tuple_list_elements = tuple(
-        _direct_callable_abi(child.child("list")) if child is not None else None
-        for child in tuple_children
-    )
-    tuple_tuple_elements = tuple(
-        _tuple_callable_abis(child) for child in tuple_children
-    )
-    tuple_dict_values = tuple(
-        _direct_callable_abi(child.child("dict_value")) if child is not None else None
-        for child in tuple_children
-    )
-    return _RefReturnCallableProjection(
-        direct=_direct_callable_abi(inner),
-        tuple_elements=_tuple_callable_abis(inner),
-        tuple_list_elements=(
-            tuple_list_elements
-            if any(value is not None for value in tuple_list_elements)
-            else None
-        ),
-        tuple_tuple_elements=(
-            tuple_tuple_elements
-            if any(value is not None for value in tuple_tuple_elements)
-            else None
-        ),
-        tuple_dict_values=(
-            tuple_dict_values
-            if any(value is not None for value in tuple_dict_values)
-            else None
-        ),
-    )
 
 
 class FunctionModuleTableMixin:
@@ -160,26 +94,11 @@ class FunctionModuleTableMixin:
     ) -> None:
         if self._function_returns_clean_callable_value(func):
             mf.return_callable_abi = "clean"
-        if (
-            self._function_returns_clean_callable_list_value(func)
-            or self._function_returns_clean_callable_dict_value(func)
-            or self._function_returns_clean_callable_set_value(func)
-            or self._function_returns_clean_callable_tuple_value(func)
-            or self._function_returns_clean_callable_array_value(func)
-            or self._function_returns_clean_callable_storage_value(func)
-        ):
+            mf.return_callable_storage_abi = CallableStorageAbi.callable()
+        elif self._function_returns_clean_callable_storage_value(func):
             mf.return_callable_storage_abi = (
                 self._callable_storage_abi_for_clean_signature(return_type)
             )
-        if self._function_returns_clean_callable_tuple_value(func):
-            mf.return_tuple_elem_callable_abis = (
-                self._tuple_type_callable_abis_for_clean_signature(return_type)
-            )
-        tuple_ref_inner_abis = (
-            self._tuple_type_ref_inner_callable_abis_for_clean_signature(return_type)
-        )
-        if tuple_ref_inner_abis is not None:
-            mf.return_tuple_elem_ref_inner_callable_abis = tuple_ref_inner_abis
         return_type = self._canonical_type(return_type)
         if isinstance(
             return_type, (HirRefType, HirCrefType)
@@ -190,27 +109,11 @@ class FunctionModuleTableMixin:
             )
             if inner_storage_abi is not None:
                 mf.return_ref_inner_callable_storage_abi = inner_storage_abi
-                ref_storage_abi = self._callable_storage_abi_for_clean_signature(
-                    return_type
-                )
-                if ref_storage_abi is None:
-                    return
-                projected = _project_ref_return_callable_storage(ref_storage_abi)
-                if isinstance(inner_type, HirFuncType):
-                    mf.return_ref_inner_callable_abi = projected.direct
-                elif isinstance(inner_type, HirTupleType):
-                    mf.return_ref_inner_tuple_elem_callable_abis = (
-                        projected.tuple_elements
-                    )
-                    mf.return_ref_inner_tuple_elem_list_elem_callable_abis = (
-                        projected.tuple_list_elements
-                    )
-                    mf.return_ref_inner_tuple_elem_tuple_elem_callable_abis = (
-                        projected.tuple_tuple_elements
-                    )
-                    mf.return_ref_inner_tuple_elem_dict_value_callable_abis = (
-                        projected.tuple_dict_values
-                    )
+                if (
+                    isinstance(inner_type, HirFuncType)
+                    and inner_storage_abi.kind == "callable"
+                ):
+                    mf.return_ref_inner_callable_abi = "clean"
 
     def _iter_namespace_class_declarations(
         self: FunctionLoweringHost, hir_module: HirModule

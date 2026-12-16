@@ -93,11 +93,7 @@ class AttributeCallLoweringContext(Protocol):
         result_type: HirType | None,
         *,
         returns_clean_callable: bool = False,
-        returns_clean_list: bool = False,
-        returns_clean_dict: bool = False,
-        returns_clean_set: bool = False,
-        returns_clean_tuple: bool = False,
-        returns_clean_array: bool = False,
+        returns_clean_storage: bool = False,
     ) -> None: ...
     def _mark_callable_result_storage_abi_from_function(
         self,

@@ -12,14 +12,11 @@ from cyc.hir.nodes import (
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.expression_contract import ExpressionLoweringResult
-from cyc.mir.expression_helper_contract import (
-    CallableStorageMetadata,
-    NestedCallableAbis,
-    OptionalCallableAbis,
-)
+from cyc.mir.expression_helper_contract import CallableStorageMetadata
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
 __all__: list[str] = ["ExpressionHelperHost"]
+
 
 class ExpressionHelperHost(Protocol):
     """Provide host capabilities for expression helpers for static checking."""
@@ -61,14 +58,6 @@ class ExpressionHelperHost(Protocol):
         self, value: list[HirType]
     ) -> None: ...
     @property
-    def _expected_tuple_elem_callable_abis_stack(
-        self,
-    ) -> list[OptionalCallableAbis]: ...
-    @_expected_tuple_elem_callable_abis_stack.setter
-    def _expected_tuple_elem_callable_abis_stack(
-        self, value: list[OptionalCallableAbis]
-    ) -> None: ...
-    @property
     def _force_legacy_callable_value_stack(self) -> list[bool]: ...
     @_force_legacy_callable_value_stack.setter
     def _force_legacy_callable_value_stack(
@@ -92,9 +81,6 @@ class ExpressionHelperHost(Protocol):
     ) -> bool: ...
     def _expr_storage_type_hint(self, expr: HirExpression) -> HirType | None: ...
     def _make_const_0(self, function: MirFunction) -> MirVar: ...
-    def _list_value_matches_elem_list_callable_abi(
-        self, value: MirVar, value_type: HirType | None
-    ) -> bool: ...
     def _slice_field_idx(
         self, obj: HirExpression, field_name: str
     ) -> int | None: ...
@@ -102,27 +88,8 @@ class ExpressionHelperHost(Protocol):
         self, obj: HirExpression, field_name: str
     ) -> int | None: ...
     def _class_hint_for_expr(self, expr: HirExpression) -> str | None: ...
-    def _list_elem_dict_value_callable_abi_for_clean_signature(
-        self, typ: HirType | None
-    ) -> str | None: ...
     def _function_returns_clean_callable_value(self, func: HirFunction) -> bool: ...
-    def _function_returns_clean_callable_list_value(
-        self,
-        func: HirFunction,
-    ) -> bool: ...
-    def _function_returns_clean_callable_dict_value(
-        self,
-        func: HirFunction,
-    ) -> bool: ...
-    def _function_returns_clean_callable_set_value(
-        self,
-        func: HirFunction,
-    ) -> bool: ...
-    def _function_returns_clean_callable_tuple_value(
-        self,
-        func: HirFunction,
-    ) -> bool: ...
-    def _function_returns_clean_callable_array_value(
+    def _function_returns_clean_callable_storage_value(
         self,
         func: HirFunction,
     ) -> bool: ...
@@ -147,48 +114,6 @@ class ExpressionHelperHost(Protocol):
         field_name: str,
         field_type: HirType | None,
     ) -> bool: ...
-    def _class_field_clean_callable_tuple_abis(
-        self,
-        class_name: str | None,
-        field_name: str,
-        field_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _class_field_clean_callable_list_elem_abi(
-        self,
-        class_name: str | None,
-        field_name: str,
-        field_type: HirType | None,
-    ) -> str | None: ...
-    def _class_field_clean_callable_list_list_elem_abi(
-        self,
-        class_name: str | None,
-        field_name: str,
-        field_type: HirType | None,
-    ) -> str | None: ...
-    def _class_field_clean_callable_list_tuple_abis(
-        self,
-        class_name: str | None,
-        field_name: str,
-        field_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _class_field_clean_callable_dict_value_abi(
-        self,
-        class_name: str | None,
-        field_name: str,
-        field_type: HirType | None,
-    ) -> str | None: ...
-    def _class_field_clean_callable_dict_list_elem_abi(
-        self,
-        class_name: str | None,
-        field_name: str,
-        field_type: HirType | None,
-    ) -> str | None: ...
-    def _class_field_clean_callable_dict_tuple_abis(
-        self,
-        class_name: str | None,
-        field_name: str,
-        field_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
     def _callable_storage_abi_for_clean_signature(
         self,
         typ: HirType | None,
@@ -197,66 +122,6 @@ class ExpressionHelperHost(Protocol):
         self,
         typ: HirType | None,
     ) -> bool: ...
-    def _tuple_type_callable_abis_for_clean_signature(
-        self,
-        tuple_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _tuple_type_list_elem_callable_abis_for_clean_signature(
-        self,
-        tuple_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _tuple_type_tuple_elem_callable_abis_for_clean_signature(
-        self,
-        tuple_type: HirType | None,
-    ) -> NestedCallableAbis | None: ...
-    def _tuple_type_dict_value_callable_abis_for_clean_signature(
-        self,
-        tuple_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _list_elem_tuple_callable_abis_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _list_elem_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _list_elem_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> NestedCallableAbis | None: ...
-    def _list_elem_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _list_elem_list_elem_callable_abi_for_clean_signature(
-        self,
-        list_type: HirType | None,
-    ) -> str | None: ...
-    def _dict_value_callable_abi_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> str | None: ...
-    def _dict_value_list_elem_callable_abi_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> str | None: ...
-    def _dict_value_tuple_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _dict_value_tuple_list_elem_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
-    def _dict_value_tuple_tuple_elem_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> NestedCallableAbis | None: ...
-    def _dict_value_tuple_dict_value_callable_abis_for_clean_signature(
-        self,
-        dict_type: HirType | None,
-    ) -> OptionalCallableAbis | None: ...
     def _ref_inner_callable_storage_abi(
         self,
         ref_var: MirVar | None,
@@ -267,56 +132,7 @@ class ExpressionHelperHost(Protocol):
         tuple_callable_storage_abi: CallableStorageAbi | None,
         index: int,
     ) -> CallableStorageAbi | None: ...
-    def _apply_list_element_callable_metadata(
-        self,
-        target: MirVar,
-        elem_type: HirType | None,
-        *,
-        elem_callable_abi: str | None = None,
-        elem_list_elem_callable_abi: str | None = None,
-        elem_tuple_elem_callable_abis: OptionalCallableAbis | None = None,
-        elem_tuple_elem_list_elem_callable_abis: OptionalCallableAbis | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: NestedCallableAbis | None = None,
-        elem_tuple_elem_dict_value_callable_abis: OptionalCallableAbis | None = None,
-        elem_dict_value_callable_abi: str | None = None,
-        elem_dict_value_list_elem_callable_abi: str | None = None,
-        elem_dict_value_tuple_elem_callable_abis: OptionalCallableAbis | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: OptionalCallableAbis
-        | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: NestedCallableAbis
-        | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: OptionalCallableAbis
-        | None = None,
-        elem_ref_inner_callable_abi: str | None = None,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> None: ...
-    def _apply_dict_value_callable_metadata(
-        self,
-        target: MirVar,
-        value_type: HirType | None,
-        *,
-        value_callable_abi: str | None = None,
-        value_list_elem_callable_abi: str | None = None,
-        value_tuple_elem_callable_abis: OptionalCallableAbis | None = None,
-        value_tuple_elem_list_elem_callable_abis: OptionalCallableAbis | None = None,
-        value_tuple_elem_tuple_elem_callable_abis: NestedCallableAbis | None = None,
-        value_tuple_elem_dict_value_callable_abis: OptionalCallableAbis | None = None,
-        value_ref_inner_callable_abi: str | None = None,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> None: ...
     def _apply_projected_ref_callable_storage_metadata(
-        self,
-        target: MirVar,
-        target_type: HirType | None,
-        metadata: CallableStorageMetadata,
-    ) -> None: ...
-    def _apply_projected_collection_callable_storage_metadata(
-        self,
-        target: MirVar,
-        target_type: HirType | None,
-        metadata: CallableStorageMetadata,
-    ) -> None: ...
-    def _apply_projected_tuple_callable_storage_metadata(
         self,
         target: MirVar,
         target_type: HirType | None,

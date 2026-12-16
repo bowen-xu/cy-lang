@@ -31,7 +31,6 @@ from cyc.mir.eh import (
     MirResumeTerminator,
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult
-from cyc.mir.expression_helper_contract import OptionalCallableAbis
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import (
     MirBasicBlock,
@@ -133,8 +132,6 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
             storage_type
         )
         mir_var.callable_storage_abi = callable_storage_abi
-        tuple_elem_callable_abis = self._module_global_tuple_elem_callable_abis(decl)
-        mir_var.tuple_elem_callable_abis = tuple_elem_callable_abis
         self._global_var_map[self._global_key(decl)] = mir_var
         return MirGlobalVar(
             name=decl.name,
@@ -142,7 +139,6 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
             type=storage_type,
             callable_abi=callable_abi,
             callable_storage_abi=callable_storage_abi,
-            tuple_elem_callable_abis=tuple_elem_callable_abis,
             is_external_declaration=is_external,
         )
 
@@ -159,13 +155,6 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
         ):
             return "clean"
         return None
-
-    def _module_global_tuple_elem_callable_abis(
-        self, decl: HirVarDecl
-    ) -> tuple[str | None, ...] | None:
-        return self._tuple_type_callable_abis_for_clean_signature(
-            decl.resolved_type or decl.type_annotation
-        )
 
     @override
     def _collect_module_global_decls(self, hir_module: HirModule) -> list[HirVarDecl]:
@@ -688,12 +677,6 @@ class GlobalVariableLoweringOrchestrator(GlobalVariableLoweringMixin):
     @override
     def _tuple_needs_cleanup(self, value_type: HirType | None) -> bool:
         return self.host._tuple_needs_cleanup(value_type)
-
-    @override
-    def _tuple_type_callable_abis_for_clean_signature(
-        self, tuple_type: HirType | None
-    ) -> OptionalCallableAbis | None:
-        return self.host._tuple_type_callable_abis_for_clean_signature(tuple_type)
 
     @override
     def _type_needs_cleanup(self, value_type: HirType | None) -> bool:

@@ -881,11 +881,7 @@ def store_to_ref_owner_addr(
     retired = function.new_var("ref_retired_owner")
     retired.type = resolved_type
     copy_pointee_callable_storage_abi(staging_host, retired, target_addr, resolved_type)
-    if (
-        retired.callable_storage_abi is None
-        and retired.callable_abi is None
-        and retired.tuple_elem_callable_abis is None
-    ):
+    if retired.callable_storage_abi is None and retired.callable_abi is None:
         copy_pointee_callable_storage_abi(staging_host, retired, val, resolved_type)
     entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=retired))
     retire_needed = function.new_var("ref_retire_needed")

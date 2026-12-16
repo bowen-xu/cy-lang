@@ -403,18 +403,6 @@ class MirLoweringSessionFacade:
         self._callable_storage_state.expected_clean_container_type_stack = value
 
     @property
-    def _expected_tuple_elem_callable_abis_stack(
-        self,
-    ) -> list[tuple[str | None, ...]]:
-        return self._callable_storage_state.expected_tuple_elem_callable_abis_stack
-
-    @_expected_tuple_elem_callable_abis_stack.setter
-    def _expected_tuple_elem_callable_abis_stack(
-        self, value: list[tuple[str | None, ...]]
-    ) -> None:
-        self._callable_storage_state.expected_tuple_elem_callable_abis_stack = value
-
-    @property
     def _force_legacy_callable_value_stack(self) -> list[bool]:
         return self._callable_storage_state.force_legacy_callable_value_stack
 

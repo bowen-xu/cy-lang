@@ -5,12 +5,11 @@ from __future__ import annotations
 __all__: list[str] = ["FunctionCallableReferenceAnalysisMixin"]
 
 from cyc.hir.nodes import (
+    HirArrayType,
     HirCall,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFuncType,
-    HirListType,
     HirLiteral,
     HirNameRef,
     HirPtrType,
@@ -19,7 +18,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirVarDecl,
 )
-from cyc.hir.type_identity import std_container_legacy_type_view
+from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.function_host import FunctionLoweringHost
 
@@ -34,12 +33,12 @@ class FunctionCallableReferenceAnalysisMixin:
             return False
         if expr.args or expr.kwargs or self._call_has_runtime_kwargs_unpack(expr):
             return False
-        callee = (expr).callee
+        callee = expr.callee
         if not self._expr_is_clean_ref_callable_storage_source(callee):
             return False
         canonical_type = self._canonical_type
-        callee_type = canonical_type((callee).resolved_type)
-        result_type = canonical_type((expr).resolved_type)
+        callee_type = canonical_type(callee.resolved_type)
+        result_type = canonical_type(expr.resolved_type)
         return (
             isinstance(callee_type, (HirRefType, HirCrefType))
             and isinstance(canonical_type(callee_type.inner), HirFuncType)
@@ -53,12 +52,12 @@ class FunctionCallableReferenceAnalysisMixin:
             return False
         if expr.args or expr.kwargs or self._call_has_runtime_kwargs_unpack(expr):
             return False
-        callee = (expr).callee
+        callee = expr.callee
         if not self._expr_is_clean_ref_callable_storage_source(callee):
             return False
         canonical_type = self._canonical_type
-        callee_type = canonical_type((callee).resolved_type)
-        result_type = canonical_type((expr).resolved_type)
+        callee_type = canonical_type(callee.resolved_type)
+        result_type = canonical_type(expr.resolved_type)
         return (
             isinstance(callee_type, (HirRefType, HirCrefType))
             and isinstance(canonical_type(callee_type.inner), HirTupleType)
@@ -75,20 +74,20 @@ class FunctionCallableReferenceAnalysisMixin:
             return False
         if expr.args or expr.kwargs or self._call_has_runtime_kwargs_unpack(expr):
             return False
-        callee = (expr).callee
+        callee = expr.callee
         if not self._expr_is_clean_ref_callable_storage_source(callee):
             return False
         canonical_type = self._canonical_type
         storage_abi_for_type = self._callable_storage_abi_for_clean_signature
-        callee_type = canonical_type((callee).resolved_type)
-        result_type = canonical_type((expr).resolved_type)
+        callee_type = canonical_type(callee.resolved_type)
+        result_type = canonical_type(expr.resolved_type)
         if not isinstance(callee_type, (HirRefType, HirCrefType)):
             return False
         callee_inner_abi = storage_abi_for_type(callee_type.inner)
         result_abi = storage_abi_for_type(result_type)
         if callee_inner_abi is None or result_abi is None:
             return False
-        if expected_kind is not None and (result_abi).kind != expected_kind:
+        if expected_kind is not None and result_abi.kind != expected_kind:
             return False
         return callee_inner_abi.describe() == result_abi.describe()
 
@@ -109,49 +108,50 @@ class FunctionCallableReferenceAnalysisMixin:
             return True
         if isinstance(expr, HirSubscript):
             canonical_type = self._canonical_type
-            result_type = canonical_type((expr).resolved_type)
-            obj_type = std_container_legacy_type_view(
-                canonical_type((expr.obj).resolved_type), self._classes
-            )
+            result_type = canonical_type(expr.resolved_type)
+            if not isinstance(result_type, (HirRefType, HirCrefType)):
+                return False
+            obj_type = canonical_type(expr.obj.resolved_type)
             storage_abi_for_type = self._callable_storage_abi_for_clean_signature
             storage_abi = storage_abi_for_type(obj_type)
-            if isinstance(obj_type, HirListType):
-                child_abi = self._list_element_callable_storage_abi(None, storage_abi)
-            elif isinstance(obj_type, HirDictType):
-                child_abi = self._dict_value_callable_storage_abi(None, storage_abi)
-            elif isinstance(obj_type, HirTupleType):
+            child_abi: CallableStorageAbi | None = None
+            if isinstance(obj_type, HirTupleType):
                 child_abi = self._tuple_static_subscript_callable_storage_child_abi(
                     expr, storage_abi
                 )
-            else:
-                child_abi = None
-            result_inner_storage_abi = (
-                storage_abi_for_type(result_type.inner)
-                if isinstance(result_type, (HirRefType, HirCrefType))
-                else None
-            )
-            ref_child_is_clean = (
-                child_abi is not None
-                and (child_abi).kind == "ref"
-                and result_inner_storage_abi is not None
-                and (
-                    ref_child_abi := self._ref_inner_callable_storage_abi(
-                        None, child_abi
+            elif isinstance(obj_type, HirArrayType):
+                child_abi = self._array_element_callable_storage_abi(None, storage_abi)
+            elif isinstance(obj_type, HirPtrType):
+                child_abi = self._ref_inner_callable_storage_abi(None, storage_abi)
+            elif storage_abi is not None and storage_abi.kind == "fields":
+                list_args = std_container_type_args(obj_type, self._classes, "list")
+                dict_args = std_container_type_args(obj_type, self._classes, "dict")
+                if list_args is not None and len(list_args) == 1:
+                    child_abi = self._ref_inner_callable_storage_abi(
+                        None, storage_abi.field("__data")
                     )
+                elif dict_args is not None and len(dict_args) == 2:
+                    child_abi = self._ref_inner_callable_storage_abi(
+                        None, storage_abi.field("__values")
+                    )
+            result_inner_storage_abi = storage_abi_for_type(result_type.inner)
+            if (
+                child_abi is not None
+                and child_abi.kind == "ref"
+                and result_inner_storage_abi is not None
+            ):
+                ref_child_abi = self._ref_inner_callable_storage_abi(None, child_abi)
+                return (
+                    ref_child_abi is not None
+                    and ref_child_abi.has_clean_callable()
                 )
-                is not None
-                and ref_child_abi.has_clean_callable()
-            )
-            return (
-                isinstance(result_type, (HirRefType, HirCrefType))
-                and ref_child_is_clean
-            )
+            return False
         if not isinstance(expr, HirCall):
             return False
         if self._call_has_runtime_kwargs_unpack(expr):
             return False
         canonical_type = self._canonical_type
-        result_type = canonical_type((expr).resolved_type)
+        result_type = canonical_type(expr.resolved_type)
         if not isinstance(result_type, (HirRefType, HirCrefType)):
             return False
         if (
@@ -175,12 +175,12 @@ class FunctionCallableReferenceAnalysisMixin:
         expr: HirSubscript,
         storage_abi: CallableStorageAbi | None,
     ) -> CallableStorageAbi | None:
-        if storage_abi is None or (storage_abi).kind != "tuple":
+        if storage_abi is None or storage_abi.kind != "tuple":
             return None
-        index_expr = (expr).index
-        if not isinstance(index_expr, HirLiteral) or (index_expr).kind != "int":
+        index_expr = expr.index
+        if not isinstance(index_expr, HirLiteral) or index_expr.kind != "int":
             return None
-        index = (index_expr).value
+        index = index_expr.value
         if not isinstance(index, int):
             return None
         return self._tuple_child_callable_storage_abi(storage_abi, index)
@@ -192,7 +192,7 @@ class FunctionCallableReferenceAnalysisMixin:
             return False
         if self._call_has_runtime_kwargs_unpack(expr):
             return False
-        result_type = self._canonical_type((expr).resolved_type)
+        result_type = self._canonical_type(expr.resolved_type)
         if not isinstance(result_type, HirFuncType):
             return False
         targets = self._call_target_functions(expr)
@@ -246,7 +246,7 @@ class FunctionCallableReferenceAnalysisMixin:
         clean_tuple_names: set[str] | None = None,
         clean_dict_names: set[str] | None = None,
     ) -> bool:
-        typ = self._canonical_type(stmt.type_annotation or (stmt).resolved_type)
+        typ = self._canonical_type(stmt.type_annotation or stmt.resolved_type)
         if not self._type_is_top_level_callable_list(typ):
             return False
         return self._expr_is_clean_callable_list_value(
@@ -266,7 +266,7 @@ class FunctionCallableReferenceAnalysisMixin:
         clean_dict_names: set[str] | None = None,
         clean_tuple_names: set[str] | None = None,
     ) -> bool:
-        typ = self._canonical_type(stmt.type_annotation or (stmt).resolved_type)
+        typ = self._canonical_type(stmt.type_annotation or stmt.resolved_type)
         if not self._type_is_top_level_callable_dict_value(typ):
             return False
         return self._expr_is_clean_callable_dict_value(
@@ -283,7 +283,7 @@ class FunctionCallableReferenceAnalysisMixin:
         clean_locals: set[str] | None = None,
         clean_set_names: set[str] | None = None,
     ) -> bool:
-        typ = self._canonical_type(stmt.type_annotation or (stmt).resolved_type)
+        typ = self._canonical_type(stmt.type_annotation or stmt.resolved_type)
         if not self._type_is_top_level_callable_set(typ):
             return False
         return self._expr_is_clean_callable_set_value(
@@ -296,7 +296,7 @@ class FunctionCallableReferenceAnalysisMixin:
         clean_locals: set[str] | None = None,
         clean_array_names: set[str] | None = None,
     ) -> bool:
-        typ = self._canonical_type(stmt.type_annotation or (stmt).resolved_type)
+        typ = self._canonical_type(stmt.type_annotation or stmt.resolved_type)
         if not self._type_is_top_level_callable_array(typ):
             return False
         return self._expr_is_clean_callable_array_value(
@@ -312,7 +312,7 @@ class FunctionCallableReferenceAnalysisMixin:
         clean_list_names: set[str] | None = None,
         clean_dict_names: set[str] | None = None,
     ) -> bool:
-        typ = self._canonical_type(stmt.type_annotation or (stmt).resolved_type)
+        typ = self._canonical_type(stmt.type_annotation or stmt.resolved_type)
         if not self._type_is_top_level_callable_tuple(typ):
             return False
         return self._expr_is_clean_callable_tuple_value(

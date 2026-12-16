@@ -12,18 +12,14 @@ from cyc.hir.nodes import (
     HirBinOp,
     HirCrefType,
     HirDictLiteral,
-    HirDictType,
     HirExpression,
-    HirIListType,
     HirIsinstance,
     HirListLiteral,
-    HirListType,
     HirLiteral,
     HirNameRef,
     HirRaise,
     HirRefType,
     HirSetLiteral,
-    HirSetType,
     HirStatement,
     HirSubscript,
     HirTupleLiteral,
@@ -34,6 +30,7 @@ from cyc.hir.nodes import (
     HirUnsafeCastExpr,
     HirVarDecl,
 )
+from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
 from cyc.mir.exception_contract import RECORD_ONLY_BINDING_FIELDS, ExceptBindingUseKind
 
@@ -327,10 +324,17 @@ class ExceptionRecordBaseQueries:
             return False
         visiting.add(obj_id)
         try:
-            if isinstance(typ, (HirListType, HirIListType, HirSetType, HirArrayType)):
+            if isinstance(typ, HirArrayType):
                 return self.type_contains_exception_record_view(typ.inner, visiting)
-            if isinstance(typ, HirDictType):
-                return self.type_contains_exception_record_view(typ.value, visiting)
+            list_args = std_container_type_args(typ, self.host._classes, "list")
+            if list_args is not None and len(list_args) == 1:
+                return self.type_contains_exception_record_view(list_args[0], visiting)
+            set_args = std_container_type_args(typ, self.host._classes, "set")
+            if set_args is not None and len(set_args) == 1:
+                return self.type_contains_exception_record_view(set_args[0], visiting)
+            dict_args = std_container_type_args(typ, self.host._classes, "dict")
+            if dict_args is not None and len(dict_args) == 2:
+                return self.type_contains_exception_record_view(dict_args[1], visiting)
             if isinstance(typ, HirTupleType):
                 return any(
                     self.type_contains_exception_record_view(child, visiting)

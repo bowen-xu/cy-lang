@@ -45,30 +45,3 @@ class LvalueLoweringHost(ExpressionLoweringContext, Protocol):
         array_variable: MirVar | None,
         array_callable_storage_abi: CallableStorageAbi | None = None,
     ) -> CallableStorageAbi | None: ...
-    def _list_element_callable_storage_abi(
-        self,
-        list_variable: MirVar | None,
-        list_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageAbi | None: ...
-    def _dict_value_callable_storage_abi(
-        self,
-        dict_variable: MirVar | None,
-        dict_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> CallableStorageAbi | None: ...
-    def _project_dict_value_callable_metadata(
-        self,
-        dict_variable: MirVar | None,
-        dict_callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> dict[str, object]: ...
-    def _apply_list_element_callable_metadata(
-        self,
-        target: MirVar,
-        element_type: HirType | None,
-        **metadata: object,
-    ) -> None: ...
-    def _apply_dict_value_callable_metadata(
-        self,
-        target: MirVar,
-        value_type: HirType | None,
-        **metadata: object,
-    ) -> None: ...

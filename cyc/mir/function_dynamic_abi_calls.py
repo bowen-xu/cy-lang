@@ -13,22 +13,20 @@ from cyc.hir.nodes import (
     HirCall,
     HirConstType,
     HirCrefType,
-    HirDictType,
     HirExpression,
     HirFunction,
     HirFuncType,
     HirGenericClassConsExpr,
     HirGenericClassTypeObjectExpr,
-    HirListType,
     HirNameRef,
     HirNewExpr,
     HirNode,
     HirRefType,
-    HirSetType,
     HirStatement,
     HirSubscript,
     HirTupleType,
     HirType,
+    HirUnresolvedType,
     HirVarDecl,
     HirVrefType,
 )
@@ -55,32 +53,35 @@ class FunctionDynamicAbiCallAnalysisMixin:
     def _type_contains_raw_dynamic_callable_storage(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        typ = self._canonical_type(typ)
-        if typ is None:
+        active_classes: set[str] = set()
+
+        def contains(current: HirType | None) -> bool:
+            current = self._canonical_type(current)
+            if current is None:
+                return False
+            if isinstance(current, (HirFuncType, HirVrefType)):
+                return True
+            if isinstance(current, (HirConstType, HirRefType, HirCrefType, HirArrayType)):
+                return contains(current.inner)
+            if isinstance(current, HirTupleType):
+                return any(contains(element) for element in current.elements)
+            if is_variant_family_type(current):
+                return any(contains(member) for member in current.members)
+            if isinstance(current, HirUnresolvedType):
+                if current.name in active_classes:
+                    return False
+                cls = self._classes.get(current.name)
+                if cls is None:
+                    return False
+                active_classes.add(current.name)
+                try:
+                    fields = cls.field_types or cls.direct_field_types
+                    return any(contains(field_type) for field_type in fields.values())
+                finally:
+                    active_classes.remove(current.name)
             return False
-        if isinstance(typ, (HirFuncType, HirVrefType)):
-            return True
-        if isinstance(typ, HirConstType):
-            return self._type_contains_raw_dynamic_callable_storage(typ.inner)
-        if isinstance(
-            typ, (HirRefType, HirCrefType, HirArrayType, HirListType, HirSetType)
-        ):
-            return self._type_contains_raw_dynamic_callable_storage(typ.inner)
-        if isinstance(typ, HirDictType):
-            return self._type_contains_raw_dynamic_callable_storage(
-                typ.key
-            ) or self._type_contains_raw_dynamic_callable_storage(typ.value)
-        if isinstance(typ, HirTupleType):
-            return any(
-                self._type_contains_raw_dynamic_callable_storage(element)
-                for element in typ.elements
-            )
-        if is_variant_family_type(typ):
-            return any(
-                self._type_contains_raw_dynamic_callable_storage(member)
-                for member in typ.members
-            )
-        return False
+
+        return contains(typ)
 
     def _expr_is_top_level_legacy_callable_boundary_value(
         self: FunctionLoweringHost,

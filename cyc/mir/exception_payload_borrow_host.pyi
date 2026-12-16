@@ -5,6 +5,7 @@ from typing import Protocol, overload
 
 from cyc.hir.nodes import (
     HirCall,
+    HirClass,
     HirExpression,
     HirFunction,
     HirParam,
@@ -88,6 +89,7 @@ class PayloadAliasQueryHost(Protocol):
 class PayloadBorrowHost(Protocol):
     """Declare lowerer capabilities consumed by the alias query and coordinator."""
 
+    _classes: dict[str, HirClass]
     _class_fields: dict[str, dict[str, int]]
 
     @overload

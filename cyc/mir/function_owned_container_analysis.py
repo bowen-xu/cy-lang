@@ -8,16 +8,13 @@ __all__: list[str] = ["FunctionOwnedContainerAnalysisMixin"]
 
 from cyc.hir.nodes import (
     HirCall,
-    HirDictType,
     HirFor,
     HirFunction,
     HirFuncType,
     HirIf,
-    HirListType,
     HirMatch,
     HirNewExpr,
     HirRaise,
-    HirSetType,
     HirStatement,
     HirTry,
     HirTypeAlias,
@@ -226,55 +223,27 @@ class FunctionOwnedContainerAnalysisMixin:
         _ = func
         typ = stmt.type_annotation or stmt.resolved_type
         canonical_type = self._canonical_type(typ)
-        if (
-            isinstance(canonical_type, (HirListType, HirDictType, HirSetType))
-            and self._type_contains_explicit_dynamic_exception_abi(canonical_type)
-            and not self._list_decl_uses_clean_callable_storage(
+        if self._type_is_top_level_callable_list(canonical_type):
+            return self._list_decl_uses_clean_callable_storage(
                 stmt,
                 clean_context["callable"],
                 clean_context["callable_list"],
                 clean_context["callable_tuple"],
             )
-            and not self._dict_decl_uses_clean_callable_storage(
+        if self._type_is_top_level_callable_dict_value(canonical_type):
+            return self._dict_decl_uses_clean_callable_storage(
                 stmt,
                 clean_context["callable"],
                 clean_list_names=clean_context["callable_list"],
                 clean_dict_names=clean_context["callable_dict"],
                 clean_tuple_names=clean_context["callable_tuple"],
             )
-            and not self._set_decl_uses_clean_callable_storage(
+        if self._type_is_top_level_callable_set(canonical_type):
+            return self._set_decl_uses_clean_callable_storage(
                 stmt,
                 clean_context["callable"],
                 clean_context["callable_set"],
             )
-            and not self._type_is_top_level_vref_list(canonical_type)
-            and not self._type_is_top_level_vref_dict_value(canonical_type)
-            and not self._type_is_clean_vref_storage_container(canonical_type)
-        ):
-            return False
-        if isinstance(canonical_type, (HirListType, HirDictType, HirSetType)):
-            if self._type_is_top_level_callable_list(canonical_type):
-                return self._list_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_context["callable"],
-                    clean_context["callable_list"],
-                    clean_context["callable_tuple"],
-                )
-            if self._type_is_top_level_callable_dict_value(canonical_type):
-                return self._dict_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_context["callable"],
-                    clean_list_names=clean_context["callable_list"],
-                    clean_dict_names=clean_context["callable_dict"],
-                    clean_tuple_names=clean_context["callable_tuple"],
-                )
-            if self._type_is_top_level_callable_set(canonical_type):
-                return self._set_decl_uses_clean_callable_storage(
-                    stmt,
-                    clean_context["callable"],
-                    clean_context["callable_set"],
-                )
-            return True
         if self._type_supports_zero_cost_fast_path(typ):
             return True
         if self._tuple_decl_uses_clean_callable_storage(

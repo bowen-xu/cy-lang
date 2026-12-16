@@ -7,10 +7,8 @@ __all__: list[str] = ["FunctionVrefReceiverAnalysisMixin"]
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
-    HirDictType,
     HirExpression,
     HirGenericClassTypeObjectExpr,
-    HirListType,
     HirLiteral,
     HirNameRef,
     HirSubscript,
@@ -19,6 +17,7 @@ from cyc.hir.nodes import (
     HirVrefExpr,
     HirVrefType,
 )
+from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.function_host import FunctionLoweringHost
 
 
@@ -76,12 +75,14 @@ class FunctionVrefReceiverAnalysisMixin:
         typ = self._canonical_type(typ)
         if self._type_is_vref_like(typ) or self._type_is_vref_tuple(typ):
             return True
-        if isinstance(typ, HirListType):
-            return self._type_contains_clean_vref_receiver_storage(typ.inner)
-        if isinstance(typ, HirDictType):
+        list_args = std_container_type_args(typ, self._classes, "list")
+        if list_args is not None and len(list_args) == 1:
+            return self._type_contains_clean_vref_receiver_storage(list_args[0])
+        dict_args = std_container_type_args(typ, self._classes, "dict")
+        if dict_args is not None and len(dict_args) == 2:
             return not self._type_contains_explicit_dynamic_exception_abi(
-                typ.key
-            ) and self._type_contains_clean_vref_receiver_storage(typ.value)
+                dict_args[0]
+            ) and self._type_contains_clean_vref_receiver_storage(dict_args[1])
         return False
 
     def _vref_receiver_storage_expr_can_use_clean_abi(
@@ -97,16 +98,16 @@ class FunctionVrefReceiverAnalysisMixin:
         if self._vref_receiver_is_direct_ref_deref(expr):
             return True
         if isinstance(expr, HirSubscript):
-            obj_type = self._canonical_type((expr.obj).resolved_type)
-            if isinstance(obj_type, HirListType):
-                if not self._type_contains_clean_vref_receiver_storage(obj_type.inner):
+            obj_type = self._canonical_type(expr.obj.resolved_type)
+            list_args = std_container_type_args(obj_type, self._classes, "list")
+            dict_args = std_container_type_args(obj_type, self._classes, "dict")
+            if list_args is not None and len(list_args) == 1:
+                if not self._type_contains_clean_vref_receiver_storage(list_args[0]):
                     return False
-            elif isinstance(obj_type, HirDictType):
+            elif dict_args is not None and len(dict_args) == 2:
                 if self._type_contains_explicit_dynamic_exception_abi(
-                    obj_type.key
-                ) or not self._type_contains_clean_vref_receiver_storage(
-                    obj_type.value
-                ):
+                    dict_args[0]
+                ) or not self._type_contains_clean_vref_receiver_storage(dict_args[1]):
                     return False
             else:
                 return False
@@ -181,9 +182,12 @@ class FunctionVrefReceiverAnalysisMixin:
             return False
         if not self._type_is_vref_like((expr).resolved_type):
             return False
-        list_type = self._canonical_type((expr.obj).resolved_type)
-        if not isinstance(list_type, HirListType) or not self._type_is_vref_like(
-            list_type.inner
+        list_type = self._canonical_type(expr.obj.resolved_type)
+        list_args = std_container_type_args(list_type, self._classes, "list")
+        if (
+            list_args is None
+            or len(list_args) != 1
+            or not self._type_is_vref_like(list_args[0])
         ):
             return False
         if (
@@ -214,9 +218,12 @@ class FunctionVrefReceiverAnalysisMixin:
             return False
         if not self._type_is_vref_tuple((expr).resolved_type):
             return False
-        list_type = self._canonical_type((expr.obj).resolved_type)
-        if not isinstance(list_type, HirListType) or not self._type_is_vref_tuple(
-            list_type.inner
+        list_type = self._canonical_type(expr.obj.resolved_type)
+        list_args = std_container_type_args(list_type, self._classes, "list")
+        if (
+            list_args is None
+            or len(list_args) != 1
+            or not self._type_is_vref_tuple(list_args[0])
         ):
             return False
         if (
@@ -248,12 +255,15 @@ class FunctionVrefReceiverAnalysisMixin:
             return False
         if not self._type_is_vref_tuple((expr).resolved_type):
             return False
-        dict_type = self._canonical_type((expr.obj).resolved_type)
-        if not isinstance(dict_type, HirDictType) or not self._type_is_vref_tuple(
-            dict_type.value
+        dict_type = self._canonical_type(expr.obj.resolved_type)
+        dict_args = std_container_type_args(dict_type, self._classes, "dict")
+        if (
+            dict_args is None
+            or len(dict_args) != 2
+            or not self._type_is_vref_tuple(dict_args[1])
         ):
             return False
-        if self._type_contains_explicit_dynamic_exception_abi(dict_type.key):
+        if self._type_contains_explicit_dynamic_exception_abi(dict_args[0]):
             return False
         if (
             self._expr_creates_cleanup_temporary(expr.obj)
@@ -281,12 +291,15 @@ class FunctionVrefReceiverAnalysisMixin:
             return False
         if not self._type_is_vref_like((expr).resolved_type):
             return False
-        dict_type = self._canonical_type((expr.obj).resolved_type)
-        if not isinstance(dict_type, HirDictType) or not self._type_is_vref_like(
-            dict_type.value
+        dict_type = self._canonical_type(expr.obj.resolved_type)
+        dict_args = std_container_type_args(dict_type, self._classes, "dict")
+        if (
+            dict_args is None
+            or len(dict_args) != 2
+            or not self._type_is_vref_like(dict_args[1])
         ):
             return False
-        if self._type_contains_explicit_dynamic_exception_abi(dict_type.key):
+        if self._type_contains_explicit_dynamic_exception_abi(dict_args[0]):
             return False
         if (
             self._expr_creates_cleanup_temporary(expr.obj)
@@ -351,15 +364,17 @@ class FunctionVrefReceiverAnalysisMixin:
     ) -> bool:
         if not isinstance(expr, HirCall):
             return False
-        result_type = self._canonical_type((expr).resolved_type)
-        if isinstance(result_type, HirListType):
+        result_type = self._canonical_type(expr.resolved_type)
+        list_args = std_container_type_args(result_type, self._classes, "list")
+        dict_args = std_container_type_args(result_type, self._classes, "dict")
+        if list_args is not None and len(list_args) == 1:
             supported_type = self._type_contains_clean_vref_receiver_storage(
-                result_type.inner
+                list_args[0]
             )
-        elif isinstance(result_type, HirDictType):
+        elif dict_args is not None and len(dict_args) == 2:
             supported_type = not self._type_contains_explicit_dynamic_exception_abi(
-                result_type.key
-            ) and self._type_contains_clean_vref_receiver_storage(result_type.value)
+                dict_args[0]
+            ) and self._type_contains_clean_vref_receiver_storage(dict_args[1])
         else:
             supported_type = False
         if not supported_type:
