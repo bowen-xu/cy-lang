@@ -335,20 +335,12 @@ class MirVar:
     )
     _tuple_env_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _tuple_env_moved: bool = field(default=False, init=False, repr=False, compare=False)
-    _list_owned: bool = field(default=False, init=False, repr=False, compare=False)
-    _dict_owned: bool = field(default=False, init=False, repr=False, compare=False)
-    _set_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _array_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _variant_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _class_owned: bool = field(default=False, init=False, repr=False, compare=False)
-    _iterator_owned: bool = field(default=False, init=False, repr=False, compare=False)
-    _list_moved: bool = field(default=False, init=False, repr=False, compare=False)
-    _dict_moved: bool = field(default=False, init=False, repr=False, compare=False)
-    _set_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _array_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _variant_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _class_moved: bool = field(default=False, init=False, repr=False, compare=False)
-    _iterator_moved: bool = field(default=False, init=False, repr=False, compare=False)
     borrowed_container_slot: bool = field(
         default=False, init=False, repr=False, compare=False
     )
@@ -434,38 +426,26 @@ class MirVar:
         self._tuple_env_moved = False
 
     def cleanup_ownership_was_moved(self, kind: CleanupOwnershipKind) -> bool:
-        """Reports whether the specified aggregate/container cleanup ownership has been transferred."""
+        """Reports whether the specified aggregate cleanup ownership has been transferred."""
 
-        if kind == "list":
-            return self._list_moved
-        if kind == "dict":
-            return self._dict_moved
-        if kind == "set":
-            return self._set_moved
         if kind == "array":
             return self._array_moved
         if kind == "class":
             return self._class_moved
-        if kind == "iterator":
-            return self._iterator_moved
-        return self._variant_moved
+        if kind == "variant":
+            return self._variant_moved
+        return False
 
     def owns_cleanup_resource(self, kind: CleanupOwnershipKind) -> bool:
         """Reports whether this MIR value owns the specified cleanup resource."""
 
-        if kind == "list":
-            return self._list_owned
-        if kind == "dict":
-            return self._dict_owned
-        if kind == "set":
-            return self._set_owned
         if kind == "array":
             return self._array_owned
         if kind == "class":
             return self._class_owned
-        if kind == "iterator":
-            return self._iterator_owned
-        return self._variant_owned
+        if kind == "variant":
+            return self._variant_owned
+        return False
 
     def mark_cleanup_resource_owned(
         self,
@@ -474,19 +454,11 @@ class MirVar:
     ) -> None:
         """Records whether this MIR value owns the specified cleanup resource."""
 
-        if kind == "list":
-            self._list_owned = owned
-        elif kind == "dict":
-            self._dict_owned = owned
-        elif kind == "set":
-            self._set_owned = owned
-        elif kind == "array":
+        if kind == "array":
             self._array_owned = owned
         elif kind == "class":
             self._class_owned = owned
-        elif kind == "iterator":
-            self._iterator_owned = owned
-        else:
+        elif kind == "variant":
             self._variant_owned = owned
 
     def mark_cleanup_ownership_moved(
@@ -494,34 +466,22 @@ class MirVar:
         kind: CleanupOwnershipKind,
         moved: bool = True,
     ) -> None:
-        """Records aggregate/container cleanup ownership transfer state."""
+        """Records aggregate cleanup ownership transfer state."""
 
-        if kind == "list":
-            self._list_moved = moved
-        elif kind == "dict":
-            self._dict_moved = moved
-        elif kind == "set":
-            self._set_moved = moved
-        elif kind == "array":
+        if kind == "array":
             self._array_moved = moved
         elif kind == "class":
             self._class_moved = moved
-        elif kind == "iterator":
-            self._iterator_moved = moved
-        else:
+        elif kind == "variant":
             self._variant_moved = moved
 
     def reset_cleanup_ownership_transfers(self) -> None:
         """Resets all cleanup ownership states after storage reinitialization."""
 
         self.reset_environment_ownership_transfers()
-        self._list_moved = False
-        self._dict_moved = False
-        self._set_moved = False
         self._array_moved = False
         self._variant_moved = False
         self._class_moved = False
-        self._iterator_moved = False
 
 
 @dataclass

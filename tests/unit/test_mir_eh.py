@@ -1,9 +1,12 @@
+import tempfile
 import unittest
 from dataclasses import replace
+from pathlib import Path
 
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.metadata import HirTypeObjectConstructorCase
+from cyc.hir.modules import load_semantic_hir
 from cyc.hir.nodes import (
     HirAssign,
     HirAttr,
@@ -85,7 +88,7 @@ from cyc.mir.expression_calls import CallExpressionLoweringMixin
 from cyc.mir.function_contract import FunctionCaptureParameterModes
 from cyc.mir.function_params import FunctionParamLoweringMixin
 from cyc.mir.functions import FunctionLoweringMixin
-from cyc.mir.ir import MirFunction, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lower import MirLowerer
 from cyc.mir.type_helpers import MirTypeHelperMixin
 from cyc.mir.variants import VariantLoweringMixin
@@ -4059,10 +4062,14 @@ class MirEHModelTests(unittest.TestCase):
             mixed_result, list_type, [clean_target, legacy_target]
         )
 
-        self.assertEqual(getattr(clean_result, "list_elem_callable_abi", None), "clean")
-        self.assertTrue(getattr(clean_result, "_list_owned", False))
-        self.assertIsNone(getattr(mixed_result, "list_elem_callable_abi", None))
-        self.assertTrue(getattr(mixed_result, "_list_owned", False))
+        self.assertEqual(clean_result.list_elem_callable_abi, "clean")
+        self.assertIsNotNone(clean_result.callable_storage_abi)
+        assert clean_result.callable_storage_abi is not None
+        self.assertEqual(clean_result.callable_storage_abi.kind, "list")
+        self.assertFalse(clean_result.owns_cleanup_resource("variant"))
+        self.assertIsNone(mixed_result.list_elem_callable_abi)
+        self.assertIsNone(mixed_result.callable_storage_abi)
+        self.assertFalse(mixed_result.owns_cleanup_resource("variant"))
 
     def test_type_object_static_table_call_allows_clean_callable_params(self):
         callable_type = HirFuncType(
@@ -5068,6 +5075,91 @@ class MirEHModelTests(unittest.TestCase):
         self.assertIn("MyError", by_type)
         self.assertIn("ChildError", by_type)
         self.assertEqual(by_type["ChildError"].target_label, "catch_exception")
+
+    def test_mir_var_cleanup_ownership_tracks_live_kinds_only(self) -> None:
+        var = MirVar("%slot")
+        for retired_kind in ("list", "dict", "set", "iterator"):
+            var.mark_cleanup_resource_owned(retired_kind)
+            var.mark_cleanup_ownership_moved(retired_kind)
+            self.assertFalse(var.owns_cleanup_resource(retired_kind))
+            self.assertFalse(var.cleanup_ownership_was_moved(retired_kind))
+        self.assertFalse(var.owns_cleanup_resource("variant"))
+        self.assertFalse(var.cleanup_ownership_was_moved("variant"))
+
+        for live_kind in ("array", "class", "variant"):
+            var.mark_cleanup_resource_owned(live_kind)
+            self.assertTrue(var.owns_cleanup_resource(live_kind))
+            var.mark_cleanup_ownership_moved(live_kind)
+            self.assertTrue(var.cleanup_ownership_was_moved(live_kind))
+
+        var.reset_cleanup_ownership_transfers()
+        for live_kind in ("array", "class", "variant"):
+            self.assertTrue(var.owns_cleanup_resource(live_kind))
+            self.assertFalse(var.cleanup_ownership_was_moved(live_kind))
+
+    def test_expiring_rvalue_take_hooks_apply_to_non_std_user_classes(self) -> None:
+        source = """
+class CustomIter:
+    value: int64
+    def __init__(self, value: int64):
+        self.value = value
+    def __next__(self) -> int64:
+        return self.value
+
+class CustomBox:
+    value: int64
+    def __init__(self, value: int64):
+        self.value = value
+    def view(self) -> int64:
+        return self.value
+    def __view_take__(self) -> int64:
+        return self.value + 100
+    def __iter__(self) -> CustomIter:
+        return CustomIter(self.value)
+    def __iter_take__(self) -> CustomIter:
+        return CustomIter(self.value + 200)
+
+def make_box(v: int64) -> CustomBox:
+    return CustomBox(v)
+
+def use_lvalue_and_rvalue() -> int64:
+    box = make_box(1)
+    a = box.view()
+    b = make_box(2).view()
+    it_l = iter(box)
+    it_r = iter(make_box(3))
+    return a + b + it_l.value + it_r.value
+"""
+        repo_root = str(Path(__file__).resolve().parents[2])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            src_path = Path(tmpdir) / "custom_take_hooks.cy"
+            src_path.write_text(source, encoding="utf-8")
+            hir_module = load_semantic_hir(
+                str(src_path),
+                search_paths=[tmpdir, repo_root],
+                compiled={},
+                include_entry_declarations=True,
+            )
+        mir_module = MirLowerer().lower_module(hir_module)
+        func = next(f for f in mir_module.functions if f.name == "use_lvalue_and_rvalue")
+        callees: list[str] = []
+        for block in func.blocks.values():
+            for instr in block.instructions:
+                if (
+                    isinstance(instr, MirInstr)
+                    and instr.opcode == Opcode.CALL
+                    and instr.lhs is not None
+                    and isinstance(instr.lhs.value, str)
+                ):
+                    callees.append(instr.lhs.value)
+            if isinstance(block.terminator, MirInvokeTerminator) and isinstance(
+                block.terminator.callee.value, str
+            ):
+                callees.append(block.terminator.callee.value)
+        self.assertIn("CustomBox__view", callees)
+        self.assertIn("CustomBox____view_take__", callees)
+        self.assertIn("CustomBox____iter__", callees)
+        self.assertIn("CustomBox____iter_take__", callees)
 
 
 if __name__ == "__main__":

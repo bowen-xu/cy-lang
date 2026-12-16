@@ -17,7 +17,6 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
-from cyc.hir.type_identity import is_std_prelude_class, std_class_template_name
 from cyc.mir.call_ordered_args import (
     OrderedCallLoweringHost,
     ensure_remaining_call_unpack_temps,
@@ -148,11 +147,7 @@ class BuiltinCallLoweringMixin:
             )
             if is_expiring_rvalue:
                 recv_cls = self._classes.get(receiver_cls_name)
-                if (
-                    recv_cls is not None
-                    and is_std_prelude_class(recv_cls)
-                    and std_class_template_name(recv_cls) in {"list", "dict", "set"}
-                ):
+                if recv_cls is not None:
                     take_iter = recv_cls.method_definitions.get("__iter_take__")
                     if isinstance(take_iter, HirFunction):
                         iter_method = take_iter

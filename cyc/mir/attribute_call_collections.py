@@ -14,11 +14,7 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
 )
 from cyc.hir.symbol_identity import function_owner_symbol_name
-from cyc.hir.type_identity import (
-    is_std_prelude_class,
-    semantic_types_equal,
-    std_class_template_name,
-)
+from cyc.hir.type_identity import semantic_types_equal
 from cyc.mir.attribute_call_contract import (
     AttributeCallResult,
     resolved_call_function,
@@ -71,13 +67,9 @@ class AttributeCallCollectionAndClassLoweringMixin:
                 )
                 or receiver_cls_name
             )
-            if is_expiring_rvalue and method_name in {"values", "items"}:
+            if is_expiring_rvalue:
                 owner_cls = self._classes.get(owner_cls_name)
-                if (
-                    owner_cls is not None
-                    and is_std_prelude_class(owner_cls)
-                    and std_class_template_name(owner_cls) == "dict"
-                ):
+                if owner_cls is not None:
                     take_method = owner_cls.method_definitions.get(
                         f"__{method_name}_take__"
                     )
