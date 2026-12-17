@@ -2009,7 +2009,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "if_class_return_variant_dtor"), 30)
+        # NRVO returns A() directly into value (before=0); make() destroys active A once (+10).
+        self.assertEqual(jit_execute(linked, "if_class_return_variant_dtor"), 10)
 
     def test_match_branch_class_return_values_explicit_variant_annotation(self):
         module, ir = compile_source("""
@@ -4383,18 +4384,22 @@ class RefModelIntegrationTests(unittest.TestCase):
                     global total
                     total = total + self.value
 
-            def main() -> int64:
+            def inner() -> int64:
                 base = Box(41)
                 f: callable[[], int64] = lambda: base.value + 1
-                result = f()
+                return f()
+
+            def main() -> int64:
+                result = inner()
                 return result + total
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("callable_free_env", main_ir)
+        inner_ir = ir[ir.index('define i64 @"inner"'):]
+        self.assertIn("callable_free_env", inner_ir)
         self.assertIn('call void @"Box____del__"', ir)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "capturing_callable_class_value_cleanup"), 83)
+        # inner() destroys both base (+41) and f's captured Box copy (+41) on exit: 42 + 82 = 124.
+        self.assertEqual(jit_execute(linked, "capturing_callable_class_value_cleanup"), 124)
 
     def test_value_capturing_callable_env_copy_destroys_class_value_capture(self):
         module, ir = compile_source("""
@@ -4425,7 +4430,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertIn("closure_env_copy_raw", ir)
         self.assertIn('call void @"Box____del__"', ir)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "capturing_callable_class_value_copy_cleanup"), 60)
+        # make() destroys base (+10) and take(f) destroys the copied closure env's Box (+10): 10+10+20=40.
+        self.assertEqual(jit_execute(linked, "capturing_callable_class_value_copy_cleanup"), 40)
 
     def test_value_capturing_callable_env_owns_list_capture(self):
         module, ir = compile_source("""

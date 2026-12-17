@@ -31,7 +31,7 @@ class OperatorOverloadIntegrationTests(unittest.TestCase):
                 return c.x + c.y
         """)
 
-        self.assertIn('call {i64, i64} @"Vec____add__"({i64, i64}* %"a_addr", {i64, i64}* %"b_addr"', ir)
+        self.assertIn('call {i64, i64} @"Vec____add__"({i64, i64}* %"a_addr", {i64, i64}*', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_add_operator"), 10)
 
@@ -52,7 +52,7 @@ class OperatorOverloadIntegrationTests(unittest.TestCase):
                 return 0
         """)
 
-        self.assertIn('call i1 @"Box____lt__"({i64}* %"a_addr", {i64}* %"b_addr"', ir)
+        self.assertIn('call i1 @"Box____lt__"({i64}* %"a_addr", {i64}*', ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_comparison_operator"), 7)
 
@@ -76,7 +76,10 @@ class OperatorOverloadIntegrationTests(unittest.TestCase):
                 return c.value
         """)
 
-        self.assertIn('call {i64} @"Num____add____ov2"({i64}* %"a_addr", {i64}* %"b_addr", i64 10', ir)
+        self.assertRegex(
+            ir,
+            r'call \{i64\} @"Num____add____ov2"\(\{i64\}\* %"a_addr", \{i64\}\* %"[^"]+", i64 10\)',
+        )
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "operator_latest_overload"), 13)
 

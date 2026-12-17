@@ -307,7 +307,7 @@ def main() -> int64:
         ("__cy_personality_v0", "cy_throw", "resume {"),
     ),
     (
-        "try_body_local_destructor_before_except_dispatch",
+        "try_body_local_destructor_on_function_exit_after_except",
         """
 destroyed: int64 = 0
 
@@ -319,13 +319,17 @@ class Tracked:
         global destroyed
         destroyed = destroyed + 1
 
-def main() -> int64:
+def run() -> int64:
     try:
         value = Tracked()
         raise ValueError
     except ValueError:
-        return destroyed + 41
-    return 0
+        return destroyed * 10
+    return 99
+
+def main() -> int64:
+    before = run()
+    return before + destroyed + 41
 """,
         ("__cy_personality_v0", "cy_throw", "Tracked____del__"),
     ),

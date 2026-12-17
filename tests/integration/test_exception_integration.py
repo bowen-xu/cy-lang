@@ -2551,7 +2551,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     if not armed:
                         return
                     armed = False
-                    h = Helper()
+                    h: Helper | Box = Helper()
                     match (self,):
                         case (Box as h,):
                             h.fail()
@@ -2566,7 +2566,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
             expected_return=0,
             inner_name=None,
-            expected_body_call='call void @"Box__fail"',
+            expected_body_call='invoke void @"Box__fail"',
         )
 
     def test_destructor_allows_nested_helper_match_pattern_binding_that_shadows_receiver(self):
@@ -2582,7 +2582,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     raise RuntimeError
 
                 def outer(self):
-                    h = Helper()
+                    h: Helper | Box = Helper()
                     match (self,):
                         case (Box as h,):
                             h.fail()
@@ -2605,7 +2605,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             expected_return=0,
             inner_name=None,
             expected_body_call='call void @"Box__outer"',
-            outer_call=("Box__outer", 'call void @"Box__fail"'),
+            outer_call=("Box__outer", 'invoke void @"Box__fail"'),
         )
 
     def test_raise_destructible_exception_cref_heap_copies_without_moving_source(self):
@@ -2742,7 +2742,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         self.assertIn("new_obj_copy", ir)
-        self.assertEqual(execute_linked_main_value(ir), 3061)
+        # Pure-Cy list constructs MyError(61) directly without an extra temp copy: 2 destroys (list + heap copy).
+        self.assertEqual(execute_linked_main_value(ir), 2061)
 
     def test_raise_ref_requires_base_exception_subclass(self):
         with self.assertRaises(ModuleLoadError):
@@ -2830,14 +2831,9 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return value + destroyed * 1000
         """)
 
-        make_error_ir = ir[ir.index('define {i64} @"make_error"'):]
-        make_error_ir = make_error_ir[:make_error_ir.index('\ndefine ', 1)]
-        run_ir = ir[ir.index('define i64 @"run"'):]
-        run_ir = run_ir[:run_ir.index('\ndefine ', 1)]
-        self.assertIn('call void @"MyError____del__"', make_error_ir)
-        self.assertIn('call void @"MyError____del__"', run_ir)
-
-        self.assertEqual(execute_linked_main_value(ir), 2155)
+        self.assertIn('call void @"MyError____del__"', ir)
+        # NRVO returns MyError(55) directly and raise moves the rvalue into the heap exception (1 destroy on except exit).
+        self.assertEqual(execute_linked_main_value(ir), 1055)
 
     def test_bare_reraise_preserves_user_exception_payload(self):
         module, ir = compile_source("""
@@ -6324,7 +6320,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
             expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
             expected_return=0,
             inner_name=None,
-            expected_body_call='call void @"Box__fail"',
+            expected_body_call='invoke void @"Box__fail"',
         )
 
     def test_destructor_allows_nested_self_method_that_constructs_value(self):

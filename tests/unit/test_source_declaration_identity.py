@@ -79,7 +79,9 @@ def test_same_module_name_from_different_files_has_distinct_source_identity() ->
                 str(source), search_paths=[str(directory), "."], compiled={}
             )
             cls = next(
-                decl for decl in module.declarations if isinstance(decl, HirClass)
+                decl
+                for decl in module.declarations
+                if isinstance(decl, HirClass) and decl.name == "Box"
             )
             identities.append(cls.provenance.source_declaration_identity())
         assert identities[0] is not None and identities[1] is not None
@@ -121,7 +123,9 @@ def test_source_identity_distinguishes_versions_of_same_file() -> None:
             )
             module = load_semantic_hir(str(path), search_paths=[tmp, "."], compiled={})
             cls = next(
-                decl for decl in module.declarations if isinstance(decl, HirClass)
+                decl
+                for decl in module.declarations
+                if isinstance(decl, HirClass) and decl.name == "Box"
             )
             identities.append(cls.provenance.source_declaration_identity())
         assert identities[0] is not None and identities[1] is not None
