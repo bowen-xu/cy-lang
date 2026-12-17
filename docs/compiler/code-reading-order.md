@@ -31,6 +31,8 @@ Read:
 
 - `cyc/main.py`
 - `cyc/main_options.py`
+- `cyc/main_cache.py` & `cyc/cache/`
+- `cyc/compilation_inputs.py`
 - `cyc/cylib/cli.py`
 - `cyc/cylib/link_plan.py`
 - `cyc/support.py`
@@ -39,7 +41,8 @@ Read:
 
 Reading goals:
 
-- Understand how `run`, `build` (including `--emit cylib`, `--cylib-linkage`, `--cylib-dynamic`, and `--no-std`), `ir`, `inspect`, and `lljit-status` share argument parsing and dispatch.
+- Understand how `run`, `build` (including `--emit cylib`, `--cylib-linkage`, `--cylib-dynamic`, and `--no-std`), `ir`, `inspect`, `lljit-status`, and `cache` share argument parsing and dispatch.
+- Follow the build driver: how `build_file()` / `run_file()` consult a build stamp before compiling, where the compiler reports consumed inputs (`input_sink`), and what makes a stamp stale. The check runs before the compiler and linker are imported, which is what keeps an up-to-date build fast.
 - Locate `compile_file()` and treat it as the master index for all subsequent reading.
 - Identify the stage boundaries inside `compile_file()`: semantic HIR (including `std` prelude), post-inference HIR, MIR lowering, LLVM codegen, and optimization.
 - Follow one JIT execution path in `cyc/support.py` and `cyc/jit_backend.py`: how main IR links with `std.cylib` / dependency provider IRs via `lljit.link_ir_modules()`, validates native runtime symbols, opens dynamic `.cylib`/`.cyd` images if any, and executes via native ORC LLJIT.
@@ -238,6 +241,7 @@ Read:
 - `cyc/support_runtime_policy.py`
 - `cyc/jit_backend.py`
 - `cyc/build_backend.py`
+- `cyc/cache/` (`compiler_identity.py`, `target_stamp.py`, `target_store.py`, `build_target.py`) & `cyc/cache_root.py`
 - `cyc/cylib/` (`container.py`, `archive.py`, `builder.py`, `cyi_exporter.py`, `cyd_cache.py`, `forced_truncation.py`, `link_plan.py`)
 - `tools/build_stdlib.py`
 - `tools/audit_exception_abi_residuals.py`
@@ -262,7 +266,7 @@ Trace these examples from simplest to most complex:
 5. `examples/ref.cy`: `ref` / `cref` lvalues and pointer views.
 6. `examples/try.cy`: zero-cost exception path.
 7. `examples/overload.cy`: overload resolution and monomorphization.
-8. `web/examples/advanced/variants.cy`: explicit storage variants and narrowing.
+8. `examples/advanced/variants.cy` in the standalone `cy-lang-web` repository (the former `web/` directory): explicit storage variants and narrowing.
 
 Ask the same set of questions for every example:
 

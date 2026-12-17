@@ -243,6 +243,8 @@ linked LLVM IR
   -> @main() 退出码
 ```
 
+**构建驱动（`cyc/cache/`）**：两条路径在编译之前，`build_file()` / `run_file()` 先向 `BuildTarget` 询问先前产物是否仍然最新。编译器通过 `compile_file(..., input_sink=...)` 报告一次编译消费了什么（`cyc/compilation_inputs.py`）；驱动把这份报告、目标 key（选项、编译器分发指纹、原生工具链摘要）与产物摘要写进 `CY_CACHE_DIR/targets/` 下的构建戳，并在下一次构建时重新校验每个记录的文件、导入解析结果与产物。目标最新时输出 `Up to date:` 并跳过各编译阶段；`--force-build` 跳过判定，`cy cache` 负责维护缓存。详见 [`caching.zh-CN.md`](caching.zh-CN.md)。
+
 **构建路径（`cy build`）**：`cyc/support_artifacts.py`、`cyc/build_backend.py` 与 `cyc/cylib/builder.py`：
 
 - `--emit executable`（默认）、`--emit object`、`--emit static-archive`、`--emit shared-library`：通过 `lljit` 输出原生目标文件（`emit_object`），并由 `lljit` 内嵌链接器**在进程内**直接完成链接（`link_executable_in_process`、`create_static_archive_in_process`、`link_shared_library_in_process`），无需拉起外部 `clang++` 或系统 `ld` 子进程。静态 `.cylib` 目标文件与收敛后的 `.cyd` 对象直接参与链接，动态 `.cylib` 镜像则以动态库形式链接。
@@ -335,14 +337,14 @@ LLVM Codegen
 - 在同一搜索目录中，普通 `.cy` 源码优先于 `.cylib` 提供方。
 - 源码 import 会递归编译目标模块到 HIR 并将声明合并进当前编译图（被导入模块的 `main` 不会合并）。
 - 打包分发统一使用 `.cylib` 归档（`--cylib-linkage static|dynamic`）、只读 `.cyi` 存根（编译器绝不读取）与可选的本地 `.cyd` 增量动态缓存（`--cylib-dynamic MODULE`）；详见 [`cylib-and-stdlib.zh-CN.md`](cylib-and-stdlib.zh-CN.md)。
-- 完整 Python 风格 package namespace 与面向任意 `.cy` 源码模块的跨进程 `CacheManager` 尚未实现（源码模块目前使用进程内 `compiled` 字典缓存，而 `.cylib` 模板、`std` prelude HIR 与 `.cyd` 镜像均已在 `CY_CACHE_DIR` 下实现内容寻址磁盘缓存）。
+- 完整 Python 风格 package namespace 与面向任意 `.cy` 源码模块的跨进程 `CacheManager` 尚未实现（源码模块目前使用进程内 `compiled` 字典缓存，而 `.cylib` 模板、`std` prelude HIR 与 `.cyd` 镜像均已在 `CY_CACHE_DIR` 下实现内容寻址磁盘缓存；`cyc/cache/` 下的目标级构建戳进一步让 `cy build` / `cy run` 跳过未变更的目标）。
 
 ## 7. 当前未完全实现或与旧设计不同的部分
 
 旧版本设计文档中有一些内容现在尚未完全实现：
 
 - 没有贯穿所有阶段的统一 `CompilationContext` 对象。
-- 没有面向任意源码模块的完整跨进程持久化 `CacheManager` / `DepGraph` / `TemplateCache`（当前持久化内容寻址缓存覆盖 `.cylib` 模板、`std` prelude HIR、依赖目标产物和 `.cyd` 缓存）。
+- 没有面向任意源码模块的完整跨进程持久化 `CacheManager` / `DepGraph` / `TemplateCache`（当前持久化缓存覆盖 `.cylib` 模板、`std` prelude HIR、依赖目标产物、`.cyd` 缓存和目标级构建戳；源码一旦变更仍会整程序重编）。
 - 尚未实现 Tier B support bitcode fragment 物化器（当前主线由 Tier A inline primitive 与 Tier C 原生 `lljit` 运行时符号承担）。
 - 尚未实现完整 Python 风格 package namespace 以及任意源码导入图的完整自动多 object 拆分。
 - 没有完整 escape analysis pass，也没有 LLVM O0–O3 之外的自定义中端优化流水线。

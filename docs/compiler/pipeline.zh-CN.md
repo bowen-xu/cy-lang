@@ -4,11 +4,12 @@
 见 [`code-reading-order.zh-CN.md`](code-reading-order.zh-CN.md)；关于 `.cylib` 库产物、`.cyd` 增量动态缓存与 `stdlib/std.cylib` 解耦设计见 [`cylib-and-stdlib.zh-CN.md`](cylib-and-stdlib.zh-CN.md)；本文更适合作为流水线速查。
 
 **总入口**
-- `cyc/main.py` 与 `cyc/main_options.py`：CLI 子命令（`run`、`build`、`ir`、`inspect`、`lljit-status`）及公共参数（`-O0`..`-O3`、`-g`、`--typeflow-return-gate`、`--cylib-dynamic MODULE`、`--no-std`）
+- `cyc/main.py` 与 `cyc/main_options.py`：CLI 子命令（`run`、`build`、`ir`、`inspect`、`lljit-status`、`cache`）及公共参数（`-O0`..`-O3`、`-g`、`--typeflow-return-gate`、`--cylib-dynamic MODULE`、`--no-std`、`--force-build`）
 - `cyc/cylib/cli.py` 与 `cyc/cylib/link_plan.py`：`build --emit cylib [--cylib-linkage static|dynamic]`、`inspect [--json | --emit-cyi | --check-cyi]` 以及 `.cylib` / `.cyd` 链接计划
 - `cyc/compiler.py`：`compile_file(filepath)` 与 `compile_file_with_debug_manifest(filepath)`
 - `cyc/support.py` 与 `cyc/jit_backend.py`：`link_support_into_module(main_ir)` 与 `execute_linked_ir(ir_str, module_name)`（ORC LLJIT）
 - `cyc/support_artifacts.py` 与 `cyc/build_backend.py`：进程内原生目标文件生成与链接（`executable`、`object`、`static-archive`、`shared-library`、`cylib`）
+- `cyc/compilation_inputs.py` 与 `cyc/cache/`（配合 `cyc/main_cache.py`）：输入消费报告与目标级构建驱动；构建戳仍然匹配时，`cy build` / `cy run` 跳过该目标（见 [`caching.zh-CN.md`](caching.zh-CN.md)）
 
 核心流程：
 
@@ -354,6 +355,7 @@ O1+ 优化后，上面的 call 必须被展开成 LLVM 原生指令。注意：`
 - `cyc/support_runtime_policy.py`
 - `cyc/jit_backend.py`
 - `cyc/build_backend.py` 与 `cyc/support_artifacts.py`
+- `cyc/compilation_inputs.py`、`cyc/cache_root.py` 与 `cyc/cache/`（`compiler_identity.py`、`target_stamp.py`、`target_store.py`、`build_target.py`）
 - `cyc/cylib/`（`archive.py`、`builder.py`、`cyd_cache.py`、`cyi_exporter.py`、`forced_truncation.py`、`link_plan.py`、`loader.py`）
 - `stdlib/`（`std.cylib`、`std.cyi`、`std.cy`、`slice.cy`、`str.cy`、`unicode_tables.cy`、`raw_containers.cy`、`iterators.cy`、`list.cy`、`dict.cy`、`set.cy`）与 `tools/build_stdlib.py`
 - `support/*.cpp` / `support/*.hpp`（直接编译内置于 `lljit`）

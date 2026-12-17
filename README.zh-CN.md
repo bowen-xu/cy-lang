@@ -173,6 +173,11 @@ def main() -> int64:
 
 ./cy build -g demo.cy -o demo_debug
 
+# 未变更的目标会被跳过：build 与 run 记录输入并复用结果
+./cy build demo.cy -o demo            # 没有变化时输出 "Up to date:"
+./cy build demo.cy -o demo --force-build
+./cy cache status                     # 缓存位置与占用（另有 prune [--days N]、clear）
+
 # 将库打包为统一 .cylib（自动导出只读 .cyi）并进行检查
 ./cy build --emit cylib mylib.cy -o mylib.cylib
 ./cy build --emit cylib --cylib-linkage dynamic mylib.cy -o mylib.cylib
@@ -181,6 +186,8 @@ def main() -> int64:
 ./cy inspect --check-cyi mylib.cyi mylib.cylib
 ./cy inspect --emit-cyi mylib.cylib
 ```
+
+`cy build` 与 `cy run` 在 `CY_CACHE_DIR`（默认 `.cache/cy`）下为每个目标保留一份构建戳。当它读过的任何源文件、任何导入解析结果、某个选项、编译器分发或原生工具链发生变化，或者产物被删除、被修改时，目标会重新构建；否则原样复用。详见 [`docs/compiler/caching.zh-CN.md`](docs/compiler/caching.zh-CN.md)。
 
 ## IDE 与调试支持（LSP / DAP / VS Code）
 
@@ -191,8 +198,8 @@ def main() -> int64:
 Cy 配套了一整套编辑器语言服务与源码级调试工具，均以子模块形式维护：
 
 - **LSP（`lsp/` — `cy-lang-server`）**：直接复用 `cyc.hir` 前端，提供实时诊断、语义高亮、悬停提示、跳转定义、查找引用、文档大纲、代码补全与签名帮助。
-- **DAP（`dap/` — `cy-lang-dap`）**：串联 `cy build -g`（DWARF 调试信息 + 侧车清单）与 LLVM `lldb-dap`，提供干净的 `Locals`/`Globals` 变量视图、容器/variant/class 树形格式化、Cy 异常断点以及 Watch 表达式求值。
-- **VS Code 插件（`vscode-extension/`）**：直接从 `Cy.g4` 语法定义自动生成的 TextMate 语法高亮（与编译器语法保持同步）、LSP 集成、编辑器右上角 Run/Debug 按钮以及零配置 `F5` 调试。
+- **DAP（`dap/` — `cy-lang-dap`）**：串联 `cy build -g`（DWARF 调试信息 + 侧车清单）与 LLVM `lldb-dap`，提供随编译阶段变化、可取消的状态栏构建进度（程序未变更时报告为已是最新），编译错误在 Debug Console 中以源码行链接列出，并提供干净的 `Locals`/`Globals` 变量视图、容器/variant/class 树形格式化、Cy 异常断点以及 Watch 表达式求值。
+- **VS Code 插件（`vscode-extension/`）**：直接从 `Cy.g4` 语法定义自动生成的 TextMate 语法高亮（与编译器语法保持同步）、LSP 集成、编辑器右上角 Run/Debug 按钮、零配置 `F5` 调试，以及调试构建失败时自动打开的 Debug Console。
 
 > [!NOTE]
 > 由于当前项目仍处于早期发展阶段，VS Code 插件**尚未上架 VS Code 官方插件市场**。

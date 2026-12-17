@@ -44,7 +44,8 @@
   和异常 cleanup 路径。
 - LLJIT 原生 C ABI 保持窄小，并按 feature area 分隔实现。优先在 native/provider 边界传播 metadata，
   不在多个 emitter 中复制 workaround。
-- `web/` 的开发期 API 请求与响应结构是前后端契约；重构服务端实现时保持接口兼容。
+- Cy 网站已拆分为独立仓库 `cy-lang-web`（原 `web/`）。其开发期 API 请求与响应结构是前后端契约
+  （前端 `src/api/` 与开发服务端 `vite/api/`）；重构服务端实现时保持接口兼容。
 
 ## 4. Python 代码
 
@@ -59,7 +60,7 @@
 
 - 不直接修改 `cyc/grammar/antlr/`。语法变更应修改 `cyc/grammar/definition/` 后通过既有流程重新生成。
 - 不直接手改由生成器维护的大型 registry、Unicode 数据或 `support/support.ll`；修改其权威来源并重新生成。
-- 不修改或提交 `node_modules/`、`web/dist/`、缓存、临时运行目录、编译产物和本地可执行文件，除非任务明确要求更新对应产物。
+- 不修改或提交 `node_modules/`、缓存、临时运行目录、编译产物和本地可执行文件，除非任务明确要求更新对应产物。
 - `lljit/` 是 Git 子模块。除非任务明确包含该子模块，不在其中产生修改、切换提交或改变子模块引用。
 
 ## 6. 测试与验证
@@ -77,7 +78,7 @@ python -m pytest -q tests/integration/<相关测试文件>.py
 
 ```bash
 PYTHONPATH=lljit/src python -m pytest -q lljit/tests
-cd web && npm run typecheck && npm run build
+cd ../cy-lang-web && npm run typecheck && npm run build
 ```
 
 - 不把已有失败误报为本次回归；应先复现基线，再比较变更后的结果并记录差异。

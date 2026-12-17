@@ -173,6 +173,11 @@ Run it directly via LLJIT, inspect LLVM IR, or build a standalone native executa
 
 ./cy build -g demo.cy -o demo_debug
 
+# Unchanged targets are skipped: build and run record their inputs and reuse the result
+./cy build demo.cy -o demo            # prints "Up to date:" when nothing changed
+./cy build demo.cy -o demo --force-build
+./cy cache status                     # cache location and size (also: prune [--days N], clear)
+
 # Package a library into a unified .cylib (+ read-only .cyi) and inspect it
 ./cy build --emit cylib mylib.cy -o mylib.cylib
 ./cy build --emit cylib --cylib-linkage dynamic mylib.cy -o mylib.cylib
@@ -181,6 +186,8 @@ Run it directly via LLJIT, inspect LLVM IR, or build a standalone native executa
 ./cy inspect --check-cyi mylib.cyi mylib.cylib
 ./cy inspect --emit-cyi mylib.cylib
 ```
+
+`cy build` and `cy run` keep a build stamp per target under `CY_CACHE_DIR` (default `.cache/cy`). A target is rebuilt when any source it read, any import resolution, an option, the compiler distribution, or the native toolchain changed, or when its artifact was deleted or modified; otherwise it is reused as is. See [`docs/compiler/caching.md`](docs/compiler/caching.md).
 
 ## IDE & Debugging Support (LSP / DAP / VS Code)
 
@@ -191,8 +198,8 @@ Run it directly via LLJIT, inspect LLVM IR, or build a standalone native executa
 Cy ships with an integrated editor and debugging stack maintained as submodules:
 
 - **LSP (`lsp/` — `cy-lang-server`)**: Diagnostics, semantic tokens, hover, go-to-definition, references, document symbols, completion, and signature help backed directly by `cyc.hir`.
-- **DAP (`dap/` — `cy-lang-dap`)**: Source-level debugging over `cy build -g` (DWARF + sidecar debug manifest) and LLVM's `lldb-dap`, with clean `Locals`/`Globals` views, container/variant/class formatters, Cy exception breakpoints, and watch evaluation.
-- **VS Code Extension (`vscode-extension/`)**: TextMate syntax highlighting generated directly from `Cy.g4` (so highlighting stays in sync with the grammar), LSP integration, editor title Run/Debug buttons, and zero-config `F5` debugging.
+- **DAP (`dap/` — `cy-lang-dap`)**: Source-level debugging over `cy build -g` (DWARF + sidecar debug manifest) and LLVM's `lldb-dap`, with a cancellable status-bar build progress that follows compiler stages and reports an unchanged program as already up to date, compile errors listed in the Debug Console as links to the source line, clean `Locals`/`Globals` views, container/variant/class formatters, Cy exception breakpoints, and watch evaluation.
+- **VS Code Extension (`vscode-extension/`)**: TextMate syntax highlighting generated directly from `Cy.g4` (so highlighting stays in sync with the grammar), LSP integration, editor title Run/Debug buttons, zero-config `F5` debugging, and a Debug Console that opens by itself when the debug build fails.
 
 > [!NOTE]
 > Because Cy is still under active development, the VS Code extension is **not yet published to the official Visual Studio Code Marketplace**.

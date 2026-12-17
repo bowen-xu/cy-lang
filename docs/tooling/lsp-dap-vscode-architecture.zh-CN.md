@@ -30,6 +30,11 @@ cy-lang/ (主仓库)
    - `lljit/src/native/cy_debug_info_api.cpp`：通过窄 C ABI 暴露 `llvm::DIBuilder`（编译单元、按 `DataLayout` 精确偏移对齐的结构体 `DIType`、`DISubprogram`、`DILocation` 与 `insertDeclare`）。
    - `cyc/codegen/debug_info_types.py` & `cyc/codegen/debug_info_emitter.py`：仅在 `emit_debug_info=True`（`cy build -g / --debug`，默认 `-O0`）时激活。`DwarfTypeBuilder` 按 `DataLayout` 精确构建结构体/类/通用 `HirPtrType` 指针/variant DWARF 类型，直接发射真实源码级类名与字段（`str`、`list[T]`、`dict[K, V]`、`set[T]` 及用户泛型类），不再伪造合成容器壳；`ModuleDebugInfoSession` 将静态 `alloca` 指令统一发射为 `line = 0`（仅在 `dbg.declare` 携带变量声明行号），规避 ARM64 `-O0` `FastISel` 物化栈槽偏移时复用 `alloca` `!dbg` 导致的单步回跳。
    - `cyc/support_artifacts.py` & `cyc/codegen/debug_manifest.py`：针对 macOS Mach-O `OSO` 符号表引用 `.o` 调试段的机制，将目标文件持久化于 `<exe_dir>/.cy-debug/<exe>.o`，并在可执行文件旁输出 `<exe>.cy-debug.json`（记录函数可读名、局部变量 Cy 类型表、类字段有序布局、`variant` tag 成员映射及内建异常 63-bit `type_id` 映射）。
+4. **带源码位置的编译失败与阶段进度**：
+   - `cyc/_main_diagnostics.py` & `cyc/main.py`：`cy run`、`ir`、`build` 通过 `DiagnosticSink` 收集前端错误，失败时按 1-based 行列逐条输出 `<path>:<line>:<column>: error: <message>`，覆盖入口文件的多个错误、导入模块内部的错误（定位到导入处）以及语法错误；`--diagnostics-json FILE` 另将同一份列表以 JSON 写出供工具消费。异常消息与成功路径的输出保持不变。
+   - `cyc/profiler.py`：`CY_PROGRESS=1` 选用 `StreamProgressCompilerProfiler`，在每个顶层流水线阶段开始时向 stderr 输出一行 `##cy-progress##{"stage": ...}`。该流按需开启，由调试适配器消费。
+5. **输入消费报告**：
+   - `cyc/compilation_inputs.py` 与 `cyc/hir/modules.py`：`compile_file(..., input_sink=...)` 在真正读取的位置记录一次编译消费的每个源文件、`.cylib` 归档与导入解析结果。`cyc/cache/` 中的构建驱动把这份报告与文件系统现状比对，判断 `cy build`/`cy run` 目标是否仍然最新（见 `docs/compiler/caching.md`）。
 
 ---
 
@@ -37,7 +42,8 @@ cy-lang/ (主仓库)
 
 `dap/`（`cy_lang_dap`）提供原生 `"type": "cy"` 调试会话，用户无需安装 CodeLLDB 等第三方 C++ 扩展：
 
-- **自动构建与全双工桥接**（`compiler_driver.py`、`backend_session.py`、`server.py`）：收到 `launch` 请求后自动对目标 `.cy` 执行增量 `build -g`（编译失败直接输出诊断并优雅终止），后台拉起本机 `lldb-dap --no-lldbinit --repl-mode command` 并透传 `runInTerminal`（支持 `integratedTerminal` 交互式读写 `stdin`/`stdout`）。针对 `lldb-dap` 在 `configurationDone` 后才完成 `launch` 响应的握手时序，采用异步 `launch` 回调 + `initialized` 事件重放断点设计。
+- **自动构建与全双工桥接**（`compiler_driver.py`、`backend_session.py`、`server.py`）：每次收到 `launch` 请求都对目标 `.cy` 执行 `build -g`；编译器的构建驱动发现目标未变更时跳过各编译阶段（见 `docs/compiler/caching.md`），并把结果按下文*流式构建进度*所述反馈，随后后台拉起本机 `lldb-dap --no-lldbinit --repl-mode command` 并透传 `runInTerminal`（支持 `integratedTerminal` 交互式读写 `stdin`/`stdout`）。针对 `lldb-dap` 在 `configurationDone` 后才完成 `launch` 响应的握手时序，采用异步 `launch` 回调 + `initialized` 事件重放断点设计。
+- **流式构建进度、失败定位与取消**（`compiler_driver.py`、`build_progress.py`、`server.py`）：`launch` 立即得到确认，工具链发现、`build -g` 与后端启动在专用线程上执行，因此编译期间 `cancel`、`disconnect`、`terminate` 仍然可用。编译器以独立进程组启动并带上 `CY_PROGRESS=1` 与 `--diagnostics-json`；每个顶层编译阶段转为一次 `progressUpdate`，VS Code 将其呈现为状态栏中可取消的进度指示。构建驱动发现目标已是最新时，编译器改为只发出 `build.up_to_date` 一个阶段，适配器将其报告为 `已是最新，跳过编译`；适配器自己从不判断是否需要构建。针对进度 id `cy-build`（或待处理的 `launch` 请求）的 `cancel` 请求会杀掉整个进程组，避免孤儿编译进程存活到会话结束之后，会话随后以 `showUser: false` 静默收场。编译出错时，适配器依次发出 `progressEnd`、每条带位置诊断一个 `output` 事件（携带 `source`、`line`、`column`，在 Debug Console 中渲染为链接）以及自定义事件 `cyBuildFailed`（载荷为 `{ message, diagnostics }`），再以简短摘要使 `launch` 失败并发送 `terminated`。
 - **调用栈与作用域净化**（`manifest_loader.py`、`dap_purifier.py`）：隐藏 `_dyld`、`start`、`cy_throw` 及 `is_internal` 辅助栈帧，还原 `ClassName.method` 与 `<module>` 可读栈帧名；仅保留 `Locals` 与 `Globals` 两个作用域（隐藏 CPU `Registers`），过滤合成临时变量并将 DWARF 类型替换为源码级 Cy 类型名。
 - **内置 LLDB Python Formatter、异常断点与安全 Watch 求值**（`formatters/lldb_memory.py`、`formatters/containers.py`、`formatters/exceptions_and_watch.py` 及入口门面 `lldb_formatters.py`）：
   - 在 `lldb-dap` 进程内直接按真实标准库 DWARF 类名与内联字段注册摘要与树状展开器——覆盖 `str`（`data`、`len`）、`list[T]`（`__data`、`__len`、`__cap`）、`dict[K, V]`（`__keys`、`__values`、`__states`、`__len`、`__cap`）与 `set[T]`（`__elems`、`__states`、`__len`、`__cap`），元素/键值步长直接从对应指针字段的 pointee `SBType` 获取——并配套 `cy_tuple`、`cy_variant`（按运行时 `tag` 动态投影当前活跃分支值）与 `cy_vref`（解引用底层 `storage` 时通过 `GetNonSyntheticValue()` 防止合成提供器递归遮蔽结构体字段）。
@@ -62,3 +68,4 @@ cy-lang/ (主仓库)
 
 - **与编译器语法同步的高亮生成**（`tools/generate-tm-grammar.mjs`）：直接解析 `cyc/grammar/definition/Cy.g4` 自动生成并校验 `syntaxes/cy.tmLanguage.json`。
 - **对标 Python 扩展的交互细节**（`src/extension.ts`、`src/debugProvider.ts`、`src/inlineValuesProvider.ts`、`src/lspClient.ts`）：提供 `.cy` 编辑器右上角一键运行/调试按钮、零 `launch.json` 直接按 `F5` 启动调试（启动前自动保存脏文件）、单步停驻时的源码行尾灰字变量值与 `self.<field>` 预览（`InlineValuesProvider`），以及右下角语言服务器状态栏与一键重启入口。
+- **构建反馈**（`src/buildFeedback.ts`、`src/buildFeedbackCore.ts`）：构建进度本身通过标准 DAP 进度事件传递，VS Code 无需扩展代码即可呈现。适配器上报 `cyBuildFailed` 时，扩展打开 Debug Console——其中每条带位置的编译错误都是跳转到对应源码行的链接，而启动失败的弹窗只显示第一条错误。

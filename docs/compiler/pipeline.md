@@ -3,11 +3,12 @@
 Below are the primary code paths to read and modify, organized along the compilation pipeline. For a structured learning sequence, see [`code-reading-order.md`](code-reading-order.md); for `.cylib` packaging, `.cyd` incremental dynamic caches, and `stdlib/std.cylib` decoupling, see [`cylib-and-stdlib.md`](cylib-and-stdlib.md); this document serves as a pipeline quick reference.
 
 **Main Entry Points**
-- `cyc/main.py` & `cyc/main_options.py`: CLI subcommands (`run`, `build`, `ir`, `inspect`, `lljit-status`) and shared flags (`-O0`..`-O3`, `-g`, `--typeflow-return-gate`, `--cylib-dynamic MODULE`, `--no-std`)
+- `cyc/main.py` & `cyc/main_options.py`: CLI subcommands (`run`, `build`, `ir`, `inspect`, `lljit-status`, `cache`) and shared flags (`-O0`..`-O3`, `-g`, `--typeflow-return-gate`, `--cylib-dynamic MODULE`, `--no-std`, `--force-build`)
 - `cyc/cylib/cli.py` & `cyc/cylib/link_plan.py`: `build --emit cylib [--cylib-linkage static|dynamic]`, `inspect [--json | --emit-cyi | --check-cyi]`, and `.cylib` / `.cyd` link planning
 - `cyc/compiler.py`: `compile_file(filepath)` and `compile_file_with_debug_manifest(filepath)`
 - `cyc/support.py` & `cyc/jit_backend.py`: `link_support_into_module(main_ir)` and `execute_linked_ir(ir_str, module_name)` (ORC LLJIT)
 - `cyc/support_artifacts.py` & `cyc/build_backend.py`: in-process native object emission and linking (`executable`, `object`, `static-archive`, `shared-library`, `cylib`)
+- `cyc/compilation_inputs.py` & `cyc/cache/` with `cyc/main_cache.py`: the consumed-input report and the target-level build driver; `cy build` / `cy run` skip a target whose build stamp still matches (see [`caching.md`](caching.md))
 
 Core flow:
 
@@ -346,6 +347,7 @@ After O1+ optimization, the call above must be inlined into native LLVM instruct
 - `cyc/support_runtime_policy.py`
 - `cyc/jit_backend.py`
 - `cyc/build_backend.py` & `cyc/support_artifacts.py`
+- `cyc/compilation_inputs.py`, `cyc/cache_root.py` & `cyc/cache/` (`compiler_identity.py`, `target_stamp.py`, `target_store.py`, `build_target.py`)
 - `cyc/cylib/` (`archive.py`, `builder.py`, `cyd_cache.py`, `cyi_exporter.py`, `forced_truncation.py`, `link_plan.py`, `loader.py`)
 - `stdlib/` (`std.cylib`, `std.cyi`, `std.cy`, `slice.cy`, `str.cy`, `unicode_tables.cy`, `raw_containers.cy`, `iterators.cy`, `list.cy`, `dict.cy`, `set.cy`) and `tools/build_stdlib.py`
 - `support/*.cpp` / `support/*.hpp` (compiled directly into `lljit`)

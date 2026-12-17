@@ -237,6 +237,8 @@ linked LLVM IR
   -> @main() exit code
 ```
 
+**Build driver (`cyc/cache/`)**: before either path compiles, `build_file()` / `run_file()` ask `BuildTarget` whether the previous artifacts are still current. The compiler reports what a compilation consumed through `compile_file(..., input_sink=...)` (`cyc/compilation_inputs.py`); the driver stores that report, the target key (options, compiler distribution fingerprint, native toolchain digests), and the artifact digests in a build stamp under `CY_CACHE_DIR/targets/`, and re-verifies every recorded file, import resolution, and artifact on the next build. A current target prints `Up to date:` and skips the compile stages; `--force-build` bypasses the check and `cy cache` maintains the store. See [`caching.md`](caching.md).
+
 **Build path (`cy build`)**: `cyc/support_artifacts.py`, `cyc/build_backend.py`, and `cyc/cylib/builder.py`:
 
 - `--emit executable` (default), `--emit object`, `--emit static-archive`, `--emit shared-library`: emits native object files via `lljit` (`emit_object`) and links final executables, archives, and shared libraries **in-process** through `lljit`'s embedded linker (`link_executable_in_process`, `create_static_archive_in_process`, `link_shared_library_in_process`) without spawning external `clang++` / system `ld` subprocesses. Static `.cylib` objects and converged `.cyd` objects are linked directly, while dynamic `.cylib` images are linked dynamically.
@@ -329,14 +331,14 @@ LLVM Codegen
 - Within each search directory, plain `.cy` source files take precedence over `.cylib` providers.
 - Source imports recursively compile target modules to HIR and merge declarations into the current compilation graph (an imported module's `main` is not merged).
 - Packaged libraries use unified `.cylib` archives (`--cylib-linkage static|dynamic`), read-only `.cyi` stubs (never read by the compiler), and optional local `.cyd` incremental dynamic caches (`--cylib-dynamic MODULE`); see [`cylib-and-stdlib.md`](cylib-and-stdlib.md).
-- Full Python-style package namespaces and a cross-process persistent `CacheManager` for arbitrary `.cy` source modules are not yet implemented (in-process `compiled` dictionaries are used for source modules, while `.cylib` templates, `std` prelude HIR, and `.cyd` images use content-addressed disk caches under `CY_CACHE_DIR`).
+- Full Python-style package namespaces and a cross-process persistent `CacheManager` for arbitrary `.cy` source modules are not yet implemented (in-process `compiled` dictionaries are used for source modules, while `.cylib` templates, `std` prelude HIR, and `.cyd` images use content-addressed disk caches under `CY_CACHE_DIR`; target-level build stamps under `cyc/cache/` additionally let `cy build` / `cy run` skip unchanged targets).
 
 ## 7. Incomplete Features and Divergences from Earlier Designs
 
 Several items described in earlier design documents are not yet implemented in the current codebase:
 
 - No unified `CompilationContext` object spanning all stages.
-- No full cross-process persistent `CacheManager` / `DepGraph` / `TemplateCache` for arbitrary source modules (persistent content-addressed caching currently covers `.cylib` templates, `std` prelude HIR, dependency object artifacts, and `.cyd` caches).
+- No full cross-process persistent `CacheManager` / `DepGraph` / `TemplateCache` for arbitrary source modules (persistent caching currently covers `.cylib` templates, `std` prelude HIR, dependency object artifacts, `.cyd` caches, and target-level build stamps; a changed source still recompiles the whole program).
 - No Tier B support bitcode fragment materializer (Tier A inline primitives and Tier C native `lljit` runtime symbols cover the current mainline).
 - No full Python-style package namespace or complete automatic multi-object split across arbitrary source graphs.
 - No full escape analysis pass or custom mid-level optimizer pipeline beyond LLVM O0–O3.

@@ -31,6 +31,8 @@
 
 - `cyc/main.py`
 - `cyc/main_options.py`
+- `cyc/main_cache.py` 与 `cyc/cache/`
+- `cyc/compilation_inputs.py`
 - `cyc/cylib/cli.py`
 - `cyc/cylib/link_plan.py`
 - `cyc/support.py`
@@ -39,7 +41,8 @@
 
 阅读目标：
 
-- 理解 `run`、`build`（含 `--emit cylib`、`--cylib-linkage`、`--cylib-dynamic`、`--no-std`）、`ir`、`inspect` 与 `lljit-status` 如何共享参数解析与分发。
+- 理解 `run`、`build`（含 `--emit cylib`、`--cylib-linkage`、`--cylib-dynamic`、`--no-std`）、`ir`、`inspect`、`lljit-status` 与 `cache` 如何共享参数解析与分发。
+- 跟一次构建驱动：`build_file()` / `run_file()` 在编译前如何查阅构建戳、编译器在哪里报告消费的输入（`input_sink`）、什么会让构建戳过期。判定发生在导入编译器与链接器之前，这正是命中时更快的原因。
 - 找到 `compile_file()`，把它当作后续所有阅读的主索引。
 - 看清 `compile_file()` 的阶段边界：semantic HIR（含 `std` prelude）、post-inference HIR、MIR lowering、LLVM codegen、optimization。
 - 在 `cyc/support.py` 和 `cyc/jit_backend.py` 中跟一次 JIT 路径：主模块 IR 如何经 `lljit.link_ir_modules()` 合并 `std.cylib` / 依赖 provider IR、校验原生运行时符号、按需 `dlopen` 动态 `.cylib`/`.cyd` 镜像，最后交给原生 ORC LLJIT 执行。
@@ -238,6 +241,7 @@ HirNameRef / HirCall / HirMethodCall
 - `cyc/support_runtime_policy.py`
 - `cyc/jit_backend.py`
 - `cyc/build_backend.py`
+- `cyc/cache/`（`compiler_identity.py`、`target_stamp.py`、`target_store.py`、`build_target.py`）与 `cyc/cache_root.py`
 - `cyc/cylib/`（`container.py`、`archive.py`、`builder.py`、`cyi_exporter.py`、`cyd_cache.py`、`forced_truncation.py`、`link_plan.py`）
 - `tools/build_stdlib.py`
 - `tools/audit_exception_abi_residuals.py`
@@ -262,7 +266,7 @@ HirNameRef / HirCall / HirMethodCall
 5. `examples/ref.cy`：`ref` / `cref` lvalue 和 pointer view。
 6. `examples/try.cy`：zero-cost exception path。
 7. `examples/overload.cy`：overload resolution 和 monomorphization。
-8. `web/examples/advanced/variants.cy`：explicit storage variant 和 narrowing。
+8. 独立仓库 `cy-lang-web`（原 `web/` 目录）中的 `examples/advanced/variants.cy`：explicit storage variant 和 narrowing。
 
 每个样例按同一套问题读：
 

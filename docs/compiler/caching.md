@@ -1,10 +1,108 @@
 > **Language**: **English** · [简体中文](caching.zh-CN.md)
 
-# Caching and Incremental Compilation Design
+# Caching and Incremental Compilation
 
-> **Implementation status: Not yet implemented.** Currently, `compile_file()` / `load_semantic_hir()` only maintains an in-memory `compiled` dictionary cache scoped to a single compilation run; the dependency object artifact cache is also not equivalent to the persistent module, template, and dependency-graph cache designed in this document. Entry points and completion evidence are tracked in the persistent incremental cache roadmap (not yet implemented).
+Cy caches at two levels with different owners:
 
-## 1. Cache Hierarchy
+1. **Target-level build cache — implemented.** `cy build` and `cy run` skip a target whose recorded inputs, options, compiler, and toolchain are unchanged (§1).
+2. **Module, template, and object caches — designed, not yet implemented.** They would make a single compilation reuse per-module results; the design is kept in §2 and tracked in the persistent incremental cache roadmap (UR-001).
+
+## 1. Target-Level Build Cache
+
+### 1.1 Ownership
+
+| Layer | Responsibility |
+|---|---|
+| Compiler core (`cyc/compilation_inputs.py`) | Mechanism: report every file a compilation reads and how each import resolved |
+| Build driver (`cyc/cache/`) | Policy: is the target current, where stamps live, invalidation rules, cleanup |
+| Debug adapter, VS Code extension | Invoke `cy build` only; they never decide whether a build is needed |
+
+The compiler reports inputs at the places that actually read files and resolve imports
+(`_build_hir`, `_resolve_imports`), so the report cannot drift from the real input set. A `.cylib`
+import is recorded as its archive, not as the materialized template in the cache.
+
+### 1.2 Build Stamp
+
+After a successful build the driver writes a small versioned JSON document under
+`CY_CACHE_DIR/targets/`:
+
+| Field | Content |
+|---|---|
+| identity | Command kind, entry path, output path, working directory. One stamp per identity. |
+| key | Digest of every non-content factor: `-O`, `-g`, `--emit`, `--no-std`, `--typeflow-return-gate`, explicit link inputs, `--cylib-dynamic`, `CY_LLJIT_PRODUCER_BACKEND`, the compiler distribution fingerprint, and the native library and support runtime archive digests |
+| inputs | Every consumed file with its SHA-256 and every import resolution (module name, search paths, resolved path) |
+| artifacts | The executable and its sidecars (`-g`: `.cy-debug/<exe>.o`, `<exe>.cy-debug.json`), or the linked IR image of a `cy run` target, each with its SHA-256 |
+
+Files that ship with the compiler (`cyc/`, `typeflow/`, `stdlib/`, `builtins/`, `support/`,
+`lljit/src/lljit/`) are not tracked per target; a single digest of the whole distribution
+(`cyc/cache/compiler_identity.py`) is part of every key.
+
+### 1.3 Freshness Check
+
+Before compiling, the driver loads the stamp and rebuilds unless all of the following hold. The
+checks run in this order, so a stale target is rejected before the last one loads the compiler
+frontend:
+
+1. The stamp parses and has the current schema.
+2. Its key equals the current key.
+3. Every recorded file still has its recorded digest.
+4. Every recorded artifact still exists with its recorded digest. This covers a deleted or
+   hand-edited binary and a link that was killed halfway.
+5. Every recorded import resolves to the same file again. This covers a newly added module that
+   shadows an earlier import.
+
+A failed build leaves the previous stamp untouched: the old artifacts still match it, so
+restoring the source to its earlier content is a cache hit.
+
+### 1.4 Command-Line Behavior
+
+- `cy build` always prints `Built: <artifact>`; when the target is current it additionally prints
+  `Up to date: <artifact>` to stderr and reports the `build.up_to_date` stage to a
+  `CY_PROGRESS=1` stream instead of the compile stages.
+- `--force-build` rebuilds even when the target is current; `CY_BUILD_CACHE=0` turns the
+  cache off for a whole shell session, which is the quickest way to rule it out when
+  diagnosing a build problem. `--profile` records what actually ran, so add `--force-build`
+  to profile a full build of an unchanged target.
+- `cy cache status` shows the cache root and the size of each directory; `cy cache prune
+  [--days N]` drops stamps whose targets are gone and `dependency-objects` entries older than
+  `N` days (default 30); `cy cache clear` removes every cache directory. The same prune also
+  runs automatically at most once a day after a stamp is written, so builds in temporary
+  directories do not accumulate.
+- `cy run` executes the previously linked image of an unchanged target and prints
+  `Up to date:` instead of `Compiling`. Programs with an active `.cylib` plan always take the
+  full path, because their JIT images depend on dynamic provider loading.
+
+Limits that are deliberate:
+
+- The working directory is part of the target identity, because relative `.` is on the import
+  search path. Building the same output from two directories keeps two stamps.
+- `--emit cylib` is not cached; it packages through its own builder.
+- The system LLVM and lld dylibs that `liblljit_native.dylib` links against are not
+  fingerprinted. After upgrading them, run `cy build --force-build` or `cy cache clear`.
+
+### 1.5 On-Disk Layout
+
+```
+CY_CACHE_DIR/                   # default: <repo>/.cache/cy
+  targets/
+    build/<id>.json             # one build stamp per `cy build` target
+    run/<id>.json               # one build stamp per `cy run` target
+    run/<id>.ll                 # linked IR image a `cy run` target executes
+    .last-trim                  # modification time of the last automatic prune
+  cylib-templates/<fingerprint>/  # `.cy` templates materialized from `.cylib` archives
+  cylib-objects/<fingerprint>/    # native objects extracted from `.cylib` archives
+  cyd/<module>-<fingerprint>/     # dynamic (`.cyd`) images derived from `.cylib` archives
+  dependency-objects/<digest>/    # objects emitted for `--dependency-source` inputs
+```
+
+## 2. Module, Template, and Object Caches (Design, Not Implemented)
+
+> **Implementation status: not yet implemented.** Today `compile_file()` / `load_semantic_hir()`
+> only keep an in-memory `compiled` dictionary scoped to one process, and
+> `dependency-objects/` is re-emitted on every build rather than reused. The target-level cache
+> in §1 makes unchanged *targets* free; the design below would make changed targets cheaper.
+
+### 2.1 Cache Hierarchy
 
 ```
 ┌─────────────────────────────────────────────────┐
@@ -30,22 +128,16 @@
 └─────────────────────────────────────────────────┘
 ```
 
----
-
-## 2. Module Cache
-
-### 2.1 Cache Key
+### 2.2 Module Cache
 
 ```python
 @dataclass
 class ModuleCacheKey:
     source_hash: str          # SHA256 of source file content
-    cyc_version: str          # Compiler version
+    cyc_version: str          # Compiler distribution fingerprint
     dep_hashes: frozenset[tuple[str, str]]  # (dep_name, dep_hash)
     compile_flags: tuple      # Compilation flags
 ```
-
-### 2.2 Cache Value
 
 ```python
 @dataclass
@@ -56,25 +148,10 @@ class ModuleCacheValue:
     dependencies: list[str]     # Direct dependency module names
 ```
 
-### 2.3 Cache Storage
+A module is recompiled when its `source_hash` changes, when any direct dependency's `dep_hash`
+changes, when the compiler distribution changes, or when compilation flags change.
 
-- Local filesystem: `~/.cache/cyc/modules/<hash>.pickle`
-- Or an SQLite database (for higher efficiency)
-- In-memory hot cache: keeps the N most recently used modules in memory
-
-### 2.4 Invalidation Conditions
-
-Any of the following triggers module recompilation:
-1. Source file content changes (`source_hash` changes)
-2. Any direct dependency's `dep_hash` changes
-3. Compiler version changes
-4. Compilation flags change
-
----
-
-## 3. Template Instance Cache
-
-### 3.1 Cache Key
+### 2.3 Template Instance Cache
 
 ```python
 @dataclass
@@ -83,90 +160,24 @@ class TemplateCacheKey:
     concrete_types: tuple[HirType, ...]  # Concrete type arguments
 ```
 
-### 3.2 Cache Value
+The template instance cache is tied to the module cache: when a module is recompiled, every
+template instance belonging to it is invalidated; cross-module instantiations share entries.
 
-```python
-@dataclass
-class TemplateCacheValue:
-    instantiated: HirFunction | HirClass  # Monomorphized entity
-    mir: MirFunction | None               # Lowered MIR
-```
-
-### 3.3 Lifecycle
-
-The template instance cache is tied to the module cache:
-- When a module is recompiled, all template instance cache entries belonging to that module are invalidated.
-- Cross-module template instantiations (e.g., `add(1, 2)` used across multiple modules) share cached entries.
-
----
-
-## 4. Dependency Graph
-
-### 4.1 Graph Structure
+### 2.4 Dependency Graph
 
 ```python
 class DependencyGraph:
-    # node → set of direct dependencies
-    edges: dict[str, set[str]]
-
-    # node → current hash
-    versions: dict[str, str]
-
-    # node → compilation status
-    status: dict[str, Status]  # UNCOMPILED, COMPILED, DIRTY
+    edges: dict[str, set[str]]      # node → direct dependencies
+    versions: dict[str, str]        # node → current hash
+    status: dict[str, Status]       # UNCOMPILED, COMPILED, DIRTY
 ```
 
-### 4.2 Dirty Propagation
+When module A changes it is marked `DIRTY`, everything reachable from A through the edges is
+marked `DIRTY` too, and the next compilation recompiles only those modules. On `import B` the
+graph answers whether B is compiled and clean; either way the edge A → B and B's hash in A's
+key are recorded.
 
-When module A's source file changes:
-1. Mark A as `DIRTY`.
-2. Traverse all modules in `edges` that depend on A and recursively mark them as `DIRTY`.
-3. On the next compilation, recompile only `DIRTY` modules and their downstream dependents.
-
-### 4.3 Import Handling
-
-```
-On encountering `import B`:
-  1. Query dependency graph: is B already compiled and CLEAN?
-     ├─ Yes → use cache
-     └─ No  → recursively compile B
-  2. Add edge A → B to the dependency graph
-  3. Record B's hash in A's cache key
-```
-
----
-
-## 5. Incremental Compilation Flow
-
-```
-cyc compile main.cy
-  │
-  ├─[1] Resolve import graph: recursively discover all dependencies starting from main.cy
-  │
-  ├─[2] For each module:
-  │     ├─ Compute source_hash
-  │     ├─ Query module cache
-  │     │   ├─ HIT & CLEAN → skip, reuse cache
-  │     │   └─ MISS or DIRTY → [3]
-  │     └─ Update dependency graph
-  │
-  ├─[3] Recompile DIRTY modules:
-  │     ├─ Lex/Parse → CST
-  │     ├─ HIR Build
-  │     ├─ Semantic Analysis (passes)
-  │     │   └─ On template call → query/write template instance cache
-  │     ├─ MIR Lowering
-  │     ├─ Write module cache
-  │     └─ LLVM Codegen → .o
-  │
-  ├─[4] Link all .o files + runtime library → executable
-  │
-  └─ Done
-```
-
----
-
-## 6. Cache Manager Interface
+### 2.5 Cache Manager Interface
 
 ```python
 class CacheManager:
@@ -179,19 +190,18 @@ class CacheManager:
     def clear(self): ...
 ```
 
----
-
-## 7. On-Disk Layout
+### 2.6 Planned On-Disk Layout
 
 ```
-~/.cache/cyc/
+CY_CACHE_DIR/
   modules/
-    <hash_1>.pickle      # Compiled HirModule
-    <hash_2>.pickle
+    <hash>.pickle           # Compiled HirModule, keyed with a versioned schema hash
   templates/
-    <key_hash_1>.pickle  # Monomorphized entities
+    <key_hash>.pickle       # Monomorphized entities
   objects/
-    <module>.o           # LLVM compiled object files
-  depgraph.pickle        # Persisted dependency graph
-  manifest.db            # SQLite: hash → metadata mapping
+    <module>.o              # LLVM compiled object files
+  depgraph.pickle           # Persisted dependency graph
 ```
+
+Serialization must stay versioned (the `std` prelude HIR pickle already keys its file name on
+the Python version and the HIR node sources); an unversioned pickle is not acceptable.
