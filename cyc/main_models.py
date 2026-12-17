@@ -32,7 +32,10 @@ class DependencySourceArtifacts:
 
 @dataclass(frozen=True)
 class CommonCompilerOptions:
-    """Store compilation, debug, profile, and TypeFlow options shared by CLI subcommands."""
+    """Store options shared by CLI subcommands.
+
+    Covers compilation, debug, profile, diagnostic, and TypeFlow settings.
+    """
 
     opt_level: int = 0
     debug_info: bool = False
@@ -40,3 +43,7 @@ class CommonCompilerOptions:
     link_inputs: LinkInputPaths = LinkInputPaths()
     typeflow_return_gate: str = "off"
     no_std: bool = False
+    # When set, a failed compilation additionally writes its diagnostic as JSON to this file.
+    diagnostics_json_path: str | None = None
+    # When set, `build` and `run` rebuild even if the target is already up to date.
+    force_build: bool = False

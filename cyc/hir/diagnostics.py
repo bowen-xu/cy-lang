@@ -11,10 +11,13 @@ from cyc.hir.source_location import SourceSpan
 
 __all__: list[str] = [
     "CompilerDiagnostic",
+    "DiagnosticLocation",
     "DiagnosticSeverity",
     "DiagnosticSink",
     "DiagnosticStage",
     "SemanticDiagnosticError",
+    "exception_source_location",
+    "strip_stage_prefix",
 ]
 
 
@@ -63,6 +66,14 @@ class CompilerDiagnostic:
     severity: DiagnosticSeverity = "error"
     source_path: str | None = None
     span: SourceSpan | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DiagnosticLocation:
+    """Source span and file path carried by a compiler exception; either may be unknown."""
+
+    span: SourceSpan | None
+    source_path: str | None
 
 
 @dataclass(slots=True)
@@ -166,7 +177,7 @@ class DiagnosticSink:
             err_path = error.source_path
         chosen_span = err_span or self.current_span or fallback_span
         chosen_path = source_path or err_path or self.default_source_path
-        raw_msg = _strip_stage_prefix(str(error))
+        raw_msg = strip_stage_prefix(str(error))
         self.add(
             raw_msg,
             stage=stage,
@@ -176,8 +187,31 @@ class DiagnosticSink:
         )
 
 
-def _strip_stage_prefix(message: str) -> str:
-    """Strip fixed prefixes from internal exception class names to preserve concise editor diagnostic text."""
+def exception_source_location(error: BaseException) -> DiagnosticLocation:
+    """Read the source location carried by a compiler exception.
+
+    Several unrelated exception base classes carry ``span`` and ``source_path`` attributes,
+    so the structural probe is centralized here instead of being repeated by every consumer.
+
+    Args:
+        error: Exception raised by a compiler stage.
+
+    Returns:
+        The carried location, or a location with both fields unset when the exception type
+        does not model one.
+    """
+
+    if not isinstance(error, _SpannedException):
+        return DiagnosticLocation(span=None, source_path=None)
+    return DiagnosticLocation(span=error.span, source_path=error.source_path)
+
+
+def strip_stage_prefix(message: str) -> str:
+    """Strip fixed prefixes from internal exception class names.
+
+    The prefixes keep diagnostic text concise while the classes stay organized by stage.
+    """
+
     for prefix in (
         "Name resolution error: ",
         "Type error: ",

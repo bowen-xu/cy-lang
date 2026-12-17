@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
-from typing import Protocol, cast
+from types import MappingProxyType
+from typing import Final, Protocol, cast
 
 from cyc.codegen.debug_manifest import CyDebugManifest
 from cyc.codegen.declaration_context import CodegenDeclarationContext
@@ -21,6 +22,12 @@ from cyc.codegen.ir_backend_provider import (
     IRBackendProvider,
 )
 from cyc.codegen.llvm_gen import LLVMCodeGen
+from cyc.compilation_inputs import CompilationInputs
+from cyc.hir.diagnostics import (
+    CompilerDiagnostic,
+    DiagnosticSink,
+    exception_source_location,
+)
 from cyc.hir.module_dependencies import append_resolved_import_dependencies
 from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirClass, HirModule, HirProtocol
@@ -31,6 +38,7 @@ from cyc.hir.semantic_analysis import (
     new_type_inferrer,
 )
 from cyc.hir.semantic_analysis.monomorphize import Monomorphizer
+from cyc.hir.source_location import SourceSpan
 from cyc.mir.lower import MirLowerer
 from cyc.optimization import (
     assert_no_inline_primitive_calls,
@@ -49,7 +57,64 @@ __all__: list[str] = [
 
 
 class CompileError(Exception):
-    """User-facing error raised by any stage of the compilation pipeline."""
+    """User-facing error raised by any stage of the compilation pipeline.
+
+    Attributes:
+        span: Source span of the failing construct when the failing stage located it.
+        source_path: File that contains ``span`` when the failing stage knows it.
+    """
+
+    span: SourceSpan | None
+    source_path: str | None
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        span: SourceSpan | None = None,
+        source_path: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.span = span
+        self.source_path = source_path
+
+
+def _located_compile_error(
+    error: Exception, message: str | None = None
+) -> CompileError:
+    """Normalize a failing stage exception as a CompileError without dropping its location."""
+
+    location = exception_source_location(error)
+    return CompileError(
+        str(error) if message is None else message,
+        span=location.span,
+        source_path=location.source_path,
+    )
+
+
+# Fail-fast loaders name the failing stage in their message text; sink-collected diagnostics
+# only carry the stage identifier, so the same wording is rebuilt here.
+_DIAGNOSTIC_STAGE_LABELS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "lexer": "Parse error",
+        "parser": "Parse error",
+        "import": "Import error",
+        "name_resolution": "Name resolution error",
+        "type_inference": "Type error",
+        "const_eval": "Const eval error",
+    }
+)
+
+
+def _sink_compile_error(diagnostics: tuple[CompilerDiagnostic, ...]) -> CompileError:
+    """Summarize sink-collected frontend errors as the CompileError that fails the pipeline."""
+
+    first = diagnostics[0]
+    label = _DIAGNOSTIC_STAGE_LABELS.get(first.stage, "Error")
+    summary = f"{label} in {first.source_path or '<unknown>'}: {first.message}"
+    if len(diagnostics) > 1:
+        summary = f"{summary} (+{len(diagnostics) - 1} more error(s))"
+    return CompileError(summary, span=first.span, source_path=first.source_path)
 
 
 def _new_mir_lowerer(*, externalize_imported_dependencies: bool) -> MirLowerer:
@@ -126,6 +191,8 @@ def compile_file(
     ir_backend_provider: IRBackendProvider | None = None,
     debug_info: bool = False,
     load_std_prelude: bool = True,
+    diagnostic_sink: DiagnosticSink | None = None,
+    input_sink: CompilationInputs | None = None,
 ) -> str:
     """Compile a Cy source file and return LLVM IR text.
 
@@ -146,6 +213,12 @@ def compile_file(
         typeflow_return_gate: TypeFlow return-type gate mode.
         profiler: Compilation profiler receiving stages, events, and snapshots.
         ir_backend_provider: Optional backend for constructing LLVM IR objects.
+        diagnostic_sink: Collects frontend errors with source locations instead of aborting
+            at the first one; any collected error still fails the compilation.
+        input_sink: Collects every file and import resolution this compilation consumes,
+            for callers that track build inputs. A cache hit in ``compiled`` returns
+            without recording anything, so a recording compilation must not share
+            ``compiled`` with compilations that have no sink.
 
     Returns:
         Compiled and optimized LLVM IR text.
@@ -165,6 +238,8 @@ def compile_file(
         ir_backend_provider=ir_backend_provider,
         debug_info=debug_info,
         load_std_prelude=load_std_prelude,
+        diagnostic_sink=diagnostic_sink,
+        input_sink=input_sink,
     )
 
 
@@ -180,8 +255,34 @@ def compile_file_with_debug_manifest(
     profiler: _CompilerProfiler | None = None,
     ir_backend_provider: IRBackendProvider | None = None,
     load_std_prelude: bool = True,
+    diagnostic_sink: DiagnosticSink | None = None,
+    input_sink: CompilationInputs | None = None,
 ) -> tuple[str, CyDebugManifest]:
-    """Compile a source file in ``-g`` debug mode, returning both LLVM IR and ``CyDebugManifest``."""
+    """Compile a source file in ``-g`` debug mode, returning both LLVM IR and ``CyDebugManifest``.
+
+    Args:
+        filepath: Path to the Cy source file to compile.
+        search_paths: Import module search paths; defaults to the source file directory
+            and the current directory.
+        compiled: Shared cache for this compilation, currently storing both HIR and LLVM IR.
+        include_entry_declarations: Whether to inject entry-related declarations for an entry module.
+        externalize_imported_dependencies: Whether to only declare imported dependencies
+            and provide definitions from external targets.
+        opt_level: LLVM optimization level.
+        typeflow_return_gate: TypeFlow return-type gate mode.
+        profiler: Compilation profiler receiving stages, events, and snapshots.
+        ir_backend_provider: Optional backend for constructing LLVM IR objects.
+        load_std_prelude: Whether to inject the `std` prelude.
+        diagnostic_sink: Collects frontend errors with source locations instead of aborting
+            at the first one; any collected error still fails the compilation.
+        input_sink: Collects every file and import resolution this compilation consumes.
+
+    Returns:
+        The compiled LLVM IR text and the debug manifest describing it.
+
+    Raises:
+        CompileError: If HIR loading, semantic analysis, MIR lowering, or the TypeFlow gate fails.
+    """
 
     manifest_holder: list[CyDebugManifest] = []
     ir_text = _compile_file_impl(
@@ -197,6 +298,8 @@ def compile_file_with_debug_manifest(
         debug_info=True,
         debug_manifest_out=manifest_holder,
         load_std_prelude=load_std_prelude,
+        diagnostic_sink=diagnostic_sink,
+        input_sink=input_sink,
     )
     if not manifest_holder:
         raise RuntimeError("debug manifest was not produced during debug compilation")
@@ -213,6 +316,7 @@ def compile_prepared_dependency_ir(
     typeflow_return_gate: str | None = None,
     profiler: _CompilerProfiler | None = None,
     load_std_prelude: bool = True,
+    input_sink: CompilationInputs | None = None,
 ) -> str:
     """Prepare dependency ABI in an isolated compilation graph before running target-level optimization.
 
@@ -224,6 +328,8 @@ def compile_prepared_dependency_ir(
         opt_level: LLVM optimization level.
         typeflow_return_gate: TypeFlow return-type gate mode.
         profiler: Compilation profiler receiving stages, events, and snapshots.
+        load_std_prelude: Whether to inject the `std` prelude.
+        input_sink: Collects every file and import resolution this compilation consumes.
 
     Returns:
         Optimized LLVM IR with dependency ABI prepared.
@@ -244,6 +350,7 @@ def compile_prepared_dependency_ir(
         profiler=profiler,
         prepare_ir_for_optimization=prepare_ir_for_optimization,
         load_std_prelude=load_std_prelude,
+        input_sink=input_sink,
     )
 
 
@@ -262,6 +369,8 @@ def _compile_file_impl(
     debug_info: bool = False,
     debug_manifest_out: list[CyDebugManifest] | None = None,
     load_std_prelude: bool = True,
+    diagnostic_sink: DiagnosticSink | None = None,
+    input_sink: CompilationInputs | None = None,
 ) -> str:
     """Compile a Cy source file and return LLVM IR text.
 
@@ -283,6 +392,9 @@ def _compile_file_impl(
         profiler: Compilation profiler receiving stages, events, and snapshots.
         ir_backend_provider: Optional backend for constructing LLVM IR objects.
         prepare_ir_for_optimization: Optional pre-optimization IR preparation; skips IR cache when enabled.
+        diagnostic_sink: Collects frontend errors with source locations instead of aborting
+            at the first one; any collected error still fails the compilation.
+        input_sink: Collects every file and import resolution this compilation consumes.
 
     Returns:
         Compiled and optimized LLVM IR text.
@@ -348,10 +460,17 @@ def _compile_file_impl(
                 typeflow_return_bootstrap_strict=normalized_typeflow_return_gate == "apply",
                 profiler=profiler,
                 load_std_prelude=load_std_prelude,
+                diagnostic_sink=diagnostic_sink,
+                input_sink=input_sink,
             )
         profiler.snapshot("hir.after_load_semantic", hir_module, kind="hir")
     except ModuleLoadError as e:
-        raise CompileError(str(e)) from e
+        raise _located_compile_error(e) from e
+
+    # A sink switches the frontend into non-aborting recovery mode, so a module that returns
+    # with recorded errors must still fail here, before lowering consumes incomplete HIR.
+    if diagnostic_sink is not None and diagnostic_sink.has_errors:
+        raise _sink_compile_error(diagnostic_sink.diagnostics)
 
     # Step 4: Tell TypeFlow which imported modules to include alongside the entry module.
     # Build the report universe before post-inference rewrites so newly materialized
@@ -498,12 +617,12 @@ def _resolve_and_infer_hir(
         with profiler.stage(f"{stage_prefix}.name_resolution"):
             hir_module = new_name_resolver().resolve(hir_module)
     except NameResolutionError as error:
-        raise CompileError(str(error)) from error
+        raise _located_compile_error(error) from error
     try:
         with profiler.stage(f"{stage_prefix}.type_inference"):
             return new_type_inferrer().infer(hir_module)
     except TypeInferError as error:
-        raise CompileError(f"Type error: {error}") from error
+        raise _located_compile_error(error, f"Type error: {error}") from error
 
 
 def _attach_typeflow_report_modules(hir_module: HirModule) -> None:

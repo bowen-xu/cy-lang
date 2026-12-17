@@ -10,6 +10,7 @@ from contextlib import AbstractContextManager
 from functools import partial
 from typing import Protocol
 
+from cyc.compilation_inputs import CompilationInputs
 from cyc.cylib.loader import template_origin_archive
 from cyc.main_models import DependencySourceArtifacts, LinkInputPaths
 
@@ -104,6 +105,7 @@ def _dependency_source_artifacts(
     typeflow_return_gate: str = "off",
     externalize_imports: bool = False,
     qualify_public_functions: bool = False,
+    input_sink: CompilationInputs | None = None,
 ) -> DependencySourceArtifacts:
     if not link_inputs.dependency_source_paths:
         return DependencySourceArtifacts()
@@ -124,6 +126,7 @@ def _dependency_source_artifacts(
             typeflow_return_gate=typeflow_return_gate,
             externalize_imports=externalize_imports,
             qualify_public_functions=qualify_public_functions,
+            input_sink=input_sink,
         )
         digest = hashlib.sha256()
         digest.update(abs_path.encode("utf-8"))
@@ -157,6 +160,7 @@ def _prepared_dependency_source_ir(
     export_symbol_prefix: str | None = None,
     load_std_prelude: bool = True,
     search_paths: Sequence[str] = (),
+    input_sink: CompilationInputs | None = None,
 ) -> str:
     """Compile one dependency source into prepared, separately linkable provider IR."""
 
@@ -180,6 +184,7 @@ def _prepared_dependency_source_ir(
         profiler=profiler,
         prepare_ir_for_optimization=preparation,
         load_std_prelude=load_std_prelude,
+        input_sink=input_sink,
     )
 
 
@@ -234,6 +239,7 @@ def _dependency_source_import_artifacts(
     opt_level: int,
     profiler: _DependencyProfiler | None = None,
     typeflow_return_gate: str = "off",
+    input_sink: CompilationInputs | None = None,
 ) -> DependencySourceArtifacts:
     if not link_inputs.discover_dependency_source_imports:
         return DependencySourceArtifacts()
@@ -249,6 +255,7 @@ def _dependency_source_import_artifacts(
         typeflow_return_gate=typeflow_return_gate,
         externalize_imports=True,
         qualify_public_functions=True,
+        input_sink=input_sink,
     )
 
 
@@ -259,6 +266,7 @@ def _dependency_source_import_abi_irs(
     opt_level: int,
     profiler: _DependencyProfiler | None = None,
     typeflow_return_gate: str = "off",
+    input_sink: CompilationInputs | None = None,
 ) -> list[str]:
     if not link_inputs.discover_dependency_source_imports:
         return []
@@ -286,6 +294,7 @@ def _dependency_source_import_abi_irs(
             opt_level=opt_level,
             typeflow_return_gate=typeflow_return_gate,
             profiler=profiler,
+            input_sink=input_sink,
         )
         abi_irs.append(dependency_ir)
     return abi_irs
@@ -625,6 +634,7 @@ def dependency_source_artifacts(
     typeflow_return_gate: str = "off",
     externalize_imports: bool = False,
     qualify_public_functions: bool = False,
+    input_sink: CompilationInputs | None = None,
 ) -> DependencySourceArtifacts:
     """Compile explicit dependency sources and return object and interface ABI artifacts."""
 
@@ -635,6 +645,7 @@ def dependency_source_artifacts(
         typeflow_return_gate=typeflow_return_gate,
         externalize_imports=externalize_imports,
         qualify_public_functions=qualify_public_functions,
+        input_sink=input_sink,
     )
 
 
@@ -645,6 +656,7 @@ def dependency_source_import_artifacts(
     opt_level: int,
     profiler: _DependencyProfiler | None = None,
     typeflow_return_gate: str = "off",
+    input_sink: CompilationInputs | None = None,
 ) -> DependencySourceArtifacts:
     """Compile the import closure of dependency sources and return link artifacts."""
 
@@ -654,6 +666,7 @@ def dependency_source_import_artifacts(
         opt_level=opt_level,
         profiler=profiler,
         typeflow_return_gate=typeflow_return_gate,
+        input_sink=input_sink,
     )
 
 
@@ -664,6 +677,7 @@ def dependency_source_import_abi_irs(
     opt_level: int,
     profiler: _DependencyProfiler | None = None,
     typeflow_return_gate: str = "off",
+    input_sink: CompilationInputs | None = None,
 ) -> list[str]:
     """Generate interface ABI IR for the import closure of dependency sources."""
 
@@ -673,6 +687,7 @@ def dependency_source_import_abi_irs(
         opt_level=opt_level,
         profiler=profiler,
         typeflow_return_gate=typeflow_return_gate,
+        input_sink=input_sink,
     )
 
 

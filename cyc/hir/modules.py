@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import Protocol
 
+from cyc.compilation_inputs import CompilationInputs, file_sha256
 from cyc.cylib.errors import CylibError
 from cyc.cylib.loader import (
     find_cylib,
@@ -119,6 +120,7 @@ class _ModuleLoadContext:
     source_overrides: dict[str, str]
     diagnostic_sink: DiagnosticSink | None
     load_std_prelude: bool = True
+    input_sink: CompilationInputs | None = None
 
     @property
     def absolute_path(self) -> str:
@@ -221,6 +223,7 @@ def load_semantic_hir(
     source_overrides: Mapping[str, str] | None = None,
     diagnostic_sink: DiagnosticSink | None = None,
     load_std_prelude: bool = True,
+    input_sink: CompilationInputs | None = None,
 ) -> HirModule:
     """Load a Cy source file and its import dependencies into a semantically analyzed HIR module.
 
@@ -251,6 +254,8 @@ def load_semantic_hir(
             TypeFlow bootstrap fails.
         profiler: Compilation profiler receiving module loading stages, events,
             and HIR snapshots.
+        input_sink: Collects every source file, `.cylib` archive, and import resolution
+            this load consumes. In-memory source overrides make the report incomplete.
 
     Returns:
         A ``HirModule`` with import resolution, name binding, type inference,
@@ -267,6 +272,10 @@ def load_semantic_hir(
     )
     if diagnostic_sink is not None and diagnostic_sink.default_source_path is None:
         diagnostic_sink.default_source_path = os.path.abspath(filepath)
+    if input_sink is not None and normalized_overrides:
+        # An override replaces a file on disk, so the recorded file set no longer
+        # describes what was compiled.
+        input_sink.mark_incomplete("in-memory source overrides are active")
     context = _ModuleLoadContext(
         filepath=filepath,
         search_paths=(
@@ -283,6 +292,7 @@ def load_semantic_hir(
         source_overrides=normalized_overrides,
         diagnostic_sink=diagnostic_sink,
         load_std_prelude=load_std_prelude,
+        input_sink=input_sink,
     )
     profiler = context.profiler
     compiled = context.compiled
@@ -305,6 +315,7 @@ def load_semantic_hir(
         profiler=profiler,
         source_override=context.source_overrides.get(abs_path),
         diagnostic_sink=diagnostic_sink,
+        input_sink=context.input_sink,
     )
     hir_module.source_path = abs_path
     hir_module.include_entry_declarations = include_entry_declarations
@@ -318,6 +329,10 @@ def load_semantic_hir(
         origin_cylib = template_origin_archive(abs_path)
         if origin_cylib is not None:
             remap_hir_provenance_to_cyi(hir_module, origin_cylib)
+    if context.input_sink is not None and origin_cylib is not None:
+        # A materialized template is a pure function of its archive, so the archive is
+        # the input that matters; template caches may be cleared without invalidating.
+        _record_consumed_archive(context.input_sink, origin_cylib)
     if context.load_std_prelude:
         if os.path.abspath(filepath).startswith(os.path.abspath(BUILTINS_DIR) + os.sep):
             # Inject builtin modules directly into each other to avoid circular lookup failures.
@@ -489,6 +504,16 @@ def find_module(
     return None
 
 
+def _record_consumed_archive(input_sink: CompilationInputs, archive_path: str) -> None:
+    """Record a `.cylib` archive by its raw bytes, or flag the report if it vanished."""
+
+    digest = file_sha256(archive_path)
+    if digest is None:
+        input_sink.mark_incomplete(f"archive disappeared while compiling: {archive_path}")
+        return
+    input_sink.record_file(archive_path, digest)
+
+
 def _build_hir(
     filepath: str,
     module_name: str | None = None,
@@ -496,6 +521,7 @@ def _build_hir(
     profiler: _CompilerProfiler | None = None,
     source_override: str | None = None,
     diagnostic_sink: DiagnosticSink | None = None,
+    input_sink: CompilationInputs | None = None,
 ) -> tuple[HirModule, HirBuilder]:
     """Call parse() to obtain the ANTLR CST, then lower the CST to HIR with HirBuilder.
 
@@ -519,6 +545,12 @@ def _build_hir(
             open(filepath, encoding="utf-8") as source_file,
         ):
             source = source_file.read()
+        if input_sink is not None and template_origin_archive(abs_path) is None:
+            # The digest covers the decoded text, matching how the driver re-reads the
+            # file; materialized templates are recorded as their archive by the caller.
+            input_sink.record_file(
+                abs_path, sha256(source.encode("utf-8")).hexdigest(), is_source_text=True
+            )
     module_name = module_name or os.path.splitext(os.path.basename(filepath))[0]
     try:
         with profiler.stage(
@@ -637,6 +669,13 @@ def _resolve_imports(
                 source_path=context.absolute_path,
             )
 
+        if context.input_sink is not None:
+            # Recording the resolution lets the build driver detect a newly added
+            # module that now shadows this one on the search path.
+            context.input_sink.record_import(
+                imp.module, context.search_paths, module_file
+            )
+
         try:
             with profiler.stage(
                 "imports.load_module", module=imp.module, path=module_file
@@ -652,6 +691,7 @@ def _resolve_imports(
                     profiler=profiler,
                     source_overrides=context.source_overrides,
                     load_std_prelude=context.load_std_prelude,
+                    input_sink=context.input_sink,
                 )
         except ModuleLoadError as err:
             if context.diagnostic_sink is not None:

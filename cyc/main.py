@@ -30,19 +30,27 @@ Usage:
     python -m cyc.main inspect --check-cyi <stub.cyi> <lib.cylib>
     python -m cyc.main lljit-status [--json] [--enforce-complete]
         [--producer-plan] [--producer-plan-top-files N] [--linker-details]
+
+    run, build, and ir additionally accept:
+        --diagnostics-json FILE  on failure, also write the diagnostic as JSON to FILE
+    Environment honored by run, build, and ir:
+        CY_PROGRESS=1  stream top-level compiler stage progress lines to stderr
 """
 
 from __future__ import annotations
 
 import os
 import sys
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from cyc import main_dependencies
+from cyc._main_diagnostics import report_compile_failure
+from cyc.compilation_inputs import CompilationInputs
+from cyc.hir.diagnostics import DiagnosticSink
 from cyc.main_dependencies import (
     dependency_object_abi_irs as load_dependency_object_abi_irs,
 )
@@ -96,6 +104,13 @@ __all__: list[str] = [
     "build_file", "emit_ir", "main", "run_file", "show_lljit_status",
 ]
 
+
+class _EntrySinkKwargs(TypedDict, total=False):
+    """Keyword arguments ``_compile_entry_ir`` adds only when input reporting is active."""
+
+    input_sink: CompilationInputs
+
+
 # Preserve historical dataclass reflection path; definitions have moved to a side-effect-free model module.
 for _model in (CommonCompilerOptions, DependencySourceArtifacts, LinkInputPaths):
     _model.__module__ = __name__
@@ -128,6 +143,8 @@ def _compile_entry_ir(
     debug_info: bool,
     externalize_imports: bool,
     load_std_prelude: bool = True,
+    diagnostic_sink: DiagnosticSink | None = None,
+    input_sink: CompilationInputs | None = None,
 ) -> str:
     """Compile an entry source file while keeping legacy kwarg call shapes when inactive."""
 
@@ -135,6 +152,9 @@ def _compile_entry_ir(
     from cyc.profiler import CompilerProfiler
 
     active_profiler = cast(CompilerProfiler, profiler)
+    sink_kwargs: _EntrySinkKwargs = (
+        {} if input_sink is None else {"input_sink": input_sink}
+    )
     if not load_std_prelude:
         return compile_file(
             filepath,
@@ -142,8 +162,10 @@ def _compile_entry_ir(
             opt_level=opt_level,
             typeflow_return_gate=typeflow_return_gate,
             profiler=active_profiler,
+            diagnostic_sink=diagnostic_sink,
             debug_info=debug_info,
             load_std_prelude=False,
+            **sink_kwargs,
         )
     if externalize_imports and debug_info:
         return compile_file(
@@ -152,7 +174,9 @@ def _compile_entry_ir(
             opt_level=opt_level,
             typeflow_return_gate=typeflow_return_gate,
             profiler=active_profiler,
+            diagnostic_sink=diagnostic_sink,
             debug_info=True,
+            **sink_kwargs,
         )
     if externalize_imports:
         return compile_file(
@@ -161,6 +185,8 @@ def _compile_entry_ir(
             opt_level=opt_level,
             typeflow_return_gate=typeflow_return_gate,
             profiler=active_profiler,
+            diagnostic_sink=diagnostic_sink,
+            **sink_kwargs,
         )
     if debug_info:
         return compile_file(
@@ -168,13 +194,17 @@ def _compile_entry_ir(
             opt_level=opt_level,
             typeflow_return_gate=typeflow_return_gate,
             profiler=active_profiler,
+            diagnostic_sink=diagnostic_sink,
             debug_info=True,
+            **sink_kwargs,
         )
     return compile_file(
         filepath,
         opt_level=opt_level,
         typeflow_return_gate=typeflow_return_gate,
         profiler=active_profiler,
+        diagnostic_sink=diagnostic_sink,
+        **sink_kwargs,
     )
 
 
@@ -187,11 +217,24 @@ def run_file(
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
     no_std: bool = False,
+    diagnostics_json_path: str | None = None,
+    target_cache: bool = True,
 ) -> None:
-    """Compile and execute a Cy source file."""
+    """Compile and execute a Cy source file.
+
+    An unchanged target executes its previously linked image instead of recompiling;
+    programs with an active `.cylib` plan always take the full path because their JIT
+    images depend on dynamic provider loading.
+    """
 
     from cyc.compiler import CompileError
     from cyc.cylib.link_plan import discover_cylib_link_plan
+    from cyc.main_cache import (
+        build_cache_enabled,
+        record_run_result,
+        run_target_for,
+        target_or_none,
+    )
     from cyc.profiler import create_compiler_profiler
     from cyc.support import execute_linked_ir, link_support_into_module
 
@@ -201,7 +244,7 @@ def run_file(
         opt_level=opt_level,
         config=profile_config,
     )
-    print(f"Compiling {filepath}...", file=sys.stderr)
+    sink = DiagnosticSink()
     try:
         link_inputs = link_inputs or LinkInputPaths()
         if link_inputs.dependency_object_paths or link_inputs.dependency_source_paths:
@@ -213,52 +256,89 @@ def run_file(
         cylib_plan = discover_cylib_link_plan(
             filepath, forced_dynamic=link_inputs.forced_dynamic_modules
         )
-        with cylib_plan.truncation_session():
-            ir_str = _compile_entry_ir(
-                filepath,
-                opt_level=opt_level,
-                typeflow_return_gate=typeflow_return_gate,
-                profiler=profiler,
-                debug_info=debug_info,
-                externalize_imports=cylib_plan.active,
-                load_std_prelude=not no_std,
+        target = (
+            target_or_none(
+                lambda: run_target_for(
+                    filepath,
+                    opt_level=opt_level,
+                    debug_info=debug_info,
+                    no_std=no_std,
+                    typeflow_return_gate=typeflow_return_gate,
+                    link_inputs=link_inputs,
+                )
             )
-        dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
-            filepath,
-            link_inputs,
-            opt_level=opt_level,
-            profiler=profiler,
-            typeflow_return_gate=typeflow_return_gate,
+            if target_cache and build_cache_enabled() and not cylib_plan.active
+            else None
         )
-        linked_ir = link_support_into_module(
-            ir_str,
-            dependency_ir_modules=[
-                *_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
-                *cylib_plan.jit_dependency_irs(opt_level=opt_level),
-            ],
-            interface_abi_materialization_ir_modules=[
-                *dependency_source_import_abi_irs,
-                *cylib_plan.interface_abi_irs(),
-            ],
-            interface_abi_ir_modules=_read_ir_inputs(
-                link_inputs.interface_abi_ir_paths, label="interface ABI"
-            ),
-            opt_level=opt_level,
-            profiler=profiler,
-            include_std_provider_ir="std" not in cylib_plan.forced_module_names(),
-        )
-        if cylib_plan.active:
-            linked_ir = cylib_plan.bind_jit_lifecycle(linked_ir)
-            _ = cylib_plan.load_dynamic_images(ir_str)
-        result = execute_linked_ir(
-            linked_ir,
-            os.path.basename(filepath),
-            opt_level=opt_level,
-            profiler=profiler,
-        )
+        input_sink = target.inputs if target is not None else None
+        cached_ir = target.cached_run_image() if target is not None else None
+        if cached_ir is not None:
+            with profiler.stage("build.up_to_date", output=os.path.abspath(filepath)):
+                print(f"Up to date: {os.path.abspath(filepath)}", file=sys.stderr)
+            result = execute_linked_ir(
+                cached_ir,
+                os.path.basename(filepath),
+                opt_level=opt_level,
+                profiler=profiler,
+            )
+        else:
+            print(f"Compiling {filepath}...", file=sys.stderr)
+            with cylib_plan.truncation_session():
+                ir_str = _compile_entry_ir(
+                    filepath,
+                    opt_level=opt_level,
+                    typeflow_return_gate=typeflow_return_gate,
+                    profiler=profiler,
+                    debug_info=debug_info,
+                    externalize_imports=cylib_plan.active,
+                    load_std_prelude=not no_std,
+                    diagnostic_sink=sink,
+                    input_sink=input_sink,
+                )
+            dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
+                filepath,
+                link_inputs,
+                opt_level=opt_level,
+                profiler=profiler,
+                typeflow_return_gate=typeflow_return_gate,
+                input_sink=input_sink,
+            )
+            linked_ir = link_support_into_module(
+                ir_str,
+                dependency_ir_modules=[
+                    *_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
+                    *cylib_plan.jit_dependency_irs(opt_level=opt_level),
+                ],
+                interface_abi_materialization_ir_modules=[
+                    *dependency_source_import_abi_irs,
+                    *cylib_plan.interface_abi_irs(),
+                ],
+                interface_abi_ir_modules=_read_ir_inputs(
+                    link_inputs.interface_abi_ir_paths, label="interface ABI"
+                ),
+                opt_level=opt_level,
+                profiler=profiler,
+                include_std_provider_ir="std" not in cylib_plan.forced_module_names(),
+            )
+            if cylib_plan.active:
+                linked_ir = cylib_plan.bind_jit_lifecycle(linked_ir)
+                _ = cylib_plan.load_dynamic_images(ir_str)
+            if target is not None:
+                record_run_result(target, linked_ir)
+            result = execute_linked_ir(
+                linked_ir,
+                os.path.basename(filepath),
+                opt_level=opt_level,
+                profiler=profiler,
+            )
     except (CompileError, RuntimeError, ValueError) as e:
         profiler.finish(status="error", error=str(e))
-        print(str(e), file=sys.stderr)
+        report_compile_failure(
+            e,
+            diagnostics=sink.diagnostics,
+            entry_path=filepath,
+            diagnostics_json_path=diagnostics_json_path,
+        )
         sys.exit(1)
     profiler.finish()
 
@@ -273,6 +353,7 @@ def emit_ir(
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
     no_std: bool = False,
+    diagnostics_json_path: str | None = None,
 ) -> None:
     """Compile a Cy source file and emit the linked LLVM IR to stdout."""
 
@@ -287,6 +368,7 @@ def emit_ir(
         opt_level=opt_level,
         config=profile_config,
     )
+    sink = DiagnosticSink()
     try:
         link_inputs = link_inputs or LinkInputPaths()
         cylib_plan = discover_cylib_link_plan(
@@ -301,6 +383,7 @@ def emit_ir(
                 debug_info=debug_info,
                 externalize_imports=cylib_plan.active,
                 load_std_prelude=not no_std,
+                diagnostic_sink=sink,
             )
         dependency_irs = [
             *_read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency"),
@@ -343,7 +426,12 @@ def emit_ir(
         print(ir_str)
     except (CompileError, RuntimeError, ValueError) as e:
         profiler.finish(status="error", error=str(e))
-        print(str(e), file=sys.stderr)
+        report_compile_failure(
+            e,
+            diagnostics=sink.diagnostics,
+            entry_path=filepath,
+            diagnostics_json_path=diagnostics_json_path,
+        )
         sys.exit(1)
 
 def build_file(
@@ -358,18 +446,24 @@ def build_file(
     typeflow_return_gate: str = "off",
     cylib_linkage: str = "static",
     no_std: bool = False,
+    diagnostics_json_path: str | None = None,
+    target_cache: bool = True,
 ) -> None:
-    """Compile a Cy source file into an executable, object, archive, shared library, or `.cylib`."""
+    """Compile a Cy source file into an executable, object, archive, shared library, or `.cylib`.
 
-    from cyc.compiler import CompileError
-    from cyc.cylib.link_plan import discover_cylib_link_plan
-    from cyc.profiler import create_compiler_profiler
-    from cyc.support import (
-        compile_to_exe,
-        compile_to_object,
-        compile_to_shared_library,
-        compile_to_static_archive,
+    An unchanged target keeps its previous artifacts instead of being rebuilt; the
+    ``Built:`` line is printed either way.
+    """
+
+    from cyc.main_cache import (
+        build_artifact_paths,
+        build_cache_enabled,
+        build_target_for,
+        record_build_result,
+        target_or_none,
     )
+    from cyc.profiler import create_compiler_profiler
+    from cyc.support_artifacts import default_artifact_path
 
     profiler = create_compiler_profiler(
         command="build",
@@ -377,6 +471,43 @@ def build_file(
         opt_level=opt_level,
         config=profile_config,
     )
+    # Step 1: Ask the build driver whether the previous artifacts are still current.
+    # This runs before the compiler and linker are imported, so an up-to-date build
+    # pays only for hashing what its stamp recorded.
+    target = None
+    if target_cache and build_cache_enabled() and emit in _CACHED_BUILD_EMIT_KINDS:
+        target = target_or_none(
+            lambda: build_target_for(
+                filepath,
+                output,
+                emit=emit,
+                opt_level=opt_level,
+                debug_info=debug_info,
+                no_std=no_std,
+                typeflow_return_gate=typeflow_return_gate,
+                cylib_linkage=cylib_linkage,
+                link_inputs=link_inputs or LinkInputPaths(),
+            )
+        )
+        if target is not None and target.check().is_fresh:
+            artifact = default_artifact_path(filepath, output, emit=emit)
+            with profiler.stage("build.up_to_date", output=artifact):
+                print(f"Up to date: {artifact}", file=sys.stderr)
+            profiler.finish()
+            print(f"Built: {artifact}")
+            return
+
+    from cyc.compiler import CompileError
+    from cyc.cylib.link_plan import discover_cylib_link_plan
+    from cyc.support import (
+        compile_to_exe,
+        compile_to_object,
+        compile_to_shared_library,
+        compile_to_static_archive,
+    )
+
+    sink = DiagnosticSink()
+    input_sink = target.inputs if target is not None else None
     try:
         if emit not in _BUILD_EMIT_KINDS:
             raise ValueError(f"invalid build emit kind: {emit}")
@@ -432,6 +563,7 @@ def build_file(
             opt_level=opt_level,
             profiler=profiler,
             typeflow_return_gate=typeflow_return_gate,
+            input_sink=input_sink,
         )
         externalize_imports = (
             bool(dependency_source_import_artifacts.object_paths) or cylib_plan.active
@@ -446,7 +578,9 @@ def build_file(
                         opt_level=opt_level,
                         typeflow_return_gate=typeflow_return_gate,
                         profiler=profiler,
+                        diagnostic_sink=sink,
                         load_std_prelude=False,
+                        input_sink=input_sink,
                     )
                 else:
                     ir_str, debug_manifest = compile_file_with_debug_manifest(
@@ -455,6 +589,8 @@ def build_file(
                         opt_level=opt_level,
                         typeflow_return_gate=typeflow_return_gate,
                         profiler=profiler,
+                        diagnostic_sink=sink,
+                        input_sink=input_sink,
                     )
             else:
                 if no_std:
@@ -464,7 +600,9 @@ def build_file(
                         opt_level=opt_level,
                         typeflow_return_gate=typeflow_return_gate,
                         profiler=profiler,
+                        diagnostic_sink=sink,
                         load_std_prelude=False,
+                        input_sink=input_sink,
                     )
                 else:
                     ir_str = compile_file(
@@ -473,12 +611,15 @@ def build_file(
                         opt_level=opt_level,
                         typeflow_return_gate=typeflow_return_gate,
                         profiler=profiler,
+                        diagnostic_sink=sink,
+                        input_sink=input_sink,
                     )
         dependency_source_artifacts = _dependency_source_artifacts(
             link_inputs,
             opt_level=opt_level,
             profiler=profiler,
             typeflow_return_gate=typeflow_return_gate,
+            input_sink=input_sink,
         )
         cylib_source_artifacts = (
             _dependency_source_artifacts(
@@ -488,6 +629,7 @@ def build_file(
                 typeflow_return_gate=typeflow_return_gate,
                 externalize_imports=True,
                 qualify_public_functions=True,
+                input_sink=input_sink,
             )
             if cylib_plan.active and not link_inputs.discover_dependency_source_imports
             else DependencySourceArtifacts()
@@ -610,14 +752,27 @@ def build_file(
             )
     except (CompileError, RuntimeError, ValueError) as e:
         profiler.finish(status="error", error=str(e))
-        print(str(e), file=sys.stderr)
+        report_compile_failure(
+            e,
+            diagnostics=sink.diagnostics,
+            entry_path=filepath,
+            diagnostics_json_path=diagnostics_json_path,
+        )
         sys.exit(1)
     profiler.finish()
+    if target is not None:
+        # Step N: Let the driver record the artifacts together with everything this
+        # build consumed, so the next build can skip it.
+        artifacts = build_artifact_paths(artifact, emit=emit, debug_info=debug_info)
+        record_build_result(target, artifacts)
     print(f"Built: {artifact}")
 
 _BUILD_EMIT_KINDS = frozenset(
     {"executable", "object", "static-archive", "shared-library", "cylib"}
 )
+# `--emit cylib` packages through its own builder rather than ``compile_file``, so the
+# driver has no compiler input report for it.
+_CACHED_BUILD_EMIT_KINDS = frozenset(_BUILD_EMIT_KINDS - {"cylib"})
 _BUILD_EMIT_USAGE = (
     "build --emit expects executable, object, static-archive, shared-library, or cylib"
 )
@@ -668,6 +823,8 @@ def main() -> None:
                 link_inputs=options.link_inputs,
                 typeflow_return_gate=options.typeflow_return_gate,
                 no_std=True,
+                diagnostics_json_path=options.diagnostics_json_path,
+                target_cache=not options.force_build,
             )
         else:
             run_file(
@@ -677,6 +834,8 @@ def main() -> None:
                 profile_config=options.profile_config,
                 link_inputs=options.link_inputs,
                 typeflow_return_gate=options.typeflow_return_gate,
+                diagnostics_json_path=options.diagnostics_json_path,
+                target_cache=not options.force_build,
             )
         return
     if command == "ir" and len(sys.argv) >= 3:
@@ -692,6 +851,7 @@ def main() -> None:
                 link_inputs=options.link_inputs,
                 typeflow_return_gate=options.typeflow_return_gate,
                 no_std=True,
+                diagnostics_json_path=options.diagnostics_json_path,
             )
         else:
             emit_ir(
@@ -701,6 +861,7 @@ def main() -> None:
                 profile_config=options.profile_config,
                 link_inputs=options.link_inputs,
                 typeflow_return_gate=options.typeflow_return_gate,
+                diagnostics_json_path=options.diagnostics_json_path,
             )
         return
     if command == "build" and len(sys.argv) >= 3:
@@ -742,6 +903,8 @@ def main() -> None:
                 typeflow_return_gate=options.typeflow_return_gate,
                 cylib_linkage=cylib_linkage,
                 no_std=True,
+                diagnostics_json_path=options.diagnostics_json_path,
+                target_cache=not options.force_build,
             )
         else:
             build_file(
@@ -754,12 +917,18 @@ def main() -> None:
                 link_inputs=options.link_inputs,
                 typeflow_return_gate=options.typeflow_return_gate,
                 cylib_linkage=cylib_linkage,
+                diagnostics_json_path=options.diagnostics_json_path,
+                target_cache=not options.force_build,
             )
         return
     if command == "inspect":
         from cyc.cylib.cli import run_inspect
 
         sys.exit(run_inspect(sys.argv[2:]))
+    if command == "cache":
+        from cyc.main_cache import run_cache_command
+
+        sys.exit(run_cache_command(sys.argv[2:]))
     if command == "lljit-status":
         args = sys.argv[2:]
         json_output = False

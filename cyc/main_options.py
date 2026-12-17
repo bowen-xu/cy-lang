@@ -27,6 +27,18 @@ Usage:
     python -m cyc.main inspect --check-cyi <stub.cyi> <lib.cylib>
     python -m cyc.main lljit-status [--json] [--enforce-complete] [--producer-plan]
         [--producer-plan-top-files N] [--linker-details]
+    python -m cyc.main cache status
+    python -m cyc.main cache prune [--days N]
+    python -m cyc.main cache clear
+
+    run, build, and ir additionally accept:
+        --diagnostics-json FILE  on failure, also write the diagnostic as JSON to FILE
+    run and build additionally accept:
+        --force-build  rebuild even when the target is already up to date
+    Environment honored by run, build, and ir:
+        CY_PROGRESS=1  stream top-level compiler stage progress lines to stderr
+    Environment honored by run and build:
+        CY_BUILD_CACHE=0  rebuild every time instead of skipping unchanged targets
 """
 
 from __future__ import annotations
@@ -55,6 +67,9 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
     profile_enabled = os.environ.get("CY_PROFILE") == "1"
     profile_dir = os.environ.get("CY_PROFILE_DIR", ".cy-profile")
     profile_snapshots = os.environ.get("CY_PROFILE_SNAPSHOTS", "summary")
+    # Stage progress streaming is an opt-in integration hook for front ends that need live
+    # feedback while the compiler runs; it never changes compilation results.
+    profile_progress = os.environ.get("CY_PROGRESS") == "1"
     dependency_ir_paths: list[str] = []
     dependency_object_paths: list[str] = []
     dependency_source_paths: list[str] = []
@@ -63,6 +78,8 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
     forced_dynamic_modules: list[str] = []
     typeflow_return_gate: str | None = None
     no_std = False
+    force_build = False
+    diagnostics_json_path: str | None = None
     i = 0
     while i < len(args):
         arg = args[i]
@@ -135,6 +152,15 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
             forced_dynamic_modules.append(arg.split("=", 1)[1])
         elif arg == "--no-std":
             no_std = True
+        elif arg == "--force-build":
+            force_build = True
+        elif arg == "--diagnostics-json":
+            i += 1
+            if i >= len(args):
+                _usage_error("--diagnostics-json expects a file path")
+            diagnostics_json_path = args[i]
+        elif arg.startswith("--diagnostics-json="):
+            diagnostics_json_path = arg.split("=", 1)[1]
         else:
             remaining.append(arg)
         i += 1
@@ -148,6 +174,7 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
         enabled=profile_enabled,
         output_dir=profile_dir,
         snapshots=profile_snapshots,
+        progress=profile_progress,
     )
     if debug_info and not explicit_opt_level:
         opt_level = 0
@@ -165,6 +192,8 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
         ),
         typeflow_return_gate=typeflow_return_gate,
         no_std=no_std,
+        diagnostics_json_path=diagnostics_json_path,
+        force_build=force_build,
     )
 
 

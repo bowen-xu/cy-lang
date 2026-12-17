@@ -1,7 +1,8 @@
-"""Optional compiler profiling and JSON-first pipeline snapshots."""
+"""Optional compiler profiling, JSON-first pipeline snapshots, and streamed stage progress."""
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -10,7 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
+from typing import Final, TextIO, cast
 
 from cyc.profile_snapshots import (
     SCHEMA_VERSION,
@@ -25,22 +26,37 @@ from cyc.profile_snapshots import (
 
 __all__: list[str] = [
     "NULL_COMPILER_PROFILER",
+    "PROGRESS_LINE_PREFIX",
     "SCHEMA_VERSION",
     "CompilerProfileConfig",
     "CompilerProfiler",
     "NullCompilerProfiler",
+    "StreamProgressCompilerProfiler",
     "build_snapshot",
     "create_compiler_profiler",
 ]
 
+# Every streamed stage line is ``PROGRESS_LINE_PREFIX`` followed by one JSON object on stderr.
+# Front ends (such as the DAP adapter) match this exact prefix, so it is a stable contract.
+PROGRESS_LINE_PREFIX: Final[str] = "##cy-progress##"
+
 
 @dataclass(frozen=True)
 class CompilerProfileConfig:
-    """Describe whether the compiler profiler is enabled, its output location, and its snapshot level."""
+    """Describe profiler enablement, its output location, snapshot level, and progress streaming.
+
+    Attributes:
+        enabled: Record a full on-disk profile with :class:`CompilerProfiler`.
+        output_dir: Root directory that receives profiling runs.
+        snapshots: Snapshot verbosity: ``off``, ``summary``, or ``full``.
+        progress: Stream top-level stage progress lines to stderr instead of recording a
+            profile. Ignored when ``enabled`` is set, because recording wins.
+    """
 
     enabled: bool = False
     output_dir: str = ".cy-profile"
     snapshots: str = "summary"
+    progress: bool = False
 
 
 class NullCompilerProfiler:
@@ -93,24 +109,103 @@ class NullCompilerProfiler:
 NULL_COMPILER_PROFILER = NullCompilerProfiler()
 
 
+class StreamProgressCompilerProfiler:
+    """Emit machine-readable top-level stage progress lines on a text stream.
+
+    Selected by ``CY_PROGRESS=1`` for interactive front ends such as the DAP adapter: the
+    compiler keeps its default behavior, but every top-level pipeline stage announces its
+    start on stderr as one :data:`PROGRESS_LINE_PREFIX` line followed by a JSON object with
+    ``stage`` and ``meta`` keys. Nested stages are suppressed so the stream stays low-volume
+    and stable; nothing is recorded and no files are written.
+    """
+
+    # Only ``CompilerProfiler`` owns on-disk profile output, so recording stays disabled.
+    enabled: bool = False
+
+    _stream: TextIO | None
+    _depth: int
+
+    def __init__(self, *, stream: TextIO | None = None) -> None:
+        """Bind the profiler to an output stream, defaulting to the process stderr."""
+
+        self._stream = stream
+        self._depth = 0
+
+    @contextmanager
+    def stage(self, name: str, **meta: object) -> Generator[None, None, None]:
+        """Announce top-level stages on entry and track nesting depth for suppression."""
+
+        if self._depth == 0:
+            self._write_stage(name, meta)
+        self._depth += 1
+        try:
+            yield
+        finally:
+            self._depth -= 1
+
+    def event(self, name: str, **meta: object) -> None:
+        """Ignore a profiling event; progress streaming reports stages only."""
+
+        _ = name, meta
+
+    def snapshot(
+        self,
+        name: str,
+        obj: object,
+        *,
+        kind: str,
+        meta: dict[str, object] | None = None,
+    ) -> None:
+        """Ignore a snapshot request."""
+
+        _ = name, obj, kind, meta
+
+    def artifact(
+        self,
+        name: str,
+        content: str | bytes,
+        *,
+        suffix: str = ".txt",
+        meta: dict[str, object] | None = None,
+    ) -> None:
+        """Ignore an artifact write."""
+
+        _ = name, content, suffix, meta
+
+    def finish(self, *, status: str = "ok", error: str | None = None) -> None:
+        """Ignore profiling completion."""
+
+        _ = status, error
+
+    def _write_stage(self, name: str, meta: Mapping[str, object]) -> None:
+        payload = json.dumps(
+            {"stage": name, "meta": json_safe(meta)}, ensure_ascii=False
+        )
+        stream = sys.stderr if self._stream is None else self._stream
+        stream.write(f"{PROGRESS_LINE_PREFIX}{payload}\n")
+        stream.flush()
+
+
 def create_compiler_profiler(
     *,
     command: str,
     filepath: str,
     opt_level: int,
     config: CompilerProfileConfig | None = None,
-) -> CompilerProfiler | NullCompilerProfiler:
-    """Create a real or no-op profiler based on configuration."""
+) -> CompilerProfiler | NullCompilerProfiler | StreamProgressCompilerProfiler:
+    """Create a recording, progress-streaming, or no-op profiler based on configuration."""
 
     config = config or CompilerProfileConfig()
-    if not config.enabled:
-        return NULL_COMPILER_PROFILER
-    return CompilerProfiler(
-        command=command,
-        filepath=filepath,
-        opt_level=opt_level,
-        config=config,
-    )
+    if config.enabled:
+        return CompilerProfiler(
+            command=command,
+            filepath=filepath,
+            opt_level=opt_level,
+            config=config,
+        )
+    if config.progress:
+        return StreamProgressCompilerProfiler()
+    return NULL_COMPILER_PROFILER
 
 
 class CompilerProfiler:
