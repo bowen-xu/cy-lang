@@ -5428,10 +5428,13 @@ class OptimizationCliTests(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(source)
             env = dict(os.environ, CY_CACHE_DIR=cache_dir)
+            # The build runs twice and the latest profile is inspected, so the second run must
+            # link again instead of being skipped as an unchanged target by the build cache.
             command = [
                 CY,
                 "build",
                 "-O0",
+                "--force-build",
                 "--profile",
                 "--profile-dir",
                 profile_dir,

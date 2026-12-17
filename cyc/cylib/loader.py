@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Final
 
+from cyc.cache_root import cy_cache_root
 from cyc.cylib.archive import CylibArchive, write_bytes_atomically
 from cyc.cylib.cyi_exporter import cyi_path_for
 from cyc.cylib.errors import CylibFormatError
@@ -37,9 +38,6 @@ __all__: list[str] = [
 CYLIB_SUFFIX: Final[str] = ".cylib"
 _TEMPLATE_DIR: Final[str] = "cylib-templates"
 _ORIGIN_FILE: Final[str] = ".cylib-origin"
-_PROJECT_ROOT: Final[str] = os.path.dirname(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +60,7 @@ class MaterializedTemplate:
 def cylib_cache_root() -> str:
     """Return the Cy cache root (same policy as ``cyc.support.cy_cache_root``)."""
 
-    return os.environ.get("CY_CACHE_DIR", os.path.join(_PROJECT_ROOT, ".cache", "cy"))
+    return cy_cache_root()
 
 
 def open_cylib(path: str) -> CylibArchive:

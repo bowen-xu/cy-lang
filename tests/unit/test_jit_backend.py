@@ -1,3 +1,4 @@
+import os
 import tempfile
 import types
 import unittest
@@ -5,11 +6,9 @@ from contextlib import nullcontext
 from pathlib import Path
 from unittest import mock
 
+from cyc import jit_backend, legacy_llvm_backend, support
 from cyc import main as cy_main
-from cyc import jit_backend
-from cyc import legacy_llvm_backend
-from cyc import support
-
+from cyc.compilation_inputs import CompilationInputs, source_text_sha256
 
 MINIMAL_MAIN_IR = """
 define i64 @main() {
@@ -17,6 +16,17 @@ entry:
   ret i64 42
 }
 """
+
+
+def _compile_recording_entry(filepath: str, **kwargs: object) -> str:
+    """Stand in for ``compile_file`` while still reporting the entry as a consumed input."""
+
+    input_sink = kwargs.get("input_sink")
+    if isinstance(input_sink, CompilationInputs):
+        digest = source_text_sha256(filepath)
+        if digest is not None:
+            input_sink.record_file(filepath, digest, is_source_text=True)
+    return MINIMAL_MAIN_IR
 
 
 def _fake_lljit_module():
@@ -463,13 +473,14 @@ entry:
                 with mock.patch("cyc.support.link_support_into_module", return_value="linked ir") as link_support:
                     with mock.patch("cyc.support.execute_linked_ir", return_value=42) as execute:
                         with mock.patch("builtins.print"):
-                            cy_main.run_file(str(source), opt_level=2)
+                            cy_main.run_file(str(source), opt_level=2, target_cache=False)
 
         compile_file.assert_called_once_with(
             str(source),
             opt_level=2,
             typeflow_return_gate="off",
             profiler=mock.ANY,
+            diagnostic_sink=mock.ANY,
         )
         link_support.assert_called_once_with(
             MINIMAL_MAIN_IR,
@@ -478,8 +489,50 @@ entry:
             interface_abi_ir_modules=[],
             opt_level=2,
             profiler=mock.ANY,
+            include_std_provider_ir=True,
         )
         execute.assert_called_once_with("linked ir", "main.cy", opt_level=2, profiler=mock.ANY)
+
+    def test_run_file_reuses_linked_image_of_unchanged_target(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "main.cy"
+            source.write_text("def main() -> int64:\n    return 42\n", encoding="utf-8")
+            with (
+                mock.patch.dict(os.environ, {"CY_CACHE_DIR": str(Path(tmp) / "cache")}),
+                mock.patch(
+                    "cyc.compiler.compile_file", side_effect=_compile_recording_entry
+                ) as compile_file,
+                mock.patch("cyc.support.link_support_into_module", return_value="linked ir") as link,
+                mock.patch("cyc.support.execute_linked_ir", return_value=42) as execute,
+                mock.patch("builtins.print"),
+            ):
+                cy_main.run_file(str(source), opt_level=2)
+                cy_main.run_file(str(source), opt_level=2)
+
+        # The second run skips compilation and linking but still goes through the JIT.
+        compile_file.assert_called_once()
+        link.assert_called_once()
+        self.assertEqual(execute.call_count, 2)
+        self.assertEqual(execute.call_args_list[1].args[0], "linked ir")
+
+    def test_run_file_recompiles_when_cached_source_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "main.cy"
+            source.write_text("def main() -> int64:\n    return 42\n", encoding="utf-8")
+            with (
+                mock.patch.dict(os.environ, {"CY_CACHE_DIR": str(Path(tmp) / "cache")}),
+                mock.patch(
+                    "cyc.compiler.compile_file", side_effect=_compile_recording_entry
+                ) as compile_file,
+                mock.patch("cyc.support.link_support_into_module", return_value="linked ir"),
+                mock.patch("cyc.support.execute_linked_ir", return_value=42),
+                mock.patch("builtins.print"),
+            ):
+                cy_main.run_file(str(source), opt_level=2)
+                source.write_text("def main() -> int64:\n    return 43\n", encoding="utf-8")
+                cy_main.run_file(str(source), opt_level=2)
+
+        self.assertEqual(compile_file.call_count, 2)
 
     def test_link_support_into_module_materializes_but_does_not_link_interface_abi_sidecars(self):
         fake_lljit = _fake_lljit_module()

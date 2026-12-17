@@ -1,0 +1,530 @@
+"""Unit tests for the build driver: stamps, the target store, and the per-target coordinator."""
+
+from __future__ import annotations
+
+import dataclasses
+import os
+import tempfile
+import time
+import unittest
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from unittest import mock
+
+from cyc import cache_root as cyc_root
+from cyc import support
+from cyc.cache import BuildTarget, Freshness, TargetStore
+from cyc.cache.compiler_identity import (
+    distribution_fingerprint,
+    native_toolchain_fingerprint,
+)
+from cyc.cache.target_stamp import (
+    BUILD_KIND,
+    RUN_KIND,
+    STAMP_SCHEMA,
+    ArtifactDigest,
+    BuildStamp,
+    StampFormatError,
+    TargetIdentity,
+    changed_key_factors,
+    compute_target_key,
+    decode_stamp,
+    encode_stamp,
+)
+from cyc.cache_root import cy_cache_root
+from cyc.compilation_inputs import CompilationInputs, file_sha256, source_text_sha256
+from cyc.cylib.loader import cylib_cache_root
+
+_ENTRY_SOURCE = "def main() -> int64:\n    return helper.double(21)\n"
+_HELPER_SOURCE = "def double(x: int64) -> int64:\n    return x * 2\n"
+
+
+@dataclass(frozen=True, slots=True)
+class _StoreFixture:
+    """A temporary cache root together with the target store living in it."""
+
+    root: Path
+    store: TargetStore
+
+
+def _store_fixture(testcase: unittest.TestCase) -> _StoreFixture:
+    tmp = tempfile.TemporaryDirectory()
+    testcase.addCleanup(tmp.cleanup)
+    root = Path(tmp.name)
+    return _StoreFixture(root=root, store=TargetStore(root=str(root / "targets")))
+
+
+def _identity(kind: str = BUILD_KIND, entry: str = "/proj/main.cy") -> TargetIdentity:
+    return TargetIdentity(
+        kind=kind, entry_path=entry, output_path="/proj/main", working_directory="/proj"
+    )
+
+
+def _stamp(
+    identity: TargetIdentity | None = None,
+    *,
+    inputs: CompilationInputs | None = None,
+    artifacts: tuple[ArtifactDigest, ...] = (),
+    schema: int = STAMP_SCHEMA,
+    key: str = "key",
+) -> BuildStamp:
+    return BuildStamp(
+        schema=schema,
+        identity=identity if identity is not None else _identity(),
+        key=key,
+        key_factors={"opt_level": "0"},
+        inputs=inputs if inputs is not None else CompilationInputs(),
+        artifacts=artifacts,
+    )
+
+
+def _artifact_digest(path: Path) -> ArtifactDigest:
+    return ArtifactDigest(path=str(path), sha256=file_sha256(str(path)) or "missing")
+
+
+def _record_source(inputs: CompilationInputs, path: Path) -> None:
+    inputs.record_file(
+        str(path), source_text_sha256(str(path)) or "missing", is_source_text=True
+    )
+
+
+def _write(root: Path, relative: str, payload: str) -> Path:
+    path = root / relative
+    _ = path.parent.mkdir(parents=True, exist_ok=True)
+    _ = path.write_text(payload, encoding="utf-8")
+    return path
+
+
+class CacheRootTests(unittest.TestCase):
+    def test_every_entry_point_shares_one_policy(self) -> None:
+        # ``cyc.support`` exposes a legacy alias and the `.cylib` loader has its own name;
+        # delegating both to one definition must not introduce mutual recursion.
+        with mock.patch.dict(os.environ, {"CY_CACHE_DIR": "/custom/cache"}):
+            self.assertEqual(cy_cache_root(), "/custom/cache")
+            self.assertEqual(cylib_cache_root(), "/custom/cache")
+            self.assertEqual(support.cy_cache_root(), "/custom/cache")
+
+        with mock.patch.dict(os.environ, {}, clear=True):
+            expected = os.path.join(
+                Path(cyc_root.__file__).parent.parent, ".cache", "cy"
+            )
+            self.assertEqual(cy_cache_root(), expected)
+            self.assertEqual(cylib_cache_root(), expected)
+            self.assertEqual(support.cy_cache_root(), expected)
+
+
+class TargetStampTests(unittest.TestCase):
+    def test_stamp_id_is_stable_and_separates_targets(self) -> None:
+        self.assertEqual(_identity().stamp_id(), _identity().stamp_id())
+        self.assertNotEqual(
+            _identity().stamp_id(), _identity(entry="/proj/other.cy").stamp_id()
+        )
+        self.assertNotEqual(_identity().stamp_id(), _identity(kind=RUN_KIND).stamp_id())
+        self.assertEqual(len(_identity().stamp_id()), 32)
+
+    def test_target_key_ignores_factor_order_and_follows_every_value(self) -> None:
+        first = compute_target_key({"a": "1", "b": "2"})
+
+        self.assertEqual(first, compute_target_key({"b": "2", "a": "1"}))
+        self.assertNotEqual(first, compute_target_key({"a": "1", "b": "3"}))
+        self.assertNotEqual(first, compute_target_key({"a": "1", "b": "2", "c": ""}))
+
+    def test_changed_key_factors_names_only_differing_factors(self) -> None:
+        changed = changed_key_factors(
+            {"a": "1", "b": "2"}, {"a": "1", "b": "9", "c": "3"}
+        )
+
+        self.assertEqual(changed, ["b", "c"])
+
+    def test_stamp_round_trip_preserves_every_field(self) -> None:
+        inputs = CompilationInputs()
+        inputs.record_file("/proj/main.cy", "a" * 64, is_source_text=True)
+        inputs.record_import("helper", ["/proj"], "/proj/helper.cy")
+        stamp = _stamp(
+            inputs=inputs,
+            artifacts=(ArtifactDigest(path="/proj/main", sha256="b" * 64),),
+        )
+
+        self.assertEqual(decode_stamp(encode_stamp(stamp)), stamp)
+
+    def test_decode_stamp_rejects_malformed_documents(self) -> None:
+        valid = encode_stamp(_stamp())
+        without_artifacts = dataclasses.replace(_stamp())
+        payloads: Sequence[bytes] = [
+            b"",
+            b"not json",
+            b"[]",
+            valid.replace(b'"key": "key"', b'"key": 7'),
+            valid.replace(b'"schema": 1', b'"schema": "1"'),
+            encode_stamp(without_artifacts).replace(
+                b'"artifacts": []', b'"artifacts": {}'
+            ),
+        ]
+        for payload in payloads:
+            with (
+                self.subTest(payload=payload[:40]),
+                self.assertRaises(StampFormatError),
+            ):
+                _ = decode_stamp(payload)
+
+
+class TargetStoreCheckTests(unittest.TestCase):
+    def test_target_without_stamp_is_stale(self) -> None:
+        fixture = _store_fixture(self)
+
+        freshness = fixture.store.check(_identity(), key="key", key_factors={})
+
+        self.assertEqual(freshness, Freshness(False, "no build stamp"))
+
+    def test_recorded_target_is_fresh_until_an_input_changes(self) -> None:
+        fixture = _store_fixture(self)
+        entry = _write(fixture.root, "main.cy", _ENTRY_SOURCE)
+        helper = _write(fixture.root, "helper.cy", _HELPER_SOURCE)
+        artifact = _write(fixture.root, "main", "binary")
+        inputs = CompilationInputs()
+        for path in (entry, helper):
+            _record_source(inputs, path)
+        inputs.record_import("helper", [str(fixture.root)], str(helper))
+        fixture.store.write_stamp(
+            _stamp(inputs=inputs, artifacts=(_artifact_digest(artifact),))
+        )
+
+        fresh = fixture.store.check(
+            _identity(), key="key", key_factors={"opt_level": "0"}
+        )
+        self.assertEqual(fresh, Freshness(True, ""))
+
+        _ = helper.write_text(_HELPER_SOURCE.replace("* 2", "* 3"), encoding="utf-8")
+
+        stale = fixture.store.check(
+            _identity(), key="key", key_factors={"opt_level": "0"}
+        )
+        self.assertEqual(stale, Freshness(False, f"input changed: {helper}"))
+
+    def test_changed_key_reports_the_factors_that_moved(self) -> None:
+        fixture = _store_fixture(self)
+        fixture.store.write_stamp(_stamp())
+
+        freshness = fixture.store.check(
+            _identity(), key="other", key_factors={"opt_level": "2"}
+        )
+
+        self.assertEqual(
+            freshness, Freshness(False, "build options changed: opt_level")
+        )
+
+    def test_line_ending_only_edit_keeps_the_target_fresh(self) -> None:
+        fixture = _store_fixture(self)
+        entry = _write(fixture.root, "main.cy", _ENTRY_SOURCE)
+        inputs = CompilationInputs()
+        _record_source(inputs, entry)
+        fixture.store.write_stamp(_stamp(inputs=inputs))
+
+        _ = entry.write_bytes(_ENTRY_SOURCE.replace("\n", "\r\n").encode("utf-8"))
+
+        freshness = fixture.store.check(_identity(), key="key", key_factors={})
+        self.assertEqual(freshness, Freshness(True, ""))
+
+    def test_missing_or_modified_artifact_is_stale(self) -> None:
+        fixture = _store_fixture(self)
+        artifact = _write(fixture.root, "main", "binary")
+        fixture.store.write_stamp(_stamp(artifacts=(_artifact_digest(artifact),)))
+
+        _ = artifact.write_text("replaced", encoding="utf-8")
+        modified = fixture.store.check(_identity(), key="key", key_factors={})
+        _ = artifact.unlink()
+        missing = fixture.store.check(_identity(), key="key", key_factors={})
+
+        self.assertEqual(modified, Freshness(False, f"artifact changed: {artifact}"))
+        self.assertEqual(missing, Freshness(False, f"artifact changed: {artifact}"))
+
+    def test_new_module_shadowing_an_import_is_stale(self) -> None:
+        fixture = _store_fixture(self)
+        early = fixture.root / "early"
+        late = fixture.root / "late"
+        _ = late.mkdir()
+        resolved = _write(fixture.root, "late/helper.cy", _HELPER_SOURCE)
+        _ = early.mkdir()
+        inputs = CompilationInputs()
+        inputs.record_import("helper", [str(early), str(late)], str(resolved))
+        fixture.store.write_stamp(_stamp(inputs=inputs))
+        key_factors: dict[str, str] = {}
+        self.assertTrue(
+            fixture.store.check(
+                _identity(), key="key", key_factors=key_factors
+            ).is_fresh
+        )
+
+        _ = _write(fixture.root, "early/helper.cy", _HELPER_SOURCE)
+
+        freshness = fixture.store.check(_identity(), key="key", key_factors=key_factors)
+        self.assertEqual(
+            freshness, Freshness(False, "import resolution changed: helper")
+        )
+
+    def test_unparsable_stamp_counts_as_absent(self) -> None:
+        fixture = _store_fixture(self)
+        stamp_path = (
+            Path(fixture.store.root) / BUILD_KIND / f"{_identity().stamp_id()}.json"
+        )
+        _ = stamp_path.parent.mkdir(parents=True)
+        for payload in (b"{truncated", b"\xff\xfe"):
+            with self.subTest(payload=payload):
+                _ = stamp_path.write_bytes(payload)
+                freshness = fixture.store.check(_identity(), key="key", key_factors={})
+                self.assertEqual(freshness, Freshness(False, "no build stamp"))
+
+    def test_future_schema_is_never_fresh(self) -> None:
+        fixture = _store_fixture(self)
+        fixture.store.write_stamp(_stamp(schema=STAMP_SCHEMA + 1))
+
+        freshness = fixture.store.check(_identity(), key="key", key_factors={})
+
+        self.assertFalse(freshness.is_fresh)
+        self.assertIn("schema", freshness.reason)
+
+
+class BuildTargetTests(unittest.TestCase):
+    def _target(
+        self, fixture: _StoreFixture, explicit_inputs: tuple[str, ...] = ()
+    ) -> BuildTarget:
+        return BuildTarget(
+            identity=_identity(entry=str(fixture.root / "main.cy")),
+            key_factors={"opt_level": "0"},
+            explicit_inputs=explicit_inputs,
+            store=fixture.store,
+        )
+
+    def test_record_then_check_round_trip(self) -> None:
+        fixture = _store_fixture(self)
+        entry = _write(fixture.root, "main.cy", _ENTRY_SOURCE)
+        artifact = _write(fixture.root, "main", "binary")
+        target = self._target(fixture)
+        _record_source(target.inputs, entry)
+
+        self.assertFalse(target.check().is_fresh)
+        self.assertTrue(target.record((str(artifact),)))
+        self.assertEqual(target.check(), Freshness(True, ""))
+
+    def test_record_refuses_incomplete_or_empty_input_reports(self) -> None:
+        fixture = _store_fixture(self)
+        artifact = _write(fixture.root, "main", "binary")
+        empty = self._target(fixture)
+        incomplete = self._target(fixture)
+        incomplete.inputs.record_file(str(artifact), "x" * 64)
+        incomplete.inputs.mark_incomplete("override")
+
+        self.assertFalse(empty.record((str(artifact),)))
+        self.assertFalse(incomplete.record((str(artifact),)))
+        identity = _identity(entry=str(fixture.root / "main.cy"))
+        self.assertIsNone(fixture.store.load_stamp(identity))
+
+    def test_record_refuses_missing_artifacts_and_keeps_the_previous_stamp(
+        self,
+    ) -> None:
+        fixture = _store_fixture(self)
+        entry = _write(fixture.root, "main.cy", _ENTRY_SOURCE)
+        artifact = _write(fixture.root, "main", "binary")
+        target = self._target(fixture)
+        _record_source(target.inputs, entry)
+        self.assertTrue(target.record((str(artifact),)))
+
+        self.assertFalse(
+            target.record((str(artifact), str(fixture.root / "missing.o")))
+        )
+        self.assertTrue(target.check().is_fresh)
+
+    def test_unreadable_explicit_input_makes_the_target_uncacheable(self) -> None:
+        fixture = _store_fixture(self)
+        artifact = _write(fixture.root, "main", "binary")
+        target = self._target(fixture, explicit_inputs=(str(fixture.root / "dep.cy"),))
+
+        self.assertFalse(target.record((str(artifact),)))
+
+    def test_explicit_inputs_take_part_in_freshness(self) -> None:
+        fixture = _store_fixture(self)
+        dependency = _write(fixture.root, "dep.ll", "declare i64 @dep()")
+        artifact = _write(fixture.root, "main", "binary")
+        entry = _write(fixture.root, "main.cy", _ENTRY_SOURCE)
+        target = self._target(fixture, explicit_inputs=(str(dependency),))
+        _record_source(target.inputs, entry)
+        self.assertTrue(target.record((str(artifact),)))
+
+        _ = dependency.write_text("declare i64 @dep2()", encoding="utf-8")
+
+        self.assertEqual(
+            target.check(), Freshness(False, f"input changed: {dependency}")
+        )
+
+    def test_run_image_is_reused_only_while_fresh(self) -> None:
+        fixture = _store_fixture(self)
+        entry = _write(fixture.root, "main.cy", "def main() -> int64:\n    return 42\n")
+        image = "define i64 @main() {\nret i64 42\n}"
+        run_identity = TargetIdentity(
+            kind=RUN_KIND,
+            entry_path=str(entry),
+            output_path="",
+            working_directory=str(fixture.root),
+        )
+        target = BuildTarget(identity=run_identity, key_factors={}, store=fixture.store)
+        _record_source(target.inputs, entry)
+        self.assertTrue(target.record((target.save_run_image(image),)))
+
+        self.assertEqual(target.cached_run_image(), image)
+
+        _ = entry.write_text("def main() -> int64:\n    return 43\n", encoding="utf-8")
+
+        self.assertIsNone(target.cached_run_image())
+
+    def test_empty_input_report_never_produces_a_reusable_stamp(self) -> None:
+        fixture = _store_fixture(self)
+        artifact = _write(fixture.root, "main", "binary")
+        target = self._target(fixture)
+
+        self.assertFalse(target.record((str(artifact),)))
+        self.assertFalse(target.check().is_fresh)
+
+
+class CacheMaintenanceTests(unittest.TestCase):
+    def _record_target(
+        self, fixture: _StoreFixture, identity: TargetIdentity, artifact: Path
+    ) -> None:
+        entry = _write(fixture.root, "main.cy", _ENTRY_SOURCE)
+        inputs = CompilationInputs()
+        _record_source(inputs, entry)
+        fixture.store.write_stamp(
+            BuildStamp(
+                schema=STAMP_SCHEMA,
+                identity=identity,
+                key="key",
+                key_factors={},
+                inputs=inputs,
+                artifacts=(_artifact_digest(artifact),),
+            )
+        )
+
+    def test_status_measures_only_known_directories(self) -> None:
+        fixture = _store_fixture(self)
+        _ = _write(fixture.root, "targets/build/stamp.json", "{}")
+        _ = _write(fixture.root, "unrelated/keep.txt", "x")
+
+        status = fixture.store.status()
+
+        self.assertEqual(status.root, str(fixture.root))
+        self.assertEqual([entry.name for entry in status.directories], ["targets"])
+        self.assertEqual(status.directories[0].file_count, 1)
+
+    def test_prune_drops_stamps_of_removed_targets_and_old_dependency_objects(
+        self,
+    ) -> None:
+        fixture = _store_fixture(self)
+        live_artifact = _write(fixture.root, "live", "binary")
+        removed_artifact = _write(fixture.root, "removed", "binary")
+        live = TargetIdentity(
+            BUILD_KIND, str(fixture.root / "main.cy"), str(live_artifact), "/p"
+        )
+        removed = TargetIdentity(
+            BUILD_KIND, str(fixture.root / "main.cy"), str(removed_artifact), "/p"
+        )
+        self._record_target(fixture, live, live_artifact)
+        self._record_target(fixture, removed, removed_artifact)
+        _ = removed_artifact.unlink()
+        old_objects = _write(fixture.root, "dependency-objects/old/dep.o", "object")
+        new_objects = _write(fixture.root, "dependency-objects/new/dep.o", "object")
+        expired = time.time() - 40 * 86_400
+        os.utime(old_objects.parent, (expired, expired))
+
+        report = fixture.store.prune(days=30)
+
+        self.assertEqual(report.removed_stamps, 1)
+        self.assertEqual(report.removed_dependency_directories, 1)
+        self.assertIsNotNone(fixture.store.load_stamp(live))
+        self.assertIsNone(fixture.store.load_stamp(removed))
+        self.assertFalse(old_objects.parent.exists())
+        self.assertTrue(new_objects.parent.exists())
+
+    def test_prune_removes_unparsable_stamps(self) -> None:
+        fixture = _store_fixture(self)
+        store_root = Path(fixture.store.root)
+        stamp_path = _write(
+            store_root, f"{BUILD_KIND}/{_identity().stamp_id()}.json", "{"
+        )
+        _ = stamp_path.write_text("{broken", encoding="utf-8")
+
+        report = fixture.store.prune()
+
+        self.assertEqual(report.removed_stamps, 1)
+        self.assertFalse(stamp_path.exists())
+
+    def test_trim_runs_at_most_once_a_day(self) -> None:
+        fixture = _store_fixture(self)
+        live_artifact = _write(fixture.root, "live", "binary")
+        gone_artifact = _write(fixture.root, "gone", "binary")
+        entry = str(fixture.root / "main.cy")
+        live = TargetIdentity(BUILD_KIND, entry, str(live_artifact), "/p")
+        gone = TargetIdentity(BUILD_KIND, entry, str(gone_artifact), "/p")
+        self._record_target(fixture, live, live_artifact)
+        self._record_target(fixture, gone, gone_artifact)
+        _ = gone_artifact.unlink()
+
+        first = fixture.store.trim_if_due()
+        second = fixture.store.trim_if_due()
+
+        self.assertIsNotNone(first)
+        assert first is not None
+        self.assertEqual(first.removed_stamps, 1)
+        self.assertIsNone(second)
+        self.assertIsNotNone(fixture.store.load_stamp(live))
+
+    def test_clear_removes_known_directories_only(self) -> None:
+        fixture = _store_fixture(self)
+        keep = _write(fixture.root, "unrelated/keep.txt", "x")
+        _ = _write(fixture.root, "targets/build/stamp.json", "{}")
+        _ = _write(fixture.root, "cylib-templates/.keep", "")
+
+        removed = fixture.store.clear()
+
+        self.assertEqual(removed, ("cylib-templates", "targets"))
+        self.assertTrue(keep.exists())
+        self.assertEqual(fixture.store.clear(), ())
+
+
+class CompilerIdentityTests(unittest.TestCase):
+    def test_distribution_fingerprint_tracks_sources_not_noise(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tracked = _write(root, "cyc/compiler.py", "value = 1\n")
+            baseline = distribution_fingerprint(str(root))
+
+            self.assertEqual(baseline, distribution_fingerprint(str(root)))
+            _ = _write(root, "cyc/__pycache__/compiler.pyc", "stale")
+            _ = _write(root, "cyc/tests/test_compiler.py", "value = 2\n")
+            _ = _write(root, "cyc/notes.md", "value = 3\n")
+            # The digest is memoized per process, as a compiler never rewrites itself.
+            distribution_fingerprint.cache_clear()
+            self.assertEqual(baseline, distribution_fingerprint(str(root)))
+
+            _ = tracked.write_text("value = 2\n", encoding="utf-8")
+            distribution_fingerprint.cache_clear()
+
+            self.assertNotEqual(baseline, distribution_fingerprint(str(root)))
+
+    def test_real_distribution_fingerprint_is_a_stable_digest(self) -> None:
+        fingerprint = distribution_fingerprint()
+
+        self.assertEqual(len(fingerprint), 64)
+        self.assertEqual(fingerprint, distribution_fingerprint())
+        _ = int(fingerprint, 16)
+
+    def test_native_toolchain_fingerprint_covers_both_components(self) -> None:
+        fingerprint = native_toolchain_fingerprint()
+
+        self.assertEqual(sorted(fingerprint), ["native_library", "support_archive"])
+        for digest in fingerprint.values():
+            self.assertEqual(len(digest), 64)
+            _ = int(digest, 16)
+
+
+if __name__ == "__main__":
+    unittest.main()

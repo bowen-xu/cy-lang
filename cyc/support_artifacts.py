@@ -21,8 +21,74 @@ __all__: list[str] = [
     "compile_to_object",
     "compile_to_shared_library",
     "compile_to_static_archive",
+    "debug_sidecar_paths",
+    "default_artifact_path",
     "emit_object",
 ]
+
+_OBJECT_SUFFIXES: dict[str, str] = {
+    "object": ".o",
+    "static-archive": ".a",
+    "shared-library": ".so",
+}
+
+
+def default_artifact_path(filepath: str, output: str | None, *, emit: str) -> str:
+    """Return the absolute path of the artifact a build writes.
+
+    Args:
+        filepath: Entry source path.
+        output: Requested output path, or ``None`` for the default location.
+        emit: Build emit kind.
+
+    Returns:
+        Absolute artifact path.
+
+    Raises:
+        ValueError: If ``emit`` is not an artifact-producing kind.
+    """
+
+    if output:
+        return os.path.abspath(output)
+    if emit == "executable":
+        # Long-standing default: every ``.cy`` occurrence is dropped, not only a suffix.
+        return os.path.abspath(filepath.replace(".cy", ""))
+    suffix = _OBJECT_SUFFIXES.get(emit)
+    if suffix is None:
+        raise ValueError(f"no default artifact path for emit kind: {emit}")
+    return os.path.abspath(os.path.splitext(filepath)[0] + suffix)
+
+
+def debug_sidecar_paths(artifact_path: str, *, emit: str, debug_info: bool) -> tuple[str, ...]:
+    """Return the files a debug build writes next to its artifact.
+
+    Executables and shared libraries keep their object under ``.cy-debug/`` so Mach-O
+    ``OSO`` entries stay resolvable; every debug artifact also gets a
+    ``.cy-debug.json`` manifest. A static archive carries no debug sidecars.
+
+    Args:
+        artifact_path: Absolute path of the main artifact.
+        emit: Build emit kind.
+        debug_info: Whether the build produces debug information.
+
+    Returns:
+        Sidecar paths in write order; empty for non-debug builds.
+    """
+
+    if not debug_info:
+        return ()
+    manifest_path = artifact_path + ".cy-debug.json"
+    if emit == "object":
+        return (manifest_path,)
+    if emit not in {"executable", "shared-library"}:
+        return ()
+    object_path = os.path.join(
+        os.path.dirname(artifact_path),
+        ".cy-debug",
+        os.path.basename(artifact_path) + ".o",
+    )
+    return (object_path, manifest_path)
+
 
 def _native_backend_failures() -> tuple[type[Exception], ...]:
     """Return the exception types allowed to convert into runtime errors at the artifact emission boundary."""
@@ -308,13 +374,14 @@ def _compile_to_exe(
         profiler=profiler,
     )
 
-    exe_file = os.path.abspath(output or filepath.replace(".cy", ""))
+    exe_file = default_artifact_path(filepath, output, emit="executable")
     exe_parent = os.path.dirname(exe_file) or "."
     os.makedirs(exe_parent, exist_ok=True)
     if debug_info:
-        debug_dir = os.path.join(exe_parent, ".cy-debug")
-        os.makedirs(debug_dir, exist_ok=True)
-        obj_file = os.path.join(debug_dir, os.path.basename(exe_file) + ".o")
+        obj_file, manifest_path = debug_sidecar_paths(
+            exe_file, emit="executable", debug_info=True
+        )
+        os.makedirs(os.path.dirname(obj_file), exist_ok=True)
         with profiler.stage(
             "build.emit_object", output=obj_file, opt_level=normalized_opt_level
         ):
@@ -329,7 +396,7 @@ def _compile_to_exe(
         if resolved_manifest is not None:
             _ = resolved_manifest.with_object_paths(
                 (obj_file, *dependency_objects)
-            ).write_json(f"{exe_file}.cy-debug.json")
+            ).write_json(manifest_path)
         return exe_file
     with tempfile.TemporaryDirectory(prefix=".build-exe-", dir=exe_parent) as tmpdir:
         obj_file = os.path.join(tmpdir, os.path.basename(exe_file) + ".o")
@@ -416,13 +483,14 @@ def _compile_to_shared_library(
         profiler=profiler,
     )
 
-    shared_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".so")
+    shared_file = default_artifact_path(filepath, output, emit="shared-library")
     shared_parent = os.path.dirname(shared_file) or "."
     os.makedirs(shared_parent, exist_ok=True)
     if debug_info:
-        debug_dir = os.path.join(shared_parent, ".cy-debug")
-        os.makedirs(debug_dir, exist_ok=True)
-        obj_file = os.path.join(debug_dir, os.path.basename(shared_file) + ".o")
+        obj_file, manifest_path = debug_sidecar_paths(
+            shared_file, emit="shared-library", debug_info=True
+        )
+        os.makedirs(os.path.dirname(obj_file), exist_ok=True)
         with profiler.stage(
             "build.emit_object", output=obj_file, opt_level=normalized_opt_level
         ):
@@ -437,7 +505,7 @@ def _compile_to_shared_library(
         if resolved_manifest is not None:
             _ = resolved_manifest.with_object_paths(
                 (obj_file, *dependency_objects)
-            ).write_json(f"{shared_file}.cy-debug.json")
+            ).write_json(manifest_path)
         return shared_file
     with tempfile.TemporaryDirectory(
         prefix=".build-shared-", dir=shared_parent
@@ -506,14 +574,14 @@ def _compile_to_object(
         opt_level=normalized_opt_level,
         profiler=profiler,
     )
-    object_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".o")
+    object_file = default_artifact_path(filepath, output, emit="object")
     with profiler.stage(
         "build.emit_object", output=object_file, opt_level=normalized_opt_level
     ):
         support.emit_object(linked_ir, object_file, opt_level=normalized_opt_level)
     if debug_info and resolved_manifest is not None:
         _ = resolved_manifest.with_object_paths((object_file,)).write_json(
-            f"{object_file}.cy-debug.json"
+            debug_sidecar_paths(object_file, emit="object", debug_info=True)[0]
         )
     return object_file
 
@@ -544,7 +612,7 @@ def _compile_to_static_archive(
         if not os.path.exists(path):
             raise RuntimeError(f"dependency object file not found: {path}")
 
-    archive_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".a")
+    archive_file = default_artifact_path(filepath, output, emit="static-archive")
     archive_parent = os.path.dirname(archive_file) or "."
     os.makedirs(archive_parent, exist_ok=True)
     with tempfile.TemporaryDirectory(

@@ -24,6 +24,7 @@ from cyc.build_backend import (
     require_in_process_linker,
     require_in_process_shared_library_linker,
 )
+from cyc.cache_root import cy_cache_root as _shared_cache_root
 from cyc.compiler import compile_file, compile_file_with_debug_manifest
 from cyc.hir.std_prelude import (
     ir_declares_unresolved_std_symbols,
@@ -490,7 +491,7 @@ def ir_needs_native_eh_execution(ir_str: str) -> bool:
 
 
 def _cy_cache_root() -> str:
-    return os.environ.get("CY_CACHE_DIR", os.path.join(PROJECT_ROOT, ".cache", "cy"))
+    return _shared_cache_root()
 
 
 # Public cache root query contract; keep the legacy private helper for compatible callers.
