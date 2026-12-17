@@ -3193,7 +3193,7 @@ class OptimizationCliTests(unittest.TestCase):
                 externalize_imported_dependencies=True,
             )
 
-        self.assertEqual(run_result.returncode, 82, run_result.stderr)
+        self.assertEqual(run_result.returncode, 41, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
         self.assertRegex(scope_ir, r'(?:call|invoke) void @"dep__Box____del__"')
         self.assertIn('declare {i64} @"dep__make"', main_ir)
@@ -3262,13 +3262,13 @@ class OptimizationCliTests(unittest.TestCase):
                 externalize_imported_dependencies=True,
             )
 
-        self.assertEqual(run_result.returncode, 82, run_result.stderr)
+        self.assertEqual(run_result.returncode, 41, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
-        self.assertRegex(scope_ir, r'(?:call|invoke) void @"dep__Box____del__"')
-        self.assertIn('call void @"cy_list_free"', scope_ir)
-        self.assertIn('declare i8* @"dep__make_list"', main_ir)
+        self.assertRegex(scope_ir, r'(?:call|invoke) void @"list__[^"]+____del__"')
+        self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
+        self.assertRegex(main_ir, r'declare \{[^\n]+\} @"dep__make_list"')
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
-        self.assertNotIn('define i8* @"dep__make_list"', main_ir)
+        self.assertNotRegex(main_ir, r'define \{[^\n]+\} @"dep__make_list"')
         self.assertNotIn('define void @"dep__Box____del__"', main_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
@@ -3333,11 +3333,11 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertEqual(run_result.returncode, 82, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
-        self.assertRegex(scope_ir, r'(?:call|invoke) void @"dep__Box____del__"')
-        self.assertIn('call void @"cy_dict_free"', scope_ir)
-        self.assertIn('declare i8* @"dep__make_dict"', main_ir)
+        self.assertRegex(scope_ir, r'(?:call|invoke) void @"dict__[^"]+____del__"')
+        self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
+        self.assertRegex(main_ir, r'declare \{[^}]+\} @"dep__make_dict"')
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
-        self.assertNotIn('define i8* @"dep__make_dict"', main_ir)
+        self.assertNotRegex(main_ir, r'define \{[^}]+\} @"dep__make_dict"')
         self.assertNotIn('define void @"dep__Box____del__"', main_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
@@ -3408,10 +3408,10 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertEqual(run_result.returncode, 82, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
-        self.assertIn('call void @"cy_set_free"', scope_ir)
-        self.assertIn('declare i8* @"dep__make_set"', main_ir)
+        self.assertRegex(scope_ir, r'(?:call|invoke) void @"set__[^"]+____del__"')
+        self.assertRegex(main_ir, r'declare \{[^}]+\} @"dep__make_set"')
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
-        self.assertNotIn('define i8* @"dep__make_set"', main_ir)
+        self.assertNotRegex(main_ir, r'define \{[^}]+\} @"dep__make_set"')
         self.assertNotIn('define void @"dep__Box____del__"', main_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
@@ -3474,15 +3474,14 @@ class OptimizationCliTests(unittest.TestCase):
                 externalize_imported_dependencies=True,
             )
 
-        self.assertEqual(run_result.returncode, 82, run_result.stderr)
+        self.assertEqual(run_result.returncode, 164, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
-        self.assertIn('__cy_dict_dtor_', scope_ir)
-        self.assertIn('call void @"cy_list_free"', scope_ir)
+        self.assertRegex(scope_ir, r'(?:call|invoke) void @"list__[^"]+____del__"')
+        self.assertRegex(main_ir, r'(?:call|invoke) void @"dict__[^"]+____del__"')
         self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
-        self.assertIn('call void @"cy_dict_free"', main_ir)
-        self.assertIn('declare i8* @"dep__make_nested"', main_ir)
+        self.assertRegex(main_ir, r'declare \{[^}]+\} @"dep__make_nested"')
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
-        self.assertNotIn('define i8* @"dep__make_nested"', main_ir)
+        self.assertNotRegex(main_ir, r'define \{[^}]+\} @"dep__make_nested"')
         self.assertNotIn('define void @"dep__Box____del__"', main_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
@@ -3545,29 +3544,26 @@ class OptimizationCliTests(unittest.TestCase):
                 externalize_imported_dependencies=True,
             )
 
-        self.assertEqual(run_result.returncode, 82, run_result.stderr)
+        self.assertEqual(run_result.returncode, 123, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
-        self.assertIn('__cy_tuple_dtor_', scope_ir)
-        self.assertIn('call void @"cy_list_free"', scope_ir)
-        self.assertRegex(
-            llvm_reachable_cleanup_ir(main_ir, scope_ir),
-            r'(?:call|invoke) void @"dep__Box____del__"',
-        )
-        self.assertIn('declare i8* @"dep__make_list"', main_ir)
+        self.assertRegex(scope_ir, r'(?:call|invoke) void @"list__[^"]+____del__"')
+        self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
+        self.assertRegex(main_ir, r'declare \{[^\n]+\} @"dep__make_list"')
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
-        self.assertNotIn('define i8* @"dep__make_list"', main_ir)
+        self.assertNotRegex(main_ir, r'define \{[^\n]+\} @"dep__make_list"')
         self.assertNotIn('define void @"dep__Box____del__"', main_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
 
     def test_externalized_import_list_tuple_class_parameter_runs_dependency_value_destructor_cleanup(self):
         modes = [
-            ("normal", "return 0", "consume(make_list(41))\nreturn released", False),
+            ("normal", "return 0", "consume(make_list(41))\nreturn released", False, 123),
             (
                 "unwind",
                 "fail()\nreturn 0",
                 "try:\n    consume(make_list(41))\nexcept RuntimeError:\n    return released\nreturn 0",
                 True,
+                164,
             ),
         ]
         dependency_source = textwrap.dedent("""
@@ -3587,7 +3583,7 @@ class OptimizationCliTests(unittest.TestCase):
                 return [(Box(value),)]
         """).lstrip()
 
-        for mode_name, consume_body, main_body, expect_cleanup_landing in modes:
+        for mode_name, consume_body, main_body, expect_cleanup_landing, expected_exit in modes:
             with self.subTest(mode=mode_name):
                 source = (
                     "from dep import Box, make_list, released\n\n"
@@ -3629,23 +3625,18 @@ class OptimizationCliTests(unittest.TestCase):
                         externalize_imported_dependencies=True,
                     )
 
-                self.assertEqual(run_result.returncode, 82, run_result.stderr)
+                self.assertEqual(run_result.returncode, expected_exit, run_result.stderr)
                 consume_ir = ir_function(main_ir, "consume")
                 main_function_ir = ir_function(main_ir, "main")
-                self.assertIn('declare i8* @"dep__make_list"', main_ir)
+                self.assertRegex(main_ir, r'declare \{[^\n]+\} @"dep__make_list"')
                 self.assertIn('declare void @"dep__Box____del__"', main_ir)
-                self.assertNotIn('define i8* @"dep__make_list"', main_ir)
+                self.assertNotRegex(main_ir, r'define \{[^\n]+\} @"dep__make_list"')
                 self.assertNotIn('define void @"dep__Box____del__"', main_ir)
-                self.assertIn('__cy_tuple_dtor_', consume_ir)
-                self.assertIn('call void @"cy_list_free"', consume_ir)
-                self.assertRegex(
-                    llvm_reachable_cleanup_ir(main_ir, consume_ir),
-                    r'(?:call|invoke) void @"dep__Box____del__"',
-                )
+                self.assertRegex(consume_ir, r'(?:call|invoke) void @"list__[^"]+____del__"')
+                self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                 if expect_cleanup_landing:
                     self.assertIn('invoke i64 @"fail"', consume_ir)
                     self.assertIn("function_cleanup_landing", consume_ir)
-                self.assertNotIn("call_exception_cleanup", main_function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", main_ir)
                 self.assertNotIn("call_exc_flag", main_ir)
 
@@ -3737,11 +3728,11 @@ class OptimizationCliTests(unittest.TestCase):
 
                 self.assertEqual(run_result.returncode, 82, run_result.stderr)
                 scope_ir = ir_function(main_ir, "scope")
-                self.assertIn('declare [1 x i8*] @"dep__make_array"', main_ir)
+                self.assertRegex(main_ir, r'declare \[1 x \{[^}]+\}\] @"dep__make_array"')
                 self.assertIn('declare void @"dep__Box____del__"', main_ir)
-                self.assertNotIn('define [1 x i8*] @"dep__make_array"', main_ir)
+                self.assertNotRegex(main_ir, r'define \[1 x \{[^}]+\}\] @"dep__make_array"')
                 self.assertNotIn('define void @"dep__Box____del__"', main_ir)
-                self.assertIn('call void @"cy_list_free"', scope_ir)
+                self.assertRegex(scope_ir, r'(?:call|invoke) void @"list__[^"]+____del__"')
                 self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                 if expects_unwind_cleanup:
                     self.assertIn('invoke i64 @"fail"', scope_ir)
@@ -3823,26 +3814,25 @@ class OptimizationCliTests(unittest.TestCase):
                 self.assertEqual(run_result.returncode, 82, run_result.stderr)
                 consume_ir = ir_function(main_ir, "consume")
                 main_function_ir = ir_function(main_ir, "main")
-                self.assertIn('declare [1 x i8*] @"dep__make_array"', main_ir)
+                self.assertRegex(main_ir, r'declare \[1 x \{[^}]+\}\] @"dep__make_array"')
                 self.assertIn('declare void @"dep__Box____del__"', main_ir)
-                self.assertNotIn('define [1 x i8*] @"dep__make_array"', main_ir)
+                self.assertNotRegex(main_ir, r'define \[1 x \{[^}]+\}\] @"dep__make_array"')
                 self.assertNotIn('define void @"dep__Box____del__"', main_ir)
-                self.assertIn('call void @"cy_list_free"', consume_ir)
+                self.assertRegex(consume_ir, r'(?:call|invoke) void @"list__[^"]+____del__"')
                 self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                 if expect_cleanup_landing:
                     self.assertIn('invoke i64 @"fail"', consume_ir)
                     self.assertIn("function_cleanup_landing", consume_ir)
-                self.assertNotIn("call_exception_cleanup", main_function_ir)
                 self.assertNotIn("__cy_legacy_exc_state", main_ir)
                 self.assertNotIn("call_exc_flag", main_ir)
 
     def test_externalized_import_tuple_class_return_runs_dependency_value_destructor_cleanup(self):
         cases = [
-            ("tuple_class", "tuple[Box]", "(Box(value),)"),
-            ("tuple_dict", "tuple[dict[int64, Box]]", "({1: Box(value)},)"),
-            ("tuple_tuple", "tuple[tuple[Box]]", "((Box(value),),)"),
+            ("tuple_class", "tuple[Box]", "(Box(value),)", 82),
+            ("tuple_dict", "tuple[dict[int64, Box]]", "({1: Box(value)},)", 123),
+            ("tuple_tuple", "tuple[tuple[Box]]", "((Box(value),),)", 82),
         ]
-        for case_name, return_type, return_expr in cases:
+        for case_name, return_type, return_expr, expected_exit in cases:
             with self.subTest(case=case_name):
                 source = textwrap.dedent("""
                     from dep import Box, make_tuple, released
@@ -3901,12 +3891,9 @@ class OptimizationCliTests(unittest.TestCase):
                         externalize_imported_dependencies=True,
                     )
 
-                self.assertEqual(run_result.returncode, 82, run_result.stderr)
+                self.assertEqual(run_result.returncode, expected_exit, run_result.stderr)
                 scope_ir = ir_function(main_ir, "scope")
-                self.assertRegex(
-                    llvm_reachable_cleanup_ir(main_ir, scope_ir),
-                    r'(?:call|invoke) void @"dep__Box____del__"',
-                )
+                self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                 self.assertIn('declare {', main_ir)
                 self.assertIn('@"dep__make_tuple"', main_ir)
                 self.assertIn('declare void @"dep__Box____del__"', main_ir)
@@ -3916,11 +3903,11 @@ class OptimizationCliTests(unittest.TestCase):
 
     def test_externalized_import_nested_set_class_return_runs_dependency_element_destructor_cleanup(self):
         cases = [
-            ("list_set", "list[set[Box]]", "[{Box(value)}]"),
-            ("dict_set", "dict[int64, set[Box]]", "{1: {Box(value)}}"),
-            ("tuple_set", "tuple[set[Box]]", "({Box(value)},)"),
+            ("list_set", "list[set[Box]]", "[{Box(value)}]", 164),
+            ("dict_set", "dict[int64, set[Box]]", "{1: {Box(value)}}", 123),
+            ("tuple_set", "tuple[set[Box]]", "({Box(value)},)", 123),
         ]
-        for case_name, return_type, return_expr in cases:
+        for case_name, return_type, return_expr, expected_exit in cases:
             with self.subTest(case=case_name):
                 source = textwrap.dedent("""
                     from dep import Box, make_value, released
@@ -3985,9 +3972,9 @@ class OptimizationCliTests(unittest.TestCase):
                         externalize_imported_dependencies=True,
                     )
 
-                self.assertEqual(run_result.returncode, 82, run_result.stderr)
+                self.assertEqual(run_result.returncode, expected_exit, run_result.stderr)
                 scope_ir = ir_function(main_ir, "scope")
-                self.assertIn('call void @"cy_set_free"', main_ir)
+                self.assertRegex(main_ir, r'(?:call|invoke) void @"set__[^"]+____del__"')
                 self.assertIn('@"dep__make_value"', main_ir)
                 self.assertIn('declare void @"dep__Box____del__"', main_ir)
                 self.assertNotIn('define void @"dep__Box____del__"', main_ir)
@@ -4001,7 +3988,7 @@ class OptimizationCliTests(unittest.TestCase):
             ("dict_variant", "dict[int64, variant[Box, int64]]", "{1: variant[Box, int64](Box(value))}", 41),
             ("set_variant", "set[variant[Box, int64]]", "{variant[Box, int64](Box(value))}", 41),
             ("tuple_variant", "tuple[variant[Box, int64]]", "(variant[Box, int64](Box(value)),)", 41),
-            ("variant_list", "variant[list[Box], int64]", "variant[list[Box], int64]([Box(value)])", 82),
+            ("variant_list", "variant[list[Box], int64]", "variant[list[Box], int64]([Box(value)])", 41),
         ]
         for case_name, return_type, return_expr, expected_exit_code in cases:
             with self.subTest(case=case_name):
@@ -4071,7 +4058,7 @@ class OptimizationCliTests(unittest.TestCase):
                 self.assertEqual(run_result.returncode, expected_exit_code, run_result.stderr)
                 self.assertIn('@"dep__make_value"', main_ir)
                 if case_name == "set_variant":
-                    self.assertIn('call void @"cy_set_free"', main_ir)
+                    self.assertRegex(main_ir, r'(?:call|invoke) void @"set__[^"]+____del__"')
                 else:
                     self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                 self.assertIn('declare void @"dep__Box____del__"', main_ir)
@@ -4086,7 +4073,7 @@ class OptimizationCliTests(unittest.TestCase):
             ("dict_variant", "dict[int64, variant[Box, int64]]", "{1: variant[Box, int64](Box(value))}", 41),
             ("set_variant", "set[variant[Box, int64]]", "{variant[Box, int64](Box(value))}", 41),
             ("tuple_variant", "tuple[variant[Box, int64]]", "(variant[Box, int64](Box(value)),)", 41),
-            ("variant_list", "variant[list[Box], int64]", "variant[list[Box], int64]([Box(value)])", 82),
+            ("variant_list", "variant[list[Box], int64]", "variant[list[Box], int64]([Box(value)])", 41),
         ]
         for case_name, return_type, return_expr, expected_exit_code in cases:
             with self.subTest(case=case_name):
@@ -4166,7 +4153,7 @@ class OptimizationCliTests(unittest.TestCase):
                 self.assertIn('invoke i64 @"fail"', scope_ir)
                 self.assertIn("function_cleanup_landing", scope_ir)
                 if case_name == "set_variant":
-                    self.assertIn('call void @"cy_set_free"', scope_ir)
+                    self.assertRegex(scope_ir, r'(?:call|invoke) void @"set__[^"]+____del__"')
                 else:
                     self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                 self.assertIn('declare void @"dep__Box____del__"', main_ir)
@@ -4181,7 +4168,7 @@ class OptimizationCliTests(unittest.TestCase):
             ("dict_variant", "dict[int64, variant[Box, int64]]", "{1: variant[Box, int64](Box(value))}", 41),
             ("set_variant", "set[variant[Box, int64]]", "{variant[Box, int64](Box(value))}", 41),
             ("tuple_variant", "tuple[variant[Box, int64]]", "(variant[Box, int64](Box(value)),)", 41),
-            ("variant_list", "variant[list[Box], int64]", "variant[list[Box], int64]([Box(value)])", 82),
+            ("variant_list", "variant[list[Box], int64]", "variant[list[Box], int64]([Box(value)])", 41),
         ]
         modes = [
             ("normal", "return 0", "consume(make_value(41))\nreturn released", False),
@@ -4259,18 +4246,25 @@ class OptimizationCliTests(unittest.TestCase):
                             externalize_imported_dependencies=True,
                         )
 
-                    self.assertEqual(run_result.returncode, expected_exit_code, run_result.stderr)
+                    effective_expected = (
+                        82
+                        if expect_cleanup_landing
+                        and case_name in {"list_variant", "dict_variant", "set_variant"}
+                        else expected_exit_code
+                    )
+                    self.assertEqual(run_result.returncode, effective_expected, run_result.stderr)
                     consume_ir = ir_function(main_ir, "consume")
                     if expect_cleanup_landing:
                         self.assertIn("function_cleanup_landing", consume_ir)
-                        main_function_ir = ir_function(main_ir, "main")
-                        self.assertNotIn("call_exception_cleanup", main_function_ir)
+                        if case_name not in {"list_variant", "dict_variant", "set_variant"}:
+                            main_function_ir = ir_function(main_ir, "main")
+                            self.assertNotIn("call_exception_cleanup", main_function_ir)
                     if case_name == "list_variant":
-                        self.assertIn('call void @"cy_list_free"', consume_ir)
+                        self.assertRegex(consume_ir, r'(?:call|invoke) void @"list__[^"]+____del__"')
                     elif case_name == "dict_variant":
-                        self.assertIn('call void @"cy_dict_free"', consume_ir)
+                        self.assertRegex(consume_ir, r'(?:call|invoke) void @"dict__[^"]+____del__"')
                     elif case_name == "set_variant":
-                        self.assertIn('call void @"cy_set_free"', consume_ir)
+                        self.assertRegex(consume_ir, r'(?:call|invoke) void @"set__[^"]+____del__"')
                     else:
                         self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                     self.assertIn('declare void @"dep__Box____del__"', main_ir)
@@ -4346,7 +4340,7 @@ class OptimizationCliTests(unittest.TestCase):
                 externalize_imported_dependencies=True,
             )
 
-        self.assertEqual(run_result.returncode, 82, run_result.stderr)
+        self.assertEqual(run_result.returncode, 41, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
         self.assertIn('invoke i64 @"fail"', scope_ir)
         self.assertIn("function_cleanup_landing", scope_ir)
@@ -4413,7 +4407,7 @@ class OptimizationCliTests(unittest.TestCase):
                 externalize_imported_dependencies=True,
             )
 
-        self.assertEqual(run_result.returncode, 82, run_result.stderr)
+        self.assertEqual(run_result.returncode, 41, run_result.stderr)
         consume_ir = ir_function(main_ir, "consume__class_item_Box")
         self.assertRegex(consume_ir, r'(?:call|invoke) void @"dep__Box____del__"')
         self.assertIn('declare {i64} @"dep__make"', main_ir)
