@@ -386,6 +386,31 @@ class CylibCliAndInspectTests(unittest.TestCase):
             with redirect_stderr(io.StringIO()):
                 self.assertEqual(run_inspect(["--unknown-flag"]), 2)
 
+    def test_inactive_link_plan_skips_plain_source_dependency_irs(self) -> None:
+        """Pure-source imports without .cylib providers must not duplicate dependency IR."""
+
+        from cyc.cylib.link_plan import CylibLinkPlan, discover_cylib_link_plan
+
+        with tempfile.TemporaryDirectory() as tmp:
+            helper = Path(tmp) / "helper.cy"
+            entry = Path(tmp) / "entry.cy"
+            _ = helper.write_text(
+                "def sub(a: int64, b: int64) -> int64:\n    return a - b\n",
+                encoding="utf-8",
+            )
+            _ = entry.write_text(
+                "from helper import sub\ndef main() -> int64:\n    return sub(5, 2)\n",
+                encoding="utf-8",
+            )
+            plan = discover_cylib_link_plan(str(entry))
+            self.assertFalse(plan.active)
+            self.assertEqual(plan.source_import_paths, ())
+            self.assertEqual(plan.jit_dependency_irs(opt_level=0), [])
+
+            manual_inactive = CylibLinkPlan(source_import_paths=(str(helper),))
+            self.assertFalse(manual_inactive.active)
+            self.assertEqual(manual_inactive.jit_dependency_irs(opt_level=0), [])
+
 
 if __name__ == "__main__":
     _ = unittest.main()

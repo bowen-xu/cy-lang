@@ -127,6 +127,8 @@ class CylibLinkPlan:
     def jit_dependency_irs(self, *, opt_level: int) -> list[str]:
         """Return LLVM IR modules linked into the JIT for static providers and sources."""
 
+        if not self.active:
+            return []
         # Local import: the compiler imports `cyc.cylib.loader`;
         # deferring it keeps module import order acyclic.
         from cyc.main_dependencies import prepared_dependency_source_ir
@@ -446,6 +448,8 @@ def discover_cylib_link_plan(
     unknown = sorted(set(forced_dynamic) - set(imports))
     if unknown:
         raise RuntimeError(f"--cylib-dynamic names non-.cylib imports: {', '.join(unknown)}")
+    if not imports:
+        return CylibLinkPlan()
     return CylibLinkPlan(imports=tuple(imports.values()), source_import_paths=tuple(sources))
 
 
