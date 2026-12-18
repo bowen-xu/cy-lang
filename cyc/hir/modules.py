@@ -62,6 +62,7 @@ from cyc.hir.semantic_analysis import (
 )
 from cyc.hir.std_prelude import STDLIB_DIR, inject_std_prelude
 from cyc.profiler import NULL_COMPILER_PROFILER
+from cyc.recursion_limit import ensure_recursion_headroom
 
 __all__: list[str] = [
     "BUILTINS_DIR",
@@ -304,6 +305,9 @@ def load_semantic_hir(
         ModuleLoadError: If import resolution, name binding, type inference,
             constant evaluation, or initialization cycle detection fails.
     """
+    # Name binding and type inference recurse with the shape of the program, so a deep
+    # one needs more interpreter frames than CPython allows by default.
+    ensure_recursion_headroom()
     normalized_overrides = (
         {os.path.abspath(path): content for path, content in source_overrides.items()}
         if source_overrides
@@ -574,6 +578,9 @@ def _build_hir(
     ModuleLoadError("Parse error in ...")
     ```
     """
+    # The parser and the builder recurse with the nesting depth of the source, close to
+    # a hundred frames per level of parentheses, brackets, or call arguments.
+    ensure_recursion_headroom()
     profiler = profiler or NULL_COMPILER_PROFILER
     abs_path = os.path.abspath(filepath)
     if source_override is not None:
