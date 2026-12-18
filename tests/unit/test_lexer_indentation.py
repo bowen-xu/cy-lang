@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import TypedDict, cast
 
 import pytest
-from antlr4 import CommonTokenStream, InputStream
+from antlr4 import CommonTokenStream, InputStream, Token
 
 from cyc.grammar.antlr.CyLexer import CyLexer
 from cyc.grammar.lexer import ParseError, lex, parse
@@ -132,3 +132,63 @@ def test_lexer_rebuilds_source_positions_when_input_changes() -> None:
     lexer.inputStream = InputStream("def g():\n    x = 1\n    y = 2\n  z = 3\n")
     CommonTokenStream(lexer).fill()
     assert [(error.line, error.column) for error in listener.errors] == [(4, 2)]
+
+
+def _indent_texts(stream: CommonTokenStream) -> list[str]:
+    return [token.text for token in stream.tokens if token.type == CyLexer.INDENT]
+
+
+def _dedent_count(stream: CommonTokenStream) -> int:
+    return sum(token.type == CyLexer.DEDENT for token in stream.tokens)
+
+
+@pytest.mark.parametrize(
+    ("source", "indents"),
+    [
+        ("    def f() -> int64:\n        return 1\n", ["    ", "        "]),
+        ("\tdef f() -> int64:\n\t\treturn 1\n", ["\t", "\t\t"]),
+        ("  \r\n  def main() -> int64:\r\n      return 0\r\n", ["  ", "      "]),
+        (" def main() -> int64:\n  return 0\n", [" ", "  "]),
+        ("  \ndef main() -> int64:\n    return 0\n", ["    "]),
+    ],
+)
+def test_blank_run_at_file_start_opens_the_first_indent_level(
+    source: str, indents: list[str]
+) -> None:
+    # The input's first blank run is the indentation in front of its first statement, so it opens
+    # the same levels as the indentation after a newline and every level is closed at EOF.
+    stream = lex(source)
+    assert stream.tokens[0].type == CyLexer.NEWLINE
+    assert _indent_texts(stream) == indents
+    assert _dedent_count(stream) == len(indents)
+    assert stream.tokens[-1].type == Token.EOF
+
+
+def test_blank_run_inside_the_file_stays_skipped() -> None:
+    source = "def main() -> int64:\n    x = 1   \n    return x\n"
+    stream = lex(source)
+    assert stream.tokens[0].type == CyLexer.DEF
+    assert _indent_texts(stream) == ["    "]
+    assert _dedent_count(stream) == 1
+
+
+def test_file_start_detection_follows_a_replaced_input() -> None:
+    lexer = CyLexer(InputStream("    x = 1\n"))
+    lexer.removeErrorListeners()
+    first = CommonTokenStream(lexer)
+    first.fill()
+    assert _indent_texts(first) == ["    "]
+
+    lexer.inputStream = InputStream("    y = 2\n")
+    second = CommonTokenStream(lexer)
+    second.fill()
+    assert _indent_texts(second) == ["    "]
+
+
+def test_start_of_input_predicate_keeps_the_dfa_start_state_cacheable() -> None:
+    # A lexer rule that begins with a predicate makes the runtime recompute the closure of every
+    # lexer rule for every single token instead of caching the DFA start state, which costs far
+    # more than lexing itself. The NEWLINE rule therefore tests the predicate one blank
+    # character in, and the cache must exist once anything has been lexed.
+    _ = lex("def f() -> int64:\n    return 1\n")
+    assert CyLexer.decisionsToDFA[CyLexer.DEFAULT_MODE].s0 is not None

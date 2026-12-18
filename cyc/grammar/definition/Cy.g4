@@ -625,8 +625,11 @@ fragment ESC: '\\' [\\'"nrt0];
 fragment ESC_SQ: '\\' [\\'"nrt0];
 
 // --- Newlines, comments & whitespace ---
+// The start-of-input predicate sits after the first blank character on purpose. ANTLR
+// only caches the lexer's DFA start state while no rule *begins* with a predicate, and
+// recomputing that closure costs far more than lexing itself in the Python runtime.
 NEWLINE
-    : ({self.atStartOfInput()}? SPACES | ('\r'? '\n' | '\r' | '\f') SPACES?) {self.onNewLine()}
+    : ((' ' | '\t') {self.atStartOfInput()}? SPACES? | ('\r'? '\n' | '\r' | '\f') SPACES?) {self.onNewLine()}
     ;
 
 SKIP_: (SPACES | COMMENT | LINE_JOINING) -> skip;

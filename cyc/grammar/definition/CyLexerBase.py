@@ -217,9 +217,14 @@ def getIndentationCount(self: _LexerAdapterHost, whitespace: str) -> int:
 
 
 def atStartOfInput(self: _LexerAdapterHost) -> bool:
-    """Report whether the lexer is still at the start of input."""
+    """Report whether the token being scanned starts at the first character of the input.
 
-    return self.getCharIndex() == 0
+    The ``NEWLINE`` rule tests this after consuming one blank character, and ANTLR may
+    evaluate a predicate one character ahead of the current position; the gap between the
+    character index and the text matched so far is the token start in both cases.
+    """
+
+    return self.getCharIndex() == len(self.text)
 
 
 def openBrace(self: _LexerAdapterHost) -> None:
