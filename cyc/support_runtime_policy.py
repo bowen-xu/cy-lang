@@ -318,15 +318,24 @@ def declared_bitcode_fragment_specs(ir: str) -> tuple[BitcodeFragmentSpec, ...]:
 def check_native_runtime_symbols(
     ir: str, runtime_symbols: dict[str, int]
 ) -> NativeRuntimeSymbolCheck:
-    """Return native runtime declarations and any missing runtime exports."""
+    """Return native runtime declarations and any missing runtime exports.
 
-    declared = declared_native_runtime_symbols(ir)
-    missing = tuple(sorted(declared - set(runtime_symbols)))
-    unsupported_bitcode_fragments = tuple(sorted(declared_bitcode_fragment_symbols(ir)))
+    The linked IR is about a megabyte even for a small program, so it is scanned for its
+    declared symbols once, and every declared symbol is classified once.
+    """
+
+    declared_native: set[str] = set()
+    unsupported_bitcode_fragments: set[str] = set()
+    for symbol in declared_symbols(ir):
+        tier = classify_symbol(symbol)
+        if tier is SupportSymbolTier.NATIVE_RUNTIME:
+            declared_native.add(symbol)
+        elif tier is SupportSymbolTier.BITCODE_FRAGMENT:
+            unsupported_bitcode_fragments.add(symbol)
     return NativeRuntimeSymbolCheck(
-        declared=declared,
-        missing=missing,
-        unsupported_bitcode_fragments=unsupported_bitcode_fragments,
+        declared=frozenset(declared_native),
+        missing=tuple(sorted(declared_native - set(runtime_symbols))),
+        unsupported_bitcode_fragments=tuple(sorted(unsupported_bitcode_fragments)),
     )
 
 
@@ -344,22 +353,34 @@ def check_native_runtime_symbol_table(
 
 
 def support_runtime_policy_report(
-    ir: str, runtime_symbols: dict[str, int]
+    ir: str,
+    runtime_symbols: dict[str, int],
+    *,
+    check: NativeRuntimeSymbolCheck | None = None,
 ) -> SupportRuntimePolicyReport:
-    """Return a structured report for the support-runtime tier policy."""
+    """Return a structured report for the support-runtime tier policy.
 
-    declared = declared_symbols(ir)
-    declared_by_tier = {
-        tier.value: tuple(
-            sorted(
-                symbol
-                for symbol in declared
-                if classify_symbol(symbol) == tier
-            )
-        )
-        for tier in SupportSymbolTier
+    Args:
+        ir: Linked LLVM IR module to report on.
+        runtime_symbols: Symbols exported by the native runtime.
+        check: Result of ``check_native_runtime_symbols`` for the same ``ir`` and
+            ``runtime_symbols``, when the caller has it already.
+    """
+
+    symbols_by_tier: dict[str, list[str]] = {
+        tier.value: [] for tier in SupportSymbolTier
     }
-    native_check = check_native_runtime_symbols(ir, runtime_symbols)
+    declared = declared_symbols(ir)
+    for symbol in declared:
+        symbols_by_tier[classify_symbol(symbol).value].append(symbol)
+    declared_by_tier = {
+        tier: tuple(sorted(symbols)) for tier, symbols in symbols_by_tier.items()
+    }
+    native_check = (
+        check
+        if check is not None
+        else check_native_runtime_symbols(ir, runtime_symbols)
+    )
     table_check = check_native_runtime_symbol_table(runtime_symbols)
     ok = (
         not native_check.missing
@@ -441,10 +462,20 @@ def validate_native_runtime_symbols(
     runtime_symbols: dict[str, int],
     *,
     profiler: _PolicyProfiler,
+    check: NativeRuntimeSymbolCheck | None = None,
 ) -> None:
-    """Fail if linked IR declares Cy runtime symbols not exported by ``lljit``."""
+    """Fail if linked IR declares Cy runtime symbols not exported by ``lljit``.
 
-    check = check_native_runtime_symbols(ir, runtime_symbols)
+    Args:
+        ir: Linked LLVM IR module to validate.
+        runtime_symbols: Symbols exported by the native runtime.
+        profiler: Profiler receiving the result of the check.
+        check: Result of ``check_native_runtime_symbols`` for the same ``ir`` and
+            ``runtime_symbols``, when the caller has it already.
+    """
+
+    if check is None:
+        check = check_native_runtime_symbols(ir, runtime_symbols)
     profiler.event(
         "support.native_runtime_symbol_check",
         declared_count=len(check.declared),

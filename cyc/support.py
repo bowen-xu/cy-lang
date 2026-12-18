@@ -59,6 +59,7 @@ from cyc.support_artifacts import (
 )
 from cyc.support_runtime_policy import (
     ZERO_COST_EH_PERSONALITY_SYMBOL,
+    check_native_runtime_symbols,
     support_runtime_policy_report,
     validate_native_runtime_symbol_table,
     validate_native_runtime_symbols,
@@ -398,7 +399,12 @@ def link_support_into_module(
         )
         raise RuntimeError(f"native LLJIT IR linking failed: {exc}") from exc
     with profiler.stage("support.native_runtime_symbol_check"):
-        policy_report = support_runtime_policy_report(linked_ir, runtime_symbols)
+        # The linked IR is scanned for its declared symbols once; the report and the
+        # validation share the result.
+        native_check = check_native_runtime_symbols(linked_ir, runtime_symbols)
+        policy_report = support_runtime_policy_report(
+            linked_ir, runtime_symbols, check=native_check
+        )
         profiler.event(
             "support.runtime_policy_report",
             ok=policy_report.ok,
@@ -409,7 +415,12 @@ def link_support_into_module(
             forbidden_inline_primitive_count=len(policy_report.forbidden_inline_primitives),
             forbidden_bitcode_fragment_count=len(policy_report.forbidden_bitcode_fragments),
         )
-        validate_native_runtime_symbols(linked_ir, runtime_symbols, profiler=profiler)
+        validate_native_runtime_symbols(
+            linked_ir,
+            runtime_symbols,
+            profiler=profiler,
+            check=native_check,
+        )
     profiler.snapshot("support.linked_ir", linked_ir, kind="llvm-ir")
     with profiler.stage("support.inline_primitive_check", opt_level=normalized_opt_level):
         assert_no_inline_primitive_calls(linked_ir, normalized_opt_level)
