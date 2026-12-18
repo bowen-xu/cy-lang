@@ -21,8 +21,8 @@ _SCAN: Final[str] = "_collect_legacy_callable_storage_target_names_from_expr"
 
 class LegacyCallableStorageScanTests(unittest.TestCase):
     def test_each_expression_of_a_tree_is_scanned_once(self) -> None:
-        shallow = _scan_count(terms=6)
-        deep = _scan_count(terms=12)
+        shallow = _scan_count(_sum_program(terms=6))
+        deep = _scan_count(_sum_program(terms=12))
 
         # A term adds one literal and one binary node, and each of them is scanned once
         # here. A scan that also walks the descendants of every descendant scans a node
@@ -30,16 +30,31 @@ class LegacyCallableStorageScanTests(unittest.TestCase):
         self.assertGreater(deep - shallow, 0)
         self.assertLessEqual(deep - shallow, 64 * (12 - 6))
 
+    def test_a_nested_call_is_not_scanned_again_for_every_ancestor(self) -> None:
+        shallow = _scan_count(_nested_call_program(depth=6))
+        deep = _scan_count(_nested_call_program(depth=14))
 
-def _scan_count(*, terms: int) -> int:
-    """Return how often the scan visited an expression while compiling a sum of ``terms``."""
+        # Eight more levels add eight call nodes and their leaves. A scan that hands the
+        # argument of a nested call on in full walks the rest of the chain once more at
+        # every level, which doubles the scans with every level and ends above a hundred
+        # times the shallow count.
+        self.assertGreater(deep, shallow)
+        self.assertLessEqual(deep, 4 * shallow)
+
+
+def _scan_count(program: str) -> int:
+    """Return how often the scan visited an expression while compiling ``program``."""
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        source = Path(tmpdir) / "main.cy"
-        _ = source.write_text(_sum_program(terms), encoding="utf-8")
         with _counting_scans() as scan:
-            _ = compile_file(str(source), search_paths=[tmpdir], compiled={})
+            _compile(program, tmpdir)
         return scan.call_count
+
+
+def _compile(program: str, tmpdir: str) -> None:
+    source = Path(tmpdir) / "main.cy"
+    _ = source.write_text(program, encoding="utf-8")
+    _ = compile_file(str(source), search_paths=[tmpdir], compiled={})
 
 
 @contextmanager
@@ -52,10 +67,7 @@ def _counting_scans() -> Generator[mock.MagicMock, None, None]:
     )
     original = host_type._collect_legacy_callable_storage_target_names_from_expr
     with mock.patch.object(
-        FunctionCallableScanCoreMixin,
-        _SCAN,
-        autospec=True,
-        side_effect=original,
+        FunctionCallableScanCoreMixin, _SCAN, autospec=True, side_effect=original
     ) as scan:
         yield scan
 
@@ -65,6 +77,20 @@ def _sum_program(terms: int) -> str:
         "def main() -> int64:\n"
         "    total: int64 = 0\n"
         f"    total = {' + '.join(str(index + 1) for index in range(terms))}\n"
+        "    return total\n"
+    )
+
+
+def _nested_call_program(depth: int) -> str:
+    return (
+        "def g(x: int64) -> int64:\n"
+        "    return x + 1\n"
+        "\n"
+        "\n"
+        "def main() -> int64:\n"
+        "    x: int64 = 3\n"
+        "    total: int64 = 0\n"
+        f"    total = {'g(' * depth}x{')' * depth}\n"
         "    return total\n"
     )
 

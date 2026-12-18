@@ -2987,7 +2987,7 @@ class MirEHModelTests(unittest.TestCase):
             _legacy_callable_storage_target_names = frozenset()
 
             def _collect_legacy_callable_storage_target_names_from_vref_call(
-                self, expr, names
+                self, expr, names, *, scan_descendants=True
             ):
                 return False
 
@@ -3031,7 +3031,7 @@ class MirEHModelTests(unittest.TestCase):
             _legacy_callable_storage_target_names = frozenset()
 
             def _collect_legacy_callable_storage_target_names_from_vref_call(
-                self, expr, names
+                self, expr, names, *, scan_descendants=True
             ):
                 return False
 

@@ -703,7 +703,7 @@ class FunctionLoweringHost(Protocol):
         self, hir_module: HirModule
     ) -> set[str]: ...
     def _collect_legacy_callable_storage_target_names_from_call(
-        self, expr: HirCall, names: set[str]
+        self, expr: HirCall, names: set[str], *, scan_descendants: bool = True
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_call_target(
         self,
@@ -712,15 +712,23 @@ class FunctionLoweringHost(Protocol):
         resolved: HirFunction,
         *,
         skip_self: bool = False,
+        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_cref_load(
         self,
         expr: HirCrefLoadExpr,
         names: set[str],
         context: _LegacyCallableScanContext,
+        *,
+        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_dict(
-        self, expr: HirDictLiteral, names: set[str], context: _LegacyCallableScanContext
+        self,
+        expr: HirDictLiteral,
+        names: set[str],
+        context: _LegacyCallableScanContext,
+        *,
+        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_expr(
         self,
@@ -732,13 +740,15 @@ class FunctionLoweringHost(Protocol):
         scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_new(
-        self, expr: HirNewExpr, names: set[str]
+        self, expr: HirNewExpr, names: set[str], *, scan_descendants: bool = True
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_reference(
         self,
         expr: HirRefExpr | HirCrefExpr,
         names: set[str],
         context: _LegacyCallableScanContext,
+        *,
+        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_sequence(
         self,
@@ -747,6 +757,7 @@ class FunctionLoweringHost(Protocol):
         *,
         element_expected: HirType | None,
         allow_clean_callable: bool,
+        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_stmt(
         self,
@@ -761,6 +772,8 @@ class FunctionLoweringHost(Protocol):
         expr: HirTupleLiteral,
         names: set[str],
         context: _LegacyCallableScanContext,
+        *,
+        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_var_decl(
         self,
@@ -774,9 +787,11 @@ class FunctionLoweringHost(Protocol):
         expr: HirVariantConsExpr,
         names: set[str],
         context: _LegacyCallableScanContext,
+        *,
+        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_vref_call(
-        self, expr: HirCall, names: set[str]
+        self, expr: HirCall, names: set[str], *, scan_descendants: bool = True
     ) -> bool: ...
     def _collect_module_global_decls(
         self, hir_module: HirModule

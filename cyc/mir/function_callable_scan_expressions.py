@@ -35,6 +35,8 @@ class FunctionCallableExpressionScanMixin:
         expr: HirDictLiteral,
         names: set[str],
         context: _LegacyCallableScanContext,
+        *,
+        scan_descendants: bool = True,
     ) -> None:
         """Scan dict literals using separate storage constraints for keys and values."""
 
@@ -54,12 +56,14 @@ class FunctionCallableExpressionScanMixin:
                 names,
                 expected_type=key_expected,
                 allow_clean_callable=False,
+                scan_descendants=scan_descendants,
             )
             self._collect_legacy_callable_storage_target_names_from_expr(
                 value,
                 names,
                 expected_type=value_expected,
                 allow_clean_callable=value_allows_clean,
+                scan_descendants=scan_descendants,
             )
 
     def _collect_legacy_callable_storage_target_names_from_variant(
@@ -67,6 +71,8 @@ class FunctionCallableExpressionScanMixin:
         expr: HirVariantConsExpr,
         names: set[str],
         context: _LegacyCallableScanContext,
+        *,
+        scan_descendants: bool = True,
     ) -> None:
         """Propagate the type and child ABI for the selected variant member."""
 
@@ -93,6 +99,7 @@ class FunctionCallableExpressionScanMixin:
             names,
             expected_type=member_expected,
             allow_clean_callable=allow_clean_callable,
+            scan_descendants=scan_descendants,
         )
 
     def _collect_legacy_callable_storage_target_names_from_reference(
@@ -100,6 +107,8 @@ class FunctionCallableExpressionScanMixin:
         expr: HirRefExpr | HirCrefExpr,
         names: set[str],
         context: _LegacyCallableScanContext,
+        *,
+        scan_descendants: bool = True,
     ) -> None:
         """Propagate the inner type and ABI of ref/cref storage to the target expression."""
 
@@ -113,6 +122,7 @@ class FunctionCallableExpressionScanMixin:
             names,
             expected_type=target_expected,
             allow_clean_callable=context.child_allows_clean_callable("ref", 0),
+            scan_descendants=scan_descendants,
         )
 
     def _collect_legacy_callable_storage_target_names_from_cref_load(
@@ -120,6 +130,8 @@ class FunctionCallableExpressionScanMixin:
         expr: HirCrefLoadExpr,
         names: set[str],
         context: _LegacyCallableScanContext,
+        *,
+        scan_descendants: bool = True,
     ) -> None:
         """Restore a cref load result constraint back to the source cref storage constraint."""
 
@@ -136,6 +148,7 @@ class FunctionCallableExpressionScanMixin:
                 context.storage_abi is not None
                 and context.storage_abi.has_clean_callable()
             ),
+            scan_descendants=scan_descendants,
         )
 
     def _collect_legacy_callable_storage_target_names_from_sequence(
@@ -145,6 +158,7 @@ class FunctionCallableExpressionScanMixin:
         *,
         element_expected: HirType | None,
         allow_clean_callable: bool,
+        scan_descendants: bool = True,
     ) -> None:
         """Recursively scan a list, set, or array literal using the same element ABI."""
 
@@ -154,13 +168,18 @@ class FunctionCallableExpressionScanMixin:
                 names,
                 expected_type=element_expected,
                 allow_clean_callable=allow_clean_callable,
+                scan_descendants=scan_descendants,
             )
 
     def _collect_legacy_callable_storage_target_names_from_call(
-        self: FunctionLoweringHost, expr: HirCall, names: set[str]
+        self: FunctionLoweringHost,
+        expr: HirCall,
+        names: set[str],
+        *,
+        scan_descendants: bool = True,
     ) -> None:
         if self._collect_legacy_callable_storage_target_names_from_vref_call(
-            expr, names
+            expr, names, scan_descendants=scan_descendants
         ):
             return
         targets = self._call_target_functions(expr)
@@ -179,6 +198,7 @@ class FunctionCallableExpressionScanMixin:
                 names,
                 resolved,
                 skip_self=skip_self,
+                scan_descendants=scan_descendants,
             )
 
     def _collect_legacy_callable_storage_target_names_from_call_target(
@@ -188,6 +208,7 @@ class FunctionCallableExpressionScanMixin:
         resolved: HirFunction,
         *,
         skip_self: bool = False,
+        scan_descendants: bool = True,
     ) -> None:
         allow_clean_callable = self._call_site_uses_clean_value_param_abi(resolved)
         params = [
@@ -219,6 +240,7 @@ class FunctionCallableExpressionScanMixin:
                 names,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
+                scan_descendants=scan_descendants,
             )
         kwargs = expr.kwargs or {}
         for name, arg in kwargs.items():
@@ -235,6 +257,7 @@ class FunctionCallableExpressionScanMixin:
                 names,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
+                scan_descendants=scan_descendants,
             )
         for param_index, param in enumerate(params):
             if param_index in supplied_param_indices or param.name in kwargs:
@@ -250,7 +273,11 @@ class FunctionCallableExpressionScanMixin:
             )
 
     def _collect_legacy_callable_storage_target_names_from_vref_call(
-        self: FunctionLoweringHost, expr: HirCall, names: set[str]
+        self: FunctionLoweringHost,
+        expr: HirCall,
+        names: set[str],
+        *,
+        scan_descendants: bool = True,
     ) -> bool:
         callee = (expr).callee
         if not isinstance(callee, HirAttr):
@@ -285,6 +312,7 @@ class FunctionCallableExpressionScanMixin:
                 names,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
+                scan_descendants=scan_descendants,
             )
         kwargs = expr.kwargs or {}
         for name, arg in kwargs.items():
@@ -307,6 +335,7 @@ class FunctionCallableExpressionScanMixin:
                 names,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
+                scan_descendants=scan_descendants,
             )
         for param_index, param in enumerate(params):
             if param_index < receiver_offset:

@@ -21,7 +21,11 @@ class FunctionCallableReturnAnalysisMixin:
     """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _collect_legacy_callable_storage_target_names_from_new(
-        self: FunctionLoweringHost, expr: HirNewExpr, names: set[str]
+        self: FunctionLoweringHost,
+        expr: HirNewExpr,
+        names: set[str],
+        *,
+        scan_descendants: bool = True,
     ) -> None:
         ctor = expr.resolved_ctor
         if not isinstance(ctor, HirFunction):
@@ -48,6 +52,7 @@ class FunctionCallableReturnAnalysisMixin:
                 names,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
+                scan_descendants=scan_descendants,
             )
         kwargs = expr.kwargs or {}
         for name, arg in kwargs.items():
@@ -64,6 +69,7 @@ class FunctionCallableReturnAnalysisMixin:
                 names,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
+                scan_descendants=scan_descendants,
             )
         for param_index, param in enumerate(params):
             if param_index < receiver_offset:

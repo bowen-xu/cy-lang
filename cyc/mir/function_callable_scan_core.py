@@ -246,7 +246,9 @@ class FunctionCallableScanCoreMixin:
                 callable ABI.
             scan_descendants: Whether to scan the descendants that no child rule hands an
                 expected type to. ``_walk_expressions`` yields all of them at once, so
-                each of them is scanned with ``False``.
+                each of them is scanned with ``False``. Such a scan hands ``False`` on to
+                everything it scans: the walk that reached it covers their descendants as
+                well, and scanning them here would scan a node once per ancestor.
         """
 
         context = self._legacy_callable_scan_context(
@@ -274,11 +276,12 @@ class FunctionCallableScanCoreMixin:
                 allow_clean_callable=context.field_pointer_allows_clean_callable(
                     "__data"
                 ),
+                scan_descendants=scan_descendants,
             )
             return
         if isinstance(expr, HirTupleLiteral):
             self._collect_legacy_callable_storage_target_names_from_tuple(
-                expr, names, context
+                expr, names, context, scan_descendants=scan_descendants
             )
             return
         if isinstance(expr, HirSetLiteral):
@@ -295,6 +298,7 @@ class FunctionCallableScanCoreMixin:
                 allow_clean_callable=context.field_pointer_allows_clean_callable(
                     "__elems"
                 ),
+                scan_descendants=scan_descendants,
             )
             return
         if isinstance(expr, HirArrayConsExpr):
@@ -308,34 +312,39 @@ class FunctionCallableScanCoreMixin:
                 names,
                 element_expected=element_expected,
                 allow_clean_callable=context.child_allows_clean_callable("array", 0),
+                scan_descendants=scan_descendants,
             )
             return
         if isinstance(expr, HirDictLiteral):
             self._collect_legacy_callable_storage_target_names_from_dict(
-                expr, names, context
+                expr, names, context, scan_descendants=scan_descendants
             )
             return
         if isinstance(expr, HirVariantConsExpr):
             self._collect_legacy_callable_storage_target_names_from_variant(
-                expr, names, context
+                expr, names, context, scan_descendants=scan_descendants
             )
             return
         if isinstance(expr, (HirRefExpr, HirCrefExpr)):
             self._collect_legacy_callable_storage_target_names_from_reference(
-                expr, names, context
+                expr, names, context, scan_descendants=scan_descendants
             )
             return
         if isinstance(expr, HirCrefLoadExpr):
             self._collect_legacy_callable_storage_target_names_from_cref_load(
-                expr, names, context
+                expr, names, context, scan_descendants=scan_descendants
             )
             return
 
         # Step 3: call/new consumes resolved metadata; fall back to traversing descendants for non-callable values.
         if isinstance(expr, HirCall):
-            self._collect_legacy_callable_storage_target_names_from_call(expr, names)
+            self._collect_legacy_callable_storage_target_names_from_call(
+                expr, names, scan_descendants=scan_descendants
+            )
         if isinstance(expr, HirNewExpr):
-            self._collect_legacy_callable_storage_target_names_from_new(expr, names)
+            self._collect_legacy_callable_storage_target_names_from_new(
+                expr, names, scan_descendants=scan_descendants
+            )
         if context.is_callable_boundary or not scan_descendants:
             return
         # Every descendant is scanned here exactly once. Scanning the descendants of a
@@ -399,6 +408,8 @@ class FunctionCallableScanCoreMixin:
         expr: HirTupleLiteral,
         names: set[str],
         context: _LegacyCallableScanContext,
+        *,
+        scan_descendants: bool = True,
     ) -> None:
         """Propagate the expected type and corresponding child ABI by tuple index."""
 
@@ -417,4 +428,5 @@ class FunctionCallableScanCoreMixin:
                 allow_clean_callable=context.child_allows_clean_callable(
                     "tuple", index
                 ),
+                scan_descendants=scan_descendants,
             )
