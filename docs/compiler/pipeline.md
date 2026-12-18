@@ -347,7 +347,7 @@ After O1+ optimization, the call above must be inlined into native LLVM instruct
 - `cyc/support_runtime_policy.py`
 - `cyc/jit_backend.py`
 - `cyc/build_backend.py` & `cyc/support_artifacts.py`
-- `cyc/compilation_inputs.py`, `cyc/cache_root.py` & `cyc/cache/` (`compiler_identity.py`, `target_stamp.py`, `target_store.py`, `build_target.py`)
+- `cyc/compilation_inputs.py`, `cyc/compiler_identity.py`, `cyc/cache_root.py` & `cyc/cache/` (`compiler_identity.py`, `target_stamp.py`, `target_store.py`, `build_target.py`)
 - `cyc/cylib/` (`archive.py`, `builder.py`, `cyd_cache.py`, `cyi_exporter.py`, `forced_truncation.py`, `link_plan.py`, `loader.py`)
 - `stdlib/` (`std.cylib`, `std.cyi`, `std.cy`, `slice.cy`, `str.cy`, `unicode_tables.cy`, `raw_containers.cy`, `iterators.cy`, `list.cy`, `dict.cy`, `set.cy`) and `tools/build_stdlib.py`
 - `support/*.cpp` / `support/*.hpp` (compiled directly into `lljit`)

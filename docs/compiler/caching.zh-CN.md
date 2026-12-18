@@ -30,7 +30,7 @@ Cy 的缓存分两层，归属不同：
 | inputs | 每个被消费文件及其 SHA-256，以及每条导入解析结果（模块名、搜索路径、解析到的路径） |
 | artifacts | 可执行文件及其伴生文件（`-g` 时为 `.cy-debug/<exe>.o`、`<exe>.cy-debug.json`），或 `cy run` 目标的已链接 IR 镜像，各带 SHA-256 |
 
-随编译器分发的文件（`cyc/`、`typeflow/`、`stdlib/`、`builtins/`、`support/`、`lljit/src/lljit/`）不按目标跟踪；整个分发只有一个摘要（`cyc/cache/compiler_identity.py`），它参与每个 key。
+随编译器分发的文件（`cyc/`、`typeflow/`、`stdlib/`、`builtins/`、`support/`、`lljit/src/lljit/`）不按目标跟踪；整个分发只有一个摘要（`cyc/compiler_identity.py`），它参与每个 key。
 
 ### 1.3 新鲜度判定
 

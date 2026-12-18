@@ -7,8 +7,8 @@ happens at the places that open files or resolve imports, so the report cannot d
 away from the real input set.
 
 Files that ship with the compiler distribution (``cyc/``, ``stdlib/``, ``builtins/``,
-``support/``) are not recorded here; ``cyc.cache.compiler_identity`` fingerprints them
-as a whole because they change only when the compiler itself changes.
+``support/``) are not recorded here; ``cyc.compiler_identity`` fingerprints them as a
+whole because they change only when the compiler itself changes.
 """
 
 from __future__ import annotations

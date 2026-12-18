@@ -355,7 +355,7 @@ O1+ 优化后，上面的 call 必须被展开成 LLVM 原生指令。注意：`
 - `cyc/support_runtime_policy.py`
 - `cyc/jit_backend.py`
 - `cyc/build_backend.py` 与 `cyc/support_artifacts.py`
-- `cyc/compilation_inputs.py`、`cyc/cache_root.py` 与 `cyc/cache/`（`compiler_identity.py`、`target_stamp.py`、`target_store.py`、`build_target.py`）
+- `cyc/compilation_inputs.py`、`cyc/compiler_identity.py`、`cyc/cache_root.py` 与 `cyc/cache/`（`compiler_identity.py`、`target_stamp.py`、`target_store.py`、`build_target.py`）
 - `cyc/cylib/`（`archive.py`、`builder.py`、`cyd_cache.py`、`cyi_exporter.py`、`forced_truncation.py`、`link_plan.py`、`loader.py`）
 - `stdlib/`（`std.cylib`、`std.cyi`、`std.cy`、`slice.cy`、`str.cy`、`unicode_tables.cy`、`raw_containers.cy`、`iterators.cy`、`list.cy`、`dict.cy`、`set.cy`）与 `tools/build_stdlib.py`
 - `support/*.cpp` / `support/*.hpp`（直接编译内置于 `lljit`）

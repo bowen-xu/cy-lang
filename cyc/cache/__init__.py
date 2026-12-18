@@ -8,7 +8,8 @@ invoke ``cy build`` and never make that decision themselves.
 
 Modules:
 
-- ``compiler_identity``: digests of the compiler distribution and native toolchain.
+- ``compiler_identity``: digest of the native toolchain (the compiler distribution
+  itself is digested by ``cyc.compiler_identity``).
 - ``target_stamp``: the versioned stamp document and the target key.
 - ``target_store``: filesystem access, freshness verification, and maintenance.
 - ``build_target``: the per-target coordinator used by the CLI.

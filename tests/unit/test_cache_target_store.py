@@ -15,10 +15,7 @@ from unittest import mock
 from cyc import cache_root as cyc_root
 from cyc import support
 from cyc.cache import BuildTarget, Freshness, TargetStore
-from cyc.cache.compiler_identity import (
-    distribution_fingerprint,
-    native_toolchain_fingerprint,
-)
+from cyc.cache.compiler_identity import native_toolchain_fingerprint
 from cyc.cache.target_stamp import (
     BUILD_KIND,
     RUN_KIND,
@@ -490,34 +487,8 @@ class CacheMaintenanceTests(unittest.TestCase):
         self.assertEqual(fixture.store.clear(), ())
 
 
-class CompilerIdentityTests(unittest.TestCase):
-    def test_distribution_fingerprint_tracks_sources_not_noise(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            tracked = _write(root, "cyc/compiler.py", "value = 1\n")
-            baseline = distribution_fingerprint(str(root))
-
-            self.assertEqual(baseline, distribution_fingerprint(str(root)))
-            _ = _write(root, "cyc/__pycache__/compiler.pyc", "stale")
-            _ = _write(root, "cyc/tests/test_compiler.py", "value = 2\n")
-            _ = _write(root, "cyc/notes.md", "value = 3\n")
-            # The digest is memoized per process, as a compiler never rewrites itself.
-            distribution_fingerprint.cache_clear()
-            self.assertEqual(baseline, distribution_fingerprint(str(root)))
-
-            _ = tracked.write_text("value = 2\n", encoding="utf-8")
-            distribution_fingerprint.cache_clear()
-
-            self.assertNotEqual(baseline, distribution_fingerprint(str(root)))
-
-    def test_real_distribution_fingerprint_is_a_stable_digest(self) -> None:
-        fingerprint = distribution_fingerprint()
-
-        self.assertEqual(len(fingerprint), 64)
-        self.assertEqual(fingerprint, distribution_fingerprint())
-        _ = int(fingerprint, 16)
-
-    def test_native_toolchain_fingerprint_covers_both_components(self) -> None:
+class NativeToolchainFingerprintTests(unittest.TestCase):
+    def test_covers_both_components(self) -> None:
         fingerprint = native_toolchain_fingerprint()
 
         self.assertEqual(sorted(fingerprint), ["native_library", "support_archive"])

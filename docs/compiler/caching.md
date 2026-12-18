@@ -35,7 +35,7 @@ After a successful build the driver writes a small versioned JSON document under
 
 Files that ship with the compiler (`cyc/`, `typeflow/`, `stdlib/`, `builtins/`, `support/`,
 `lljit/src/lljit/`) are not tracked per target; a single digest of the whole distribution
-(`cyc/cache/compiler_identity.py`) is part of every key.
+(`cyc/compiler_identity.py`) is part of every key.
 
 ### 1.3 Freshness Check
 

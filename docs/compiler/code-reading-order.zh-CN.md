@@ -241,7 +241,7 @@ HirNameRef / HirCall / HirMethodCall
 - `cyc/support_runtime_policy.py`
 - `cyc/jit_backend.py`
 - `cyc/build_backend.py`
-- `cyc/cache/`（`compiler_identity.py`、`target_stamp.py`、`target_store.py`、`build_target.py`）与 `cyc/cache_root.py`
+- `cyc/cache/`（`compiler_identity.py`、`target_stamp.py`、`target_store.py`、`build_target.py`）、`cyc/compiler_identity.py` 与 `cyc/cache_root.py`
 - `cyc/cylib/`（`container.py`、`archive.py`、`builder.py`、`cyi_exporter.py`、`cyd_cache.py`、`forced_truncation.py`、`link_plan.py`）
 - `tools/build_stdlib.py`
 - `tools/audit_exception_abi_residuals.py`

@@ -13,12 +13,10 @@ import sys
 from collections.abc import Callable, Sequence
 
 from cyc.cache import BuildTarget, CacheStatus
-from cyc.cache.compiler_identity import (
-    distribution_fingerprint,
-    native_toolchain_fingerprint,
-)
+from cyc.cache.compiler_identity import native_toolchain_fingerprint
 from cyc.cache.target_stamp import BUILD_KIND, RUN_KIND, TargetIdentity
 from cyc.cache.target_store import DEFAULT_PRUNE_DAYS, TargetStore
+from cyc.compiler_identity import distribution_fingerprint
 from cyc.main_models import LinkInputPaths
 from cyc.support_artifacts import debug_sidecar_paths, default_artifact_path
 
