@@ -233,7 +233,7 @@ Cy 使用一套对**官方标准库**和**用户自定义库**完全通用的机
 
 ### 6.1 自动 Prelude 注入与按需链接
 
-- **前端（`cyc/hir/std_prelude.py`）**：除非显式传入 `--no-std`（`load_std_prelude=False`），`load_semantic_hir()` 默认调用 `inject_std_prelude()` 从 `stdlib/std.cylib` 注入公开声明。解析后的 prelude HIR 会在进程内按 `(path, mtime_ns, size)` 缓存，并在磁盘上作为前端产物持久化到 `<CY_CACHE_DIR>/hir-artifacts/`（见 `caching.md` §2）。用户模块定义的同名顶层声明会覆盖 prelude。
+- **前端（`cyc/hir/std_prelude.py`）**：除非显式传入 `--no-std`（`load_std_prelude=False`），`load_semantic_hir()` 默认调用 `inject_std_prelude()` 从 `stdlib/std.cylib` 注入公开声明的独立副本。解析后的 prelude HIR 会在进程内按 `(path, mtime_ns, size)` 缓存，并在磁盘上作为前端产物持久化到 `<CY_CACHE_DIR>/hir-artifacts/`（见 `caching.md` §2）；每个模块都从已存储的声明载入自己的副本。用户模块定义的同名顶层声明会覆盖 prelude。
 - **溯源信息**：prelude 声明统一标记 `is_std_prelude = True`、`origin_module_name = "std"`，并将 `SourceSpan` 重映射至 `stdlib/std.cyi`。
 - **后端（`cyc/support.py`）**：`link_support_into_module()` 在检测到未解析的 `std__*` 声明（且未通过 `--cylib-dynamic std` 强制将 `std` 切到动态轨）时，自动调用 `std_provider_ir_for_linking()` 链接 `stdlib/std.cylib` 的预编译 `provider_ir`。
 

@@ -108,6 +108,11 @@ Every process needs them, and no user source can change them, so each is compute
 stored under `CY_CACHE_DIR/hir-artifacts/`. A later process loads the stored entry instead of
 compiling it again (`cyc/hir/hir_artifact_cache.py`).
 
+The prelude entry stores every declaration on its own. A module that is loaded takes its own
+copies of the prelude declarations from those bytes, because name binding and type inference
+annotate the nodes of a module in place and two modules must never share one. Loading a copy
+from bytes is several times faster than deep-copying the node.
+
 An entry's file name carries everything that can change its content: which artifact it is, a
 digest of what it was derived from (the fingerprint of the archive and the paths its
 declarations point at, such as `stdlib/std.cyi`), a format version, and the compiler

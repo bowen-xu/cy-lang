@@ -41,7 +41,11 @@ from cyc.cache_root import build_cache_enabled, cy_cache_root
 from cyc.compiler_identity import distribution_fingerprint
 from cyc.cylib.archive import write_bytes_atomically
 
-__all__: list[str] = ["load_hir_artifact", "store_hir_artifact"]
+__all__: list[str] = [
+    "UNUSABLE_ARTIFACT_ERRORS",
+    "load_hir_artifact",
+    "store_hir_artifact",
+]
 
 _ARTIFACT_DIR: Final[str] = "hir-artifacts"
 # Bump when the payload of an artifact changes in a way the compiler fingerprint does not
@@ -52,7 +56,7 @@ _KEY_SEPARATOR: Final[str] = "\x00"
 _MAX_ENTRIES_PER_KIND: Final[int] = 4
 # A cache entry is derived data in a user-owned directory. Anything that makes it unusable,
 # from a missing file over a truncated write to a class that no longer exists, is a miss.
-_UNUSABLE_ENTRY_ERRORS: Final[tuple[type[Exception], ...]] = (
+UNUSABLE_ARTIFACT_ERRORS: Final[tuple[type[Exception], ...]] = (
     OSError,
     EOFError,
     pickle.PickleError,
@@ -95,7 +99,7 @@ def load_hir_artifact(kind: str, input_key: Sequence[str]) -> object | None:
     try:
         with open(path, "rb") as handle:
             artifact = cast(object, pickle.load(handle))
-    except _UNUSABLE_ENTRY_ERRORS:
+    except UNUSABLE_ARTIFACT_ERRORS:
         return None
     _ = _mark_used(path)
     return artifact
@@ -120,7 +124,7 @@ def store_hir_artifact(kind: str, input_key: Sequence[str], artifact: object) ->
     try:
         payload = pickle.dumps(artifact, protocol=pickle.HIGHEST_PROTOCOL)
         write_bytes_atomically(path, payload)
-    except _UNUSABLE_ENTRY_ERRORS:
+    except UNUSABLE_ARTIFACT_ERRORS:
         return
     directory = os.path.dirname(path)
     input_digest = _digest(input_key)

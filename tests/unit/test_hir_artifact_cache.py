@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
+import enum
 import os
+import pickle
 import shutil
 import tempfile
+import types
 import unittest
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
@@ -16,7 +20,15 @@ from unittest import mock
 from cyc.cylib.cyi_exporter import cyi_path_for
 from cyc.hir import hir_artifact_cache, modules, std_prelude
 from cyc.hir.hir_artifact_cache import load_hir_artifact, store_hir_artifact
-from cyc.hir.nodes import HirClass, HirFunction, HirNode, HirType, HirUnresolvedType
+from cyc.hir.nodes import (
+    HirClass,
+    HirFunction,
+    HirModule,
+    HirNode,
+    HirType,
+    HirUnresolvedType,
+    HirVarDecl,
+)
 
 
 def _empty_cache_root(testcase: unittest.TestCase) -> Path:
@@ -265,7 +277,9 @@ class BuiltinDeclarationCacheTests(unittest.TestCase):
         _ = _builtin_fixture(self)
         modules.compile_builtins()
 
-        self.assertEqual(set(modules.BUILTINS_HIR), set(modules.IMPLICIT_BUILTIN_MODULES))
+        self.assertEqual(
+            set(modules.BUILTINS_HIR), set(modules.IMPLICIT_BUILTIN_MODULES)
+        )
 
     def test_compiled_once_per_process(self) -> None:
         _ = _builtin_fixture(self)
@@ -286,11 +300,57 @@ class PreludeDeclarationCacheTests(unittest.TestCase):
             std_prelude, "parse", side_effect=AssertionError("parsed again")
         ):
             loaded = std_prelude.load_std_prelude_declarations()
+            again = std_prelude.load_std_prelude_declarations()
 
         self.assertEqual(loaded, compiled)
         # Later passes annotate the declarations in place, so a load never hands out the
-        # objects a previous load returned.
-        self.assertIsNot(loaded[0], compiled[0])
+        # objects an earlier load returned.
+        for earlier in (compiled, loaded):
+            self.assertIsNot(again[0], earlier[0])
+
+    def test_a_stored_declaration_that_cannot_be_loaded_is_a_miss(self) -> None:
+        root = _empty_cache_root(self)
+        _ = _compile_prelude(self)
+        [entry] = _entries(root)
+        payload = cast(tuple[tuple[str, bytes], ...], pickle.loads(entry.read_bytes()))
+        _ = entry.write_bytes(
+            pickle.dumps((*payload[:-1], (payload[-1][0], b"not a declaration")))
+        )
+        std_prelude.clear_std_prelude_cache()
+
+        with mock.patch.object(std_prelude, "parse", wraps=std_prelude.parse) as parse:
+            declarations = std_prelude.load_std_prelude_declarations()
+
+        # The prelude was compiled again, and what it stored is a usable entry.
+        self.assertEqual(parse.call_count, 1)
+        self.assertEqual(_declaration_names(declarations), _names(payload))
+        std_prelude.clear_std_prelude_cache()
+        with mock.patch.object(
+            std_prelude, "parse", side_effect=AssertionError("parsed again")
+        ):
+            reloaded = std_prelude.load_std_prelude_declarations()
+
+        self.assertEqual(_declaration_names(reloaded), _names(payload))
+
+    def test_modules_never_share_prelude_nodes(self) -> None:
+        # Later passes annotate declarations in place, so a node must not be reachable from
+        # two modules. The first module takes what compiling or checking the prelude left;
+        # every later one loads its own copies.
+        _ = _empty_cache_root(self)
+        after_compiling = [HirModule("compiled-first"), HirModule("compiled-second")]
+        for module in after_compiling:
+            std_prelude.inject_std_prelude(module)
+        std_prelude.clear_std_prelude_cache()
+        from_stored = [HirModule("stored-first"), HirModule("stored-second")]
+        for module in from_stored:
+            std_prelude.inject_std_prelude(module)
+
+        owned = [_mutable_objects(module.declarations) for module in after_compiling]
+        owned += [_mutable_objects(module.declarations) for module in from_stored]
+        self.assertTrue(all(owners for owners in owned))
+        for index, first in enumerate(owned):
+            for second in owned[index + 1 :]:
+                self.assertEqual(first & second, set())
 
     def test_same_archive_at_another_path_is_another_artifact(self) -> None:
         # The declarations point at the `.cyi` beside the archive they were read from.
@@ -316,6 +376,71 @@ class PreludeDeclarationCacheTests(unittest.TestCase):
         self.assertEqual(
             _interface_paths(compiled), {cyi_path_for(std_prelude.STD_CYLIB_PATH)}
         )
+
+
+def _names(payload: Sequence[tuple[str, bytes]]) -> list[str]:
+    """Return the declaration names of a stored prelude."""
+
+    return [name for name, _pickled in payload]
+
+
+def _declaration_names(declarations: Sequence[HirNode]) -> list[str]:
+    """Return the names of loaded prelude declarations, in order."""
+
+    names: list[str] = []
+    for declaration in declarations:
+        assert isinstance(declaration, (HirClass, HirFunction, HirVarDecl)), declaration
+        names.append(declaration.name)
+    return names
+
+
+_IMMUTABLE: Final[tuple[type[object], ...]] = (
+    type(None),
+    type(Ellipsis),
+    bool,
+    int,
+    float,
+    complex,
+    str,
+    bytes,
+    tuple,
+    frozenset,
+    enum.Enum,
+    type,
+    types.FunctionType,
+    types.ModuleType,
+)
+
+
+def _mutable_objects(roots: Sequence[object]) -> set[int]:
+    """Return the ids of the mutable objects reachable from ``roots``.
+
+    Interned values, such as strings, empty tuples and enumeration members, are shared by
+    construction and are left out.
+    """
+
+    seen: set[int] = set()
+    stack: list[object] = list(roots)
+    while stack:
+        obj = stack.pop()
+        if isinstance(obj, _IMMUTABLE) or id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        if isinstance(obj, dict):
+            mapping = cast(dict[object, object], obj)
+            stack.extend(mapping.keys())
+            stack.extend(mapping.values())
+        elif isinstance(obj, (list, set)):
+            stack.extend(cast(list[object] | set[object], obj))
+        else:
+            if dataclasses.is_dataclass(obj):
+                stack.extend(
+                    cast(object, getattr(obj, field.name))
+                    for field in dataclasses.fields(obj)
+                )
+            if hasattr(obj, "__dict__"):
+                stack.extend(cast(dict[str, object], obj.__dict__).values())
+    return seen
 
 
 def _compile_prelude(testcase: unittest.TestCase) -> Sequence[HirNode]:

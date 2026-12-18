@@ -7,11 +7,13 @@ or layout, while preserving `std.cyi` source spans for LSP navigation.
 
 from __future__ import annotations
 
-import copy
 import os
+import pickle
 import re
-from collections.abc import Sequence
-from typing import Final, cast
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from threading import Lock
+from typing import Final, TypeAlias, cast
 
 from cyc.cylib.archive import CylibArchive
 from cyc.cylib.cyi_exporter import cyi_path_for
@@ -23,7 +25,11 @@ from cyc.cylib.loader import (
 )
 from cyc.grammar.lexer import parse
 from cyc.hir.builder import HirBuilder
-from cyc.hir.hir_artifact_cache import load_hir_artifact, store_hir_artifact
+from cyc.hir.hir_artifact_cache import (
+    UNUSABLE_ARTIFACT_ERRORS,
+    load_hir_artifact,
+    store_hir_artifact,
+)
 from cyc.hir.module_load_setup import tag_module_origin
 from cyc.hir.nodes import HirClass, HirFunction, HirModule, HirNode, HirVarDecl
 
@@ -52,9 +58,42 @@ _STD_DEFINE_RE: Final[re.Pattern[str]] = re.compile(
     re.MULTILINE,
 )
 _PRELUDE_ARTIFACT: Final[str] = "std-prelude-hir"
+_PreludeDeclarationNode: TypeAlias = HirClass | HirFunction | HirVarDecl
+
+
+@dataclass(frozen=True, slots=True)
+class _PreludeDeclaration:
+    """One prelude declaration, kept as the bytes a module's own copy of it is loaded from.
+
+    Loading a module's copy from bytes takes a fraction of the time deep-copying the
+    declaration takes, and every module still gets nodes of its own.
+    """
+
+    name: str
+    pickled: bytes
+
+
+@dataclass(slots=True)
+class _Prelude:
+    """The prelude declarations of one ``std.cylib``.
+
+    Attributes:
+        declarations: What the copies of every module are loaded from.
+        loaded: Copies that exist already and belong to no module yet, in the order of
+            ``declarations``. Compiling the prelude leaves its declarations as such copies,
+            and so does checking a stored entry, which loads every declaration once. The
+            first module that asks takes them instead of loading its own.
+        taking: Serializes taking ``loaded``, so that two modules loaded at the same time
+            still never share a node.
+    """
+
+    declarations: tuple[_PreludeDeclaration, ...]
+    loaded: tuple[HirNode, ...] | None
+    taking: Lock = field(default_factory=Lock)
+
 
 # Cache keyed by (absolute_cylib_path, mtime_ns, size) so rebuilds invalidate automatically.
-_PRELUDE_CACHE: dict[tuple[str, int, int], tuple[HirNode, ...]] = {}
+_PRELUDE_CACHE: dict[tuple[str, int, int], _Prelude] = {}
 
 
 def _prelude_input_key(archive: CylibArchive, cylib_path: str) -> tuple[str, str]:
@@ -67,32 +106,133 @@ def _prelude_input_key(archive: CylibArchive, cylib_path: str) -> tuple[str, str
     return archive.fingerprint, cyi_path_for(os.path.abspath(cylib_path))
 
 
-def _try_load_cached_prelude_decls(
-    input_key: tuple[str, str],
-) -> tuple[HirNode, ...] | None:
-    """Load pre-parsed std prelude declarations from disk when an entry exists."""
+def _load_prelude(cylib_path: str | None) -> _Prelude | None:
+    """Return the prelude of a ``std.cylib``, loading or compiling it once per process."""
+
+    resolved = _resolve_std_cylib_path(cylib_path)
+    if resolved is None:
+        return None
+    try:
+        stat_result = os.stat(resolved)
+    except OSError:
+        return None
+    cache_key = (resolved, stat_result.st_mtime_ns, stat_result.st_size)
+    cached = _PRELUDE_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    archive = open_cylib(resolved)
+    input_key = _prelude_input_key(archive, resolved)
+    prelude = _load_stored_prelude(input_key)
+    if prelude is None:
+        declarations, compiled = _compile_prelude(archive, resolved)
+        store_hir_artifact(
+            _PRELUDE_ARTIFACT,
+            input_key,
+            tuple(
+                (declaration.name, declaration.pickled) for declaration in declarations
+            ),
+        )
+        prelude = _Prelude(declarations, compiled)
+    _PRELUDE_CACHE.clear()
+    _PRELUDE_CACHE[cache_key] = prelude
+    return prelude
+
+
+def _load_stored_prelude(input_key: tuple[str, str]) -> _Prelude | None:
+    """Return the prelude a previous process stored, or ``None`` when its entry is unusable."""
 
     payload = load_hir_artifact(_PRELUDE_ARTIFACT, input_key)
     if not isinstance(payload, tuple):
         return None
-    items = cast(tuple[object, ...], payload)
-    for node in items:
-        if not isinstance(node, HirNode):
+    declarations: list[_PreludeDeclaration] = []
+    loaded: list[HirNode] = []
+    for item in cast(tuple[object, ...], payload):
+        if not isinstance(item, tuple):
             return None
-    return cast(tuple[HirNode, ...], items)
+        pair = cast(tuple[object, ...], item)
+        if len(pair) != 2:
+            return None
+        name, pickled = pair
+        if not isinstance(name, str) or not isinstance(pickled, bytes):
+            return None
+        try:
+            declaration = cast(object, pickle.loads(pickled))
+        except UNUSABLE_ARTIFACT_ERRORS:
+            # A stored declaration that cannot be loaded makes its entry unusable.
+            return None
+        if not isinstance(declaration, (HirClass, HirFunction, HirVarDecl)):
+            return None
+        if declaration.name != name:
+            return None
+        declarations.append(_PreludeDeclaration(name, pickled))
+        loaded.append(declaration)
+    return _Prelude(tuple(declarations), tuple(loaded))
 
 
-def _store_cached_prelude_decls(
-    input_key: tuple[str, str],
-    decls: tuple[HirNode, ...],
-) -> None:
-    """Persist parsed std prelude declarations."""
+def _compile_prelude(
+    archive: CylibArchive, resolved: str
+) -> tuple[tuple[_PreludeDeclaration, ...], tuple[_PreludeDeclarationNode, ...]]:
+    """Compile the prelude of a ``std.cylib`` into declarations and their stored form."""
 
-    store_hir_artifact(_PRELUDE_ARTIFACT, input_key, decls)
+    materialized = materialize_template(archive, "std")
+    with open(materialized.source_path, encoding="utf-8") as handle:
+        template_source = handle.read()
+    std_module = HirBuilder("std").visit(parse(template_source))
+    if not isinstance(std_module, HirModule):
+        raise CylibError(f"failed to parse std template from {resolved}")
+    std_module.source_path = os.path.abspath(materialized.source_path)
+    tag_module_origin(std_module)
+    remap_hir_provenance_to_cyi(std_module, resolved)
+    public_decls: list[_PreludeDeclarationNode] = []
+    for decl in std_module.declarations:
+        if decl.provenance.origin_module_name != "std":
+            continue
+        if isinstance(decl, HirClass) and (
+            not decl.name.startswith("_") or bool(decl.generic_params)
+        ):
+            _mark_prelude_node(decl)
+            public_decls.append(decl)
+        elif isinstance(decl, HirFunction):
+            name = decl.source_name or decl.name
+            if not name.startswith("_") and name != "main" and not decl.is_lambda_function:
+                _mark_prelude_node(decl)
+                public_decls.append(decl)
+        elif isinstance(decl, HirVarDecl) and not decl.name.startswith("_"):
+            _mark_prelude_node(decl)
+            public_decls.append(decl)
+
+    result = tuple(public_decls)
+    declarations = tuple(
+        _PreludeDeclaration(
+            declaration.name,
+            pickle.dumps(declaration, protocol=pickle.HIGHEST_PROTOCOL),
+        )
+        for declaration in result
+    )
+    return declarations, result
+
+
+def _take_prelude_declarations(
+    prelude: _Prelude, keep: Callable[[_PreludeDeclaration], bool]
+) -> list[HirNode]:
+    """Return a module's own copies of the prelude declarations ``keep`` selects."""
+
+    with prelude.taking:
+        loaded = prelude.loaded
+        prelude.loaded = None
+    if loaded is not None:
+        return [
+            declaration
+            for declaration, entry in zip(loaded, prelude.declarations)
+            if keep(entry)
+        ]
+    return [
+        pickle.loads(entry.pickled) for entry in prelude.declarations if keep(entry)
+    ]
 
 
 def clear_std_prelude_cache() -> None:
-    """Clear the cached semantic prelude declarations (intended for tests)."""
+    """Clear the cached prelude (intended for tests)."""
 
     _PRELUDE_CACHE.clear()
 
@@ -123,63 +263,17 @@ def _mark_prelude_node(node: HirNode) -> None:
 def load_std_prelude_declarations(
     cylib_path: str | None = None,
 ) -> tuple[HirNode, ...]:
-    """Load and cache public HIR declarations from `stdlib/std.cylib`.
+    """Return copies of the public HIR declarations of `stdlib/std.cylib`, for the caller alone.
 
     Only the fingerprinted binary `.cylib` container is read; `.cyi` files on
-    disk are never consulted.
+    disk are never consulted. The compiler injects the prelude through
+    ``inject_std_prelude``; every call here hands out copies of their own.
     """
 
-    resolved = _resolve_std_cylib_path(cylib_path)
-    if resolved is None:
+    prelude = _load_prelude(cylib_path)
+    if prelude is None:
         return ()
-    try:
-        stat_result = os.stat(resolved)
-    except OSError:
-        return ()
-    cache_key = (resolved, stat_result.st_mtime_ns, stat_result.st_size)
-    cached = _PRELUDE_CACHE.get(cache_key)
-    if cached is not None:
-        return cached
-
-    archive = open_cylib(resolved)
-    input_key = _prelude_input_key(archive, resolved)
-    cached_disk = _try_load_cached_prelude_decls(input_key)
-    if cached_disk is not None:
-        _PRELUDE_CACHE.clear()
-        _PRELUDE_CACHE[cache_key] = cached_disk
-        return cached_disk
-    materialized = materialize_template(archive, "std")
-    with open(materialized.source_path, encoding="utf-8") as handle:
-        template_source = handle.read()
-    std_module = HirBuilder("std").visit(parse(template_source))
-    if not isinstance(std_module, HirModule):
-        raise CylibError(f"failed to parse std template from {resolved}")
-    std_module.source_path = os.path.abspath(materialized.source_path)
-    tag_module_origin(std_module)
-    remap_hir_provenance_to_cyi(std_module, resolved)
-    public_decls: list[HirNode] = []
-    for decl in std_module.declarations:
-        if decl.provenance.origin_module_name != "std":
-            continue
-        if isinstance(decl, HirClass) and (
-            not decl.name.startswith("_") or bool(decl.generic_params)
-        ):
-            _mark_prelude_node(decl)
-            public_decls.append(decl)
-        elif isinstance(decl, HirFunction):
-            name = decl.source_name or decl.name
-            if not name.startswith("_") and name != "main" and not decl.is_lambda_function:
-                _mark_prelude_node(decl)
-                public_decls.append(decl)
-        elif isinstance(decl, HirVarDecl) and not decl.name.startswith("_"):
-            _mark_prelude_node(decl)
-            public_decls.append(decl)
-
-    result = tuple(public_decls)
-    _store_cached_prelude_decls(input_key, result)
-    _PRELUDE_CACHE.clear()
-    _PRELUDE_CACHE[cache_key] = result
-    return result
+    return tuple(_take_prelude_declarations(prelude, lambda declaration: True))
 
 
 def inject_std_prelude(
@@ -187,25 +281,23 @@ def inject_std_prelude(
     *,
     cylib_path: str | None = None,
 ) -> None:
-    """Inject independent deep copies of `std.cylib` prelude declarations into ``hir_module``.
+    """Inject independent copies of the `std` prelude declarations into ``hir_module``.
 
     Any top-level declaration already defined by ``hir_module`` takes precedence
     over the corresponding prelude declaration.
     """
 
-    prelude_decls = load_std_prelude_declarations(cylib_path=cylib_path)
-    if not prelude_decls:
+    prelude = _load_prelude(cylib_path)
+    if prelude is None:
         return
     existing_names = {
         decl.name
         for decl in hir_module.declarations
         if isinstance(decl, (HirClass, HirFunction, HirVarDecl))
     }
-    injected: list[HirNode] = []
-    for decl in prelude_decls:
-        if isinstance(decl, (HirClass, HirFunction, HirVarDecl)) and decl.name in existing_names:
-            continue
-        injected.append(copy.deepcopy(decl))
+    injected = _take_prelude_declarations(
+        prelude, lambda declaration: declaration.name not in existing_names
+    )
     if not injected:
         return
     hir_module.declarations = injected + hir_module.declarations
