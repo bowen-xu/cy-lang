@@ -246,64 +246,66 @@ class FunctionVrefSurfaceMixin:
         names: set[str],
         seen_classes: frozenset[str] = frozenset(),
     ) -> None:
+        """Collect the vref targets a type mentions, directly or through what it contains.
+
+        Args:
+            typ: Type to inspect.
+            names: Collects the names of the classes and protocols that are targets.
+            seen_classes: Classes already expanded on the way to ``typ``; a class is
+                never expanded twice on one path, which is what stops a recursive class.
+        """
+
         typ = self._canonical_type(typ)
         if typ is None:
             return
-        if isinstance(typ, HirVrefType):
-            inner = self._canonical_type(typ.inner)
-            if isinstance(inner, HirUnresolvedType):
-                names.add(inner.name)
-            elif isinstance(inner, HirConstrainedProtocolType):
-                key = self._protocol_runtime_key(inner)
-                if key is not None:
-                    names.add(key)
-            self._collect_runtime_vref_target_names_from_type(
-                inner, names, seen_classes
-            )
-            return
-        if isinstance(
-            typ,
-            (
-                HirTypeObjectType,
-                HirRefType,
-                HirCrefType,
-                HirArrayType,
-            ),
-        ):
-            self._collect_runtime_vref_target_names_from_type(
-                typ.inner, names, seen_classes
-            )
-        elif isinstance(typ, HirTupleType):
-            for element in typ.elements:
-                self._collect_runtime_vref_target_names_from_type(
-                    element, names, seen_classes
+        # Every level that nests a generic class reaches its type argument again through
+        # each field that stores it, so the same type is reached once per path. Each type
+        # is visited once per set of classes already expanded instead.
+        pending: list[tuple[HirType | None, frozenset[str]]] = [(typ, seen_classes)]
+        # The value keeps the type alive, so that a later type cannot reuse its id.
+        visited: dict[tuple[int, frozenset[str]], HirType] = {}
+        while pending:
+            typ, seen_classes = pending.pop()
+            if typ is None or (id(typ), seen_classes) in visited:
+                continue
+            visited[(id(typ), seen_classes)] = typ
+            if isinstance(typ, HirVrefType):
+                inner = self._canonical_type(typ.inner)
+                if isinstance(inner, HirUnresolvedType):
+                    names.add(inner.name)
+                elif isinstance(inner, HirConstrainedProtocolType):
+                    key = self._protocol_runtime_key(inner)
+                    if key is not None:
+                        names.add(key)
+                pending.append((inner, seen_classes))
+            elif isinstance(
+                typ,
+                (
+                    HirTypeObjectType,
+                    HirRefType,
+                    HirCrefType,
+                    HirArrayType,
+                ),
+            ):
+                pending.append((typ.inner, seen_classes))
+            elif isinstance(typ, HirTupleType):
+                pending.extend((element, seen_classes) for element in typ.elements)
+            elif is_variant_family_type(typ):
+                pending.extend((member, seen_classes) for member in typ.members)
+            elif isinstance(typ, HirFuncType):
+                pending.append((typ.return_type, seen_classes))
+                pending.extend((param, seen_classes) for param in typ.params)
+            elif isinstance(typ, HirUnresolvedType) and typ.name not in seen_classes:
+                cls = self._classes.get(typ.name)
+                if cls is None:
+                    continue
+                next_seen = seen_classes | {cls.name}
+                pending.extend(
+                    (type_arg, next_seen) for type_arg in cls.generic_type_args
                 )
-        elif is_variant_family_type(typ):
-            for member in typ.members:
-                self._collect_runtime_vref_target_names_from_type(
-                    member, names, seen_classes
-                )
-        elif isinstance(typ, HirFuncType):
-            self._collect_runtime_vref_target_names_from_type(
-                typ.return_type, names, seen_classes
-            )
-            for param in typ.params:
-                self._collect_runtime_vref_target_names_from_type(
-                    param, names, seen_classes
-                )
-        elif isinstance(typ, HirUnresolvedType) and typ.name not in seen_classes:
-            cls = self._classes.get(typ.name)
-            if cls is None:
-                return
-            next_seen = seen_classes | {cls.name}
-            for type_arg in cls.generic_type_args:
-                self._collect_runtime_vref_target_names_from_type(
-                    type_arg, names, next_seen
-                )
-            fields = cls.field_types or cls.direct_field_types
-            for field_type in fields.values():
-                self._collect_runtime_vref_target_names_from_type(
-                    field_type, names, next_seen
+                fields = cls.field_types or cls.direct_field_types
+                pending.extend(
+                    (field_type, next_seen) for field_type in fields.values()
                 )
 
     def _vref_class_interface_methods(

@@ -1,4 +1,4 @@
-"""Cost of the legacy callable storage scan over deep expression trees."""
+"""Cost of the scans that collect callable and vref targets over deep expression trees."""
 
 from __future__ import annotations
 
@@ -11,12 +11,15 @@ from typing import Final, cast
 from unittest import mock
 
 from cyc.compiler import compile_file
+from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir import function_vref_surface
 from cyc.mir.function_callable_scan_core import FunctionCallableScanCoreMixin
 from cyc.mir.function_host import FunctionLoweringHost
 
 __all__: list[str] = ["LegacyCallableStorageScanTests"]
 
 _SCAN: Final[str] = "_collect_legacy_callable_storage_target_names_from_expr"
+_TYPE_CHECK: Final[str] = "is_variant_family_type"
 
 
 class LegacyCallableStorageScanTests(unittest.TestCase):
@@ -41,6 +44,16 @@ class LegacyCallableStorageScanTests(unittest.TestCase):
         self.assertGreater(deep, shallow)
         self.assertLessEqual(deep, 4 * shallow)
 
+    def test_the_types_of_a_nested_generic_are_visited_once(self) -> None:
+        shallow = _type_check_count(_nested_list_program(depth=3))
+        deep = _type_check_count(_nested_list_program(depth=7))
+
+        # Every level that nests ``list`` reaches the element type again through the
+        # fields that store it. A scan that follows each of those paths multiplies its
+        # visits by that factor per level, which is more than a thousand here.
+        self.assertGreater(deep, shallow)
+        self.assertLessEqual(deep, 8 * shallow)
+
 
 def _scan_count(program: str) -> int:
     """Return how often the scan visited an expression while compiling ``program``."""
@@ -49,6 +62,15 @@ def _scan_count(program: str) -> int:
         with _counting_scans() as scan:
             _compile(program, tmpdir)
         return scan.call_count
+
+
+def _type_check_count(program: str) -> int:
+    """Return how many types the vref target scan classified while compiling ``program``."""
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        with _counting_type_checks() as check:
+            _compile(program, tmpdir)
+        return check.call_count
 
 
 def _compile(program: str, tmpdir: str) -> None:
@@ -72,6 +94,19 @@ def _counting_scans() -> Generator[mock.MagicMock, None, None]:
         yield scan
 
 
+@contextmanager
+def _counting_type_checks() -> Generator[mock.MagicMock, None, None]:
+    """Count the type classifications of the vref target scan without changing them."""
+
+    with mock.patch.object(
+        function_vref_surface,
+        _TYPE_CHECK,
+        autospec=True,
+        side_effect=is_variant_family_type,
+    ) as check:
+        yield check
+
+
 def _sum_program(terms: int) -> str:
     return (
         "def main() -> int64:\n"
@@ -92,6 +127,15 @@ def _nested_call_program(depth: int) -> str:
         "    total: int64 = 0\n"
         f"    total = {'g(' * depth}x{')' * depth}\n"
         "    return total\n"
+    )
+
+
+def _nested_list_program(depth: int) -> str:
+    return (
+        "def main() -> int64:\n"
+        "    x: int64 = 3\n"
+        f"    value: {'list[' * depth}int64{']' * depth} = {'[' * depth}x{']' * depth}\n"
+        "    return x\n"
     )
 
 
