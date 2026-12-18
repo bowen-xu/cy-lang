@@ -65,6 +65,10 @@ This document describes the architecture of the current Cy compiler implementati
 - Custom indentation lexer support: `cyc/grammar/definition/CyLexerBase.py`.
 - Generated code: `cyc/grammar/antlr/*`.
 - Entry point: `parse()` in `cyc/grammar/lexer.py`.
+- Prediction: ANTLR's SLL mode first. The Cy grammar has no parser actions or
+  predicates, so SLL either returns the tree LL would return or reports a syntax
+  error; only a program with an error is parsed again with LL. The same holds for
+  `parse_collecting_errors()`, which the editor diagnostics use.
 
 ### Stage 2: HIR Build
 

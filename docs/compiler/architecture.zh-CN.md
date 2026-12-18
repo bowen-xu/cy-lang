@@ -66,6 +66,9 @@
 - 输出：ANTLR4 CST。
 - 语法定义：`cyc/grammar/definition/Cy.g4`。
 - 自定义缩进 lexer 支持：`cyc/grammar/definition/CyLexerBase.py`。
+- 预测模式：先用 ANTLR 的 SLL 模式。Cy 语法没有 parser action 和谓词，SLL 要么返回与 LL
+  相同的语法树，要么报告语法错误；只有出错的程序才会用 LL 再解析一遍。编辑器诊断使用的
+  `parse_collecting_errors()` 同理。
 - 生成代码：`cyc/grammar/antlr/*`。
 - 调用入口：`cyc/grammar/lexer.py` 的 `parse()`。
 

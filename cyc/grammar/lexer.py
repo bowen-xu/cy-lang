@@ -17,7 +17,7 @@ _grammar_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'antlr')
 if _grammar_dir not in sys.path:
     sys.path.insert(0, _grammar_dir)
 
-from antlr4 import CommonTokenStream, InputStream
+from antlr4 import CommonTokenStream, InputStream, PredictionMode
 from antlr4.error.ErrorListener import ErrorListener as AntlrErrorListener
 
 from cyc.hir.diagnostics import DiagnosticSink
@@ -162,7 +162,26 @@ def lex(source: str) -> CommonTokenStream:
 
 
 def parse(source: str) -> AntlrCyParser.ModuleContext:
-    """Parse Cy source code and return the parse tree."""
+    """Parse Cy source code and return the parse tree.
+
+    The program is parsed with SLL prediction first, which is several times faster in the
+    Python runtime because a prediction never simulates the parser's call stack. ANTLR
+    guarantees that SLL returns the tree that LL returns, or reports a syntax error. A
+    program for which it reports one is parsed again with LL prediction, so that the error
+    raised is the error LL reports.
+    """
+
+    try:
+        return _parse(source, PredictionMode.SLL)
+    except (LexerError, ParseError):
+        return _parse(source, PredictionMode.LL)
+
+
+def _parse(
+    source: str, prediction_mode: PredictionMode
+) -> AntlrCyParser.ModuleContext:
+    """Parse with one prediction mode; the first error is raised."""
+
     input_stream = InputStream(source)
     lexer = AntlrCyLexer(input_stream)
     lexer.removeErrorListeners()
@@ -171,6 +190,7 @@ def parse(source: str) -> AntlrCyParser.ModuleContext:
     parser = AntlrCyParser(token_stream)
     parser.removeErrorListeners()
     parser.addErrorListener(ErrorListener())
+    parser._interp.predictionMode = prediction_mode
     return parser.module()
 
 
@@ -233,7 +253,34 @@ def parse_collecting_errors(
 
     Returns:
         The ``ModuleContext`` CST built after ANTLR automatic error recovery.
+
+        As with ``parse``, the program is parsed with SLL prediction first. Only when that
+        pass reports an error is it parsed again with LL prediction, and only that pass
+        reports to ``diagnostic_sink``.
     """
+
+    probe = DiagnosticSink()
+    tree = _parse_collecting_errors(
+        source, probe, PredictionMode.SLL, source_path=source_path
+    )
+    if tree is not None and not probe.diagnostics:
+        return tree
+    tree = _parse_collecting_errors(
+        source, diagnostic_sink, PredictionMode.LL, source_path=source_path
+    )
+    assert tree is not None
+    return tree
+
+
+def _parse_collecting_errors(
+    source: str,
+    diagnostic_sink: DiagnosticSink,
+    prediction_mode: PredictionMode,
+    *,
+    source_path: str | None,
+) -> AntlrCyParser.ModuleContext | None:
+    """Parse with one prediction mode, or return ``None`` when the pass is aborted."""
+
     input_stream = InputStream(source)
     lexer = AntlrCyLexer(input_stream)
     lexer.removeErrorListeners()
@@ -250,4 +297,9 @@ def parse_collecting_errors(
             diagnostic_sink, stage="parser", source_path=source_path
         )
     )
-    return parser.module()
+    parser._interp.predictionMode = prediction_mode
+    try:
+        return parser.module()
+    except (LexerError, ParseError):
+        # Only a lexer outside ANTLR's listeners raises here; LL decides what is reported.
+        return None
