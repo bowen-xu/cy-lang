@@ -1,40 +1,33 @@
-"""Cy compiler command-line entry point.
-
-Reading guide: start here only to understand CLI modes and option plumbing.
-The compiler proper begins at ``cyc.compiler.compile_file``; support linking,
-JIT, and object emission live in ``cyc.support``. See
-``docs/compiler/code-reading-order.md`` for the full route.
+"""Cy compiler command-line usage, and the options its compile commands share.
 
 Usage:
-    python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR]
-        [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply]
-        [--dependency-ir FILE] [--dependency-source-imports] [--interface-abi-ir FILE]
-        [--cylib-dynamic MODULE] <file.cy>
-    python -m cyc.main build [-O0|-O1|-O2|-O3]
+    python -m cyc.main run [options] <file.cy>
+    python -m cyc.main build [options] <file.cy> [-o output]
         [--emit executable|object|static-archive|shared-library|cylib]
         [--cylib-linkage static|dynamic]
-        [--profile] [--profile-dir DIR] [--profile-snapshots off|summary|full]
-        [--typeflow-return-gate off|audit|enforce|apply] [--dependency-ir FILE]
-        [--dependency-object FILE] [--dependency-source FILE] [--dependency-source-imports]
-        [--interface-abi-ir FILE] [--cylib-dynamic MODULE] <file.cy> [-o output]
-    python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile] [--profile-dir DIR]
-        [--profile-snapshots off|summary|full] [--typeflow-return-gate off|audit|enforce|apply]
-        [--dependency-ir FILE] [--dependency-object FILE] [--dependency-source FILE]
-        [--dependency-source-imports] [--interface-abi-ir FILE] [--cylib-dynamic MODULE]
-        <file.cy>
+    python -m cyc.main ir [options] <file.cy>
     python -m cyc.main inspect <lib.cylib> [--json]
     python -m cyc.main inspect --emit-cyi <lib.cylib> [-o out.cyi]
     python -m cyc.main inspect --check-cyi <stub.cyi> <lib.cylib>
     python -m cyc.main lljit-status [--json] [--enforce-complete] [--producer-plan]
         [--producer-plan-top-files N] [--linker-details]
-    python -m cyc.main cache status
-    python -m cyc.main cache prune [--days N]
-    python -m cyc.main cache clear
+    python -m cyc.main cache status | prune [--days N] | clear
 
-    run, build, and ir additionally accept:
+    Options of run, build, and ir:
+        -O0 | -O1 | -O2 | -O3   optimization level; the default is -O0
+        -g, --debug             include debug information
+        --no-std                compile without the standard prelude
+        --profile [--profile-dir DIR] [--profile-snapshots off|summary|full]
+        --typeflow-return-gate off|audit|enforce|apply
+        --dependency-ir FILE [--dependency-source-imports]
+        --interface-abi-ir FILE [--cylib-dynamic MODULE]
         --diagnostics-json FILE  on failure, also write the diagnostic as JSON to FILE
-    run and build additionally accept:
+    Options of build and ir:
+        --dependency-object FILE
+        --dependency-source FILE
+    Options of build and run:
         --force-build  rebuild even when the target is already up to date
+
     Environment honored by run, build, and ir:
         CY_PROGRESS=1  stream top-level compiler stage progress lines to stderr
     Environment honored by run and build:
@@ -49,7 +42,13 @@ from typing import NoReturn
 
 from cyc.main_models import CommonCompilerOptions, LinkInputPaths
 
-__all__: list[str] = ["parse_common_args", "usage_error"]
+__all__: list[str] = ["parse_common_args", "usage_error", "usage_text"]
+
+
+def usage_text() -> str:
+    """Return the command-line usage."""
+
+    return __doc__ or ""
 
 
 def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOptions]:
@@ -199,7 +198,7 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
 
 def _usage_error(message: str) -> NoReturn:
     print(message, file=sys.stderr)
-    print(__doc__, file=sys.stderr)
+    print(usage_text(), file=sys.stderr)
     sys.exit(1)
 
 

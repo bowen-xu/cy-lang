@@ -5,43 +5,14 @@ The compiler proper begins at ``cyc.compiler.compile_file``; support linking,
 JIT, and object emission live in ``cyc.support``. See
 ``docs/compiler/code-reading-order.md`` for the full route.
 
-Usage:
-    python -m cyc.main run [-O0|-O1|-O2|-O3] [--profile]
-        [--profile-dir DIR] [--profile-snapshots off|summary|full]
-        [--typeflow-return-gate off|audit|enforce|apply]
-        [--dependency-ir FILE] [--dependency-source-imports]
-        [--interface-abi-ir FILE] [--cylib-dynamic MODULE] <file.cy>
-    python -m cyc.main build [-O0|-O1|-O2|-O3]
-        [--emit executable|object|static-archive|shared-library|cylib]
-        [--cylib-linkage static|dynamic] [--cylib-dynamic MODULE] [--profile]
-        [--profile-dir DIR] [--profile-snapshots off|summary|full]
-        [--typeflow-return-gate off|audit|enforce|apply]
-        [--dependency-ir FILE] [--dependency-object FILE]
-        [--dependency-source FILE] [--dependency-source-imports]
-        [--interface-abi-ir FILE] <file.cy> [-o output]
-    python -m cyc.main ir [-O0|-O1|-O2|-O3] [--profile]
-        [--profile-dir DIR] [--profile-snapshots off|summary|full]
-        [--typeflow-return-gate off|audit|enforce|apply]
-        [--dependency-ir FILE] [--dependency-object FILE]
-        [--dependency-source FILE] [--dependency-source-imports]
-        [--interface-abi-ir FILE] <file.cy>
-    python -m cyc.main inspect <lib.cylib> [--json]
-    python -m cyc.main inspect --emit-cyi <lib.cylib> [-o out.cyi]
-    python -m cyc.main inspect --check-cyi <stub.cyi> <lib.cylib>
-    python -m cyc.main lljit-status [--json] [--enforce-complete]
-        [--producer-plan] [--producer-plan-top-files N] [--linker-details]
-
-    run, build, and ir additionally accept:
-        --diagnostics-json FILE  on failure, also write the diagnostic as JSON to FILE
-    Environment honored by run, build, and ir:
-        CY_PROGRESS=1  stream top-level compiler stage progress lines to stderr
+Run ``python -m cyc.main --help`` for the usage.
 """
 
 from __future__ import annotations
 
 import os
 import sys
-from typing import TYPE_CHECKING, TypedDict, cast
+from typing import TYPE_CHECKING, Final, TypedDict, cast
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
@@ -74,6 +45,7 @@ from cyc.main_models import (
 from cyc.main_options import (
     parse_common_args,
     usage_error,
+    usage_text,
 )
 from cyc.main_status import (
     show_lljit_status,
@@ -773,6 +745,7 @@ _BUILD_EMIT_KINDS = frozenset(
 # `--emit cylib` packages through its own builder rather than ``compile_file``, so the
 # driver has no compiler input report for it.
 _CACHED_BUILD_EMIT_KINDS = frozenset(_BUILD_EMIT_KINDS - {"cylib"})
+_HELP_FLAGS: Final[frozenset[str]] = frozenset({"-h", "--help"})
 _BUILD_EMIT_USAGE = (
     "build --emit expects executable, object, static-archive, shared-library, or cylib"
 )
@@ -802,18 +775,66 @@ def _take_cylib_linkage(args: list[str]) -> tuple[list[str], str]:
     return remaining, linkage
 
 
+def _require_readable_input(path: str, *, diagnostics_json_path: str | None) -> None:
+    """Stop with a usage error or a diagnostic when the input file is not one.
+
+    An option that neither the command nor the common parser knows is left in place of
+    the input file. The compiler would open it as a source, and a missing file fails deep
+    inside a stage; both would end in a traceback instead of a message.
+
+    Args:
+        path: Input file named on the command line.
+        diagnostics_json_path: File that receives the diagnostic as JSON, when asked for.
+
+    Raises:
+        SystemExit: With status 1 after the usage or the diagnostic was reported.
+    """
+
+    if path.startswith("-") and path != "-":
+        usage_error(f"unknown option: {path}")
+    try:
+        with open(path, "rb"):
+            pass
+    except OSError as error:
+        reason = error.strerror or str(error)
+        report_compile_failure(
+            FileNotFoundError(f"cannot read input file {path}: {reason}"),
+            diagnostics_json_path=diagnostics_json_path,
+        )
+        sys.exit(1)
+
+
+def _asks_for_help(arguments: list[str]) -> bool:
+    """Return whether the command line asks for the usage and nothing else.
+
+    ``--help`` or ``-h`` is accepted on its own and behind any command, so that asking
+    never depends on knowing which options the command takes. ``help`` says the same
+    thing when it is the whole command line.
+    """
+
+    if len(arguments) == 1:
+        return arguments[0] in _HELP_FLAGS or arguments[0] == "help"
+    return len(arguments) == 2 and arguments[1] in _HELP_FLAGS
+
+
 def main() -> None:
     """Parse CLI subcommands and dispatch run, ir, build, inspect, and lljit-status."""
 
-    if len(sys.argv) < 2:
-        print(__doc__)
+    arguments = sys.argv[1:]
+    if not arguments:
+        print(usage_text())
         sys.exit(1)
-
-    command = sys.argv[1]
-    if command == "run" and len(sys.argv) >= 3:
-        args, options = parse_common_args(sys.argv[2:])
+    if _asks_for_help(arguments):
+        print(usage_text())
+        return
+    command = arguments[0]
+    if command == "run":
+        args, options = parse_common_args(arguments[1:])
         if len(args) != 1:
             usage_error("run expects exactly one input file")
+        _require_readable_input(
+            args[0], diagnostics_json_path=options.diagnostics_json_path
+        )
         if options.no_std:
             run_file(
                 args[0],
@@ -838,10 +859,13 @@ def main() -> None:
                 target_cache=not options.force_build,
             )
         return
-    if command == "ir" and len(sys.argv) >= 3:
-        args, options = parse_common_args(sys.argv[2:])
+    if command == "ir":
+        args, options = parse_common_args(arguments[1:])
         if len(args) != 1:
             usage_error("ir expects exactly one input file")
+        _require_readable_input(
+            args[0], diagnostics_json_path=options.diagnostics_json_path
+        )
         if options.no_std:
             emit_ir(
                 args[0],
@@ -864,8 +888,8 @@ def main() -> None:
                 diagnostics_json_path=options.diagnostics_json_path,
             )
         return
-    if command == "build" and len(sys.argv) >= 3:
-        args, options = parse_common_args(sys.argv[2:])
+    if command == "build":
+        args, options = parse_common_args(arguments[1:])
         output = None
         emit = "executable"
         if "--emit" in args:
@@ -891,6 +915,9 @@ def main() -> None:
             args = args[:idx] + args[idx + 2:]
         if len(args) != 1:
             usage_error("build expects exactly one input file")
+        _require_readable_input(
+            args[0], diagnostics_json_path=options.diagnostics_json_path
+        )
         if options.no_std:
             build_file(
                 args[0],
@@ -977,7 +1004,7 @@ def main() -> None:
         )
 
     print(f"Unknown command: {command}")
-    print(__doc__)
+    print(usage_text())
     sys.exit(1)
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from unittest import mock
@@ -5,6 +6,15 @@ from unittest import mock
 from cyc.build_backend import CyBuildLinkCapabilityReport
 from cyc import main as cy_main
 from cyc import support
+
+
+def _touch_source(directory: str) -> str:
+    """Return an empty input file; the build itself is mocked away."""
+
+    source = os.path.join(directory, "main.cy")
+    with open(source, "w"):
+        pass
+    return source
 
 
 class BuildEmitModeTests(unittest.TestCase):
@@ -200,25 +210,35 @@ class BuildEmitModeTests(unittest.TestCase):
             support.compile_to_shared_library("main.cy", main_ir="main-ir", linker_capability=report)
 
     def test_main_parses_emit_flag(self):
-        with (
-            mock.patch("sys.argv", ["cy", "build", "--emit", "object", "main.cy", "-o", "main.o"]),
-            mock.patch("cyc.main.build_file") as build_file,
-        ):
-            cy_main.main()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = _touch_source(tmpdir)
+            with (
+                mock.patch(
+                    "sys.argv",
+                    ["cy", "build", "--emit", "object", source, "-o", "main.o"],
+                ),
+                mock.patch("cyc.main.build_file") as build_file,
+            ):
+                cy_main.main()
 
         build_file.assert_called_once()
-        self.assertEqual(build_file.call_args.args[:2], ("main.cy", "main.o"))
+        self.assertEqual(build_file.call_args.args[:2], (source, "main.o"))
         self.assertEqual(build_file.call_args.kwargs["emit"], "object")
 
     def test_main_parses_shared_library_emit_flag(self):
-        with (
-            mock.patch("sys.argv", ["cy", "build", "--emit", "shared-library", "main.cy", "-o", "libmain.dylib"]),
-            mock.patch("cyc.main.build_file") as build_file,
-        ):
-            cy_main.main()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = _touch_source(tmpdir)
+            with (
+                mock.patch(
+                    "sys.argv",
+                    ["cy", "build", "--emit", "shared-library", source, "-o", "libmain.dylib"],
+                ),
+                mock.patch("cyc.main.build_file") as build_file,
+            ):
+                cy_main.main()
 
         build_file.assert_called_once()
-        self.assertEqual(build_file.call_args.args[:2], ("main.cy", "libmain.dylib"))
+        self.assertEqual(build_file.call_args.args[:2], (source, "libmain.dylib"))
         self.assertEqual(build_file.call_args.kwargs["emit"], "shared-library")
 
 
