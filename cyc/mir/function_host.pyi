@@ -729,6 +729,7 @@ class FunctionLoweringHost(Protocol):
         *,
         expected_type: HirType | None = None,
         allow_clean_callable: bool = True,
+        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_new(
         self, expr: HirNewExpr, names: set[str]

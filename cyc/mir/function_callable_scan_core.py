@@ -233,7 +233,22 @@ class FunctionCallableScanCoreMixin:
         *,
         expected_type: HirType | None = None,
         allow_clean_callable: bool = True,
+        scan_descendants: bool = True,
     ) -> None:
+        """Scan an expression for runtime callable targets that still require legacy storage.
+
+        Args:
+            expr: Expression to scan.
+            names: Collects the lowered names of the targets that are found.
+            expected_type: Type the expression is stored or passed as; a callable type
+                makes the expression a callable boundary.
+            allow_clean_callable: Whether the storage at this position may use the clean
+                callable ABI.
+            scan_descendants: Whether to scan the descendants that no child rule hands an
+                expected type to. ``_walk_expressions`` yields all of them at once, so
+                each of them is scanned with ``False``.
+        """
+
         context = self._legacy_callable_scan_context(
             expr,
             expected_type,
@@ -321,12 +336,21 @@ class FunctionCallableScanCoreMixin:
             self._collect_legacy_callable_storage_target_names_from_call(expr, names)
         if isinstance(expr, HirNewExpr):
             self._collect_legacy_callable_storage_target_names_from_new(expr, names)
-        if context.is_callable_boundary:
+        if context.is_callable_boundary or not scan_descendants:
             return
+        # Every descendant is scanned here exactly once. Scanning the descendants of a
+        # descendant again would scan a node once per ancestor, which doubles with every
+        # level of an expression tree such as ``a + b + c + ...``.
         for node in self._walk_expressions(expr):
             if node is expr:
                 continue
-            self._collect_legacy_callable_storage_target_names_from_expr(node, names)
+            self._collect_legacy_callable_storage_target_names_from_expr(
+                node,
+                names,
+                expected_type=None,
+                allow_clean_callable=True,
+                scan_descendants=False,
+            )
 
     def _legacy_callable_scan_context(
         self: FunctionLoweringHost,
