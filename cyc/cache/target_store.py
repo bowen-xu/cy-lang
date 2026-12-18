@@ -66,14 +66,19 @@ _STAMP_SUFFIX: Final[str] = ".json"
 _TRIM_MARKER: Final[str] = ".last-trim"
 _TRIM_INTERVAL_SECONDS: Final[int] = 86_400
 DEFAULT_PRUNE_DAYS: Final[int] = 30
-# Directories the compiler creates under the cache root. Maintenance commands only
-# ever touch these, so a misconfigured ``CY_CACHE_DIR`` cannot make them delete
-# anything else.
-KNOWN_CACHE_DIRECTORIES: Final[tuple[str, ...]] = (
+# Caches whose entries are named by content and belong to no stamp. Nothing records why
+# an entry was written, so pruning goes by its modification time, which every use
+# refreshes (``cyc.cache_root.mark_cache_entry_used``).
+_CONTENT_KEYED_DIRECTORIES: Final[tuple[str, ...]] = (
     "cylib-templates",
     "cylib-objects",
     "cyd",
     "dependency-objects",
+)
+# Directories the compiler creates under the cache root. Maintenance commands only ever
+# touch these, so a misconfigured ``CY_CACHE_DIR`` cannot make them delete anything else.
+KNOWN_CACHE_DIRECTORIES: Final[tuple[str, ...]] = (
+    *_CONTENT_KEYED_DIRECTORIES,
     "hir-artifacts",
     _TARGETS_DIR,
 )
@@ -112,11 +117,24 @@ class CacheStatus:
 
 @dataclass(frozen=True, slots=True)
 class PruneReport:
-    """What a prune run removed."""
+    """What a prune run removed.
+
+    Attributes:
+        removed_stamps: Stamps of targets and dependency sources that are gone.
+        removed_directories: Entries of the content-keyed caches that were not used for
+            the prune age.
+        freed_bytes: Size of everything that was removed.
+    """
 
     removed_stamps: int
-    removed_dependency_directories: int
+    removed_directories: int
     freed_bytes: int
+
+    @property
+    def removed_dependency_directories(self) -> int:
+        """Return ``removed_directories``; kept for callers of the earlier name."""
+
+        return self.removed_directories
 
 
 class TargetStore:
@@ -253,17 +271,18 @@ class TargetStore:
         return CacheStatus(root=self.cache_root, directories=tuple(directories))
 
     def prune(self, *, days: int = DEFAULT_PRUNE_DAYS) -> PruneReport:
-        """Drop stamps whose targets are gone and dependency objects older than ``days``.
+        """Drop stamps whose targets are gone and cache entries unused for ``days``.
 
         A dependency stamp is dropped the same way a build stamp is: when its source or
-        both of its artifacts are gone. ``dependency-objects`` entries are keyed by
-        content and belong to no stamp, so they are dropped by age, as is a dependency
-        object that a killed build left half written. A stored run image or dependency
-        object goes by the same age when no stamp refers to it, which is what a build
-        leaves behind when it stops between writing the object and its stamp.
+        both of its artifacts are gone. The entries of a content-keyed cache belong to
+        no stamp, so they are dropped by their modification time, which every use
+        refreshes (``cyc.cache_root.mark_cache_entry_used``). The same age removes a
+        dependency object that a killed build left half written. A stored run image or
+        dependency object goes by the same age when no stamp refers to it, which is what
+        a build leaves behind when it stops between writing the object and its stamp.
 
         Args:
-            days: Age, in days, after which such an entry is removed.
+            days: Age, in days, after which an unused entry is removed.
 
         Returns:
             What was removed.
@@ -299,20 +318,16 @@ class TargetStore:
             partial = os.path.join(self._kind_dir(DEPENDENCY_KIND), name)
             if _older_than(partial, cutoff):
                 freed_bytes += _remove_file(partial)
-        for entry in _subdirectories(
-            os.path.join(self.cache_root, "dependency-objects")
-        ):
-            try:
-                if os.path.getmtime(entry) >= cutoff:
-                    continue
-            except OSError:
-                continue
-            freed_bytes += _measure_tree(entry)[1]
-            shutil.rmtree(entry, ignore_errors=True)
-            removed_directories += 1
+        removed_directories = 0
+        for cache in _CONTENT_KEYED_DIRECTORIES:
+            removed, freed = _prune_entries(
+                os.path.join(self.cache_root, cache), cutoff
+            )
+            removed_directories += removed
+            freed_bytes += freed
         return PruneReport(
             removed_stamps=removed_stamps,
-            removed_dependency_directories=removed_directories,
+            removed_directories=removed_directories,
             freed_bytes=freed_bytes,
         )
 
@@ -324,7 +339,7 @@ class TargetStore:
         store bounded without asking anything of the user.
 
         Args:
-            days: Age, in days, after which a ``dependency-objects`` entry is removed.
+            days: Age, in days, after which an unused cache entry is removed.
 
         Returns:
             What was removed, or ``None`` when the last trim is recent enough.
@@ -479,6 +494,28 @@ def _older_than(path: str, cutoff: float) -> bool:
         return os.path.getmtime(path) < cutoff
     except OSError:
         return False
+
+
+def _prune_entries(directory: str, cutoff: float) -> tuple[int, int]:
+    """Remove the entries of a content-keyed cache that were not used since ``cutoff``.
+
+    Returns:
+        How many entries were removed and how many bytes they held.
+    """
+
+    removed = 0
+    freed_bytes = 0
+    for entry in _subdirectories(directory):
+        if not _older_than(entry, cutoff):
+            continue
+        byte_size = _measure_tree(entry)[1]
+        # A build that began using the entry while it was measured refreshed its time.
+        if _older_than(entry, cutoff):
+            shutil.rmtree(entry, ignore_errors=True)
+            if not os.path.lexists(entry):
+                removed += 1
+                freed_bytes += byte_size
+    return removed, freed_bytes
 
 
 def _remove_unstamped_artifacts(

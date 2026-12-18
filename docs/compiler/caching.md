@@ -66,9 +66,11 @@ restoring the source to its earlier content is a cache hit.
   what actually ran, so add `--force-build` to profile a full build of an unchanged target.
 - `cy cache status` shows the cache root and the size of each directory; `cy cache prune
   [--days N]` drops stamps whose targets or dependency sources are gone, together with
-  their artifacts, and `dependency-objects` entries older than `N` days (default 30).
-  A stored run image or dependency object that no stamp refers to is dropped at the same
-  age: a build that stops between writing it and recording its stamp leaves one behind.
+  their artifacts, and entries of the caches keyed by content (`cylib-templates`,
+  `cylib-objects`, `cyd`, `dependency-objects`) that were not used for `N` days
+  (default 30). Using an entry refreshes its recorded time, at most once a day. A stored
+  run image or dependency object that no stamp refers to is dropped at the same age: a
+  build that stops between writing it and recording its stamp leaves one behind.
   `cy cache clear` removes every cache directory. The same prune also runs automatically
   at most once a day after a stamp is written, so builds in temporary directories do not
   accumulate.

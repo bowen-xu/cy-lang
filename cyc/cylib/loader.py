@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Final
 
-from cyc.cache_root import cy_cache_root
+from cyc.cache_root import cy_cache_root, mark_cache_entry_used
 from cyc.cylib.archive import CylibArchive, write_bytes_atomically
 from cyc.cylib.cyi_exporter import cyi_path_for
 from cyc.cylib.errors import CylibFormatError
@@ -105,6 +105,9 @@ def materialize_template(archive: CylibArchive, module_name: str) -> Materialize
     if archive.path is None:
         raise CylibFormatError("only archives read from disk can be materialized")
     root = os.path.join(cylib_cache_root(), _TEMPLATE_DIR, archive.fingerprint)
+    # Pruning drops an entry of this cache by its age, so the use is recorded before the
+    # template is read.
+    _ = mark_cache_entry_used(root)
     source_path = os.path.join(root, *module_name.split(".")) + ".cy"
     expected = archive.template_source.encode("utf-8")
     if _read_bytes(source_path) != expected:

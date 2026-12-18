@@ -28,6 +28,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Final
 
+from cyc.cache_root import mark_cache_entry_used
 from cyc.cylib.archive import CylibArchive, write_bytes_atomically
 from cyc.cylib.builder import SolidifiedInterfaces
 from cyc.cylib.cyd_cache import CydCache, DynamicEntryRequest
@@ -457,6 +458,9 @@ def _materialize_objects(archive: CylibArchive, objects: Mapping[str, bytes]) ->
     """Extract object payloads into a content-addressed cache directory."""
 
     directory = os.path.join(cylib_cache_root(), "cylib-objects", archive.fingerprint)
+    # Pruning drops an entry of this cache by its age, so the use is recorded before the
+    # objects are linked.
+    _ = mark_cache_entry_used(directory)
     paths: list[str] = []
     for name, payload in sorted(objects.items()):
         path = os.path.join(directory, re.sub(r"[^A-Za-z0-9_.-]", "_", name) + ".o")

@@ -23,6 +23,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Final, Protocol, cast
 
+from cyc.cache_root import mark_cache_entry_used
 from cyc.cylib.archive import CylibArchive
 from cyc.cylib.builder import SolidifiedInterfaces
 from cyc.cylib.container import CYLIB_ABI_VERSION, ContainerKind, SectionContainer
@@ -304,6 +305,10 @@ class CydCache:
         Raises:
             CydCacheError: If a request does not name a valid provider entry.
         """
+
+        # Pruning drops an entry of this cache by its age, so the use is recorded before the
+        # image is read.
+        _ = mark_cache_entry_used(os.path.dirname(self._path))
 
         # Step 0: Verify the base `.cylib` is still intact before reading or extending `.cyd`.
         _verify_base_archive_present(self._archive)

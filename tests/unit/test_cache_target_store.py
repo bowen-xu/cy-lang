@@ -10,6 +10,8 @@ import unittest
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 from unittest import mock
 
 from cyc import cache_root as cyc_root
@@ -29,9 +31,11 @@ from cyc.cache.target_stamp import (
     decode_stamp,
     encode_stamp,
 )
-from cyc.cache_root import cy_cache_root
+from cyc.cache_root import CACHE_ROOT_ENV, cy_cache_root, mark_cache_entry_used
 from cyc.compilation_inputs import CompilationInputs, file_sha256, source_text_sha256
-from cyc.cylib.loader import cylib_cache_root
+from cyc.cylib.archive import CylibArchive
+from cyc.cylib.link_plan import _materialize_objects
+from cyc.cylib.loader import cylib_cache_root, materialize_template
 
 _ENTRY_SOURCE = "def main() -> int64:\n    return helper.double(21)\n"
 _HELPER_SOURCE = "def double(x: int64) -> int64:\n    return x * 2\n"
@@ -94,6 +98,24 @@ def _write(root: Path, relative: str, payload: str) -> Path:
     return path
 
 
+def _age(path: Path) -> None:
+    """Give ``path`` the modification time of an entry unused for forty days."""
+
+    expired = time.time() - 40 * 86_400
+    os.utime(path, (expired, expired))
+
+
+def _archive() -> CylibArchive:
+    """Return the parts of a provider archive that the content-keyed caches are keyed by."""
+
+    parts = SimpleNamespace(
+        path="/lib/a.cylib",
+        fingerprint="f" * 64,
+        template_source="def f(): int64\n",
+    )
+    return cast(CylibArchive, cast(object, parts))
+
+
 class CacheRootTests(unittest.TestCase):
     def test_every_entry_point_shares_one_policy(self) -> None:
         # ``cyc.support`` exposes a legacy alias and the `.cylib` loader has its own name;
@@ -110,6 +132,53 @@ class CacheRootTests(unittest.TestCase):
             self.assertEqual(cy_cache_root(), expected)
             self.assertEqual(cylib_cache_root(), expected)
             self.assertEqual(support.cy_cache_root(), expected)
+
+
+class CacheEntryUseTests(unittest.TestCase):
+    """Pruning drops a content-keyed entry by its age, so using one refreshes it."""
+
+    def test_an_entry_is_stamped_once_a_day(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            entry = Path(tmpdir) / "entry"
+            _ = entry.mkdir()
+            _age(entry)
+
+            self.assertTrue(mark_cache_entry_used(str(entry)))
+            self.assertLess(time.time() - entry.stat().st_mtime, 60)
+            self.assertFalse(mark_cache_entry_used(str(entry)))
+
+    def test_an_entry_that_cannot_be_stamped_is_reported(self) -> None:
+        self.assertFalse(mark_cache_entry_used("/nonexistent-cache/entry"))
+
+    def test_materializing_a_template_records_a_use(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            mock.patch.dict(os.environ, {CACHE_ROOT_ENV: tmpdir}),
+        ):
+            archive = _archive()
+            first = materialize_template(archive, "a.b")
+            entry = Path(first.source_path).parent.parent
+            _age(entry)
+
+            second = materialize_template(archive, "a.b")
+
+            self.assertEqual(second.source_path, first.source_path)
+            self.assertLess(time.time() - entry.stat().st_mtime, 60)
+
+    def test_materializing_objects_records_a_use(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            mock.patch.dict(os.environ, {CACHE_ROOT_ENV: tmpdir}),
+        ):
+            objects = {"a/base": b"object"}
+            first = _materialize_objects(_archive(), objects)
+            entry = Path(first[0]).parent
+            _age(entry)
+
+            second = _materialize_objects(_archive(), objects)
+
+            self.assertEqual(second, first)
+            self.assertLess(time.time() - entry.stat().st_mtime, 60)
 
 
 class TargetStampTests(unittest.TestCase):
@@ -499,7 +568,7 @@ class CacheMaintenanceTests(unittest.TestCase):
         self.assertEqual([entry.name for entry in status.directories], ["targets"])
         self.assertEqual(status.directories[0].file_count, 1)
 
-    def test_prune_drops_stamps_of_removed_targets_and_old_dependency_objects(
+    def test_prune_drops_stamps_of_removed_targets_and_unused_cache_entries(
         self,
     ) -> None:
         fixture = _store_fixture(self)
@@ -514,10 +583,24 @@ class CacheMaintenanceTests(unittest.TestCase):
         self._record_target(fixture, live, live_artifact)
         self._record_target(fixture, removed, removed_artifact)
         _ = removed_artifact.unlink()
-        old_objects = _write(fixture.root, "dependency-objects/old/dep.o", "object")
-        new_objects = _write(fixture.root, "dependency-objects/new/dep.o", "object")
-        expired = time.time() - 40 * 86_400
-        os.utime(old_objects.parent, (expired, expired))
+        unused: list[Path] = []
+        kept: list[Path] = []
+        for cache, relative, stale in (
+            ("dependency-objects", "old/dep.o", True),
+            ("cylib-templates", "old/mod.cy", True),
+            ("cylib-objects", "old/a.o", True),
+            ("cyd", "lib-old/lib.cyd", True),
+            ("cylib-templates", "new/mod.cy", False),
+            ("cylib-objects", "new/a.o", False),
+            # This cache bounds itself and keeps entries that are still current.
+            ("hir-artifacts", "prelude-entry.pkl", False),
+        ):
+            path = _write(fixture.root, f"{cache}/{relative}", "x")
+            if stale:
+                _age(path.parent)
+                unused.append(path.parent)
+            else:
+                kept.append(path)
         # A build that was killed while emitting a dependency object leaves it half written.
         stale_partial = _write(
             fixture.root, "targets/dependency/dep.o.42.partial", "half"
@@ -525,16 +608,22 @@ class CacheMaintenanceTests(unittest.TestCase):
         fresh_partial = _write(
             fixture.root, "targets/dependency/dep.o.43.partial", "half"
         )
-        os.utime(stale_partial, (expired, expired))
+        _age(stale_partial)
 
         report = fixture.store.prune(days=30)
 
         self.assertEqual(report.removed_stamps, 1)
-        self.assertEqual(report.removed_dependency_directories, 1)
+        # The entries are named by content and belong to no stamp: one that was not used
+        # for the prune age is dropped, and every other cache of that kind the same way.
+        self.assertEqual(report.removed_directories, len(unused))
+        self.assertEqual(report.removed_dependency_directories, len(unused))
+        self.assertGreaterEqual(report.freed_bytes, len(unused) + len("half"))
         self.assertIsNotNone(fixture.store.load_stamp(live))
         self.assertIsNone(fixture.store.load_stamp(removed))
-        self.assertFalse(old_objects.parent.exists())
-        self.assertTrue(new_objects.parent.exists())
+        for entry in unused:
+            self.assertFalse(entry.exists(), entry)
+        for path in kept:
+            self.assertTrue(path.exists(), path)
         self.assertFalse(stale_partial.exists())
         self.assertTrue(fresh_partial.exists())
 
@@ -552,9 +641,8 @@ class CacheMaintenanceTests(unittest.TestCase):
         fixture.store.write_stamp(
             _stamp(live, artifacts=(_artifact_digest(kept_image),))
         )
-        expired = time.time() - 40 * 86_400
         for path in (orphan_image, orphan_object, orphan_sidecar):
-            os.utime(path, (expired, expired))
+            _age(path)
 
         # A run image is stored before its stamp and a dependency object before its
         # own. A build killed in between leaves the artifact without a stamp, and no

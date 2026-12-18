@@ -227,6 +227,7 @@ def _emit_dependency_source_uncached(
 ) -> tuple[str, str]:
     """Compile one dependency source and emit its object below ``dependency-objects``."""
 
+    from cyc.cache_root import mark_cache_entry_used
     from cyc.support import cy_cache_root, emit_object
 
     dependency_ir = _prepared_dependency_source_ir(
@@ -246,6 +247,9 @@ def _emit_dependency_source_uncached(
     digest.update(f"O{opt_level}".encode())
     artifact_dir = os.path.join(cy_cache_root(), "dependency-objects", digest.hexdigest())
     os.makedirs(artifact_dir, exist_ok=True)
+    # Every build emits the object again. Recording the use keeps the entry while builds
+    # keep writing into it.
+    _ = mark_cache_entry_used(artifact_dir)
     object_path = os.path.join(artifact_dir, f"{module_name}.o")
     emit_object(dependency_ir, object_path, opt_level=opt_level)
     with open(object_path + ".interface.ll", "w") as f:

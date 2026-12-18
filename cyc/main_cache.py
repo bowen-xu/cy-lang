@@ -40,7 +40,7 @@ _BYTES_PER_MIB: int = 1024 * 1024
 _CACHE_USAGE: str = """cy cache expects one of:
   cy cache status             show the cache root and the size of each directory
   cy cache prune [--days N]   drop stamps of removed targets and dependency sources,
-                              and old dependency objects
+                              and cache entries unused for N days
   cy cache clear              remove every compiler cache directory"""
 _ABI_SIDECAR_SUFFIXES: tuple[str, ...] = (".interface.ll", ".cyabi.ll")
 
@@ -306,11 +306,11 @@ def run_cache_command(args: Sequence[str]) -> int:
             return 1
         report = store.prune(days=days)
         stamps = report.removed_stamps
-        directories = report.removed_dependency_directories
+        directories = report.removed_directories
         freed = report.freed_bytes / _BYTES_PER_MIB
         print(
             f"Removed {stamps} stale build stamp(s) and {directories} "
-            + f"dependency object directory(ies); freed {freed:.1f} MiB"
+            + f"unused cache entry(ies); freed {freed:.1f} MiB"
         )
         return 0
     if list(args) == ["clear"]:
