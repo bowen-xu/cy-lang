@@ -97,12 +97,7 @@ def load_hir_artifact(kind: str, input_key: Sequence[str]) -> object | None:
             artifact = cast(object, pickle.load(handle))
     except _UNUSABLE_ENTRY_ERRORS:
         return None
-    # The modification time decides which entry is dropped first. A cache root that cannot
-    # be written only loses an accurate record of what is in use.
-    try:
-        os.utime(path, None)
-    except OSError:
-        pass
+    _ = _mark_used(path)
     return artifact
 
 
@@ -136,14 +131,14 @@ def store_hir_artifact(kind: str, input_key: Sequence[str], artifact: object) ->
         if os.path.join(directory, entry.name) == path:
             continue
         if entry.input_digest == input_digest:
-            _unlink(os.path.join(directory, entry.name))
+            _ = _unlink(os.path.join(directory, entry.name))
         else:
             other_inputs.append(entry)
     # ``_stored_entries`` returns the oldest entry first, and the entry just written counts
     # towards the limit.
     overflow = len(other_inputs) + 1 - _MAX_ENTRIES_PER_KIND
     for entry in other_inputs[: max(overflow, 0)]:
-        _unlink(os.path.join(directory, entry.name))
+        _ = _unlink(os.path.join(directory, entry.name))
 
 
 def _artifact_path(kind: str, input_key: Sequence[str]) -> str:
@@ -181,8 +176,29 @@ def _modified_at(entry: _StoredEntry) -> float:
     return entry.modified_at
 
 
-def _unlink(path: str) -> None:
+def _mark_used(path: str) -> bool:
+    """Stamp an entry as the most recently used one and return whether it was stamped.
+
+    The modification time decides which entry is dropped first. A cache root that cannot
+    be written only loses an accurate record of what is in use.
+    """
+
+    try:
+        os.utime(path, None)
+    except OSError:
+        return False
+    return True
+
+
+def _unlink(path: str) -> bool:
+    """Remove an entry and return whether it is gone.
+
+    A cache root that cannot be written keeps the entry. That costs disk space only: an
+    entry is read only for the inputs in its name.
+    """
+
     try:
         os.unlink(path)
     except OSError:
-        pass
+        return not os.path.exists(path)
+    return True
