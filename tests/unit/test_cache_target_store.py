@@ -703,10 +703,13 @@ class CacheMaintenanceTests(unittest.TestCase):
 
 
 class NativeToolchainFingerprintTests(unittest.TestCase):
-    def test_covers_both_components(self) -> None:
+    def test_covers_every_component(self) -> None:
         fingerprint = native_toolchain_fingerprint()
 
-        self.assertEqual(sorted(fingerprint), ["native_library", "support_archive"])
+        self.assertEqual(
+            sorted(fingerprint),
+            ["native_library", "support_archive", "system_libraries"],
+        )
         for digest in fingerprint.values():
             self.assertEqual(len(digest), 64)
             _ = int(digest, 16)

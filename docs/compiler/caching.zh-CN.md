@@ -27,7 +27,7 @@ Cy 的缓存分三层，归属不同：
 | 字段 | 内容 |
 |---|---|
 | identity | 命令种类、入口路径、输出路径、工作目录。每个身份只有一个构建戳。 |
-| key | 全部非内容因素的摘要：`-O`、`-g`、`--emit`、`--no-std`、`--typeflow-return-gate`、显式链接输入、`--cylib-dynamic`、`CY_LLJIT_PRODUCER_BACKEND`、编译器分发指纹，以及原生库和 support 运行时归档的摘要 |
+| key | 全部非内容因素的摘要：`-O`、`-g`、`--emit`、`--no-std`、`--typeflow-return-gate`、显式链接输入、`--cylib-dynamic`、`CY_LLJIT_PRODUCER_BACKEND`、编译器分发指纹，以及原生工具链指纹（`liblljit_native.dylib`、support 运行时归档，以及原生库加载的系统库） |
 | inputs | 每个被消费文件及其 SHA-256，以及每条导入解析结果（模块名、搜索路径、解析到的路径） |
 | artifacts | 可执行文件及其伴生文件（`-g` 时为 `.cy-debug/<exe>.o`、`<exe>.cy-debug.json`），或 `cy run` 目标的已链接 IR 镜像，各带 SHA-256 |
 
@@ -56,7 +56,7 @@ Cy 的缓存分三层，归属不同：
 
 - 工作目录是目标身份的一部分，因为相对路径 `.` 在导入搜索路径上。从两个目录构建同一输出会保留两个构建戳。
 - `--emit cylib` 不缓存；它通过自己的打包器产出。
-- `liblljit_native.dylib` 动态链接的系统 LLVM 与 lld 不参与指纹。升级它们之后，执行 `cy build --force-build` 或 `cy cache clear`。
+- `liblljit_native.dylib` 加载的系统库（如 LLVM 与 lld）按路径、大小和修改时间参与指纹，而不是按内容：每次构建都读取 LLVM 的代价，相当于一次最新检查的十分之一。如果某个工具替换了其中一个库，却保留了旧文件的大小和修改时间，缓存就会过期；只被其他库加载的库同样不参与。这两种情况下，执行 `cy build --force-build` 或 `cy cache clear` 即可丢弃旧工具链的产物。macOS 与 Linux 之外的平台上不覆盖任何系统库。
 
 ### 1.5 磁盘布局
 

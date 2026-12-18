@@ -30,7 +30,7 @@ After a successful build the driver writes a small versioned JSON document under
 | Field | Content |
 |---|---|
 | identity | Command kind, entry path, output path, working directory. One stamp per identity. |
-| key | Digest of every non-content factor: `-O`, `-g`, `--emit`, `--no-std`, `--typeflow-return-gate`, explicit link inputs, `--cylib-dynamic`, `CY_LLJIT_PRODUCER_BACKEND`, the compiler distribution fingerprint, and the native library and support runtime archive digests |
+| key | Digest of every non-content factor: `-O`, `-g`, `--emit`, `--no-std`, `--typeflow-return-gate`, explicit link inputs, `--cylib-dynamic`, `CY_LLJIT_PRODUCER_BACKEND`, the compiler distribution fingerprint, and the native toolchain fingerprint (`liblljit_native.dylib`, the support runtime archive, and the system libraries the native library loads) |
 | inputs | Every consumed file with its SHA-256 and every import resolution (module name, search paths, resolved path) |
 | artifacts | The executable and its sidecars (`-g`: `.cy-debug/<exe>.o`, `<exe>.cy-debug.json`), or the linked IR image of a `cy run` target, each with its SHA-256 |
 
@@ -83,8 +83,13 @@ Limits that are deliberate:
 - The working directory is part of the target identity, because relative `.` is on the import
   search path. Building the same output from two directories keeps two stamps.
 - `--emit cylib` is not cached; it packages through its own builder.
-- The system LLVM and lld dylibs that `liblljit_native.dylib` links against are not
-  fingerprinted. After upgrading them, run `cy build --force-build` or `cy cache clear`.
+- The system libraries that `liblljit_native.dylib` loads, such as LLVM and lld, take
+  part by path, size, and modification time rather than by content: reading LLVM on
+  every build would cost a tenth of what an up-to-date check costs. A tool that
+  replaces one of them while keeping the size and the modification time of the old
+  file leaves the cache stale, and so does a library that only another one loads. In
+  both cases `cy build --force-build` or `cy cache clear` drops what the previous
+  toolchain produced. On platforms other than macOS and Linux no library is covered.
 
 ### 1.5 On-Disk Layout
 
