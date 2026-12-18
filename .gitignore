@@ -266,3 +266,6 @@ pnpm-debug.log*
 *.njsproj
 *.sln
 *.sw?
+
+# Reference source checkouts (third-party code cached for local reading, never committed)
+docs/references/projects/
