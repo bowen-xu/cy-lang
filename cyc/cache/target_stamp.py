@@ -18,6 +18,7 @@ from cyc.compilation_inputs import CompilationInputs
 
 __all__: list[str] = [
     "BUILD_KIND",
+    "DEPENDENCY_KIND",
     "RUN_KIND",
     "STAMP_SCHEMA",
     "ArtifactDigest",
@@ -33,6 +34,7 @@ __all__: list[str] = [
 STAMP_SCHEMA: Final[int] = 1
 BUILD_KIND: Final[str] = "build"
 RUN_KIND: Final[str] = "run"
+DEPENDENCY_KIND: Final[str] = "dependency"
 
 
 class StampFormatError(ValueError):

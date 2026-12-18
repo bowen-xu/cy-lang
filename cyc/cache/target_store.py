@@ -2,13 +2,16 @@
 
 Layout under the compiler cache root (``CY_CACHE_DIR``)::
 
-    targets/build/<stamp-id>.json   one stamp per ``cy build`` target
-    targets/run/<stamp-id>.json     one stamp per ``cy run`` target
-    targets/run/<stamp-id>.ll       the linked IR image a ``cy run`` target executes
+    targets/build/<stamp-id>.json            one stamp per ``cy build`` target
+    targets/run/<stamp-id>.json              one stamp per ``cy run`` target
+    targets/run/<stamp-id>.ll                the linked IR image a ``cy run`` target runs
+    targets/dependency/<stamp-id>.json       one stamp per dependency source
+    targets/dependency/<stamp-id>.o          the object emitted for that source
+    targets/dependency/<stamp-id>.interface.ll  the interface ABI IR linked beside it
 
-Only this module reads or writes stamps and images. It verifies what a stamp records
-against the filesystem; deciding what to do with the answer belongs to
-``cyc.cache.build_target``.
+Only this module reads or writes stamps and the artifacts beside them. It verifies what
+a stamp records against the filesystem; deciding what to do with the answer belongs to
+``cyc.cache.build_target`` and ``cyc.cache.dependency_target``.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ from typing import Final
 
 from cyc.cache.target_stamp import (
     BUILD_KIND,
+    DEPENDENCY_KIND,
     RUN_KIND,
     STAMP_SCHEMA,
     ArtifactDigest,
@@ -52,6 +56,11 @@ __all__: list[str] = [
 
 _TARGETS_DIR: Final[str] = "targets"
 _RUN_IMAGE_SUFFIX: Final[str] = ".ll"
+_OBJECT_SUFFIX: Final[str] = ".o"
+_INTERFACE_SUFFIX: Final[str] = ".interface.ll"
+# A dependency object is emitted under this suffix and moved into place once complete.
+_PARTIAL_SUFFIX: Final[str] = ".partial"
+_STAMP_KINDS: Final[tuple[str, ...]] = (BUILD_KIND, RUN_KIND, DEPENDENCY_KIND)
 _STAMP_SUFFIX: Final[str] = ".json"
 # The trim marker's modification time records when the cache was last trimmed.
 _TRIM_MARKER: Final[str] = ".last-trim"
@@ -211,18 +220,21 @@ class TargetStore:
         _write_atomically(image_path, image.encode("utf-8"))
         return image_path
 
+    def dependency_artifact_paths(self, identity: TargetIdentity) -> tuple[str, str]:
+        """Return where a dependency target's object and its interface sidecar are stored."""
+
+        base = os.path.join(self._kind_dir(DEPENDENCY_KIND), identity.stamp_id())
+        return base + _OBJECT_SUFFIX, base + _INTERFACE_SUFFIX
+
     def read_run_image(self, stamp: BuildStamp) -> str | None:
         """Return the linked IR image a ``cy run`` stamp points at, if it is readable."""
 
-        for artifact in stamp.artifacts:
-            if not artifact.path.endswith(_RUN_IMAGE_SUFFIX):
-                continue
-            try:
-                with open(artifact.path, encoding="utf-8") as handle:
-                    return handle.read()
-            except OSError:
-                return None
-        return None
+        return _read_artifact_text(stamp, _RUN_IMAGE_SUFFIX)
+
+    def read_dependency_interface_ir(self, stamp: BuildStamp) -> str | None:
+        """Return the interface ABI IR stored beside a dependency's object, if readable."""
+
+        return _read_artifact_text(stamp, _INTERFACE_SUFFIX)
 
     def status(self) -> CacheStatus:
         """Summarize the known directories below the cache root."""
@@ -243,9 +255,15 @@ class TargetStore:
     def prune(self, *, days: int = DEFAULT_PRUNE_DAYS) -> PruneReport:
         """Drop stamps whose targets are gone and dependency objects older than ``days``.
 
+        A dependency stamp is dropped the same way a build stamp is: when its source or
+        both of its artifacts are gone. ``dependency-objects`` entries are keyed by
+        content and belong to no stamp, so they are dropped by age, as is a dependency
+        object that a killed build left half written. A stored run image or dependency
+        object goes by the same age when no stamp refers to it, which is what a build
+        leaves behind when it stops between writing the object and its stamp.
+
         Args:
-            days: Age, in days, after which an unreferenced ``dependency-objects``
-                entry is removed.
+            days: Age, in days, after which such an entry is removed.
 
         Returns:
             What was removed.
@@ -253,7 +271,7 @@ class TargetStore:
 
         removed_stamps = 0
         freed_bytes = 0
-        for kind in (BUILD_KIND, RUN_KIND):
+        for kind in _STAMP_KINDS:
             for stamp_path in _json_files(self._kind_dir(kind)):
                 stamp = _decode_file(stamp_path)
                 if stamp is not None and _is_live_target(stamp):
@@ -265,8 +283,22 @@ class TargetStore:
                 for artifact in stamp.artifacts:
                     if artifact.path.startswith(self._root + os.sep):
                         freed_bytes += _remove_file(artifact.path)
-        removed_directories = 0
         cutoff = time.time() - days * _SECONDS_PER_DAY
+        # A target stores its cached artifacts before its stamp, so a build that is killed
+        # in between, or whose stamp is refused, leaves artifacts that nothing refers to.
+        freed_bytes += _remove_unstamped_artifacts(
+            self._kind_dir(RUN_KIND), (_RUN_IMAGE_SUFFIX,), cutoff
+        )
+        freed_bytes += _remove_unstamped_artifacts(
+            self._kind_dir(DEPENDENCY_KIND), (_OBJECT_SUFFIX, _INTERFACE_SUFFIX), cutoff
+        )
+        removed_directories = 0
+        for name in _names(self._kind_dir(DEPENDENCY_KIND)):
+            if not name.endswith(_PARTIAL_SUFFIX):
+                continue
+            partial = os.path.join(self._kind_dir(DEPENDENCY_KIND), name)
+            if _older_than(partial, cutoff):
+                freed_bytes += _remove_file(partial)
         for entry in _subdirectories(
             os.path.join(self.cache_root, "dependency-objects")
         ):
@@ -380,15 +412,7 @@ def _first_changed_import(imports: Sequence[ImportResolution]) -> str | None:
 
 
 def _json_files(directory: str) -> list[str]:
-    try:
-        entries = os.listdir(directory)
-    except OSError:
-        return []
-    return sorted(
-        os.path.join(directory, entry)
-        for entry in entries
-        if entry.endswith(_STAMP_SUFFIX)
-    )
+    return [path for path in _paths(directory) if path.endswith(_STAMP_SUFFIX)]
 
 
 def _decode_file(path: str) -> BuildStamp | None:
@@ -401,6 +425,18 @@ def _decode_file(path: str) -> BuildStamp | None:
         return decode_stamp(data)
     except StampFormatError:
         return None
+
+
+def _read_artifact_text(stamp: BuildStamp, suffix: str) -> str | None:
+    for artifact in stamp.artifacts:
+        if not artifact.path.endswith(suffix):
+            continue
+        try:
+            with open(artifact.path, encoding="utf-8") as handle:
+                return handle.read()
+        except OSError:
+            return None
+    return None
 
 
 def _is_live_target(stamp: BuildStamp) -> bool:
@@ -424,12 +460,50 @@ def _remove_file(path: str) -> int:
 
 
 def _subdirectories(directory: str) -> list[str]:
+    return [path for path in _paths(directory) if os.path.isdir(path)]
+
+
+def _paths(directory: str) -> list[str]:
+    return [os.path.join(directory, name) for name in _names(directory)]
+
+
+def _names(directory: str) -> list[str]:
     try:
-        entries = os.listdir(directory)
+        return sorted(os.listdir(directory))
     except OSError:
         return []
-    paths = [os.path.join(directory, entry) for entry in sorted(entries)]
-    return [path for path in paths if os.path.isdir(path)]
+
+
+def _older_than(path: str, cutoff: float) -> bool:
+    try:
+        return os.path.getmtime(path) < cutoff
+    except OSError:
+        return False
+
+
+def _remove_unstamped_artifacts(
+    directory: str, suffixes: tuple[str, ...], cutoff: float
+) -> int:
+    """Remove cached artifacts that no stamp refers to and that are older than ``cutoff``.
+
+    Returns:
+        Bytes freed.
+    """
+
+    stamped = {
+        os.path.basename(path)[: -len(_STAMP_SUFFIX)] for path in _json_files(directory)
+    }
+    freed_bytes = 0
+    for path in _paths(directory):
+        name = os.path.basename(path)
+        if not any(
+            name.endswith(suffix) and name[: -len(suffix)] not in stamped
+            for suffix in suffixes
+        ):
+            continue
+        if _older_than(path, cutoff):
+            freed_bytes += _remove_file(path)
+    return freed_bytes
 
 
 def _measure_tree(root: str) -> tuple[int, int]:

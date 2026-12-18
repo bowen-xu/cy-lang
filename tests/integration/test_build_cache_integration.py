@@ -16,7 +16,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import ClassVar, override
 
-from cyc.cache import BuildTarget, TargetStore
+from cyc.cache import BuildTarget, DependencyTarget, TargetStore
 from cyc.cache.target_stamp import (
     BUILD_KIND,
     STAMP_SCHEMA,
@@ -122,6 +122,17 @@ class _CachedCliProject(unittest.TestCase):
             ):
                 return stamp_path
         self.fail(f"no build stamp recorded for {output}")
+
+    def _dependency_object_for(self, dependency: Path) -> Path | None:
+        """Return the object the cache holds for ``dependency``, if any."""
+
+        for stamp_path in sorted(
+            Path(self.cache_dir, "targets", "dependency").glob("*.json")
+        ):
+            stamp = decode_stamp(stamp_path.read_bytes())
+            if stamp.identity.entry_path == str(dependency):
+                return stamp_path.with_name(stamp_path.stem + ".o")
+        return None
 
     def _assert_rebuilt(self, result: subprocess.CompletedProcess[str]) -> None:
         self.assertNotIn(UP_TO_DATE, result.stderr)
@@ -290,6 +301,55 @@ class BuildCacheIntegrationTests(_CachedCliProject):
 
         self._assert_rebuilt(rebuilt)
         self.assertEqual(_artifact_output(artifact), "77\nHello, Cy!\n")
+
+    def test_unchanged_dependency_source_keeps_its_object(self) -> None:
+        project = self._new_project()
+        source = self._write(project, "main.cy", HELLO_SOURCE)
+        dependency = self._write(project, "dep.cy", DEPENDENCY_SOURCE)
+        artifact = project / "with-dep"
+        command = (
+            "--dependency-source",
+            str(dependency),
+            str(source),
+            "-o",
+            str(artifact),
+        )
+        _ = self._build(project, *command)
+        object_path = self._dependency_object_for(dependency)
+        self.assertIsNotNone(object_path)
+        assert object_path is not None
+        emitted = object_path.stat()
+
+        _ = source.write_text(HELLO_SOURCE.replace("Hello", "Hi"), encoding="utf-8")
+        rebuilt = self._build(project, *command)
+
+        self._assert_rebuilt(rebuilt)
+        self.assertEqual(_artifact_output(artifact), "99\nHi, Cy!\n")
+        # The program was linked again, with the object the first build emitted.
+        kept = object_path.stat()
+        self.assertEqual(
+            (kept.st_ino, kept.st_mtime_ns), (emitted.st_ino, emitted.st_mtime_ns)
+        )
+
+    def test_dependency_object_is_emitted_again_when_the_cache_is_off(self) -> None:
+        project = self._new_project()
+        source = self._write(project, "main.cy", HELLO_SOURCE)
+        dependency = self._write(project, "dep.cy", DEPENDENCY_SOURCE)
+        artifact = project / "with-dep"
+        command = (
+            "--dependency-source",
+            str(dependency),
+            str(source),
+            "-o",
+            str(artifact),
+        )
+        env = _cli_environment(self.cache_dir, CY_BUILD_CACHE="0")
+        for _ in range(2):
+            result = self._cy("build", *command, cwd=project, env=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn(UP_TO_DATE, result.stderr)
+        self.assertEqual(_artifact_output(artifact), "99\nHello, Cy!\n")
+        self.assertIsNone(self._dependency_object_for(dependency))
 
     def test_emit_kinds_are_tracked_as_separate_targets(self) -> None:
         project, source, artifact = self._hello_project()
@@ -477,6 +537,23 @@ class CacheCommandIntegrationTests(unittest.TestCase):
         _ = entry.unlink()
         _ = artifact.unlink()
 
+    def _given_one_dependency_stamp_whose_source_is_gone(self, cache_dir: Path) -> Path:
+        source = cache_dir.parent / "gone-dep.cy"
+        _ = source.write_text(DOUBLER_SOURCE, encoding="utf-8")
+        target = DependencyTarget(
+            source_path=str(source),
+            key_factors={},
+            store=TargetStore(root=str(Path(cache_dir, "targets"))),
+        )
+        target.inputs.record_file(str(source), "a" * 64, is_source_text=True)
+        object_path, sidecar_path = target.artifact_paths
+        _ = Path(object_path).parent.mkdir(parents=True, exist_ok=True)
+        _ = Path(object_path).write_bytes(b"object")
+        _ = Path(sidecar_path).write_text("interface", encoding="utf-8")
+        self.assertTrue(target.record())
+        _ = source.unlink()
+        return Path(object_path)
+
     def test_status_lists_the_cache_root_and_its_directories(self) -> None:
         cache_dir = self._new_cache_dir()
         _ = Path(cache_dir, "targets", "build").mkdir(parents=True)
@@ -499,6 +576,17 @@ class CacheCommandIntegrationTests(unittest.TestCase):
         self.assertEqual(pruned.returncode, 0, pruned.stderr)
         self.assertIn("Removed 1 stale build stamp(s)", pruned.stdout)
         self.assertEqual(list(Path(cache_dir, "targets", "build").glob("*.json")), [])
+
+    def test_prune_drops_dependency_stamps_of_removed_sources(self) -> None:
+        cache_dir = self._new_cache_dir()
+        object_path = self._given_one_dependency_stamp_whose_source_is_gone(cache_dir)
+
+        pruned = self._cache(cache_dir, "prune")
+
+        self.assertEqual(pruned.returncode, 0, pruned.stderr)
+        self.assertIn("Removed 1 stale build stamp(s)", pruned.stdout)
+        self.assertEqual(list(Path(cache_dir, "targets", "dependency").glob("*")), [])
+        self.assertFalse(object_path.exists())
 
     def test_clear_removes_every_cache_directory(self) -> None:
         cache_dir = self._new_cache_dir()

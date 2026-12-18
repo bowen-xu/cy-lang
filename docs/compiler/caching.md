@@ -65,10 +65,13 @@ restoring the source to its earlier content is a cache hit.
   is the quickest way to rule them out when diagnosing a build problem. `--profile` records
   what actually ran, so add `--force-build` to profile a full build of an unchanged target.
 - `cy cache status` shows the cache root and the size of each directory; `cy cache prune
-  [--days N]` drops stamps whose targets are gone and `dependency-objects` entries older than
-  `N` days (default 30); `cy cache clear` removes every cache directory. The same prune also
-  runs automatically at most once a day after a stamp is written, so builds in temporary
-  directories do not accumulate.
+  [--days N]` drops stamps whose targets or dependency sources are gone, together with
+  their artifacts, and `dependency-objects` entries older than `N` days (default 30).
+  A stored run image or dependency object that no stamp refers to is dropped at the same
+  age: a build that stops between writing it and recording its stamp leaves one behind.
+  `cy cache clear` removes every cache directory. The same prune also runs automatically
+  at most once a day after a stamp is written, so builds in temporary directories do not
+  accumulate.
 - `cy run` executes the previously linked image of an unchanged target and prints
   `Up to date:` instead of `Compiling`. Programs with an active `.cylib` plan always take the
   full path, because their JIT images depend on dynamic provider loading.
@@ -89,13 +92,34 @@ CY_CACHE_DIR/                   # default: <repo>/.cache/cy
     build/<id>.json             # one build stamp per `cy build` target
     run/<id>.json               # one build stamp per `cy run` target
     run/<id>.ll                 # linked IR image a `cy run` target executes
+    dependency/<id>.json        # one stamp per dependency source (§1.6)
+    dependency/<id>.o           # the object emitted for that source
+    dependency/<id>.interface.ll  # interface ABI IR linked beside the object
     .last-trim                  # modification time of the last automatic prune
   hir-artifacts/                  # front-end results derived from compiler-owned inputs (§2)
   cylib-templates/<fingerprint>/  # `.cy` templates materialized from `.cylib` archives
   cylib-objects/<fingerprint>/    # native objects extracted from `.cylib` archives
   cyd/<module>-<fingerprint>/     # dynamic (`.cyd`) images derived from `.cylib` archives
-  dependency-objects/<digest>/    # objects emitted for `--dependency-source` inputs
+  dependency-objects/<digest>/    # objects of `--dependency-source` inputs while the cache is off
 ```
+
+### 1.6 Dependency Sources
+
+`--dependency-source FILE` and `--dependency-source-imports` make a build compile dependency
+sources once more, each as a module of its own, and emit it as an object
+(`cyc/cache/dependency_target.py`). Each dependency source is a target of its own: one stamp
+per source and working directory, recording what its compile read, the options that change
+the object (optimization level, TypeFlow gate, externalized and module-qualified symbols),
+the compiler, the toolchain, and the digests of the object and of the interface ABI sidecar
+beside it. While that stamp is current, the build links the stored object instead of
+compiling the source again.
+
+The inputs of the dependency become inputs of the program, so a changed dependency source,
+or a changed import of one, makes both stale. Editing only the program therefore costs the
+same with `--dependency-source-imports` as without it.
+
+With `CY_BUILD_CACHE=0` nothing is recorded: the object is written below
+`dependency-objects/` and emitted again by every build.
 
 ## 2. Front-End Artifacts Derived From the Compiler
 
@@ -129,9 +153,10 @@ later build of the same compiler loads them.
 ## 3. Module, Template, and Object Caches (Design, Not Implemented)
 
 > **Implementation status: not yet implemented.** Today `compile_file()` / `load_semantic_hir()`
-> only keep an in-memory `compiled` dictionary scoped to one process, and
-> `dependency-objects/` is re-emitted on every build rather than reused. The target-level cache
-> in §1 makes unchanged *targets* free; the design below would make changed targets cheaper.
+> only keep an in-memory `compiled` dictionary scoped to one process, and a module that a
+> changed target still imports is compiled again with it. The target-level cache in §1 makes
+> unchanged *targets* free, §1.6 reuses the objects of dependency sources, and the design
+> below would make changed targets cheaper.
 
 ### 3.1 Cache Hierarchy
 

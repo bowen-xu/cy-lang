@@ -49,7 +49,7 @@ Cy 的缓存分三层，归属不同：
 
 - `cy build` 始终输出 `Built: <产物>`；目标最新时另在 stderr 输出一行 `Up to date: <产物>`，并在 `CY_PROGRESS=1` 流中报告 `build.up_to_date` 阶段，而不是各编译阶段。
 - `--force-build` 在目标最新时也强制重建；`CY_BUILD_CACHE=0` 对整个 shell 会话关闭目标级缓存与 §2 的前端产物，是排查构建问题时排除缓存因素最快的办法。`--profile` 记录的是实际执行的路径，要剖析未变更目标的完整构建，需加上 `--force-build`。
-- `cy cache status` 显示缓存根目录及各目录占用；`cy cache prune [--days N]` 清理目标已不存在的构建戳和超过 `N` 天（默认 30）的 `dependency-objects` 条目；`cy cache clear` 移除全部缓存目录。同样的修剪还会在写戳之后至多每天自动执行一次，避免临时目录里的构建不断累积。
+- `cy cache status` 显示缓存根目录及各目录占用；`cy cache prune [--days N]` 清理目标或依赖源已不存在的构建戳及其产物，以及超过 `N` 天（默认 30）的 `dependency-objects` 条目。没有任何构建戳引用的已存储 run 镜像或依赖目标文件，也在超过同样天数后删除：构建在写出它之后、记录构建戳之前中止，就会留下这种文件。`cy cache clear` 移除全部缓存目录。同样的修剪还会在写戳之后至多每天自动执行一次，避免临时目录里的构建不断累积。
 - `cy run` 对未变更的目标直接执行先前链接的镜像，并输出 `Up to date:` 而不是 `Compiling`。`.cylib` 链接计划处于激活状态的程序始终走完整路径，因为它们的 JIT 镜像依赖动态 provider 的加载。
 
 以下限制是有意为之：
@@ -66,13 +66,31 @@ CY_CACHE_DIR/                   # 默认：<repo>/.cache/cy
     build/<id>.json             # 每个 `cy build` 目标一个构建戳
     run/<id>.json               # 每个 `cy run` 目标一个构建戳
     run/<id>.ll                 # `cy run` 目标执行的已链接 IR 镜像
+    dependency/<id>.json        # 每个依赖源一个构建戳（见 §1.6）
+    dependency/<id>.o           # 为该依赖源生成的目标文件
+    dependency/<id>.interface.ll  # 与目标文件一同链接的接口 ABI IR
     .last-trim                  # 最近一次自动修剪的修改时间
   hir-artifacts/                  # 由编译器自有输入派生的前端产物（见 §2）
   cylib-templates/<fingerprint>/  # 从 `.cylib` 归档物化的 `.cy` 模板
   cylib-objects/<fingerprint>/    # 从 `.cylib` 归档提取的原生目标文件
   cyd/<module>-<fingerprint>/     # 由 `.cylib` 归档派生的动态（`.cyd`）镜像
-  dependency-objects/<digest>/    # 为 `--dependency-source` 输入生成的目标文件
+  dependency-objects/<digest>/    # 缓存关闭时为 `--dependency-source` 输入生成的目标文件
 ```
+
+### 1.6 依赖源
+
+`--dependency-source FILE` 与 `--dependency-source-imports` 会让构建把依赖源再各编译一次——每个
+依赖源单独作为一个模块——并生成目标文件（`cyc/cache/dependency_target.py`）。每个依赖源自身
+就是一个目标：每个源文件加工作目录对应一个构建戳，记录其编译读取的输入、会改变目标文件的
+选项（优化级别、TypeFlow 门控、外部化与模块限定符号）、编译器、工具链，以及目标文件和它
+旁边接口 ABI 附属文件的摘要。该构建戳仍然有效时，构建直接链接已存储的目标文件，不再重新
+编译该源文件。
+
+依赖的输入同时成为程序的输入，因此依赖源变化或其导入变化会让两者都过期。于是只修改程序
+时，带不带 `--dependency-source-imports` 的代价相同。
+
+`CY_BUILD_CACHE=0` 时不记录任何内容：目标文件写到 `dependency-objects/` 下，每次构建都
+重新生成。
 
 ## 2. 由编译器派生的前端产物
 
@@ -97,7 +115,8 @@ CY_CACHE_DIR/                   # 默认：<repo>/.cache/cy
 ## 3. 模块、模板与对象缓存（设计，尚未实现）
 
 > **实现状态：尚未实现。** 当前 `compile_file()` / `load_semantic_hir()` 只有进程内的 `compiled` 字典缓存，
-> `dependency-objects/` 每次构建都会重新生成而不复用。§1 的目标级缓存让未变更的*目标*零成本；下面的设计则让变更过的目标更便宜。
+> 变更过的目标仍会连同它导入的模块一起重新编译。§1 的目标级缓存让未变更的*目标*零成本，§1.6 复用
+> 依赖源的目标文件；下面的设计则让变更过的目标更便宜。
 
 ### 3.1 缓存层级
 

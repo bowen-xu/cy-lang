@@ -12,7 +12,7 @@ import os
 import sys
 from collections.abc import Callable, Sequence
 
-from cyc.cache import BuildTarget, CacheStatus
+from cyc.cache import BuildTarget, CacheStatus, DependencyTarget
 from cyc.cache.compiler_identity import native_toolchain_fingerprint
 from cyc.cache.target_stamp import BUILD_KIND, RUN_KIND, TargetIdentity
 from cyc.cache.target_store import DEFAULT_PRUNE_DAYS, TargetStore
@@ -25,8 +25,10 @@ __all__: list[str] = [
     "build_artifact_paths",
     "build_cache_enabled",
     "build_target_for",
+    "dependency_target_for",
     "explicit_input_paths",
     "record_build_result",
+    "record_dependency_object",
     "record_run_result",
     "run_cache_command",
     "run_target_for",
@@ -37,7 +39,8 @@ _IR_BACKEND_ENV: str = "CY_LLJIT_PRODUCER_BACKEND"
 _BYTES_PER_MIB: int = 1024 * 1024
 _CACHE_USAGE: str = """cy cache expects one of:
   cy cache status             show the cache root and the size of each directory
-  cy cache prune [--days N]   drop stamps of removed targets and old dependency objects
+  cy cache prune [--days N]   drop stamps of removed targets and dependency sources,
+                              and old dependency objects
   cy cache clear              remove every compiler cache directory"""
 _ABI_SIDECAR_SUFFIXES: tuple[str, ...] = (".interface.ll", ".cyabi.ll")
 
@@ -191,6 +194,44 @@ def run_target_for(
     )
 
 
+def dependency_target_for(
+    source_path: str,
+    *,
+    opt_level: int,
+    typeflow_return_gate: str,
+    externalize_imports: bool,
+    qualify_public_functions: bool,
+) -> DependencyTarget:
+    """Describe the object a build emits for one dependency source.
+
+    Args:
+        source_path: Dependency source file named by ``--dependency-source`` or found by
+            ``--dependency-source-imports``.
+        opt_level: Optimization level actually in effect.
+        typeflow_return_gate: TypeFlow return-type gate mode.
+        externalize_imports: Whether the dependency's own imports stay external.
+        qualify_public_functions: Whether public functions get module-qualified symbols.
+
+    Returns:
+        The target, ready for a reuse check.
+
+    Raises:
+        ModuleNotFoundError: If neither the workspace nor an installed LLJIT is usable.
+    """
+
+    factors = {
+        "opt_level": str(opt_level),
+        "typeflow_return_gate": typeflow_return_gate,
+        "externalize_imports": str(externalize_imports),
+        "qualify_public_functions": str(qualify_public_functions),
+        "cwd": os.getcwd(),
+        "ir_backend": os.environ.get(_IR_BACKEND_ENV, ""),
+        "distribution": distribution_fingerprint(),
+    }
+    factors.update(native_toolchain_fingerprint())
+    return DependencyTarget(source_path=source_path, key_factors=factors)
+
+
 def build_artifact_paths(
     artifact_path: str, *, emit: str, debug_info: bool
 ) -> tuple[str, ...]:
@@ -214,6 +255,15 @@ def record_build_result(target: BuildTarget, artifacts: Sequence[str]) -> None:
         return
     if recorded:
         _trim_cache(target)
+
+
+def record_dependency_object(target: DependencyTarget) -> None:
+    """Record the object a build emitted for a dependency source without ever failing it."""
+
+    try:
+        _ = target.record()
+    except OSError as error:
+        print(f"Warning: build cache not updated: {error}", file=sys.stderr)
 
 
 def record_run_result(target: BuildTarget, image: str) -> None:

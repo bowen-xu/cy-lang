@@ -5,14 +5,19 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import tempfile
 from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from functools import partial
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from cyc.compilation_inputs import CompilationInputs
+from cyc.cylib.archive import write_bytes_atomically
 from cyc.cylib.loader import template_origin_archive
 from cyc.main_models import DependencySourceArtifacts, LinkInputPaths
+
+if TYPE_CHECKING:
+    from cyc.cache import DependencyTarget
 
 __all__: list[str] = [
     "dependency_object_abi_irs",
@@ -110,8 +115,6 @@ def _dependency_source_artifacts(
     if not link_inputs.dependency_source_paths:
         return DependencySourceArtifacts()
 
-    from cyc.support import cy_cache_root, emit_object
-
     object_paths: list[str] = []
     sidecar_irs: list[str] = []
     for path in link_inputs.dependency_source_paths:
@@ -119,8 +122,9 @@ def _dependency_source_artifacts(
         if not os.path.exists(abs_path):
             raise RuntimeError(f"dependency source file not found: {abs_path}")
         module_name = os.path.splitext(os.path.basename(abs_path))[0]
-        dependency_ir = _prepared_dependency_source_ir(
+        object_path, interface_abi_ir = _emit_dependency_source(
             abs_path,
+            module_name,
             opt_level=opt_level,
             profiler=profiler,
             typeflow_return_gate=typeflow_return_gate,
@@ -128,25 +132,186 @@ def _dependency_source_artifacts(
             qualify_public_functions=qualify_public_functions,
             input_sink=input_sink,
         )
-        digest = hashlib.sha256()
-        digest.update(abs_path.encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(dependency_ir.encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(f"O{opt_level}".encode())
-        artifact_dir = os.path.join(cy_cache_root(), "dependency-objects", digest.hexdigest())
-        os.makedirs(artifact_dir, exist_ok=True)
-        object_path = os.path.join(artifact_dir, f"{module_name}.o")
-        sidecar_path = object_path + ".interface.ll"
-        emit_object(dependency_ir, object_path, opt_level=opt_level)
-        with open(sidecar_path, "w") as f:
-            _ = f.write(dependency_ir)
         object_paths.append(object_path)
-        sidecar_irs.append(dependency_ir)
+        sidecar_irs.append(interface_abi_ir)
     return DependencySourceArtifacts(
         object_paths=tuple(object_paths),
         interface_abi_irs=tuple(sidecar_irs),
     )
+
+
+def _emit_dependency_source(
+    abs_path: str,
+    module_name: str,
+    *,
+    opt_level: int,
+    profiler: _DependencyProfiler | None,
+    typeflow_return_gate: str,
+    externalize_imports: bool,
+    qualify_public_functions: bool,
+    input_sink: CompilationInputs | None,
+) -> tuple[str, str]:
+    """Compile one dependency source and return its object path and interface ABI IR.
+
+    With the build cache on, the object belongs to a dependency target and is linked as it
+    is while the source, what it imports, the options, the compiler, and the toolchain are
+    unchanged. What the dependency compile reads is recorded for the target being built
+    either way, so that its stamp goes stale when a dependency source changes.
+    """
+
+    target = _dependency_object_target(
+        abs_path,
+        opt_level=opt_level,
+        typeflow_return_gate=typeflow_return_gate,
+        externalize_imports=externalize_imports,
+        qualify_public_functions=qualify_public_functions,
+    )
+    if target is None:
+        return _emit_dependency_source_uncached(
+            abs_path,
+            module_name,
+            opt_level=opt_level,
+            profiler=profiler,
+            typeflow_return_gate=typeflow_return_gate,
+            externalize_imports=externalize_imports,
+            qualify_public_functions=qualify_public_functions,
+            input_sink=input_sink,
+        )
+    reused = target.reuse()
+    if reused is not None:
+        _record_dependency_inputs(input_sink, reused.inputs)
+        if profiler is not None:
+            profiler.event("dependency.object_reused", path=abs_path)
+        return reused.object_path, reused.interface_abi_ir
+    from cyc.support import emit_object
+
+    dependency_ir = _prepared_dependency_source_ir(
+        abs_path,
+        opt_level=opt_level,
+        profiler=profiler,
+        typeflow_return_gate=typeflow_return_gate,
+        externalize_imports=externalize_imports,
+        qualify_public_functions=qualify_public_functions,
+        input_sink=target.inputs,
+    )
+    object_path, sidecar_path = target.artifact_paths
+    os.makedirs(os.path.dirname(object_path), exist_ok=True)
+    # Another process may be linking the object this replaces, so the new one is written
+    # beside it and moved into place once it is complete.
+    partial_path = _new_partial_path(object_path)
+    try:
+        emit_object(dependency_ir, partial_path, opt_level=opt_level)
+    except BaseException:
+        _ = _remove_file(partial_path)
+        raise
+    os.replace(partial_path, object_path)
+    write_bytes_atomically(sidecar_path, dependency_ir.encode("utf-8"))
+
+    from cyc.main_cache import record_dependency_object
+
+    record_dependency_object(target)
+    _record_dependency_inputs(input_sink, target.inputs)
+    return object_path, dependency_ir
+
+
+def _emit_dependency_source_uncached(
+    abs_path: str,
+    module_name: str,
+    *,
+    opt_level: int,
+    profiler: _DependencyProfiler | None,
+    typeflow_return_gate: str,
+    externalize_imports: bool,
+    qualify_public_functions: bool,
+    input_sink: CompilationInputs | None,
+) -> tuple[str, str]:
+    """Compile one dependency source and emit its object below ``dependency-objects``."""
+
+    from cyc.support import cy_cache_root, emit_object
+
+    dependency_ir = _prepared_dependency_source_ir(
+        abs_path,
+        opt_level=opt_level,
+        profiler=profiler,
+        typeflow_return_gate=typeflow_return_gate,
+        externalize_imports=externalize_imports,
+        qualify_public_functions=qualify_public_functions,
+        input_sink=input_sink,
+    )
+    digest = hashlib.sha256()
+    digest.update(abs_path.encode("utf-8"))
+    digest.update(b"\0")
+    digest.update(dependency_ir.encode("utf-8"))
+    digest.update(b"\0")
+    digest.update(f"O{opt_level}".encode())
+    artifact_dir = os.path.join(cy_cache_root(), "dependency-objects", digest.hexdigest())
+    os.makedirs(artifact_dir, exist_ok=True)
+    object_path = os.path.join(artifact_dir, f"{module_name}.o")
+    emit_object(dependency_ir, object_path, opt_level=opt_level)
+    with open(object_path + ".interface.ll", "w") as f:
+        _ = f.write(dependency_ir)
+    return object_path, dependency_ir
+
+
+def _new_partial_path(object_path: str) -> str:
+    """Return a fresh path beside ``object_path`` for the object while it is being written."""
+
+    handle, path = tempfile.mkstemp(
+        prefix=os.path.basename(object_path) + ".",
+        suffix=".partial",
+        dir=os.path.dirname(object_path),
+    )
+    os.close(handle)
+    return path
+
+
+def _dependency_object_target(
+    abs_path: str,
+    *,
+    opt_level: int,
+    typeflow_return_gate: str,
+    externalize_imports: bool,
+    qualify_public_functions: bool,
+) -> DependencyTarget | None:
+    """Return the dependency target of a source, or ``None`` when it cannot be keyed.
+
+    Keying a target needs the native toolchain. Without it no build can run, and the
+    normal build path reports that with its own diagnostic.
+    """
+
+    # Local imports: the build driver is needed only when a dependency source is emitted.
+    from cyc.cache_root import build_cache_enabled
+    from cyc.main_cache import dependency_target_for
+
+    if not build_cache_enabled():
+        return None
+    try:
+        return dependency_target_for(
+            abs_path,
+            opt_level=opt_level,
+            typeflow_return_gate=typeflow_return_gate,
+            externalize_imports=externalize_imports,
+            qualify_public_functions=qualify_public_functions,
+        )
+    except (ImportError, OSError):
+        return None
+
+
+def _record_dependency_inputs(
+    input_sink: CompilationInputs | None, inputs: CompilationInputs
+) -> None:
+    if input_sink is not None:
+        input_sink.merge(inputs)
+
+
+def _remove_file(path: str) -> bool:
+    """Remove a file that may not exist and return whether it is gone."""
+
+    try:
+        os.unlink(path)
+    except OSError:
+        return not os.path.exists(path)
+    return True
 
 
 def _prepared_dependency_source_ir(

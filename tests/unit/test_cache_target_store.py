@@ -14,7 +14,7 @@ from unittest import mock
 
 from cyc import cache_root as cyc_root
 from cyc import support
-from cyc.cache import BuildTarget, Freshness, TargetStore
+from cyc.cache import BuildTarget, DependencyTarget, Freshness, TargetStore
 from cyc.cache.compiler_identity import native_toolchain_fingerprint
 from cyc.cache.target_stamp import (
     BUILD_KIND,
@@ -35,6 +35,7 @@ from cyc.cylib.loader import cylib_cache_root
 
 _ENTRY_SOURCE = "def main() -> int64:\n    return helper.double(21)\n"
 _HELPER_SOURCE = "def double(x: int64) -> int64:\n    return x * 2\n"
+_TRIPLER_SOURCE = "def triple(x: int64) -> int64:\n    return x * 3\n"
 
 
 @dataclass(frozen=True, slots=True)
@@ -383,6 +384,92 @@ class BuildTargetTests(unittest.TestCase):
         self.assertFalse(target.check().is_fresh)
 
 
+class DependencyTargetTests(unittest.TestCase):
+    def _target(
+        self, fixture: _StoreFixture, entry: Path, opt_level: str = "0"
+    ) -> DependencyTarget:
+        return DependencyTarget(
+            source_path=str(entry),
+            key_factors={"opt_level": opt_level},
+            store=fixture.store,
+        )
+
+    def _emit(self, target: DependencyTarget, entry: Path) -> None:
+        # Stand in for the compile and emission of a build: the compile reports the
+        # source it read, then the object and its sidecar are written.
+        _record_source(target.inputs, entry)
+        object_path, sidecar_path = target.artifact_paths
+        _ = Path(object_path).parent.mkdir(parents=True, exist_ok=True)
+        _ = Path(object_path).write_bytes(b"object")
+        _ = Path(sidecar_path).write_text("interface", encoding="utf-8")
+        self.assertTrue(target.record())
+
+    def test_record_then_reuse_round_trip(self) -> None:
+        fixture = _store_fixture(self)
+        entry = _write(fixture.root, "dep.cy", _ENTRY_SOURCE)
+        target = self._target(fixture, entry)
+        self._emit(target, entry)
+
+        reused = self._target(fixture, entry).reuse()
+
+        assert reused is not None
+        object_path, _ = target.artifact_paths
+        self.assertEqual(reused.object_path, object_path)
+        self.assertEqual(reused.interface_abi_ir, "interface")
+        self.assertEqual(list(reused.inputs.files), [str(entry)])
+        self.assertTrue(
+            object_path.startswith(str(Path(fixture.store.root, "dependency")))
+        )
+
+    def test_nothing_is_reused_before_a_build_recorded_it(self) -> None:
+        fixture = _store_fixture(self)
+        entry = _write(fixture.root, "dep.cy", _ENTRY_SOURCE)
+        target = self._target(fixture, entry)
+
+        self.assertIsNone(target.reuse())
+        # A target whose compile never reported what it read cannot be recorded.
+        self.assertFalse(target.record())
+        self.assertIsNone(self._target(fixture, entry).reuse())
+
+    def test_edited_source_or_missing_artifact_ends_reuse(self) -> None:
+        for change in ("source", "object", "interface"):
+            with self.subTest(change):
+                fixture = _store_fixture(self)
+                entry = _write(fixture.root, "dep.cy", _ENTRY_SOURCE)
+                target = self._target(fixture, entry)
+                self._emit(target, entry)
+                object_path, sidecar_path = target.artifact_paths
+                if change == "source":
+                    _ = entry.write_text(_TRIPLER_SOURCE, encoding="utf-8")
+                else:
+                    removed = object_path if change == "object" else sidecar_path
+                    _ = Path(removed).unlink()
+
+                self.assertIsNone(self._target(fixture, entry).reuse())
+
+    def test_changed_options_end_reuse(self) -> None:
+        fixture = _store_fixture(self)
+        entry = _write(fixture.root, "dep.cy", _ENTRY_SOURCE)
+        self._emit(self._target(fixture, entry), entry)
+
+        self.assertIsNone(self._target(fixture, entry, opt_level="2").reuse())
+
+    def test_prune_drops_the_stamp_and_artifacts_of_a_removed_source(self) -> None:
+        fixture = _store_fixture(self)
+        entry = _write(fixture.root, "dep.cy", _ENTRY_SOURCE)
+        target = self._target(fixture, entry)
+        self._emit(target, entry)
+        _ = entry.unlink()
+
+        report = fixture.store.prune()
+
+        self.assertEqual(report.removed_stamps, 1)
+        object_path, sidecar_path = target.artifact_paths
+        self.assertFalse(Path(object_path).exists())
+        self.assertFalse(Path(sidecar_path).exists())
+        self.assertIsNone(self._target(fixture, entry).reuse())
+
+
 class CacheMaintenanceTests(unittest.TestCase):
     def _record_target(
         self, fixture: _StoreFixture, identity: TargetIdentity, artifact: Path
@@ -431,6 +518,14 @@ class CacheMaintenanceTests(unittest.TestCase):
         new_objects = _write(fixture.root, "dependency-objects/new/dep.o", "object")
         expired = time.time() - 40 * 86_400
         os.utime(old_objects.parent, (expired, expired))
+        # A build that was killed while emitting a dependency object leaves it half written.
+        stale_partial = _write(
+            fixture.root, "targets/dependency/dep.o.42.partial", "half"
+        )
+        fresh_partial = _write(
+            fixture.root, "targets/dependency/dep.o.43.partial", "half"
+        )
+        os.utime(stale_partial, (expired, expired))
 
         report = fixture.store.prune(days=30)
 
@@ -440,6 +535,38 @@ class CacheMaintenanceTests(unittest.TestCase):
         self.assertIsNone(fixture.store.load_stamp(removed))
         self.assertFalse(old_objects.parent.exists())
         self.assertTrue(new_objects.parent.exists())
+        self.assertFalse(stale_partial.exists())
+        self.assertTrue(fresh_partial.exists())
+
+    def test_prune_removes_cached_artifacts_that_no_stamp_refers_to(self) -> None:
+        fixture = _store_fixture(self)
+        entry = _write(fixture.root, "main.cy", _ENTRY_SOURCE)
+        live = TargetIdentity(RUN_KIND, str(entry), "/proj/main", "/p")
+        kept_image = _write(fixture.root, f"targets/run/{live.stamp_id()}.ll", "image")
+        orphan_image = _write(fixture.root, "targets/run/orphan.ll", "image")
+        orphan_object = _write(fixture.root, "targets/dependency/orphan.o", "object")
+        orphan_sidecar = _write(
+            fixture.root, "targets/dependency/orphan.interface.ll", "ir"
+        )
+        fresh_image = _write(fixture.root, "targets/run/fresh.ll", "image")
+        fixture.store.write_stamp(
+            _stamp(live, artifacts=(_artifact_digest(kept_image),))
+        )
+        expired = time.time() - 40 * 86_400
+        for path in (orphan_image, orphan_object, orphan_sidecar):
+            os.utime(path, (expired, expired))
+
+        # A run image is stored before its stamp and a dependency object before its
+        # own. A build killed in between leaves the artifact without a stamp, and no
+        # freshness check reads it again.
+        report = fixture.store.prune(days=30)
+
+        self.assertEqual(report.removed_stamps, 0)
+        self.assertGreater(report.freed_bytes, 0)
+        self.assertTrue(kept_image.exists())
+        self.assertTrue(fresh_image.exists())
+        for path in (orphan_image, orphan_object, orphan_sidecar):
+            self.assertFalse(path.exists())
 
     def test_prune_removes_unparsable_stamps(self) -> None:
         fixture = _store_fixture(self)
