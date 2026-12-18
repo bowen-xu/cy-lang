@@ -106,7 +106,7 @@ a modification time on its own.
 |---|---|---|---|---|---|
 | Whole target | Action cache per package and link | `nim r` state file | Cargo rebuild rules | `CacheMode.whole` | Build stamp (implemented) |
 | Per package or file | Package archive | C file and object per module | Query results, object per codegen unit | ZIR per source file | Not implemented |
-| Finer | No | Interface and implementation cookies (opt-in) | Red/green per query | In-process only | Designed (`caching.md` §2.3) |
+| Finer | No | Interface and implementation cookies (opt-in) | Red/green per query | In-process only | Designed (`caching.md` §3.3) |
 
 Three lessons come with this table.
 

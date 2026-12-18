@@ -13,9 +13,10 @@ from collections.abc import Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import Protocol
+from typing import Final, Protocol, cast
 
 from cyc.compilation_inputs import CompilationInputs, file_sha256
+from cyc.cylib.cyi_exporter import cyi_path_for
 from cyc.cylib.errors import CylibError
 from cyc.cylib.loader import (
     find_cylib,
@@ -28,6 +29,7 @@ from cyc.hir.builder import HirBuilder
 from cyc.hir.builder_errors import DuplicateKeywordArgumentError
 from cyc.hir.const_eval import ConstEvalError, ConstEvaluator
 from cyc.hir.diagnostics import DiagnosticSink
+from cyc.hir.hir_artifact_cache import load_hir_artifact, store_hir_artifact
 from cyc.hir.module_dependencies import (
     append_resolved_import_dependencies,
 )
@@ -77,6 +79,10 @@ PROJECT_ROOT = os.path.dirname(
 )
 BUILTINS_DIR = os.path.join(PROJECT_ROOT, "builtins")
 BUILTINS_HIR: dict[str, list[HirNode]] = {}
+# Builtin modules whose declarations every module receives without importing them. Only
+# they are compiled up front; the other files under ``builtins/`` are ordinary imports.
+IMPLICIT_BUILTIN_MODULES: Final[tuple[str, ...]] = ("print",)
+_BUILTIN_ARTIFACT: Final[str] = "builtin-declarations"
 
 
 class _CompilerProfiler(Protocol):
@@ -157,19 +163,22 @@ class _ModuleLoadContext:
         )
 
 def compile_builtins() -> None:
-    """Pre-compile all supported builtins to HIR once and cache them."""
-    builtins_dir = BUILTINS_DIR
-    if not os.path.isdir(builtins_dir):
+    """Load the declarations of the implicit builtin modules once per process.
+
+    The declarations depend only on files that ship with the compiler, so a process
+    reuses the result the previous one stored instead of compiling the builtins again
+    for every build.
+    """
+    if BUILTINS_HIR:
+        return
+    cached = _load_cached_builtin_declarations()
+    if cached is not None:
+        BUILTINS_HIR.update(cached)
         return
 
-    for entry in sorted(os.listdir(builtins_dir)):
-        if not entry.endswith(".cy"):
-            continue
-        filepath = os.path.join(builtins_dir, entry)
-        name = os.path.splitext(entry)[0]
-        if name == "range":
-            continue
-        if name in BUILTINS_HIR:
+    for name in IMPLICIT_BUILTIN_MODULES:
+        filepath = os.path.join(BUILTINS_DIR, f"{name}.cy")
+        if not os.path.isfile(filepath):
             continue
 
         with open(filepath, encoding="utf-8") as f:
@@ -200,6 +209,36 @@ def compile_builtins() -> None:
         for decl in builtin_decls:
             decl.provenance.builtin_module = name
         BUILTINS_HIR[name] = builtin_decls
+    if BUILTINS_HIR:
+        store_hir_artifact(_BUILTIN_ARTIFACT, _builtin_input_key(), BUILTINS_HIR)
+
+
+def _builtin_input_key() -> tuple[str, str]:
+    """Return what the builtin declarations are derived from.
+
+    The builtin sources ship with the compiler. The declarations are analyzed against the
+    standard prelude and carry the path of its `.cyi`, so that path is an input as well.
+    """
+
+    std_cyi = cyi_path_for(os.path.join(STDLIB_DIR, "std.cylib"))
+    return BUILTINS_DIR, std_cyi
+
+
+def _load_cached_builtin_declarations() -> dict[str, list[HirNode]] | None:
+    """Return the stored builtin declarations, or ``None`` when no usable entry exists."""
+
+    payload = load_hir_artifact(_BUILTIN_ARTIFACT, _builtin_input_key())
+    if not isinstance(payload, dict) or not payload:
+        return None
+    declarations: dict[str, list[HirNode]] = {}
+    for name, decls in cast(dict[object, object], payload).items():
+        if not isinstance(name, str) or not isinstance(decls, list):
+            return None
+        items = cast(list[object], decls)
+        if not all(isinstance(decl, HirNode) for decl in items):
+            return None
+        declarations[name] = cast(list[HirNode], items)
+    return declarations
 
 
 def inject_builtins(hir_module: HirModule) -> None:

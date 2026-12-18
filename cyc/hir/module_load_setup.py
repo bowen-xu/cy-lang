@@ -40,20 +40,18 @@ def inject_builtin_declarations(
     hir_module: HirModule,
     builtins_hir: Mapping[str, Sequence[HirNode]],
 ) -> None:
-    """Inject independent copies of target builtin declarations into the module.
+    """Inject independent deep copies of the implicit builtin declarations into the module.
 
-    Only ``print`` is an implicit builtin for the current module; deep copying
-    keeps each module's declarations, provenance, and subsequent type inference
-    state isolated.
+    Which builtin modules are implicit is decided by ``compile_builtins``; everything it
+    compiled is injected. Deep copying keeps each module's declarations, provenance, and
+    subsequent type inference state isolated.
 
     Args:
         hir_module: HIR module to inject builtins into.
-        builtins_hir: Declaration cache populated during the builtin compilation stage.
+        builtins_hir: Declarations of the implicit builtin modules, by module name.
     """
     builtins: list[HirNode] = []
-    for name, decls in builtins_hir.items():
-        if name != "print":
-            continue
+    for decls in builtins_hir.values():
         for decl in decls:
             builtins.append(copy.deepcopy(decl))
     hir_module.declarations = builtins + hir_module.declarations

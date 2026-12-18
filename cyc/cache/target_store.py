@@ -65,6 +65,7 @@ KNOWN_CACHE_DIRECTORIES: Final[tuple[str, ...]] = (
     "cylib-objects",
     "cyd",
     "dependency-objects",
+    "hir-artifacts",
     _TARGETS_DIR,
 )
 _SECONDS_PER_DAY: Final[int] = 86_400

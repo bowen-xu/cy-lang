@@ -8,24 +8,22 @@ or layout, while preserving `std.cyi` source spans for LSP navigation.
 from __future__ import annotations
 
 import copy
-import hashlib
 import os
-import pickle
 import re
-import sys
 from collections.abc import Sequence
 from typing import Final, cast
 
-from cyc.cylib.archive import write_bytes_atomically
+from cyc.cylib.archive import CylibArchive
+from cyc.cylib.cyi_exporter import cyi_path_for
 from cyc.cylib.errors import CylibError
 from cyc.cylib.loader import (
-    cylib_cache_root,
     materialize_template,
     open_cylib,
     remap_hir_provenance_to_cyi,
 )
 from cyc.grammar.lexer import parse
 from cyc.hir.builder import HirBuilder
+from cyc.hir.hir_artifact_cache import load_hir_artifact, store_hir_artifact
 from cyc.hir.module_load_setup import tag_module_origin
 from cyc.hir.nodes import HirClass, HirFunction, HirModule, HirNode, HirVarDecl
 
@@ -53,99 +51,44 @@ _STD_DEFINE_RE: Final[re.Pattern[str]] = re.compile(
     r'^define\s+[^@\n]*@(?:"(?P<quoted>std__[^"]+)"|(?P<bare>std__[\w.$]+))\s*\(',
     re.MULTILINE,
 )
+_PRELUDE_ARTIFACT: Final[str] = "std-prelude-hir"
 
 # Cache keyed by (absolute_cylib_path, mtime_ns, size) so rebuilds invalidate automatically.
 _PRELUDE_CACHE: dict[tuple[str, int, int], tuple[HirNode, ...]] = {}
-_prelude_hir_cache_schema_hash_value: str | None = None
 
 
-def _prelude_hir_cache_schema_hash() -> str:
-    """Return a stable schema digest invalidating cached HIR when node definitions change."""
+def _prelude_input_key(archive: CylibArchive, cylib_path: str) -> tuple[str, str]:
+    """Return what the prelude declarations of an archive are derived from.
 
-    global _prelude_hir_cache_schema_hash_value
-    if _prelude_hir_cache_schema_hash_value is not None:
-        return _prelude_hir_cache_schema_hash_value
-    digest = hashlib.sha256()
-    digest.update(f"py-{sys.version_info.major}.{sys.version_info.minor}".encode())
-    hir_dir = os.path.dirname(os.path.abspath(__file__))
-    for filename in (
-        "std_prelude.py",
-        "nodes.py",
-        "expression_nodes.py",
-        "statement_nodes.py",
-        "type_nodes.py",
-        "builder.py",
-        "builder_expressions.py",
-        "builder_statements.py",
-        "builder_types.py",
-    ):
-        candidate = os.path.join(hir_dir, filename)
-        try:
-            with open(candidate, "rb") as handle:
-                digest.update(filename.encode("utf-8"))
-                digest.update(handle.read())
-        except OSError:
-            continue
-    _prelude_hir_cache_schema_hash_value = digest.hexdigest()[:16]
-    return _prelude_hir_cache_schema_hash_value
+    The declarations carry the path of the `.cyi` beside the archive, so that an editor can
+    navigate to it. The same archive at another path therefore yields other declarations.
+    """
 
-
-def _prelude_hir_cache_path(fingerprint: str) -> str:
-    """Return the content-addressed disk cache path for parsed std prelude HIR."""
-
-    schema = _prelude_hir_cache_schema_hash()
-    return os.path.join(
-        cylib_cache_root(),
-        "cylib-templates",
-        fingerprint,
-        f"std-prelude-hir-{schema}.pkl",
-    )
+    return archive.fingerprint, cyi_path_for(os.path.abspath(cylib_path))
 
 
 def _try_load_cached_prelude_decls(
-    fingerprint: str,
-    resolved_cylib_path: str,
+    input_key: tuple[str, str],
 ) -> tuple[HirNode, ...] | None:
-    """Load pre-parsed std prelude declarations from disk when verified by fingerprint."""
+    """Load pre-parsed std prelude declarations from disk when an entry exists."""
 
-    cache_path = _prelude_hir_cache_path(fingerprint)
-    if not os.path.isfile(cache_path):
-        return None
-    try:
-        with open(cache_path, "rb") as handle:
-            payload = cast(object, pickle.load(handle))
-    except (OSError, EOFError, pickle.PickleError, AttributeError, ValueError):
-        return None
+    payload = load_hir_artifact(_PRELUDE_ARTIFACT, input_key)
     if not isinstance(payload, tuple):
         return None
-    pair = cast(tuple[object, ...], payload)
-    if len(pair) != 2:
-        return None
-    cached_path, raw_decls = pair
-    if cached_path != resolved_cylib_path or not isinstance(raw_decls, tuple):
-        return None
-    items = cast(tuple[object, ...], raw_decls)
-    decls: list[HirNode] = []
+    items = cast(tuple[object, ...], payload)
     for node in items:
         if not isinstance(node, HirNode):
             return None
-        decls.append(node)
-    return tuple(decls)
+    return cast(tuple[HirNode, ...], items)
 
 
 def _store_cached_prelude_decls(
-    fingerprint: str,
-    resolved_cylib_path: str,
+    input_key: tuple[str, str],
     decls: tuple[HirNode, ...],
 ) -> None:
-    """Persist parsed std prelude declarations atomically under the verified fingerprint."""
+    """Persist parsed std prelude declarations."""
 
-    cache_path = _prelude_hir_cache_path(fingerprint)
-    try:
-        data = pickle.dumps((resolved_cylib_path, decls), protocol=pickle.HIGHEST_PROTOCOL)
-        write_bytes_atomically(cache_path, data)
-    except (OSError, pickle.PickleError):
-        return
+    store_hir_artifact(_PRELUDE_ARTIFACT, input_key, decls)
 
 
 def clear_std_prelude_cache() -> None:
@@ -199,7 +142,8 @@ def load_std_prelude_declarations(
         return cached
 
     archive = open_cylib(resolved)
-    cached_disk = _try_load_cached_prelude_decls(archive.fingerprint, resolved)
+    input_key = _prelude_input_key(archive, resolved)
+    cached_disk = _try_load_cached_prelude_decls(input_key)
     if cached_disk is not None:
         _PRELUDE_CACHE.clear()
         _PRELUDE_CACHE[cache_key] = cached_disk
@@ -232,7 +176,7 @@ def load_std_prelude_declarations(
             public_decls.append(decl)
 
     result = tuple(public_decls)
-    _store_cached_prelude_decls(archive.fingerprint, resolved, result)
+    _store_cached_prelude_decls(input_key, result)
     _PRELUDE_CACHE.clear()
     _PRELUDE_CACHE[cache_key] = result
     return result

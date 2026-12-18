@@ -171,15 +171,7 @@ These tags are later used for import dependencies, global initialization, and co
 
 Regular user modules call `inject_builtins(hir_module)`.
 
-In the current implementation, `compile_builtins()` precompiles supported builtin files under `builtins/` and caches them in `BUILTINS_HIR`. `inject_builtins()` then deep-copies the default-visible builtins to the front of the current module.
-
-Currently, default injection only injects declarations from the `print` module:
-
-```python
-for name, decls in BUILTINS_HIR.items():
-    if name != "print":
-        continue
-```
+In the current implementation, `compile_builtins()` loads the compiled declarations of the implicit builtin modules (`IMPLICIT_BUILTIN_MODULES`, currently `print`) into `BUILTINS_HIR`: from the front-end artifact cache when a previous process stored them, otherwise by compiling the files and storing the result for the next process (`caching.md` §2). `inject_builtins()` then deep-copies them to the front of the current module. The other files under `builtins/` are ordinary imports and are compiled like any user module.
 
 Using `copy.deepcopy()` is critical here: builtin declarations are injected into multiple user modules, so each module must own distinct HIR nodes to prevent subsequent semantic passes from mutating shared nodes across modules.
 

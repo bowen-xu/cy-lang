@@ -2,10 +2,11 @@
 
 # Caching and Incremental Compilation
 
-Cy caches at two levels with different owners:
+Cy caches at three levels with different owners:
 
 1. **Target-level build cache — implemented.** `cy build` and `cy run` skip a target whose recorded inputs, options, compiler, and toolchain are unchanged (§1).
-2. **Module, template, and object caches — designed, not yet implemented.** They would make a single compilation reuse per-module results; the design is kept in §2 and tracked in the persistent incremental cache roadmap (UR-001).
+2. **Front-end artifacts of the compiler itself — implemented.** Results that depend only on files shipped with the compiler are computed once and loaded by every later process (§2).
+3. **Module, template, and object caches — designed, not yet implemented.** They would make a single compilation reuse per-module results; the design is kept in §3 and tracked in the persistent incremental cache roadmap (UR-001).
 
 ## 1. Target-Level Build Cache
 
@@ -59,10 +60,10 @@ restoring the source to its earlier content is a cache hit.
 - `cy build` always prints `Built: <artifact>`; when the target is current it additionally prints
   `Up to date: <artifact>` to stderr and reports the `build.up_to_date` stage to a
   `CY_PROGRESS=1` stream instead of the compile stages.
-- `--force-build` rebuilds even when the target is current; `CY_BUILD_CACHE=0` turns the
-  cache off for a whole shell session, which is the quickest way to rule it out when
-  diagnosing a build problem. `--profile` records what actually ran, so add `--force-build`
-  to profile a full build of an unchanged target.
+- `--force-build` rebuilds even when the target is current; `CY_BUILD_CACHE=0` turns off
+  the target-level cache and the front-end artifacts of §2 for a whole shell session, which
+  is the quickest way to rule them out when diagnosing a build problem. `--profile` records
+  what actually ran, so add `--force-build` to profile a full build of an unchanged target.
 - `cy cache status` shows the cache root and the size of each directory; `cy cache prune
   [--days N]` drops stamps whose targets are gone and `dependency-objects` entries older than
   `N` days (default 30); `cy cache clear` removes every cache directory. The same prune also
@@ -89,20 +90,45 @@ CY_CACHE_DIR/                   # default: <repo>/.cache/cy
     run/<id>.json               # one build stamp per `cy run` target
     run/<id>.ll                 # linked IR image a `cy run` target executes
     .last-trim                  # modification time of the last automatic prune
+  hir-artifacts/                  # front-end results derived from compiler-owned inputs (§2)
   cylib-templates/<fingerprint>/  # `.cy` templates materialized from `.cylib` archives
   cylib-objects/<fingerprint>/    # native objects extracted from `.cylib` archives
   cyd/<module>-<fingerprint>/     # dynamic (`.cyd`) images derived from `.cylib` archives
   dependency-objects/<digest>/    # objects emitted for `--dependency-source` inputs
 ```
 
-## 2. Module, Template, and Object Caches (Design, Not Implemented)
+## 2. Front-End Artifacts Derived From the Compiler
+
+Two front-end results depend only on files that ship with the compiler:
+
+- the public declarations of the `std` prelude, read from `stdlib/std.cylib`;
+- the compiled declarations of the `builtins/` modules, such as `print`.
+
+Every process needs them, and no user source can change them, so each is computed once and
+stored under `CY_CACHE_DIR/hir-artifacts/`. A later process loads the stored entry instead of
+compiling it again (`cyc/hir/hir_artifact_cache.py`).
+
+An entry's file name carries everything that can change its content: which artifact it is, a
+digest of what it was derived from (the fingerprint of the archive and the paths its
+declarations point at, such as `stdlib/std.cyi`), a format version, and the compiler
+distribution fingerprint of §1.2. A missing, unreadable, or outdated entry is a miss: the
+artifact is recomputed and stored, replacing the entry of the previous compiler for the same
+input. That fallback is safe only because each artifact is a pure function of the inputs in its
+name. At most four entries of each kind are kept, the least recently used one being dropped
+first.
+
+The first build of a compiler installation, the first one after `cy cache clear`, and the first
+one after any file of the compiler distribution changes recomputes both artifacts once. Every
+later build of the same compiler loads them.
+
+## 3. Module, Template, and Object Caches (Design, Not Implemented)
 
 > **Implementation status: not yet implemented.** Today `compile_file()` / `load_semantic_hir()`
 > only keep an in-memory `compiled` dictionary scoped to one process, and
 > `dependency-objects/` is re-emitted on every build rather than reused. The target-level cache
 > in §1 makes unchanged *targets* free; the design below would make changed targets cheaper.
 
-### 2.1 Cache Hierarchy
+### 3.1 Cache Hierarchy
 
 ```
 ┌─────────────────────────────────────────────────┐
@@ -128,7 +154,7 @@ CY_CACHE_DIR/                   # default: <repo>/.cache/cy
 └─────────────────────────────────────────────────┘
 ```
 
-### 2.2 Module Cache
+### 3.2 Module Cache
 
 ```python
 @dataclass
@@ -151,7 +177,7 @@ class ModuleCacheValue:
 A module is recompiled when its `source_hash` changes, when any direct dependency's `dep_hash`
 changes, when the compiler distribution changes, or when compilation flags change.
 
-### 2.3 Template Instance Cache
+### 3.3 Template Instance Cache
 
 ```python
 @dataclass
@@ -163,7 +189,7 @@ class TemplateCacheKey:
 The template instance cache is tied to the module cache: when a module is recompiled, every
 template instance belonging to it is invalidated; cross-module instantiations share entries.
 
-### 2.4 Dependency Graph
+### 3.4 Dependency Graph
 
 ```python
 class DependencyGraph:
@@ -177,7 +203,7 @@ marked `DIRTY` too, and the next compilation recompiles only those modules. On `
 graph answers whether B is compiled and clean; either way the edge A → B and B's hash in A's
 key are recorded.
 
-### 2.5 Cache Manager Interface
+### 3.5 Cache Manager Interface
 
 ```python
 class CacheManager:
@@ -190,7 +216,7 @@ class CacheManager:
     def clear(self): ...
 ```
 
-### 2.6 Planned On-Disk Layout
+### 3.6 Planned On-Disk Layout
 
 ```
 CY_CACHE_DIR/
@@ -203,5 +229,5 @@ CY_CACHE_DIR/
   depgraph.pickle           # Persisted dependency graph
 ```
 
-Serialization must stay versioned (the `std` prelude HIR pickle already keys its file name on
-the Python version and the HIR node sources); an unversioned pickle is not acceptable.
+Serialization must stay versioned, as the entries of §2 already are; an unversioned pickle is
+not acceptable.

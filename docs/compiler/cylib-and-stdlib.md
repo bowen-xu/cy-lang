@@ -234,7 +234,7 @@ Implementation: `stdlib/*.cy`, `stdlib/std.cylib`, `stdlib/std.cyi`, `tools/buil
 
 ### 6.1 Prelude Injection and On-Demand Linking
 
-- **Frontend (`cyc/hir/std_prelude.py`)**: Unless `--no-std` (`load_std_prelude=False`) is passed, `load_semantic_hir()` calls `inject_std_prelude()` to inject public declarations loaded from `stdlib/std.cylib`. Parsed prelude HIR is cached in memory by `(path, mtime_ns, size)` and on disk at `<CY_CACHE_DIR>/cylib-templates/<fingerprint>/std-prelude-hir-<schema>.pkl`. Any top-level declaration defined by the user's module shadows the prelude name.
+- **Frontend (`cyc/hir/std_prelude.py`)**: Unless `--no-std` (`load_std_prelude=False`) is passed, `load_semantic_hir()` calls `inject_std_prelude()` to inject public declarations loaded from `stdlib/std.cylib`. Parsed prelude HIR is cached in memory by `(path, mtime_ns, size)` and on disk as a front-end artifact under `<CY_CACHE_DIR>/hir-artifacts/` (`caching.md` §2). Any top-level declaration defined by the user's module shadows the prelude name.
 - **Provenance**: Prelude declarations have `is_std_prelude = True`, `origin_module_name = "std"`, and their `SourceSpan`s remapped to `stdlib/std.cyi`.
 - **Backend (`cyc/support.py`)**: During `link_support_into_module()`, if the compiled module declares any unresolved `std__*` symbols (and `std` is not forced dynamic via `--cylib-dynamic std`), `std_provider_ir_for_linking()` automatically appends `stdlib/std.cylib`'s precompiled `provider_ir`.
 

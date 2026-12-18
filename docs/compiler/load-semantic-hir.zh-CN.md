@@ -173,15 +173,7 @@ ModuleLoadError("Parse error in ...")
 
 普通用户模块会调用 `inject_builtins(hir_module)`。
 
-当前实现中，`compile_builtins()` 会预编译 `builtins/` 下支持的 builtin 文件，并缓存到 `BUILTINS_HIR`。`inject_builtins()` 再把需要默认可见的 builtin 深拷贝到当前模块最前面。
-
-当前默认注入逻辑只把 `print` 模块里的声明注入进来：
-
-```python
-for name, decls in BUILTINS_HIR.items():
-    if name != "print":
-        continue
-```
+当前实现中，`compile_builtins()` 把隐式 builtin 模块（`IMPLICIT_BUILTIN_MODULES`，目前只有 `print`）编译后的声明加载到 `BUILTINS_HIR`：之前的进程已经存下时直接读取前端产物缓存，否则编译这些文件并把结果存给下一个进程（见 `caching.md` §2）。`inject_builtins()` 再把它们深拷贝到当前模块最前面。`builtins/` 下的其他文件是普通导入，与用户模块一样编译。
 
 这里使用 `copy.deepcopy()` 很重要：builtin 声明会进入多个用户模块，每个模块都应拥有自己的 HIR 节点，避免后续语义分析阶段在同一个节点上互相污染。
 

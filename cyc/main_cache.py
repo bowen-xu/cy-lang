@@ -16,6 +16,7 @@ from cyc.cache import BuildTarget, CacheStatus
 from cyc.cache.compiler_identity import native_toolchain_fingerprint
 from cyc.cache.target_stamp import BUILD_KIND, RUN_KIND, TargetIdentity
 from cyc.cache.target_store import DEFAULT_PRUNE_DAYS, TargetStore
+from cyc.cache_root import build_cache_enabled
 from cyc.compiler_identity import distribution_fingerprint
 from cyc.main_models import LinkInputPaths
 from cyc.support_artifacts import debug_sidecar_paths, default_artifact_path
@@ -33,7 +34,6 @@ __all__: list[str] = [
 ]
 
 _IR_BACKEND_ENV: str = "CY_LLJIT_PRODUCER_BACKEND"
-_BUILD_CACHE_ENV: str = "CY_BUILD_CACHE"
 _BYTES_PER_MIB: int = 1024 * 1024
 _CACHE_USAGE: str = """cy cache expects one of:
   cy cache status             show the cache root and the size of each directory
@@ -60,16 +60,6 @@ def target_or_none(create: Callable[[], BuildTarget]) -> BuildTarget | None:
         return create()
     except (ImportError, OSError):
         return None
-
-
-def build_cache_enabled() -> bool:
-    """Return whether the target-level build cache is active.
-
-    ``CY_BUILD_CACHE=0`` turns it off for a shell session, which is the quickest way to
-    rule the cache out when diagnosing a build problem.
-    """
-
-    return os.environ.get(_BUILD_CACHE_ENV, "1") != "0"
 
 
 def explicit_input_paths(link_inputs: LinkInputPaths) -> tuple[str, ...]:
