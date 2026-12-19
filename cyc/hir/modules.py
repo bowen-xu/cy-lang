@@ -29,7 +29,13 @@ from cyc.hir.builder import HirBuilder
 from cyc.hir.builder_errors import DuplicateKeywordArgumentError
 from cyc.hir.const_eval import ConstEvalError, ConstEvaluator
 from cyc.hir.diagnostics import DiagnosticSink
-from cyc.hir.hir_artifact_cache import load_hir_artifact, store_hir_artifact
+from cyc.hir.hir_artifact_cache import (
+    UNUSABLE_ARTIFACT_ERRORS,
+    load_hir_artifact,
+    store_hir_artifact,
+)
+from cyc.hir.location_pickle import dumps as pickle_builtin_declarations
+from cyc.hir.location_pickle import loads as unpickle_builtin_declarations
 from cyc.hir.module_dependencies import (
     append_resolved_import_dependencies,
 )
@@ -211,7 +217,13 @@ def compile_builtins() -> None:
             decl.provenance.builtin_module = name
         BUILTINS_HIR[name] = builtin_decls
     if BUILTINS_HIR:
-        store_hir_artifact(_BUILTIN_ARTIFACT, _builtin_input_key(), BUILTINS_HIR)
+        # Source locations are stored by value and loaded as shared objects, which takes about
+        # half the time that building them again for every declaration would.
+        store_hir_artifact(
+            _BUILTIN_ARTIFACT,
+            _builtin_input_key(),
+            pickle_builtin_declarations(BUILTINS_HIR),
+        )
 
 
 def _builtin_input_key() -> tuple[str, str]:
@@ -229,10 +241,17 @@ def _load_cached_builtin_declarations() -> dict[str, list[HirNode]] | None:
     """Return the stored builtin declarations, or ``None`` when no usable entry exists."""
 
     payload = load_hir_artifact(_BUILTIN_ARTIFACT, _builtin_input_key())
-    if not isinstance(payload, dict) or not payload:
+    if not isinstance(payload, bytes):
+        return None
+    try:
+        stored = unpickle_builtin_declarations(payload)
+    except UNUSABLE_ARTIFACT_ERRORS:
+        # A stored entry that cannot be loaded makes it unusable.
+        return None
+    if not isinstance(stored, dict) or not stored:
         return None
     declarations: dict[str, list[HirNode]] = {}
-    for name, decls in cast(dict[object, object], payload).items():
+    for name, decls in cast(dict[object, object], stored).items():
         if not isinstance(name, str) or not isinstance(decls, list):
             return None
         items = cast(list[object], decls)

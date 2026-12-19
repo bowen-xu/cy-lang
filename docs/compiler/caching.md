@@ -159,7 +159,8 @@ annotate the nodes of a module in place and two modules must never share one. Lo
 from bytes is several times faster than deep-copying the node. The bytes store source
 locations by value, and every copy takes them from one table per process
 (`cyc/hir/location_pickle.py`): a location is immutable, and it is more than half of the
-objects of a copy.
+objects of a copy. The entry of the builtin declarations is stored the same way, which halves
+the time it takes to load.
 
 An entry's file name carries everything that can change its content: which artifact it is, a
 digest of what it was derived from (the fingerprint of the archive and the paths its

@@ -4,8 +4,9 @@
 them like everything else. The declarations of the standard prelude are loaded once for
 every module of a program, and more than half of the objects in such a copy are source
 locations. Looking a location up in one table per process, instead of building it again,
-makes a copy about half as expensive. Because a location never changes, sharing it is
-invisible to the code that reads it.
+makes a copy about half as expensive. The builtin declarations, which every compile loads
+from the disk cache, are stored and loaded the same way for the same reason. Because a
+location never changes, sharing it is invisible to the code that reads it.
 """
 
 from __future__ import annotations

@@ -272,6 +272,33 @@ class BuiltinDeclarationCacheTests(unittest.TestCase):
 
         self.assertIn("print", modules.BUILTINS_HIR)
 
+    def test_an_entry_of_bare_declarations_is_a_miss(self) -> None:
+        # An earlier compiler stored the declarations without sharing their source locations.
+        fixture = _builtin_fixture(self)
+        modules.compile_builtins()
+        _ = _entries(fixture.root)[0].write_bytes(pickle.dumps({"print": []}))
+        modules.BUILTINS_HIR.clear()
+
+        modules.compile_builtins()
+
+        self.assertIn("print", modules.BUILTINS_HIR)
+        self.assertTrue(modules.BUILTINS_HIR["print"])
+
+    def test_loads_of_the_stored_declarations_share_source_locations(self) -> None:
+        # Building a location is what loading the declarations spends most of their time on.
+        _ = _builtin_fixture(self)
+        modules.compile_builtins()
+        modules.BUILTINS_HIR.clear()
+        modules.compile_builtins()
+        first = _source_locations(list(modules.BUILTINS_HIR.values()))
+        modules.BUILTINS_HIR.clear()
+
+        modules.compile_builtins()
+
+        second = _source_locations(list(modules.BUILTINS_HIR.values()))
+        self.assertGreater(len(first), 1000)
+        self.assertEqual(second, first)
+
     def test_only_implicit_builtin_modules_are_compiled(self) -> None:
         # The other files under ``builtins/`` are ordinary imports; compiling them here
         # would only enlarge the stored artifact.
