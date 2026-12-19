@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import sys
 from collections.abc import Callable, Iterable
 from typing import Protocol, cast
@@ -21,14 +20,12 @@ __all__: list[str] = [
     "split_type_args",
 ]
 
+from cyc.typeflow_return_gate import normalize_cy_typeflow_return_gate_mode
 from typeflow.adapters import CyHIRAdapter
 from typeflow.adapters.metadata import optional_attribute
 from typeflow.classes import ClassDef, FieldDef
 from typeflow.cy_bridge_context import (
     BUILTIN_EXCEPTIONS,
-    CY_TYPEFLOW_RETURN_GATE_ENV,
-    CY_TYPEFLOW_RETURN_GATE_MODES,
-    CyTypeFlowBridgeError,
     CyTypeFlowReturnGateResult,
     exception_matches,
 )
@@ -84,19 +81,6 @@ def _incremental_session_factory() -> _IncrementalSessionFactory:
     if callable(candidate):
         return cast(_IncrementalSessionFactory, candidate)
     return semantic_hir_typeflow_incremental_session
-
-
-def normalize_cy_typeflow_return_gate_mode(mode: str | None) -> str:
-    """Normalize the Cy TypeFlow return gate mode."""
-    if mode is None:
-        mode = os.environ.get(CY_TYPEFLOW_RETURN_GATE_ENV, "off")
-    normalized = str(mode).strip().lower()
-    if normalized not in CY_TYPEFLOW_RETURN_GATE_MODES:
-        known = ", ".join(CY_TYPEFLOW_RETURN_GATE_MODES)
-        raise CyTypeFlowBridgeError(
-            f"unknown Cy TypeFlow return gate mode {mode!r}; expected one of: {known}"
-        )
-    return normalized
 
 
 def audit_cy_semantic_hir_returns(

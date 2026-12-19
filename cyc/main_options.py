@@ -43,6 +43,10 @@ import sys
 from typing import NoReturn
 
 from cyc.main_models import CommonCompilerOptions, LinkInputPaths
+from cyc.typeflow_return_gate import (
+    CyTypeFlowBridgeError,
+    normalize_cy_typeflow_return_gate_mode,
+)
 
 __all__: list[str] = ["parse_common_args", "usage_error", "usage_text"]
 
@@ -56,10 +60,6 @@ def usage_text() -> str:
 def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOptions]:
     from cyc.optimization import parse_optimization_level
     from cyc.profiler import CompilerProfileConfig
-    from typeflow.cy_bridge import (
-        CyTypeFlowBridgeError,
-        normalize_cy_typeflow_return_gate_mode,
-    )
 
     remaining: list[str] = []
     opt_level = 0

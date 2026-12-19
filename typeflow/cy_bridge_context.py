@@ -6,14 +6,21 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import cast, final
 
+from cyc.typeflow_return_gate import (
+    CY_TYPEFLOW_RETURN_GATE_ENV,
+    CY_TYPEFLOW_RETURN_GATE_MODES,
+    CyTypeFlowBridgeError,
+)
 from typeflow.reporting import (
     SemanticHIRBatchFailure,
     SemanticHIRBatchReport,
     SemanticHIREnforcementPlan,
 )
 
-CY_TYPEFLOW_RETURN_GATE_MODES = ("off", "audit", "enforce", "apply")
-CY_TYPEFLOW_RETURN_GATE_ENV = "CY_TYPEFLOW_RETURN_GATE"
+# The bridge keeps the name under which diagnostics and serialization record its error, although
+# the compiler defines the class so that a compile can read its gate mode without the engine.
+CyTypeFlowBridgeError.__module__ = __name__
+
 CY_TYPEFLOW_RETURN_GATE_APPLY_MAX_ITERATIONS = 8
 
 try:
@@ -36,10 +43,6 @@ else:
 
 BUILTIN_EXCEPTIONS: frozenset[str] = _builtin_exceptions
 exception_matches: Callable[[str, str], bool] = _exception_matches
-
-
-class CyTypeFlowBridgeError(Exception):
-    """Base error for Cy-to-TypeFlow bridge failures."""
 
 
 @dataclass(frozen=True)

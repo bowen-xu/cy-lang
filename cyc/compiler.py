@@ -46,6 +46,10 @@ from cyc.optimization import (
     parse_optimization_level,
 )
 from cyc.profiler import NULL_COMPILER_PROFILER
+from cyc.typeflow_return_gate import (
+    CyTypeFlowBridgeError,
+    normalize_cy_typeflow_return_gate_mode,
+)
 
 __all__: list[str] = [
     "CompileError",
@@ -660,12 +664,6 @@ def _attach_typeflow_report_modules(hir_module: HirModule) -> None:
 
 def _normalize_typeflow_return_gate(mode: str | None) -> str:
     """Normalize the TypeFlow gate mode and translate bridge errors into compile errors."""
-
-    # Lazy import avoids loading the TypeFlow bridge during normal builds just to parse an off state.
-    from typeflow.cy_bridge import (
-        CyTypeFlowBridgeError,
-        normalize_cy_typeflow_return_gate_mode,
-    )
 
     try:
         return normalize_cy_typeflow_return_gate_mode(mode)

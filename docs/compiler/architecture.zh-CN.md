@@ -366,6 +366,8 @@ LLVM Codegen
   ABI type construction 通过显式协作者连接，provider/native IR 仍保持窄边界。
 - TypeFlow summary 的 binding、delete、write/materialization 阶段通过独立模块和 typed host contract 组合；这些模块
   不反向导入 solver composition root。
+- TypeFlow return gate 的 gate 模式及其归一化位于 `cyc/typeflow_return_gate.py`，该模块不导入 `typeflow` 包中的任何内容，
+  由 `typeflow.cy_bridge` 再导出。因此在 gate 关闭（默认）时编译从不加载引擎，而导入引擎的耗时约为一次小型编译的十分之一。
 
 上述边界保持 HIR → MIR → LLVM 的语义所有权、zero-cost EH、payload ownership、cleanup 和 native/provider ABI 不变。
 三个 composition root 的全部 feature collaborator 迁移、特殊长函数/大模块拆分和最终 BasedPyright warning 门禁仍是
