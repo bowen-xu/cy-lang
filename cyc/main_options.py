@@ -27,6 +27,8 @@ Usage:
         --dependency-source FILE
     Options of build and run:
         --force-build  rebuild even when the target is already up to date
+        --explain  say why the target is rebuilt or left alone
+        --verify-cache  rebuild a target the cache would keep, and compare the artifacts
 
     Environment honored by run, build, and ir:
         CY_PROGRESS=1  stream top-level compiler stage progress lines to stderr
@@ -78,6 +80,8 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
     typeflow_return_gate: str | None = None
     no_std = False
     force_build = False
+    explain = False
+    verify_cache = False
     diagnostics_json_path: str | None = None
     i = 0
     while i < len(args):
@@ -153,6 +157,10 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
             no_std = True
         elif arg == "--force-build":
             force_build = True
+        elif arg == "--explain":
+            explain = True
+        elif arg == "--verify-cache":
+            verify_cache = True
         elif arg == "--diagnostics-json":
             i += 1
             if i >= len(args):
@@ -193,6 +201,8 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
         no_std=no_std,
         diagnostics_json_path=diagnostics_json_path,
         force_build=force_build,
+        explain=explain,
+        verify_cache=verify_cache,
     )
 
 

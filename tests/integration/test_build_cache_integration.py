@@ -20,10 +20,12 @@ from cyc.cache import BuildTarget, DependencyTarget, TargetStore
 from cyc.cache.target_stamp import (
     BUILD_KIND,
     STAMP_SCHEMA,
+    ArtifactDigest,
     TargetIdentity,
     decode_stamp,
     encode_stamp,
 )
+from cyc.compilation_inputs import file_sha256
 
 ROOT = Path(__file__).resolve().parents[2]
 CY = str(ROOT / "cy")
@@ -36,6 +38,9 @@ DEPENDENCY_SOURCE = "def init_bonus() -> int64:\n    print(99)\n    return 99\n\
 BROKEN_SOURCE = "def main() -> int64:\n    return unknown_name\n"
 UP_TO_DATE = "Up to date:"
 COMPILING = "Compiling "
+MATCHES = "Inputs, options, toolchain, and artifacts are what the build stamp recorded."
+VERIFIED = "Verified:"
+MISMATCH = "Cache mismatch:"
 PARALLEL_BUILD_COUNT = 4
 
 
@@ -500,6 +505,147 @@ class RunCacheIntegrationTests(_CachedCliProject):
         for result in (first, second):
             self.assertEqual(result.returncode, 1)
             self.assertIn("error:", result.stderr)
+
+
+class CacheExplainAndVerifyIntegrationTests(_CachedCliProject):
+    """``--explain`` and ``--verify-cache`` through the published command line."""
+
+    def test_build_explains_what_matched_and_what_changed(self) -> None:
+        project, source, artifact = self._hello_project()
+        first = self._build(project, "--explain", str(source), "-o", str(artifact))
+        self.assertIn(f"Rebuilding {artifact}: no build stamp", first.stderr)
+
+        kept = self._build(project, "--explain", str(source), "-o", str(artifact))
+
+        self.assertIn(f"{UP_TO_DATE} {artifact}", kept.stderr)
+        self.assertIn(MATCHES, kept.stderr)
+        self.assertEqual(kept.stdout, f"Built: {artifact}\n")
+
+        _ = source.write_text(
+            HELLO_SOURCE.replace("Hello", "Goodbye"), encoding="utf-8"
+        )
+        rebuilt = self._build(project, "--explain", str(source), "-o", str(artifact))
+
+        self.assertIn(f"Rebuilding {artifact}: input changed:", rebuilt.stderr)
+        self.assertEqual(_artifact_output(artifact), "Goodbye, Cy!\n")
+
+    def test_build_explains_changed_options(self) -> None:
+        project, source, artifact = self._hello_project()
+        _ = self._build(project, str(source), "-o", str(artifact))
+
+        rebuilt = self._build(
+            project, "--explain", "-O2", str(source), "-o", str(artifact)
+        )
+
+        self.assertIn(
+            f"Rebuilding {artifact}: build options changed: opt_level", rebuilt.stderr
+        )
+
+    def test_build_explains_a_cache_that_is_off(self) -> None:
+        project, source, artifact = self._hello_project()
+        _ = self._build(project, str(source), "-o", str(artifact))
+
+        explained = self._cy(
+            "build",
+            "--explain",
+            str(source),
+            "-o",
+            str(artifact),
+            cwd=project,
+            env=_cli_environment(self.cache_dir, CY_BUILD_CACHE="0"),
+        )
+
+        self.assertEqual(explained.returncode, 0, explained.stderr)
+        self.assertIn(
+            f"Rebuilding {artifact}: the build cache is off (CY_BUILD_CACHE=0)",
+            explained.stderr,
+        )
+
+    def test_build_verification_rebuilds_in_place_and_keeps_the_stamp(self) -> None:
+        project, source, artifact = self._hello_project()
+        _ = self._build(project, str(source), "-o", str(artifact))
+        stamp = self._stamp_for(artifact).read_bytes()
+        built_at = artifact.stat().st_mtime_ns
+
+        verified = self._build(
+            project, "--verify-cache", str(source), "-o", str(artifact)
+        )
+
+        self.assertIn(VERIFIED, verified.stderr)
+        self._assert_rebuilt(verified)
+        self.assertGreater(artifact.stat().st_mtime_ns, built_at)
+        self.assertEqual(_artifact_output(artifact), "Hello, Cy!\n")
+        self.assertEqual(self._stamp_for(artifact).read_bytes(), stamp)
+        self.assertIn(
+            UP_TO_DATE, self._build(project, str(source), "-o", str(artifact)).stderr
+        )
+
+    def test_build_verification_reports_an_artifact_no_rebuild_produces(self) -> None:
+        project, source, artifact = self._hello_project()
+        _ = self._build(project, str(source), "-o", str(artifact))
+        # Replace the artifact and have the stamp record the replacement, so that the
+        # target counts as up to date although no build makes this file.
+        _ = artifact.write_bytes(artifact.read_bytes() + b"tampered")
+        stamp_path = self._stamp_for(artifact)
+        stamp = decode_stamp(stamp_path.read_bytes())
+        _ = stamp_path.write_bytes(
+            encode_stamp(
+                dataclasses.replace(
+                    stamp,
+                    artifacts=tuple(
+                        ArtifactDigest(
+                            path=item.path, sha256=file_sha256(item.path) or ""
+                        )
+                        for item in stamp.artifacts
+                    ),
+                )
+            )
+        )
+        self.assertIn(
+            UP_TO_DATE, self._build(project, str(source), "-o", str(artifact)).stderr
+        )
+
+        verified = self._cy(
+            "build", "--verify-cache", str(source), "-o", str(artifact), cwd=project
+        )
+
+        self.assertEqual(verified.returncode, 1)
+        self.assertIn(f"{MISMATCH} {artifact} differs", verified.stderr)
+        self.assertNotIn("Built:", verified.stdout)
+        # The stamp was left as it was, so it no longer describes the rebuilt artifact.
+        self._assert_rebuilt(self._build(project, str(source), "-o", str(artifact)))
+
+    def test_build_verification_refuses_what_it_cannot_compare(self) -> None:
+        project, source, _artifact = self._hello_project()
+        for arguments, message in (
+            (("--force-build",), "leave out --force-build"),
+            (("--emit", "static-archive"), "static archive"),
+        ):
+            with self.subTest(arguments=arguments):
+                refused = self._cy(
+                    "build", "--verify-cache", *arguments, str(source), cwd=project
+                )
+
+                self.assertEqual(refused.returncode, 1)
+                self.assertIn(message, refused.stderr)
+        self.assertEqual([path.name for path in project.iterdir()], ["main.cy"])
+
+    def test_run_explains_what_matched_and_verifies_the_image(self) -> None:
+        project = self._new_project()
+        source = self._write(project, "main.cy", HELLO_SOURCE)
+        first = self._cy("run", "--explain", str(source), cwd=project)
+        self.assertIn(f"Rebuilding {source}: no build stamp", first.stderr)
+
+        kept = self._cy("run", "--explain", str(source), cwd=project)
+        verified = self._cy("run", "--verify-cache", str(source), cwd=project)
+
+        self.assertIn(f"{UP_TO_DATE} {source}", kept.stderr)
+        self.assertIn(MATCHES, kept.stderr)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn(COMPILING, verified.stderr)
+        self.assertIn(VERIFIED, verified.stderr)
+        self.assertEqual(verified.stdout, "Hello, Cy!\n")
+        self.assertIn(UP_TO_DATE, self._cy("run", str(source), cwd=project).stderr)
 
 
 class CacheCommandIntegrationTests(unittest.TestCase):

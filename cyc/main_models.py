@@ -47,3 +47,8 @@ class CommonCompilerOptions:
     diagnostics_json_path: str | None = None
     # When set, `build` and `run` rebuild even if the target is already up to date.
     force_build: bool = False
+    # When set, `build` and `run` say why the target is rebuilt or left alone.
+    explain: bool = False
+    # When set, `build` and `run` rebuild a target the cache would keep and compare what
+    # comes out with what it kept.
+    verify_cache: bool = False

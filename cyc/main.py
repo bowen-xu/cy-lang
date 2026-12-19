@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Final, TypedDict, cast
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -69,6 +70,8 @@ def _parse_common_args(  # pyright: ignore[reportUnusedFunction]  # Legacy CLI f
     return parse_common_args(args)
 
 if TYPE_CHECKING:
+    from cyc.cache import BuildTarget
+    from cyc.cache.target_stamp import BuildStamp
     from cyc.profiler import CompilerProfileConfig
 
 __all__: list[str] = [
@@ -191,12 +194,18 @@ def run_file(
     no_std: bool = False,
     diagnostics_json_path: str | None = None,
     target_cache: bool = True,
+    explain: bool = False,
+    verify_cache: bool = False,
 ) -> None:
     """Compile and execute a Cy source file.
 
     An unchanged target executes its previously linked image instead of recompiling;
     programs with an active `.cylib` plan always take the full path because their JIT
-    images depend on dynamic provider loading.
+    images depend on dynamic provider loading. With ``explain`` the reason a cached
+    image was used or rebuilt is printed to stderr. With ``verify_cache`` a target
+    whose image would be used is rebuilt instead, the new image is compared with
+    the kept one, and a difference ends the command with status 1; the stamp is
+    left as it is.
     """
 
     from cyc.compiler import CompileError
@@ -228,6 +237,11 @@ def run_file(
         cylib_plan = discover_cylib_link_plan(
             filepath, forced_dynamic=link_inputs.forced_dynamic_modules
         )
+        uncached = _uncached_run_reason(
+            cache_enabled=build_cache_enabled(),
+            target_cache=target_cache,
+            cylib_active=cylib_plan.active,
+        )
         target = (
             target_or_none(
                 lambda: run_target_for(
@@ -239,22 +253,41 @@ def run_file(
                     link_inputs=link_inputs,
                 )
             )
-            if target_cache and build_cache_enabled() and not cylib_plan.active
+            if not uncached
             else None
         )
-        input_sink = target.inputs if target is not None else None
-        cached_ir = target.cached_run_image() if target is not None else None
-        if cached_ir is not None:
+        if target is None and not uncached:
+            uncached = _TOOLCHAIN_UNAVAILABLE
+        stamp = target.current_stamp() if target is not None else None
+        kept_ir = (
+            None if target is None or stamp is None else target.stored_run_image(stamp)
+        )
+        # Verifying stands in for the cache hit: the target is rebuilt as the cache
+        # were off, and what comes out is compared with the image that was kept.
+        verifying = verify_cache and kept_ir is not None
+        input_sink = target.inputs if target is not None and not verifying else None
+        if kept_ir is not None and not verifying:
             with profiler.stage("build.up_to_date", output=os.path.abspath(filepath)):
                 print(f"Up to date: {os.path.abspath(filepath)}", file=sys.stderr)
+            _say(explain, _MATCHES_STAMP)
             result = execute_linked_ir(
-                cached_ir,
+                kept_ir,
                 os.path.basename(filepath),
                 opt_level=opt_level,
                 profiler=profiler,
             )
         else:
             print(f"Compiling {filepath}...", file=sys.stderr)
+            if explain:
+                print(
+                    f"Rebuilding {os.path.abspath(filepath)}: "
+                    + (
+                        uncached
+                        if target is None
+                        else _reason(target, stamp, verifying=verifying)
+                    ),
+                    file=sys.stderr,
+                )
             with cylib_plan.truncation_session():
                 ir_str = _compile_entry_ir(
                     filepath,
@@ -295,7 +328,9 @@ def run_file(
             if cylib_plan.active:
                 linked_ir = cylib_plan.bind_jit_lifecycle(linked_ir)
                 _ = cylib_plan.load_dynamic_images(ir_str)
-            if target is not None:
+            if verifying:
+                _report_verification(linked_ir == kept_ir, os.path.abspath(filepath))
+            elif target is not None:
                 record_run_result(target, linked_ir)
             result = execute_linked_ir(
                 linked_ir,
@@ -420,11 +455,17 @@ def build_file(
     no_std: bool = False,
     diagnostics_json_path: str | None = None,
     target_cache: bool = True,
+    explain: bool = False,
+    verify_cache: bool = False,
 ) -> None:
     """Compile a Cy source file into an executable, object, archive, shared library, or `.cylib`.
 
     An unchanged target keeps its previous artifacts instead of being rebuilt; the
-    ``Built:`` line is printed either way.
+    ``Built:`` line is printed either way. With ``explain`` the reason the artifacts
+    were kept or rebuilt is printed to stderr. With ``verify_cache`` a target whose
+    artifacts would be kept is rebuilt in place instead, each rebuilt artifact is
+    compared with the content the stamp recorded, and a difference ends the command
+    with status 1; the stamp is left as it is.
     """
 
     from cyc.main_cache import (
@@ -447,7 +488,10 @@ def build_file(
     # This runs before the compiler and linker are imported, so an up-to-date build
     # pays only for hashing what its stamp recorded.
     target = None
-    if target_cache and build_cache_enabled() and emit in _CACHED_BUILD_EMIT_KINDS:
+    uncached = _uncached_build_reason(
+        cache_enabled=build_cache_enabled(), target_cache=target_cache, emit=emit
+    )
+    if not uncached:
         target = target_or_none(
             lambda: build_target_for(
                 filepath,
@@ -461,13 +505,31 @@ def build_file(
                 link_inputs=link_inputs or LinkInputPaths(),
             )
         )
-        if target is not None and target.check().is_fresh:
-            artifact = default_artifact_path(filepath, output, emit=emit)
-            with profiler.stage("build.up_to_date", output=artifact):
-                print(f"Up to date: {artifact}", file=sys.stderr)
-            profiler.finish()
-            print(f"Built: {artifact}")
-            return
+        if target is None:
+            uncached = _TOOLCHAIN_UNAVAILABLE
+    stamp = target.current_stamp() if target is not None else None
+    # Verifying stands in for the cache hit: the target is rebuilt as the cache
+    # were off, and what comes out is compared with what the stamp recorded.
+    verifying = verify_cache and stamp is not None
+    if stamp is not None and not verifying:
+        artifact = default_artifact_path(filepath, output, emit=emit)
+        with profiler.stage("build.up_to_date", output=artifact):
+            print(f"Up to date: {artifact}", file=sys.stderr)
+        _say(explain, _MATCHES_STAMP)
+        profiler.finish()
+        print(f"Built: {artifact}")
+        return
+    if explain:
+        artifact = default_artifact_path(filepath, output, emit=emit)
+        print(
+            f"Rebuilding {artifact}: "
+            + (
+                uncached
+                if target is None
+                else _reason(target, stamp, verifying=verifying)
+            ),
+            file=sys.stderr,
+        )
 
     from cyc.compiler import CompileError
     from cyc.cylib.link_plan import discover_cylib_link_plan
@@ -479,7 +541,7 @@ def build_file(
     )
 
     sink = DiagnosticSink()
-    input_sink = target.inputs if target is not None else None
+    input_sink = target.inputs if target is not None and not verifying else None
     try:
         if emit not in _BUILD_EMIT_KINDS:
             raise ValueError(f"invalid build emit kind: {emit}")
@@ -732,10 +794,12 @@ def build_file(
         )
         sys.exit(1)
     profiler.finish()
-    if target is not None:
+    artifacts = build_artifact_paths(artifact, emit=emit, debug_info=debug_info)
+    if stamp is not None and verifying:
+        _verify_build(stamp, artifacts)
+    elif target is not None:
         # Step N: Let the driver record the artifacts together with everything this
         # build consumed, so the next build can skip it.
-        artifacts = build_artifact_paths(artifact, emit=emit, debug_info=debug_info)
         record_build_result(target, artifacts)
     print(f"Built: {artifact}")
 
@@ -749,6 +813,11 @@ _HELP_FLAGS: Final[frozenset[str]] = frozenset({"-h", "--help"})
 _BUILD_EMIT_USAGE = (
     "build --emit expects executable, object, static-archive, shared-library, or cylib"
 )
+_MATCHES_STAMP = (
+    "Inputs, options, toolchain, and artifacts are what the build stamp recorded."
+)
+_TOOLCHAIN_UNAVAILABLE = "the native toolchain is unavailable"
+_UNREADABLE_IMAGE = "the cached image cannot be read"
 
 
 def _take_cylib_linkage(args: list[str]) -> tuple[list[str], str]:
@@ -804,6 +873,84 @@ def _require_readable_input(path: str, *, diagnostics_json_path: str | None) -> 
         sys.exit(1)
 
 
+def _uncached_build_reason(
+    *, cache_enabled: bool, target_cache: bool, emit: str
+) -> str:
+    """Return why ``build`` cannot reuse a recorded build, or ``""`` when it can."""
+
+    if not cache_enabled:
+        return "the build cache is off (CY_BUILD_CACHE=0)"
+    if emit not in _CACHED_BUILD_EMIT_KINDS:
+        return f"--emit {emit} is not cached"
+    if not target_cache:
+        return "a rebuild was forced"
+    return ""
+
+
+def _uncached_run_reason(
+    *, cache_enabled: bool, target_cache: bool, cylib_active: bool
+) -> str:
+    """Return why ``run`` cannot reuse a recorded image, or ``""`` when it can."""
+
+    if not cache_enabled:
+        return "the build cache is off (CY_BUILD_CACHE=0)"
+    if cylib_active:
+        return "a program that links a `.cylib` is not cached"
+    if not target_cache:
+        return "a rebuild was forced"
+    return ""
+
+
+def _reason(target: BuildTarget, stamp: BuildStamp | None, *, verifying: bool) -> str:
+    """Return why ``target`` is rebuilt although the cache holds something for it."""
+
+    if verifying:
+        return "the cached build is being verified"
+    if stamp is not None:
+        # Only ``run`` gets here: its stamp is current, but the image it names is not.
+        return _UNREADABLE_IMAGE
+    return target.check().reason
+
+
+def _say(explain: bool, message: str) -> None:
+    """Print ``message`` to stderr when ``explain`` is set."""
+
+    if explain:
+        print(message, file=sys.stderr)
+
+
+def _verify_build(stamp: BuildStamp, produced: Sequence[str]) -> None:
+    """Report whether a rebuild reproduced the artifacts the cache kept.
+
+    Raises:
+        SystemExit: With status 1 when an artifact differs or was not produced again.
+    """
+
+    from cyc.main_cache import changed_cached_artifact
+
+    changed = changed_cached_artifact(stamp.artifacts, produced)
+    if changed is not None:
+        print(
+            f"Cache mismatch: {changed} differs from the artifact the cache recorded",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    print("Verified: the rebuilt artifacts match the build cache", file=sys.stderr)
+
+
+def _report_verification(matches: bool, filepath: str) -> None:
+    """Report whether a rebuilt image is the image the cache kept for ``filepath``."""
+
+    if not matches:
+        print(
+            f"Cache mismatch: the image rebuilt for {filepath} differs from the "
+            + "image the cache recorded",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    print("Verified: the rebuilt image matches the build cache", file=sys.stderr)
+
+
 def _asks_for_help(arguments: list[str]) -> bool:
     """Return whether the command line asks for the usage and nothing else.
 
@@ -829,12 +976,15 @@ def main() -> None:
         return
     command = arguments[0]
     if command == "run":
+        from cyc.main_cache import check_cache_options
+
         args, options = parse_common_args(arguments[1:])
         if len(args) != 1:
             usage_error("run expects exactly one input file")
         _require_readable_input(
             args[0], diagnostics_json_path=options.diagnostics_json_path
         )
+        check_cache_options(options)
         if options.no_std:
             run_file(
                 args[0],
@@ -846,6 +996,8 @@ def main() -> None:
                 no_std=True,
                 diagnostics_json_path=options.diagnostics_json_path,
                 target_cache=not options.force_build,
+                explain=options.explain,
+                verify_cache=options.verify_cache,
             )
         else:
             run_file(
@@ -857,10 +1009,14 @@ def main() -> None:
                 typeflow_return_gate=options.typeflow_return_gate,
                 diagnostics_json_path=options.diagnostics_json_path,
                 target_cache=not options.force_build,
+                explain=options.explain,
+                verify_cache=options.verify_cache,
             )
         return
     if command == "ir":
         args, options = parse_common_args(arguments[1:])
+        if options.explain or options.verify_cache:
+            usage_error("--explain and --verify-cache belong to build and run")
         if len(args) != 1:
             usage_error("ir expects exactly one input file")
         _require_readable_input(
@@ -889,6 +1045,8 @@ def main() -> None:
             )
         return
     if command == "build":
+        from cyc.main_cache import check_cache_options
+
         args, options = parse_common_args(arguments[1:])
         output = None
         emit = "executable"
@@ -918,6 +1076,7 @@ def main() -> None:
         _require_readable_input(
             args[0], diagnostics_json_path=options.diagnostics_json_path
         )
+        check_cache_options(options, emit=emit)
         if options.no_std:
             build_file(
                 args[0],
@@ -932,6 +1091,8 @@ def main() -> None:
                 no_std=True,
                 diagnostics_json_path=options.diagnostics_json_path,
                 target_cache=not options.force_build,
+                explain=options.explain,
+                verify_cache=options.verify_cache,
             )
         else:
             build_file(
@@ -946,6 +1107,8 @@ def main() -> None:
                 cylib_linkage=cylib_linkage,
                 diagnostics_json_path=options.diagnostics_json_path,
                 target_cache=not options.force_build,
+                explain=options.explain,
+                verify_cache=options.verify_cache,
             )
         return
     if command == "inspect":

@@ -64,6 +64,20 @@ restoring the source to its earlier content is a cache hit.
   the target-level cache and the front-end artifacts of §2 for a whole shell session, which
   is the quickest way to rule them out when diagnosing a build problem. `--profile` records
   what actually ran, so add `--force-build` to profile a full build of an unchanged target.
+- `--explain` makes `build` and `run` say why they did what they did. A kept target
+  prints `Inputs, options, toolchain, and artifacts are what the build stamp recorded.`
+  after its `Up to date:` line; a rebuilt one prints `Rebuilding <target>: <reason>`.
+  The reason names the first check of §1.3 that failed, such as `input changed: <file>`
+  or `build options changed: opt_level`, or says that the cache is off, that a rebuild
+  was forced, or that there is no stamp yet.
+- `--verify-cache` rebuilds a target the cache would keep, as if the cache were off,
+  and compares what comes out with what the cache recorded: `Verified:` when every
+  artifact, or the image of `cy run`, is the same; `Cache mismatch:` and exit status 1
+  when one differs. The rebuild writes the artifacts in place and leaves the stamp
+  alone, so a verified stamp stays current and a mismatching one makes the next build
+  rebuild. Run it on a real project after a change to the compiler or to the cache: it
+  is the test of §1.3. It refuses `--force-build`, a cache that is off, and
+  `--emit static-archive`, whose bytes differ between identical builds.
 - `cy cache status` shows the cache root and the size of each directory; `cy cache prune
   [--days N]` drops stamps whose targets or dependency sources are gone, together with
   their artifacts, and entries of the caches keyed by content (`cylib-templates`,

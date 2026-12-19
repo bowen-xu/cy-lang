@@ -109,14 +109,28 @@ class BuildTarget:
 
         _ = self._store.trim_if_due()
 
-    def cached_run_image(self) -> str | None:
-        """Return the linked IR image of a still-current ``cy run`` target, if readable."""
+    def current_stamp(self) -> BuildStamp | None:
+        """Return the stamp of the target while what it records is still current.
+
+        Returns:
+            The stamp, or ``None`` when the target has none that is current.
+        """
 
         if not self.check().is_fresh:
             return None
-        stamp = self._store.load_stamp(self._identity)
+        return self._store.load_stamp(self._identity)
+
+    def cached_run_image(self) -> str | None:
+        """Return the linked IR image of a still-current ``cy run`` target, if readable."""
+
+        stamp = self.current_stamp()
         if stamp is None:
             return None
+        return self._store.read_run_image(stamp)
+
+    def stored_run_image(self, stamp: BuildStamp) -> str | None:
+        """Return the linked IR image ``stamp`` records, if it is readable."""
+
         return self._store.read_run_image(stamp)
 
     def _record_explicit_input(self, path: str) -> None:

@@ -14,17 +14,26 @@ from collections.abc import Callable, Sequence
 
 from cyc.cache import BuildTarget, CacheStatus, DependencyTarget
 from cyc.cache.compiler_identity import native_toolchain_fingerprint
-from cyc.cache.target_stamp import BUILD_KIND, RUN_KIND, TargetIdentity
+from cyc.cache.target_stamp import (
+    BUILD_KIND,
+    RUN_KIND,
+    ArtifactDigest,
+    TargetIdentity,
+)
 from cyc.cache.target_store import DEFAULT_PRUNE_DAYS, TargetStore
 from cyc.cache_root import build_cache_enabled
+from cyc.compilation_inputs import file_sha256
 from cyc.compiler_identity import distribution_fingerprint
-from cyc.main_models import LinkInputPaths
+from cyc.main_models import CommonCompilerOptions, LinkInputPaths
+from cyc.main_options import usage_error
 from cyc.support_artifacts import debug_sidecar_paths, default_artifact_path
 
 __all__: list[str] = [
     "build_artifact_paths",
     "build_cache_enabled",
     "build_target_for",
+    "changed_cached_artifact",
+    "check_cache_options",
     "dependency_target_for",
     "explicit_input_paths",
     "record_build_result",
@@ -63,6 +72,34 @@ def target_or_none(create: Callable[[], BuildTarget]) -> BuildTarget | None:
         return create()
     except (ImportError, OSError):
         return None
+
+
+def check_cache_options(
+    options: CommonCompilerOptions, *, emit: str = "executable"
+) -> None:
+    """Stop with a usage error when ``--verify-cache`` has nothing to compare.
+
+    Args:
+        options: Options of a ``build`` or ``run`` command.
+        emit: What ``build`` emits; ``run`` leaves the default.
+
+    Raises:
+        SystemExit: With status 1 after the usage error was reported.
+    """
+
+    if not options.verify_cache:
+        return
+    if options.force_build:
+        usage_error("--verify-cache rebuilds on its own; leave out --force-build")
+    if not build_cache_enabled():
+        usage_error(
+            "--verify-cache needs the build cache, which CY_BUILD_CACHE=0 turns off"
+        )
+    if emit == "static-archive":
+        usage_error(
+            "--verify-cache cannot compare a static archive, because two identical "
+            + "builds of one do not produce the same bytes"
+        )
 
 
 def explicit_input_paths(link_inputs: LinkInputPaths) -> tuple[str, ...]:
@@ -239,6 +276,29 @@ def build_artifact_paths(
 
     sidecars = debug_sidecar_paths(artifact_path, emit=emit, debug_info=debug_info)
     return (artifact_path, *sidecars)
+
+
+def changed_cached_artifact(
+    recorded: Sequence[ArtifactDigest], produced: Sequence[str]
+) -> str | None:
+    """Return the first artifact a rebuild did not reproduce, if any.
+
+    An artifact is reproduced when the rebuild wrote a file at its path with the
+    content the stamp recorded.
+
+    Args:
+        recorded: Artifacts of the build the cache kept.
+        produced: Paths the rebuild wrote.
+
+    Returns:
+        Path of the first recorded artifact that differs or was not produced again.
+    """
+
+    rebuilt = {os.path.abspath(path): file_sha256(path) for path in produced}
+    for artifact in recorded:
+        if rebuilt.get(artifact.path) != artifact.sha256:
+            return artifact.path
+    return None
 
 
 def record_build_result(target: BuildTarget, artifacts: Sequence[str]) -> None:
