@@ -88,6 +88,8 @@ Read:
 
 - `cyc/hir/modules.py`
 - `cyc/hir/std_prelude.py`
+- `cyc/hir/hir_artifact_cache.py`
+- `cyc/hir/location_pickle.py`
 - `cyc/hir/module_imports.py`
 - `cyc/hir/module_dependencies.py`
 - `cyc/cylib/loader.py`
@@ -98,6 +100,7 @@ Read:
 Reading goals:
 
 - Understand why `load_semantic_hir()` builds HIR first, then injects `stdlib/std.cylib` prelude declarations (unless `--no-std`), builtins, `__name__`, and entrypoint declarations.
+- See where a process gets the declarations of the prelude and of the builtins from: the first process of a compiler derives them from the files it ships with and stores them under the cache root, and every later one loads them. Each prelude declaration is stored as bytes of its own, and every module loads its own copies from those bytes, because name binding and type inference annotate nodes in place; the copies share their source locations.
 - See how `.cylib` imports are cryptographically verified and rematerialized from the archive's `template` section (never reading `.cyi`), while `remap_hir_provenance_to_cyi()` rewrites HIR `SourceSpan`s to the sibling `.cyi` for LSP navigation.
 - See how recursive imports use a shared `compiled` cache to avoid cyclic loading.
 - Distinguish the entrypoint module from imported modules: the entrypoint injects `__name__ = "__main__"`, while imported modules do not execute their own `main`.
@@ -241,7 +244,7 @@ Read:
 - `cyc/support_runtime_policy.py`
 - `cyc/jit_backend.py`
 - `cyc/build_backend.py`
-- `cyc/cache/` (`compiler_identity.py`, `target_stamp.py`, `target_store.py`, `build_target.py`), `cyc/compiler_identity.py` & `cyc/cache_root.py`
+- `cyc/cache/` (`compiler_identity.py`, `linked_libraries.py`, `target_stamp.py`, `target_store.py`, `build_target.py`, `dependency_target.py`), `cyc/compiler_identity.py` & `cyc/cache_root.py`
 - `cyc/cylib/` (`container.py`, `archive.py`, `builder.py`, `cyi_exporter.py`, `cyd_cache.py`, `forced_truncation.py`, `link_plan.py`)
 - `tools/build_stdlib.py`
 - `tools/audit_exception_abi_residuals.py`

@@ -88,6 +88,8 @@ parse(source)
 
 - `cyc/hir/modules.py`
 - `cyc/hir/std_prelude.py`
+- `cyc/hir/hir_artifact_cache.py`
+- `cyc/hir/location_pickle.py`
 - `cyc/hir/module_imports.py`
 - `cyc/hir/module_dependencies.py`
 - `cyc/cylib/loader.py`
@@ -98,6 +100,7 @@ parse(source)
 阅读目标：
 
 - 理解 `load_semantic_hir()` 为什么先 build HIR，再注入 `stdlib/std.cylib` prelude 声明（除非指定 `--no-std`）、builtins、`__name__` 和入口声明。
+- 看清一个进程从哪里得到 prelude 与 builtins 的声明：一个编译器的第一个进程用自带的文件推导它们并存到缓存根目录下，之后的进程直接载入。每个 prelude 声明各存一份字节，每个模块从这些字节载入自己的副本，因为名称绑定与类型推导会就地标注节点；副本之间共享源码位置。
 - 看清 `.cylib` 导入如何先验证完整性再从归档内 `template` 分段物化（绝不读取 `.cyi`），同时由 `remap_hir_provenance_to_cyi()` 把 HIR 的 `SourceSpan` 重映射指向同级 `.cyi` 以支持 LSP 跳转。
 - 看 import 递归如何用 shared `compiled` cache 避免循环加载。
 - 区分入口模块和被 import 模块：入口注入 `__name__ = "__main__"`，import 模块不执行自己的 `main`。
@@ -241,7 +244,7 @@ HirNameRef / HirCall / HirMethodCall
 - `cyc/support_runtime_policy.py`
 - `cyc/jit_backend.py`
 - `cyc/build_backend.py`
-- `cyc/cache/`（`compiler_identity.py`、`target_stamp.py`、`target_store.py`、`build_target.py`）、`cyc/compiler_identity.py` 与 `cyc/cache_root.py`
+- `cyc/cache/`（`compiler_identity.py`、`linked_libraries.py`、`target_stamp.py`、`target_store.py`、`build_target.py`、`dependency_target.py`）、`cyc/compiler_identity.py` 与 `cyc/cache_root.py`
 - `cyc/cylib/`（`container.py`、`archive.py`、`builder.py`、`cyi_exporter.py`、`cyd_cache.py`、`forced_truncation.py`、`link_plan.py`）
 - `tools/build_stdlib.py`
 - `tools/audit_exception_abi_residuals.py`
