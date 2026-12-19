@@ -311,7 +311,6 @@ class TargetStore:
         freed_bytes += _remove_unstamped_artifacts(
             self._kind_dir(DEPENDENCY_KIND), (_OBJECT_SUFFIX, _INTERFACE_SUFFIX), cutoff
         )
-        removed_directories = 0
         for name in _names(self._kind_dir(DEPENDENCY_KIND)):
             if not name.endswith(_PARTIAL_SUFFIX):
                 continue
