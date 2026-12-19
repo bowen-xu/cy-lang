@@ -15,7 +15,9 @@ Related documents:
 Method and limits. Each compiler was read at one pinned commit, in a targeted way, in the caching
 subsystem only. The records list the files and lines behind every claim, and the areas that were
 not read. Nothing was benchmarked against those toolchains, and no third-party code is reused:
-the value extracted is the invariants and the failure history, not the source.
+the value extracted is the invariants and the failure history, not the source. The Cy timings
+come from one machine and generated programs (section 11). They show where the time goes and
+what each change saved, not what another machine will measure.
 
 | Compiler | Ref | Record |
 |---|---|---|
@@ -105,7 +107,7 @@ a modification time on its own.
 | Layer | Go | Nim | rustc | Zig | Cy |
 |---|---|---|---|---|---|
 | Whole target | Action cache per package and link | `nim r` state file | Cargo rebuild rules | `CacheMode.whole` | Build stamp (implemented) |
-| Per package or file | Package archive | C file and object per module | Query results, object per codegen unit | ZIR per source file | Not implemented |
+| Per package or file | Package archive | C file and object per module | Query results, object per codegen unit | ZIR per source file | Evaluated, deferred |
 | Finer | No | Interface and implementation cookies (opt-in) | Red/green per query | In-process only | Designed (`caching.md` §3.3) |
 
 Three lessons come with this table.
@@ -122,6 +124,19 @@ Three lessons come with this table.
    a frontend cascade of about 13 seconds on a 57-module fan-out. rustc is the only design with
    per-query reuse, and it is the only one with a public history of miscompiles caused by the
    cache.
+
+**Where Cy stands after measuring.** Cy has the coarse layer (section 11) and weighed the
+second one against its own cost model instead of assuming it pays. Loading one imported module of
+a 21-module test program takes about 70 ms in process: about 21 ms for the copy of the standard
+prelude every module is given, 27 ms for its type inference, 6 ms for name binding, 4 ms for
+parsing and building its HIR, and about 12 ms for the rest of loading it. An entry that spared a
+module its parse and build would save about 5 percent of that. One that spared it name binding
+and type inference would have to keep every reference from the module into its own copy of the
+prelude valid, be keyed on the content of each direct import, and be compared against a
+cache-bypassed build after every compiler change. Nearly a third of the cost is the prelude,
+which most modules never mention. Cy therefore cut the fixed cost of a module first, from about
+260 ms to about 70 ms, and left per-module reuse of semantic results for when a module's own
+analysis is what remains.
 
 ## 5. Dependency Tracking and Transitive Invalidation
 
@@ -183,8 +198,10 @@ All four treat a version mismatch as the benign outcome "no cache", not as corru
 | Zig | Compiler version in per-file keys; guarded hash-site version constant | Entries never collide across versions |
 
 Cy's target stamp has a schema version and keys on the compiler distribution fingerprint, which
-is the same discipline. Any derived entry Cy adds needs it too: a header or a key that names the
-format version and the toolchain identity.
+is the same discipline. The entries of the front-end artifact cache carry both as well, in a
+file name made of a format version and the distribution fingerprint, so an entry of another
+compiler is never looked up. Any derived entry Cy adds needs the same: a header or a key that
+names the format version and the toolchain identity.
 
 ## 8. Correctness Oracles and Failure Policy
 
@@ -211,14 +228,19 @@ For Cy, three rules follow:
 1. An entry that is unreadable or has the wrong version is a miss. This is safe exactly because
    entries are derived and keyed by content.
 2. A stale hit must be impossible, which is a property of the key (section 2), and must be
-   *tested*: rebuild with the cache bypassed and compare the artifact digests.
+   *tested*: `cy build --verify-cache` and `cy run --verify-cache` rebuild a target the cache
+   would keep and compare what comes out with what the cache recorded. `--explain` names the
+   check that made a target stale, which is the trace Go prints for a miss.
 3. Do not write a cache entry that nothing reads. Every writer ships with its loader and its
    invalidation rule.
 
 Go documents its blind spot in the user help: the build cache does not detect changes to C
 libraries used through cgo, and `-a` is the workaround. Cy has the equivalent in the system LLVM
-and lld dynamic libraries that the native library links against, which are not fingerprinted;
-today the documentation is the only guard.
+and lld libraries that its native library loads, which are a hundred and seventy megabytes. They
+take part in the toolchain fingerprint by path, size, and modification time, the shortcut of
+section 3 with its known limit: a tool that replaces a library while keeping the size and the
+modification time of the old file leaves the cache stale, and so does a library that only another
+one loads. `caching.md` documents both, and `cy build --force-build` is the workaround.
 
 ## 9. Eviction and Disk Growth
 
@@ -234,12 +256,13 @@ today the documentation is the only guard.
 - **Nim** documents no eviction for its cache directory; it tells users to pass `-f` when the
   cache was produced by a different compiler.
 
-For Cy: Cy already prunes stamps whose targets are gone and `dependency-objects` entries older
-than 30 days, at most once a day. Directories that are keyed by content, such as the materialized
-templates and native objects of `.cylib` archives, are never pruned, so each rebuild of a library
-or of the compiler leaves another copy behind. The practice to copy is Go's: every directory has
-a retention rule, "unused" is measured by a throttled touch rather than by the creation time, and
-the marker file prevents concurrent compilers from trimming at the same moment.
+For Cy: every cache directory now has a retention rule, which is Go's practice. A stamp whose
+target or dependency source is gone is dropped with its artifacts. Entries of the other caches
+and the directories keyed by content (materialized templates, native objects, and dynamic images
+of `.cylib` archives) are dropped after 30 days without use, and so is a run image or dependency
+object that no stamp refers to. Use refreshes the recorded time of an entry at most once a day,
+and the prune runs at most once a day behind a marker file. The marker is written without a
+lock, so two compilers can still prune at the same moment; that only costs a repeated scan.
 
 ## 10. Run Commands and the Fixed Cost of a Process
 
@@ -252,27 +275,57 @@ the marker file prevents concurrent compilers from trimming at the same moment.
 - Nim's incremental mode batches four modules per process and replays a precompiled
   configuration into each child, because per-process start-up dominated otherwise.
 
-Cy pays a fixed cost in every invocation: interpreter start-up, imports, and the bootstrap of
-builtins and the standard prelude. For a small program that fixed cost is most of the compile
-time, and for a large one it is paid once, so module-level reuse cannot help there. Reducing it
-improves every command, including the compiles an editor requests. A compiler daemon would
-remove it altogether and is the larger investment.
+Cy pays a fixed cost in every invocation: interpreter start-up, imports, the digest of the compiler
+distribution and, for the toolchain fingerprint, the loading of the native library. Every command
+pays it, including the up-to-date check of a build that has nothing to compile and the compiles
+an editor requests. An up-to-date `cy build` went from about 260 ms to about 130 ms on the
+machine used for the numbers in this survey: about 12 ms of interpreter start-up, about 45 ms of
+imports, about 30 ms to digest the compiler distribution (965 files, 13 MB, by content on every
+run), about 35 ms to load the native library, whose path the toolchain fingerprint needs, and
+under 5 ms for the checks themselves. The bootstrap of builtins and of the standard prelude,
+which every process used to repeat for every module, is stored once per compiler instead
+(section 11). For hello world the fixed cost is about a seventh of a full build and all of an
+up-to-date one; for a large program it is paid once, so module-level reuse cannot help there. A
+warm process, as Zig's `--listen` keeps, would remove most of what remains and is the larger
+investment.
 
 ## 11. Where Cy Stands
 
 | Topic | Cy today | Closest prior art | Gap |
 |---|---|---|---|
-| Whole-target skip | Versioned stamp with key, input digests and artifact digests; five ordered checks | Nim `nim r`, Zig `whole` | None in mechanism |
-| Toolchain identity in keys | Distribution fingerprint and native toolchain digests in the target key | Go's salt, rustc's header | Derived front-end entries are not keyed the same way |
+| Whole-target skip | Versioned stamp with key, input digests and artifact digests; five ordered checks; `--explain` names the check that made a target stale | Nim `nim r`, Zig `whole` | None in mechanism |
+| Toolchain identity in keys | Distribution fingerprint and native toolchain digests in the target key; the front-end entries are named by a format version and the distribution fingerprint | Go's salt, rustc's header | None |
 | Changed inputs | SHA-256 of every recorded file; import resolutions re-checked | Go | None; no shortcut needed at Cy's file sizes |
 | Consumed inputs | Reported at the read sites and at import resolution | Nim's recorded imports | None in mechanism |
-| Per-file reuse | None across processes; one in-process dictionary | Zig `z/` | Not implemented |
-| Publishing | Stamps, run images and the prelude HIR are written atomically; dependency objects are written in place | rustc, Zig | Objects are not publishable because nothing reads them |
-| Eviction | Stamps and dependency objects; daily; 30 days | Go | Content-keyed `.cylib` directories are unbounded |
-| Oracle | Unit tests of the freshness rules; reasons explain a stale target | Go `gocacheverify` | No rebuild-and-compare mode |
-| Blind spots | Documented: system LLVM and lld | Go's cgo note | Documentation only |
-| Run command | Reuses the linked IR image of an unchanged target | `go run`, `nim r` | None |
-| Fixed cost | Paid by every process | Zig's warm process, Nim's batching | Main lever for small programs |
+| Per-file reuse | The prelude and the builtin declarations, stored once per compiler; the semantic result of a user module is reused within one process only | Zig `z/` | A per-module semantic cache was measured and deferred (section 4) |
+| Publishing | Stamps, run images and the front-end entries are written atomically; a dependency object is written in place and its stamp, which carries its digests, after it | rustc, Zig | None: a stamp whose object was interrupted fails the digest check |
+| Eviction | A rule for every directory: stamps by the existence of their targets and sources, the content-keyed directories by last use over 30 days, the front-end entries by count; a daily prune behind a marker | Go | The marker is written without a lock |
+| Oracle | Unit tests of the freshness rules; `--verify-cache` rebuilds and compares; `--explain` names the failing check | Go `gocacheverify` | No printout of every hash input |
+| Blind spots | Documented: the system LLVM and lld libraries take part by path, size and modification time | Go's cgo note | A replacement that keeps both leaves the cache stale; `--force-build` is the workaround |
+| Run command | Reuses the linked IR image of an unchanged target | `go run`, `nim r` | A program with an active `.cylib` plan always takes the full path |
+| Fixed cost | About 130 ms on an up-to-date `cy build`, half of what it was; imports are the largest part | Zig's warm process, Nim's batching | No warm process |
+
+**Measured, before and after.** Except for the last two rows, both columns are medians of seven
+runs in a fresh process, on one machine with a warm file cache and the same native toolchain.
+"Before" is the commit the work started from and "after" the end of it. The programs are
+generated: hello world; 600 functions with a loop each in one module (843 lines); and 120
+functions that each call the previous one, split over one, five, ten and twenty modules.
+
+| | Before | After |
+|---|---|---|
+| `cy build`, hello world | 1.77 s | 0.91 s |
+| `cy ir`, hello world | 1.60 s | 0.79 s |
+| `cy build`, 600 functions with a loop | 9.02 s | 2.10 s |
+| `cy ir`, 600 functions with a loop | 8.92 s | 1.91 s |
+| `cy build`, 120 functions in 1 / 5 / 10 / 20 modules | 6.17 / 7.25 / 8.73 / 11.76 s | 1.77 / 2.17 / 2.82 / 4.00 s |
+| `cy build`, the first build after `cy cache clear`, hello world / 20 modules | 7.79 / 17.65 s | 1.81 / 5.04 s |
+| `cy build`, target already up to date (best of seven) | 242 ms | 129 ms |
+| Loading one imported module, in process (section 4) | 258 ms | 71 ms |
+
+Each additional module cost about 290 ms of a full build and now costs about 120 ms. What
+remains is the compiler itself: in a profiled compile of the 88-line
+`examples/algorithms/sudoku9.cy`, LLVM IR generation takes about 41 percent of the time, MIR
+lowering 29 and loading the semantic HIR 22.
 
 ## 12. Practices Worth Adopting
 
@@ -295,5 +348,22 @@ Ordered by the risk they remove or the cost they cut.
 8. **Fingerprint or document every out-of-model input.** The system LLVM and lld libraries are
    the known one. (section 8)
 
-The implementation status of these practices is tracked in
-[`../compiler/caching.md`](../compiler/caching.md).
+The status in Cy, in the same order:
+
+1. Partly done. The fixed cost of an up-to-date build was halved (section 10). There is no warm
+   process.
+2. Done. The target key and the front-end entries carry the distribution fingerprint, a digest
+   of every file under the trees the compiler ships, and the target key the toolchain digests
+   (section 2).
+3. Done for stamps, run images and front-end entries. A dependency object is written in place
+   and recorded by its stamp afterwards (section 6).
+4. The whole target is done. The per-module artifact was measured and deferred; the numbers are
+   in `caching.md` §3 (section 4).
+5. Done, with the trim marker written without a lock (section 9).
+6. `--verify-cache` rebuilds and compares. `--explain` names the check that failed a target and
+   stands in for the printout of every hash input, which Cy does not have (section 8).
+7. Done. Stamps have a schema version and front-end entries a format version (section 7).
+8. Done. The system libraries take part in the toolchain fingerprint, and what that shortcut
+   cannot see is documented (section 8).
+
+The implementation is described in [`../compiler/caching.md`](../compiler/caching.md).
