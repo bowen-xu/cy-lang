@@ -246,7 +246,7 @@ linked LLVM IR
   -> @main() 退出码
 ```
 
-**构建驱动（`cyc/cache/`）**：两条路径在编译之前，`build_file()` / `run_file()` 先向 `BuildTarget` 询问先前产物是否仍然最新。编译器通过 `compile_file(..., input_sink=...)` 报告一次编译消费了什么（`cyc/compilation_inputs.py`）；驱动把这份报告、目标 key（选项、编译器分发指纹、原生工具链摘要）与产物摘要写进 `CY_CACHE_DIR/targets/` 下的构建戳，并在下一次构建时重新校验每个记录的文件、导入解析结果与产物。目标最新时输出 `Up to date:` 并跳过各编译阶段；`--force-build` 跳过判定，`cy cache` 负责维护缓存。详见 [`caching.zh-CN.md`](caching.zh-CN.md)。
+**构建驱动（`cyc/cache/`）**：两条路径在编译之前，`build_file()` / `run_file()` 先向 `BuildTarget` 询问先前产物是否仍然最新。编译器通过 `compile_file(..., input_sink=...)` 报告一次编译消费了什么（`cyc/compilation_inputs.py`）；驱动把这份报告、目标 key（选项、编译器分发指纹、原生工具链摘要）与产物摘要写进 `CY_CACHE_DIR/targets/` 下的构建戳，并在下一次构建时重新校验每个记录的文件、导入解析结果与产物。目标最新时输出 `Up to date:` 并跳过各编译阶段；`--force-build` 跳过判定，`--explain` 指出让目标过期的那项检查，`--verify-cache` 重建最新目标并比较结果，`cy cache` 负责维护缓存。详见 [`caching.zh-CN.md`](caching.zh-CN.md)。
 
 **构建路径（`cy build`）**：`cyc/support_artifacts.py`、`cyc/build_backend.py` 与 `cyc/cylib/builder.py`：
 

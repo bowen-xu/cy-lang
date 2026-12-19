@@ -176,6 +176,8 @@ def main() -> int64:
 # 未变更的目标会被跳过：build 与 run 记录输入并复用结果
 ./cy build demo.cy -o demo            # 没有变化时输出 "Up to date:"
 ./cy build demo.cy -o demo --force-build
+./cy build demo.cy -o demo --explain     # 说明目标为何重建或保持不变
+./cy build demo.cy -o demo --verify-cache # 重建未变更的目标并比较结果
 ./cy cache status                     # 缓存位置与占用（另有 prune [--days N]、clear）
 
 # 将库打包为统一 .cylib（自动导出只读 .cyi）并进行检查

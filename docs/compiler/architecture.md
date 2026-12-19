@@ -241,7 +241,7 @@ linked LLVM IR
   -> @main() exit code
 ```
 
-**Build driver (`cyc/cache/`)**: before either path compiles, `build_file()` / `run_file()` ask `BuildTarget` whether the previous artifacts are still current. The compiler reports what a compilation consumed through `compile_file(..., input_sink=...)` (`cyc/compilation_inputs.py`); the driver stores that report, the target key (options, compiler distribution fingerprint, native toolchain digests), and the artifact digests in a build stamp under `CY_CACHE_DIR/targets/`, and re-verifies every recorded file, import resolution, and artifact on the next build. A current target prints `Up to date:` and skips the compile stages; `--force-build` bypasses the check and `cy cache` maintains the store. See [`caching.md`](caching.md).
+**Build driver (`cyc/cache/`)**: before either path compiles, `build_file()` / `run_file()` ask `BuildTarget` whether the previous artifacts are still current. The compiler reports what a compilation consumed through `compile_file(..., input_sink=...)` (`cyc/compilation_inputs.py`); the driver stores that report, the target key (options, compiler distribution fingerprint, native toolchain digests), and the artifact digests in a build stamp under `CY_CACHE_DIR/targets/`, and re-verifies every recorded file, import resolution, and artifact on the next build. A current target prints `Up to date:` and skips the compile stages; `--force-build` bypasses the check, `--explain` names the check that made a target stale, `--verify-cache` rebuilds a current target and compares the result, and `cy cache` maintains the store. See [`caching.md`](caching.md).
 
 **Build path (`cy build`)**: `cyc/support_artifacts.py`, `cyc/build_backend.py`, and `cyc/cylib/builder.py`:
 

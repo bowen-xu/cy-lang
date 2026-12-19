@@ -176,6 +176,8 @@ Run it directly via LLJIT, inspect LLVM IR, or build a standalone native executa
 # Unchanged targets are skipped: build and run record their inputs and reuse the result
 ./cy build demo.cy -o demo            # prints "Up to date:" when nothing changed
 ./cy build demo.cy -o demo --force-build
+./cy build demo.cy -o demo --explain     # say why the target is rebuilt or left alone
+./cy build demo.cy -o demo --verify-cache # rebuild an unchanged target and compare the result
 ./cy cache status                     # cache location and size (also: prune [--days N], clear)
 
 # Package a library into a unified .cylib (+ read-only .cyi) and inspect it
