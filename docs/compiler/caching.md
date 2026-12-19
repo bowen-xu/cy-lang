@@ -98,10 +98,10 @@ Limits that are deliberate:
   search path. Building the same output from two directories keeps two stamps.
 - `--emit cylib` is not cached; it packages through its own builder.
 - The system libraries that `liblljit_native.dylib` loads, such as LLVM and lld, take
-  part by path, size, and modification time rather than by content: reading LLVM on
-  every build would cost a tenth of what an up-to-date check costs. A tool that
-  replaces one of them while keeping the size and the modification time of the old
-  file leaves the cache stale, and so does a library that only another one loads. In
+  part by path, size, and modification time rather than by content: reading the 170 MB of
+  LLVM on every build would cost about 85 ms, close to two thirds of an up-to-date check.
+  A tool that replaces one of them while keeping the size and the modification time of the
+  old file leaves the cache stale, and so does a library that only another one loads. In
   both cases `cy build --force-build` or `cy cache clear` drops what the previous
   toolchain produced. On platforms other than macOS and Linux no library is covered.
 
@@ -182,6 +182,19 @@ later build of the same compiler loads them.
 > changed target still imports is compiled again with it. The target-level cache in §1 makes
 > unchanged *targets* free, §1.6 reuses the objects of dependency sources, and the design
 > below would make changed targets cheaper.
+
+**Evaluated in 2026-12, and deferred.** The second layer was measured before it was designed
+in detail. Loading one imported module of a 21-module test program takes about 70 ms in
+process: about 21 ms for the copy of the standard prelude the module is given, 27 ms for its
+type inference, 6 ms for name binding, 4 ms for parsing and building its HIR, and about 12 ms
+for the rest of loading it. An entry that spared a module its parse and build would save
+about 5 percent of that. One that spared it name binding and type inference would have to keep
+every reference from the module into its own copy of the prelude valid, be keyed on the
+content of each direct import, because Cy consumes the bodies of imported declarations, and
+be compared with a cache-bypassed build after every compiler change. Nearly a third of the
+cost is the prelude, which most modules never mention. The fixed cost of a module was
+therefore cut first, from about 260 ms to about 70 ms, and per-module reuse of semantic
+results is worth its risk only once a module's own analysis is what remains.
 
 ### 3.1 Cache Hierarchy
 

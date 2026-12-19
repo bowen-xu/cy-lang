@@ -57,9 +57,10 @@ def system_libraries_fingerprint(native_library: str) -> str:
     """Return a digest of the system libraries ``native_library`` was linked to load.
 
     A library takes part by its path, size, and modification time rather than by its
-    content. LLVM alone is a hundred and seventy megabytes, and reading it would cost
-    nearly a tenth of an up-to-date check. A package manager installs a new version as a
-    new file, so the three change together with the content.
+    content. LLVM alone is a hundred and seventy megabytes: reading it costs about 85 ms,
+    close to two thirds of an up-to-date check, where these three values cost a fraction of
+    a millisecond. A package manager installs a new version as a new file, so the three
+    change together with the content.
 
     Args:
         native_library: Path of the loaded native library.
