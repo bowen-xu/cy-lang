@@ -29,6 +29,7 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVarDecl,
 )
+from cyc.hir.source_location import SourcePosition, SourceSpan
 
 
 def _empty_cache_root(testcase: unittest.TestCase) -> Path:
@@ -352,6 +353,21 @@ class PreludeDeclarationCacheTests(unittest.TestCase):
             for second in owned[index + 1 :]:
                 self.assertEqual(first & second, set())
 
+    def test_copies_of_the_prelude_share_its_source_locations(self) -> None:
+        # Building a location is what a copy of the prelude spends most of its time on.
+        _ = _empty_cache_root(self)
+        _ = _compile_prelude(self)
+        std_prelude.clear_std_prelude_cache()
+        modules = [HirModule("first"), HirModule("second"), HirModule("third")]
+        for module in modules:
+            std_prelude.inject_std_prelude(module)
+
+        locations = [_source_locations(module.declarations) for module in modules]
+
+        self.assertGreater(len(locations[0]), 1000)
+        self.assertEqual(locations[1], locations[0])
+        self.assertEqual(locations[2], locations[0])
+
     def test_same_archive_at_another_path_is_another_artifact(self) -> None:
         # The declarations point at the `.cyi` beside the archive they were read from.
         # Reusing the first archive's declarations for a copy elsewhere would send an
@@ -409,6 +425,10 @@ _IMMUTABLE: Final[tuple[type[object], ...]] = (
     type,
     types.FunctionType,
     types.ModuleType,
+    # Source locations are immutable values. Every copy of the prelude takes them from
+    # one table (``cyc.hir.location_pickle``), so two modules share them by design.
+    SourcePosition,
+    SourceSpan,
 )
 
 
@@ -441,6 +461,36 @@ def _mutable_objects(roots: Sequence[object]) -> set[int]:
             if hasattr(obj, "__dict__"):
                 stack.extend(cast(dict[str, object], obj.__dict__).values())
     return seen
+
+
+def _source_locations(roots: Sequence[object]) -> set[int]:
+    """Return the ids of the source locations reachable from ``roots``."""
+
+    seen: set[int] = set()
+    locations: set[int] = set()
+    stack: list[object] = list(roots)
+    while stack:
+        obj = stack.pop()
+        if isinstance(obj, (SourcePosition, SourceSpan)):
+            locations.add(id(obj))
+        if isinstance(obj, _IMMUTABLE) or id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        if isinstance(obj, dict):
+            mapping = cast(dict[object, object], obj)
+            stack.extend(mapping.keys())
+            stack.extend(mapping.values())
+        elif isinstance(obj, (list, set)):
+            stack.extend(cast(list[object] | set[object], obj))
+        else:
+            if dataclasses.is_dataclass(obj):
+                stack.extend(
+                    cast(object, getattr(obj, field.name))
+                    for field in dataclasses.fields(obj)
+                )
+            if hasattr(obj, "__dict__"):
+                stack.extend(cast(dict[str, object], obj.__dict__).values())
+    return locations
 
 
 def _compile_prelude(testcase: unittest.TestCase) -> Sequence[HirNode]:

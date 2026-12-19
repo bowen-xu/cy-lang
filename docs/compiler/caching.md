@@ -156,7 +156,10 @@ compiling it again (`cyc/hir/hir_artifact_cache.py`).
 The prelude entry stores every declaration on its own. A module that is loaded takes its own
 copies of the prelude declarations from those bytes, because name binding and type inference
 annotate the nodes of a module in place and two modules must never share one. Loading a copy
-from bytes is several times faster than deep-copying the node.
+from bytes is several times faster than deep-copying the node. The bytes store source
+locations by value, and every copy takes them from one table per process
+(`cyc/hir/location_pickle.py`): a location is immutable, and it is more than half of the
+objects of a copy.
 
 An entry's file name carries everything that can change its content: which artifact it is, a
 digest of what it was derived from (the fingerprint of the archive and the paths its

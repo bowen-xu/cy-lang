@@ -8,7 +8,6 @@ or layout, while preserving `std.cyi` source spans for LSP navigation.
 from __future__ import annotations
 
 import os
-import pickle
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -30,6 +29,8 @@ from cyc.hir.hir_artifact_cache import (
     load_hir_artifact,
     store_hir_artifact,
 )
+from cyc.hir.location_pickle import dumps as pickle_declaration
+from cyc.hir.location_pickle import loads as unpickle_declaration
 from cyc.hir.module_load_setup import tag_module_origin
 from cyc.hir.nodes import HirClass, HirFunction, HirModule, HirNode, HirVarDecl
 
@@ -66,7 +67,9 @@ class _PreludeDeclaration:
     """One prelude declaration, kept as the bytes a module's own copy of it is loaded from.
 
     Loading a module's copy from bytes takes a fraction of the time deep-copying the
-    declaration takes, and every module still gets nodes of its own.
+    declaration takes, and every module still gets nodes of its own. The bytes store
+    source locations by value, and loading takes them from one shared table: they are
+    immutable, and they are more than half of the objects of a copy.
     """
 
     name: str
@@ -156,7 +159,7 @@ def _load_stored_prelude(input_key: tuple[str, str]) -> _Prelude | None:
         if not isinstance(name, str) or not isinstance(pickled, bytes):
             return None
         try:
-            declaration = cast(object, pickle.loads(pickled))
+            declaration = unpickle_declaration(pickled)
         except UNUSABLE_ARTIFACT_ERRORS:
             # A stored declaration that cannot be loaded makes its entry unusable.
             return None
@@ -205,7 +208,7 @@ def _compile_prelude(
     declarations = tuple(
         _PreludeDeclaration(
             declaration.name,
-            pickle.dumps(declaration, protocol=pickle.HIGHEST_PROTOCOL),
+            pickle_declaration(declaration),
         )
         for declaration in result
     )
@@ -227,7 +230,9 @@ def _take_prelude_declarations(
             if keep(entry)
         ]
     return [
-        pickle.loads(entry.pickled) for entry in prelude.declarations if keep(entry)
+        cast(HirNode, unpickle_declaration(entry.pickled))
+        for entry in prelude.declarations
+        if keep(entry)
     ]
 
 
