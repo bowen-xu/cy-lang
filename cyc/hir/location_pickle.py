@@ -29,10 +29,12 @@ _SHARED: dict[tuple[object, ...], SourcePosition | SourceSpan] = {
 
 
 class _LocationPickler(pickle.Pickler):
-    """Store a source location as the values that identify it."""
+    """A pickler that stores a source location as the values that identify it."""
 
     @override
     def persistent_id(self, obj: object) -> tuple[object, ...] | None:
+        """Return what identifies a source location, or ``None`` for any other object."""
+
         if isinstance(obj, SourcePosition):
             return (_POSITION, obj.line, obj.column)
         if isinstance(obj, SourceSpan):
@@ -48,13 +50,15 @@ class _LocationPickler(pickle.Pickler):
 
 
 class _LocationUnpickler(pickle.Unpickler):
-    """Load a source location from the values that identify it, shared within the process."""
+    """An unpickler that loads each source location as the one shared object of its values."""
 
     def __init__(self, file: BinaryIO) -> None:
         super().__init__(file)
 
     @override
     def persistent_load(self, pid: object) -> object:
+        """Return the shared location that ``persistent_id`` stored for ``pid``."""
+
         if not isinstance(pid, tuple):
             raise pickle.UnpicklingError(f"not a source location: {pid!r}")
         key = cast(tuple[object, ...], pid)
