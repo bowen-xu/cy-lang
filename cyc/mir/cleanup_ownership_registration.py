@@ -201,10 +201,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
         current_function = cast(MirFunction | None, self._current_func)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment invokes shared lowering via narrow host contract
         if current_function is None:
             return None
-        return next(
-            (local for local in current_function.locals if local.name == name),
-            None,
-        )
+        return current_function.local_by_name(name)
 
     def _alloc_for_cleanup_name(
         self: CleanupLoweringContext,
