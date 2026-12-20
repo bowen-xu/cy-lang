@@ -51,6 +51,8 @@ class MirBasicBlock:
     predecessors: list[str]           # 前驱基本块标签 (分析用)
 ```
 
+标签在 `MirFunction` 内唯一。标签已被占用时，`MirFunction.new_block()` 追加 `_1`、`_2`……，并从该标签上次给出的后缀之后继续，所以无论函数里只有三个基本块，还是有嵌套表达式产生的数千个同名 cleanup 块，创建块的代价都相同。`MirFunction.local_by_name(name)` 返回第一个叫这个名字的 local（虚拟寄存器或入口块槽）；它的索引随 `locals` 增长而同步，使 cleanup lowering 的存储查找保持常数时间。
+
 ### 2.4 MirInstr (三地址码)
 
 ```python
@@ -244,6 +246,14 @@ MIR:  %tag = variant_tag %value
 ```
 
 variant 方法派发仍属于后续工作；当前已支持 `{tag, data}` 构造、tag 查询和 type id 查询。
+
+### 4.6 可能 unwind 的调用与 cleanup
+
+可能 unwind 的调用会变成带 normal 边和 unwind 边的 invoke（`MirInvokeTerminator`）。在控制流不需要运行时 cleanup 栈的函数里（`cyc/mir/dynamic_cleanup.py` 的 `function_needs_dynamic_cleanup`），每个调用时仍有 owned 值存活的调用点都有自己的 landing pad。该 pad 按逆序销毁所有存活的 cleanup 条目，然后 resume 异常，或把它 rethrow 给外层 region；在 `main` 里这个 region 是未捕获异常的处理者。
+
+容器字面量从 `__init__` 之后起就是 owned 的，早于其元素的 lowering，所以在它存活期间发出的每个可能 unwind 的调用都会释放它。对于 `total = g([g([… g([x]) …])])` 这样的嵌套调用，每一层的字面量在内层 lowering 期间都存活，最内层调用返回之后所有字面量也都存活，因此一个函数的 cleanup 代码随嵌套深度的平方增长：嵌套 50 层时 `main` 约有 5 万条 MIR 指令，其中几乎全部是 cleanup。正常路径仍是线性的。每一处销毁都是可达的：外层各 list 已经分配，内层调用抛异常时必须释放。只有让各 landing pad 共享 cleanup 代码才能消除这种增长，而当前的 lowering 并不这样做。
+
+按值传递的 class 实参会被求值到一个 snapshot 槽里，由调用方守卫，直到该调用取得所有权。调用之前生成的 landing pad 会检查这个守卫，因为后面的实参可能抛异常；从该调用起生成的 cleanup 会跳过这个 snapshot。
 
 ---
 

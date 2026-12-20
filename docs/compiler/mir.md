@@ -51,6 +51,8 @@ class MirBasicBlock:
     predecessors: list[str]           # Predecessor block labels (for analysis)
 ```
 
+Labels are unique within a `MirFunction`. `MirFunction.new_block()` appends `_1`, `_2`, … when a label is taken and resumes after the last suffix it handed out for that label, so creating a block costs the same in a function with three blocks as in one with the thousands of same-named cleanup blocks that nested expressions produce. `MirFunction.local_by_name(name)` returns the first local (virtual register or entry-block slot) with that name; its index follows `locals` as the list grows, which keeps the storage lookups of cleanup lowering constant time.
+
 ### 2.4 MirInstr (Three-Address Code)
 
 ```python
@@ -244,6 +246,14 @@ MIR:  %tag = variant_tag %value
 ```
 
 Variant method dispatch remains future work; `{tag, data}` construction, tag queries, and type ID queries are currently supported.
+
+### 4.6 Calls That May Unwind and Cleanup
+
+A call that may unwind becomes an invoke with a normal edge and an unwind edge (`MirInvokeTerminator`). In a function whose control flow does not need the runtime cleanup stack (`function_needs_dynamic_cleanup` in `cyc/mir/dynamic_cleanup.py`), every call site that has owned values alive gets its own landing pad. The pad destroys every live cleanup entry in reverse order, then resumes the exception or rethrows it to the enclosing region; in `main` that region is the uncaught-exception handler.
+
+A container literal is owned from its `__init__` on, before its elements are lowered, so every may-unwind call made while it is alive releases it. With nested calls such as `total = g([g([… g([x]) …])])`, the literal of each level is alive while the inner levels are lowered and all literals are alive once the innermost call returns, so the cleanup of one function grows with the square of the nesting depth: 50 levels translate to about 50,000 MIR instructions in `main`, nearly all of them cleanup. The normal path stays linear. Each destruction is reachable: the outer lists are allocated and have to be released when an inner call raises. Only sharing the cleanup code between landing pads, which the lowering does not do today, would remove that growth.
+
+A by-value class argument is evaluated into a snapshot slot that the caller guards until the call takes ownership of it. Landing pads emitted before the call test that guard, because a later argument may raise; cleanup emitted from the call on skips the snapshot.
 
 ---
 
