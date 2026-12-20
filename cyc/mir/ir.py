@@ -521,6 +521,15 @@ class MirFunction:
     _block_label_counters: dict[str, int] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
+    # ``locals`` only ever grows in practice (``new_var`` and the landing-pad builders append
+    # to it), so a name index synced up to the current length on each lookup stays exact and
+    # keeps the storage lookups of cleanup lowering constant time in functions with thousands
+    # of slots. It records where a name first appears, so a lookup still returns whatever
+    # object the list holds at that position. A shorter list was replaced: rebuild the index.
+    _local_name_positions: dict[str, int] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+    _local_name_indexed_count: int = field(default=0, init=False, repr=False, compare=False)
 
     def push_debug_span(
         self, span: SourceSpan | None
@@ -560,6 +569,21 @@ class MirFunction:
         v = MirVar(name=f"%{prefix}{len(self.locals)}")
         self.locals.append(v)
         return v
+
+    def local_by_name(self, name: str) -> MirVar | None:
+        """Return the first local (virtual register or storage slot) with ``name``, or ``None``."""
+
+        locals_ = self.locals
+        count = len(locals_)
+        if count < self._local_name_indexed_count:
+            self._local_name_positions.clear()
+            self._local_name_indexed_count = 0
+        positions = self._local_name_positions
+        for index in range(self._local_name_indexed_count, count):
+            _ = positions.setdefault(locals_[index].name, index)
+        self._local_name_indexed_count = count
+        position = positions.get(name)
+        return None if position is None else locals_[position]
 
 
 @dataclass
