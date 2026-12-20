@@ -318,7 +318,12 @@ def release_call_class_arg_snapshots(
     host: CallClassSnapshotHost,
     args: Sequence[MirVar],
 ) -> None:
-    """Idempotently disarm caller cleanup on argument snapshots before emitting the target call, transferring ownership to the callee.
+    """Disarm caller cleanup on argument snapshots before the call takes ownership.
+
+    The release is idempotent. Landing pads emitted before this point still test the guard
+    flag at runtime, so the flag is cleared. Every cleanup emitted from here on must skip
+    the snapshot: the callee owns it now, so its registered cleanup can never run again and
+    a guarded destroy would only add dead code.
 
     Args:
         host: MIR lowering host.
@@ -334,5 +339,6 @@ def release_call_class_arg_snapshots(
         guard.released = True
         if guard.flag_var is not None:
             host._store_class_cleanup_initialized_flag(guard.flag_var, False)
+            guard.snap_alloc.mark_cleanup_ownership_moved("class")
         else:
             host._emit_dynamic_cleanup_deactivate_for_alloc(guard.snap_alloc)

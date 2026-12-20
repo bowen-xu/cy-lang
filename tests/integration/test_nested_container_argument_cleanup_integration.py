@@ -1,0 +1,326 @@
+"""Container literals built as by-value arguments of nested calls are destroyed exactly once."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Final
+
+from cyc.compiler import compile_file
+from tests.integration.lljit_execution_helpers import (
+    InProcessRunResult,
+    run_linked_main_result,
+    run_linked_main_result_isolated,
+)
+
+__all__: list[str] = ["NestedContainerArgumentCleanupTests"]
+
+_SUCCESS: Final[int] = 42
+
+# Every ``Item`` records its construction, and ``__del__`` reports both a value that is
+# destroyed twice and one that is never destroyed. Lists of ``Item`` copy and destroy their
+# elements, so the counters observe each literal, each by-value copy of a literal and each
+# call result.
+_TRACKED_ITEM: Final[str] = """
+alive: list[bool] = []
+created: int64 = 0
+destroyed: int64 = 0
+destroyed_twice: int64 = 0
+
+class Item:
+    value: int64
+    id: int64
+    def __init__(self, v: int64):
+        global alive
+        global created
+        self.value = v
+        self.id = len(alive)
+        alive.append(True)
+        created = created + 1
+    def __assign__(self, other: cref[Item]):
+        global alive
+        global created
+        self.value = other().value
+        self.id = len(alive)
+        alive.append(True)
+        created = created + 1
+    def __del__(self):
+        global destroyed
+        global destroyed_twice
+        if alive[self.id]:
+            alive[self.id] = False
+            destroyed = destroyed + 1
+        else:
+            destroyed_twice = destroyed_twice + 1
+"""
+
+# Calls run innermost first, so ``raise_at_call`` selects the nesting level that raises.
+_G: Final[str] = """
+calls: int64 = 0
+raise_at_call: int64 = 0
+
+def g(xs: list[Item]) -> Item:
+    global calls
+    calls = calls + 1
+    if calls == raise_at_call:
+        raise ValueError("boom")
+    return xs[0]
+"""
+
+_FAIL: Final[str] = """
+def fail() -> Item:
+    raise ValueError("boom")
+"""
+
+_AUDIT: Final[str] = """
+def audit(expected_alive: int64) -> int64:
+    leaked: int64 = 0
+    for is_alive in alive:
+        if is_alive:
+            leaked = leaked + 1
+    if leaked == expected_alive and destroyed_twice == 0 and created - destroyed == expected_alive:
+        return 42
+    return 1
+"""
+
+
+def _nested_expression(depth: int, leaf: str = "x") -> str:
+    """Return ``g([g([… g([leaf, Item(7)]) …]), Item(7)])`` with ``depth`` calls."""
+
+    expression = leaf
+    for _ in range(depth):
+        expression = f"g([{expression}, Item(7)])"
+    return expression
+
+
+def _exercise(expression: str) -> str:
+    """Return ``exercise``, a straight-line function that lowers ``expression``.
+
+    It has no control flow, so it is lowered without the runtime cleanup stack.
+    """
+
+    return f"""
+def exercise() -> int64:
+    x = Item(3)
+    total = {expression}
+    return total.value
+"""
+
+
+def _caught_in_caller(raise_at_call: int) -> str:
+    return f"""
+def main() -> int64:
+    global raise_at_call
+    raise_at_call = {raise_at_call}
+    result: int64 = 0
+    try:
+        result = exercise()
+    except ValueError:
+        result = -1
+    if result != -1:
+        return 2
+    if audit(0) != 42:
+        return 3
+    return 42
+"""
+
+
+def _normal_return_program(depth: int) -> str:
+    return (
+        _TRACKED_ITEM
+        + _G
+        + _exercise(_nested_expression(depth))
+        + _AUDIT
+        + """
+def main() -> int64:
+    result = exercise()
+    if result != 3:
+        return 2
+    if audit(0) != 42:
+        return 3
+    return 42
+"""
+    )
+
+
+def _raising_call_program(depth: int, raise_at_call: int) -> str:
+    return (
+        _TRACKED_ITEM
+        + _G
+        + _exercise(_nested_expression(depth))
+        + _AUDIT
+        + _caught_in_caller(raise_at_call)
+    )
+
+
+def _failing_element_program(depth: int) -> str:
+    """The outer literal has already appended the nested result when its next element raises."""
+
+    return (
+        _TRACKED_ITEM
+        + _G
+        + _FAIL
+        + _exercise(f"g([{_nested_expression(depth - 1)}, fail()])")
+        + _AUDIT
+        + _caught_in_caller(raise_at_call=0)
+    )
+
+
+def _repeated_program(depth: int, *, second_call_raises: bool) -> str:
+    """Return a program whose ``main`` calls ``exercise`` three times.
+
+    With ``second_call_raises``, the first call of the second ``exercise`` raises.
+    """
+
+    raise_at_call = depth + 1 if second_call_raises else 0
+    expected = -1 if second_call_raises else 3 * 3
+    loop = f"""
+def main() -> int64:
+    global raise_at_call
+    raise_at_call = {raise_at_call}
+    total: int64 = 0
+    try:
+        for i in range(3):
+            total = total + exercise()
+    except ValueError:
+        total = -1
+    if total != {expected}:
+        return 2
+    if audit(0) != 42:
+        return 3
+    return 42
+"""
+    return _TRACKED_ITEM + _G + _exercise(_nested_expression(depth)) + _AUDIT + loop
+
+
+def _entry_program(depth: int, callee: str = _G) -> str:
+    """Place the nested expression in ``main`` itself, the shape whose cleanup code is largest.
+
+    ``main`` owns its literals until it returns, so a module-level reporter prints the audit
+    from its destructor when the module is finalized.
+    """
+
+    return (
+        _TRACKED_ITEM
+        + callee
+        + _AUDIT
+        + f"""
+class Reporter:
+    def __init__(self):
+        pass
+    def __del__(self):
+        print(audit(0))
+
+reporter: Reporter = Reporter()
+
+def main() -> int64:
+    x = Item(3)
+    total = {_nested_expression(depth)}
+    if total.value != 3:
+        return 2
+    return 42
+"""
+    )
+
+
+def _compile(source: str, tmpdir: str) -> str:
+    source_path = Path(tmpdir) / "case.cy"
+    _ = source_path.write_text(source, encoding="utf-8")
+    return compile_file(str(source_path), search_paths=[tmpdir], compiled={})
+
+
+def _run(source: str, *, module_name: str, opt_level: int) -> InProcessRunResult:
+    """Compile ``source`` and run its ``main`` under LLJIT, capturing what it prints."""
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ir = _compile(source, tmpdir)
+    return run_linked_main_result(ir, module_name=module_name, opt_level=opt_level)
+
+
+def _assert_success(test_case: unittest.TestCase, source: str, name: str) -> None:
+    for opt_level in (0, 2):
+        with test_case.subTest(opt_level=opt_level):
+            result = _run(
+                source, module_name=f"{name}_o{opt_level}", opt_level=opt_level
+            )
+            test_case.assertEqual(result.returncode, _SUCCESS, result.stderr)
+
+
+class NestedContainerArgumentCleanupTests(unittest.TestCase):
+    """Every literal built for a nested by-value argument is destroyed once on each exit path."""
+
+    def test_normal_return_destroys_every_constructed_value_once(self) -> None:
+        _assert_success(self, _normal_return_program(depth=6), "nested_argument_normal")
+
+    def test_exception_from_the_innermost_call_cleans_partial_literals(self) -> None:
+        # Nothing has been appended when the innermost call raises: every outer literal is an
+        # allocated, empty list that the caller still has to release.
+        _assert_success(
+            self,
+            _raising_call_program(depth=6, raise_at_call=1),
+            "nested_argument_raise_inner",
+        )
+
+    def test_exception_from_the_outermost_call_cleans_full_literals(self) -> None:
+        # Every literal holds its elements, and the inner literals outlive their last use,
+        # when the outermost call raises.
+        _assert_success(
+            self,
+            _raising_call_program(depth=6, raise_at_call=6),
+            "nested_argument_raise_outer",
+        )
+
+    def test_exception_from_a_later_element_destroys_the_appended_result(self) -> None:
+        # The nested call returned and its result was copied into the outer literal before
+        # the next element raised.
+        _assert_success(
+            self,
+            _failing_element_program(depth=6),
+            "nested_argument_fail_element",
+        )
+
+    def test_repeated_calls_destroy_the_literals_of_each_call(self) -> None:
+        _assert_success(
+            self,
+            _repeated_program(depth=3, second_call_raises=False),
+            "nested_argument_repeated",
+        )
+
+    def test_exception_in_a_later_call_cleans_that_calls_literals(self) -> None:
+        _assert_success(
+            self,
+            _repeated_program(depth=3, second_call_raises=True),
+            "nested_argument_repeated_raise",
+        )
+
+    def test_literals_in_main_are_destroyed_before_the_module_ends(self) -> None:
+        source = _entry_program(depth=6)
+        for opt_level in (0, 2):
+            with self.subTest(opt_level=opt_level):
+                result = _run(
+                    source,
+                    module_name=f"nested_argument_entry_o{opt_level}",
+                    opt_level=opt_level,
+                )
+                self.assertEqual(result.returncode, _SUCCESS, result.stderr)
+                self.assertEqual(result.stdout, f"{_SUCCESS}\n")
+
+    def test_uncaught_exception_in_main_reaches_the_runtime(self) -> None:
+        # Nothing can observe the cleanup once the exception leaves ``main``; what is checked
+        # is that unwinding through one landing pad per call delivers that exception.
+        callee = """
+def g(xs: list[Item]) -> Item:
+    raise ValueError("boom")
+"""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ir = _compile(_entry_program(depth=6, callee=callee), tmpdir)
+        result = run_linked_main_result_isolated(
+            ir, module_name="nested_argument_uncaught"
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("uncaught Cy exception", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
