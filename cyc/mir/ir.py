@@ -514,6 +514,13 @@ class MirFunction:
     debug_location_tracker: MirDebugLocationTracker = field(
         default_factory=MirDebugLocationTracker, init=False, repr=False, compare=False
     )
+    # Blocks are never removed, so the lowest free "<base>_<n>" suffix only moves
+    # forward. Resuming from the last handed-out suffix keeps label uniquing
+    # independent of how many same-named blocks (cleanup chains, landing pads) a
+    # function already holds.
+    _block_label_counters: dict[str, int] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     def push_debug_span(
         self, span: SourceSpan | None
@@ -533,14 +540,19 @@ class MirFunction:
         """Creates a basic block with a stable unique label and registers it in the current function."""
 
         if label in self.blocks:
-            base = label
-            idx = 1
-            while label in self.blocks:
-                label = f"{base}_{idx}"
-                idx += 1
+            label = self._unused_block_label(label)
         bb = MirBasicBlock(label=label, debug_tracker=self.debug_location_tracker)
         self.blocks[label] = bb
         return bb
+
+    def _unused_block_label(self, base: str) -> str:
+        """Return the lowest unused ``<base>_<n>`` label without rescanning earlier suffixes."""
+
+        next_index = self._block_label_counters.get(base, 1)
+        while f"{base}_{next_index}" in self.blocks:
+            next_index += 1
+        self._block_label_counters[base] = next_index + 1
+        return f"{base}_{next_index}"
 
     def new_var(self, prefix: str = "t") -> MirVar:
         """Creates and registers a MIR virtual variable with a stable index."""
