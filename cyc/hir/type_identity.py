@@ -18,6 +18,7 @@ from cyc.hir.type_nodes import (
     HirCrefType,
     HirFuncType,
     HirGenericClassType,
+    HirNode,
     HirPrimitiveType,
     HirPtrType,
     HirRefType,
@@ -48,6 +49,7 @@ __all__: list[str] = [
     "std_container_type_args",
     "storage_abi_type_key",
     "storage_abi_types_equal",
+    "structural_type_key",
 ]
 
 
@@ -132,6 +134,97 @@ def semantic_type_key(typ: HirType) -> CanonicalTypeKey:
     """Construct a canonical key preserving language-level type distinctions."""
 
     return _type_key(typ, storage_abi=False)
+
+
+def structural_type_key(typ: HirType | None) -> tuple[object, ...]:
+    """Return a hashable structural identity of ``typ`` for per-type memo tables.
+
+    ``semantic_type_key`` is the identity behind symbol mangling and diagnostics.
+    This variant serves walks that ask about the same type many times: it builds
+    plain tuples, keeps every type constructor distinct, and spells out an array
+    extent instead of rejecting it. Type nodes compare structurally but are not
+    hashable, and one type is usually many equal objects (every generic instance
+    owns copies of its type arguments), so neither equality nor ``id()`` keys a
+    memo well.
+
+    Args:
+        typ: Type to identify; may be unresolved.
+
+    Returns:
+        A tuple that is equal for structurally equal types and differs for any
+        two types that a structural walk could tell apart.
+
+    Raises:
+        TypeError: If ``typ`` is of a type node kind this function does not know.
+    """
+
+    if typ is None:
+        return ("none",)
+    if isinstance(typ, HirUnresolvedType):
+        return ("nominal", typ.name)
+    if isinstance(typ, HirPrimitiveType):
+        return ("primitive", typ.kind)
+    if isinstance(typ, HirPtrType):
+        return ("ptr", structural_type_key(typ.inner))
+    if isinstance(typ, HirRefType):
+        return ("ref", structural_type_key(typ.inner))
+    if isinstance(typ, HirCrefType):
+        return ("cref", structural_type_key(typ.inner))
+    if isinstance(typ, HirVrefType):
+        return ("vref", structural_type_key(typ.inner))
+    if isinstance(typ, HirConstType):
+        return ("const", structural_type_key(typ.inner))
+    if isinstance(typ, HirTypeObjectType):
+        return ("type_object", structural_type_key(typ.inner))
+    if isinstance(typ, HirArrayType):
+        return ("array", structural_type_key(typ.inner), _structural_size_key(typ.size))
+    if isinstance(typ, HirTupleType):
+        return ("tuple", *map(structural_type_key, typ.elements))
+    if isinstance(typ, HirVariantType):
+        return ("variant", *map(structural_type_key, typ.members))
+    if isinstance(typ, HirUnionType):
+        return ("union", *map(structural_type_key, typ.members))
+    if isinstance(typ, HirFuncType):
+        return (
+            "callable",
+            tuple(map(structural_type_key, typ.params)),
+            structural_type_key(typ.return_type),
+        )
+    if isinstance(typ, HirUrefType):
+        return ("uref",)
+    if isinstance(typ, HirArrayIteratorType):
+        return (
+            "array_iterator",
+            typ.is_storage,
+            typ.array_size,
+            structural_type_key(typ.inner),
+        )
+    if isinstance(typ, HirTupleIteratorType):
+        return (
+            "tuple_iterator",
+            typ.is_storage,
+            tuple(map(structural_type_key, typ.elements)),
+            structural_type_key(typ.value_type),
+        )
+    if isinstance(typ, HirAssociatedTypeRef):
+        return ("associated", typ.protocol_name, typ.name)
+    if isinstance(typ, HirConstrainedProtocolType):
+        bindings = tuple(
+            (name, structural_type_key(bound))
+            for name, bound in sorted(typ.associated_types.items())
+        )
+        return ("protocol", typ.name, bindings)
+    if isinstance(typ, HirGenericClassType):
+        return ("generic_class", typ.name, *map(structural_type_key, typ.type_args))
+    raise TypeError(f"unsupported HIR type identity: {type(typ).__name__}")
+
+
+def _structural_size_key(size: HirNode | int | str | None) -> object:
+    """Return a hashable identity for an array extent without rejecting any node kind."""
+
+    if size is None or isinstance(size, (int, str)):
+        return size
+    return ("node", type(size).__name__, repr(size))
 
 
 def format_cy_source_type(typ: HirType | None) -> str:
