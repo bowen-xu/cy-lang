@@ -13,6 +13,14 @@ from cyc.hir.nodes import (
     HirRaise,
     HirUrefType,
 )
+from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.cleanup_landing_pads import (
+    ClassCleanupEntryState,
+    CleanupLandingPad,
+    cleanup_landing_pad_entry_states,
+    find_cleanup_landing_pad,
+)
+from cyc.mir.cleanup_models import mir_hir_type, required_class_cleanup_metadata
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirBeginCatchInstr,
@@ -217,6 +225,122 @@ class ExceptionRaiseDispatchMixin:
             and all(region.name == "main_uncaught" for region in self._zero_cost_eh_region_stack)
         )
 
+    def _cleanup_landing_pads_depend_on_the_cleanup_list(
+        self: ExceptionLoweringHost, is_function_exit: bool
+    ) -> bool:
+        """Report whether what a landing pad destroys here is fixed by the cleanup list alone.
+
+        The runtime cleanup stack is read at run time, and a constructor also destroys the fields
+        initialized so far; the recorded entry states describe neither.
+        """
+
+        return self._dynamic_cleanup_stack is None and not (
+            is_function_exit and self._constructor_cleanup_has_initialized_fields()
+        )
+
+    def _class_cleanup_entry_state(
+        self: ExceptionLoweringHost, entry: CleanupEntry
+    ) -> ClassCleanupEntryState | None:
+        """Describe the destruction of a class cleanup entry; other kinds cannot share a pad."""
+
+        if entry.kind != "class":
+            return None
+        metadata = required_class_cleanup_metadata(entry)
+        flag = metadata.initialized_flag
+        allocation = self._alloc_for_name(entry.variable_name)
+        return ClassCleanupEntryState(
+            entry=entry,
+            class_name=metadata.class_name,
+            flag=flag,
+            flag_type=None if flag is None else mir_hir_type(flag),
+            allocation=allocation,
+            moved=self._cleanup_owner_moved("class", allocation),
+            field_guard=None
+            if allocation is None
+            else self._class_field_guard_state.get(allocation.name),
+        )
+
+    def _cleanup_entry_is_skipped_at_function_exit(
+        self: ExceptionLoweringHost, entry: CleanupEntry
+    ) -> bool:
+        """Report whether the cleanup of the whole list emits nothing for an entry.
+
+        The cleanup skips an entry whose owner was moved. Of the other entries only a class
+        entry without a class name is known to emit nothing.
+        """
+
+        if self._cleanup_owner_moved(entry.kind, self._alloc_for_name(entry.variable_name)):
+            return True
+        return entry.kind == "class" and required_class_cleanup_metadata(entry).class_name is None
+
+    def _cleanup_entry_is_skipped_in_scope(
+        self: ExceptionLoweringHost, entry: CleanupEntry
+    ) -> bool:
+        """Report whether the cleanup of compiler temporaries emits nothing for an entry."""
+
+        return not entry.variable_name.startswith("%") or not self._cleanup_entry_has_effect(entry)
+
+    def _shared_cleanup_landing_pad_label(
+        self: ExceptionLoweringHost,
+        parent_unwind_label: str | None,
+        start: int,
+        *,
+        is_function_exit: bool,
+    ) -> str | None:
+        """Return the label of a landing pad that already destroys what a pad here would.
+
+        The pad of a function exit destroys the whole list whatever scope it was lowered in, so
+        such pads are recorded from the first entry.
+        """
+
+        if not self._cleanup_landing_pads_depend_on_the_cleanup_list(is_function_exit):
+            return None
+        pads = self._reusable_cleanup_landing_pads
+        if not pads:
+            return None
+        if is_function_exit:
+            newer_entry_is_silent = self._cleanup_entry_is_skipped_at_function_exit
+        else:
+            newer_entry_is_silent = self._cleanup_entry_is_skipped_in_scope
+        function = self._current_func
+        if not function:
+            return None
+        return find_cleanup_landing_pad(
+            pads,
+            self._cleanup_vars,
+            function=function,
+            parent_unwind_label=parent_unwind_label,
+            start=0 if is_function_exit else start,
+            entry_state=self._class_cleanup_entry_state,
+            newer_entry_is_silent=newer_entry_is_silent,
+        )
+
+    def _remember_cleanup_landing_pad(
+        self: ExceptionLoweringHost,
+        label: str,
+        parent_unwind_label: str | None,
+        start: int,
+        *,
+        is_function_exit: bool,
+    ) -> None:
+        """Record a landing pad whose destruction depends on nothing but the cleanup list."""
+
+        function = self._current_func
+        if not function or not self._cleanup_landing_pads_depend_on_the_cleanup_list(
+            is_function_exit
+        ):
+            return
+        entries = self._cleanup_vars
+        first = 0 if is_function_exit else start
+        states = cleanup_landing_pad_entry_states(entries, first, self._class_cleanup_entry_state)
+        if states is None:
+            return
+        self._reusable_cleanup_landing_pads.append(
+            CleanupLandingPad(
+                label, parent_unwind_label, first, len(entries), states, function=function
+            )
+        )
+
     def _zero_cost_function_cleanup_unwind_label(
         self: ExceptionLoweringHost, *, force: bool = False
     ) -> str | None:
@@ -231,6 +355,9 @@ class ExceptionRaiseDispatchMixin:
             and not self._constructor_cleanup_has_initialized_fields()
         ):
             return None
+        shared = self._shared_cleanup_landing_pad_label(None, 0, is_function_exit=True)
+        if shared is not None:
+            return shared
         cleanup_block = self._current_func.new_block("function_cleanup_landing")
         landing_pad = MirLandingPad(label=cleanup_block.label, cleanup=True)
         landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
@@ -254,6 +381,7 @@ class ExceptionRaiseDispatchMixin:
             landing_pad=landing_pad.result
         )
         self.activate_mir_block(saved_block)
+        self._remember_cleanup_landing_pad(cleanup_block.label, None, 0, is_function_exit=True)
         return cleanup_block.label
 
     def _zero_cost_function_needs_cleanup(self: ExceptionLoweringHost) -> bool:
@@ -406,6 +534,12 @@ class ExceptionRaiseDispatchMixin:
         if not has_cleanup:
             return parent_unwind_label
 
+        shared = self._shared_cleanup_landing_pad_label(
+            parent_unwind_label, start, is_function_exit=is_function_exit
+        )
+        if shared is not None:
+            return shared
+
         cleanup_block = self._current_func.new_block("call_exception_cleanup")
         landing_pad = MirLandingPad(
             label=cleanup_block.label,
@@ -457,6 +591,9 @@ class ExceptionRaiseDispatchMixin:
             unwind_label=parent_unwind_label,
         )
         self.activate_mir_block(saved_block)
+        self._remember_cleanup_landing_pad(
+            cleanup_block.label, parent_unwind_label, start, is_function_exit=is_function_exit
+        )
         return cleanup_block.label
 
     def _active_zero_cost_region_handles_scope_cleanup(

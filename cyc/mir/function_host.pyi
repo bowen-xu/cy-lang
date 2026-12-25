@@ -55,6 +55,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupKind, CleanupLoopInfo
+from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import MirCatchCleanupLayout, MirEHRegion
 from cyc.mir.exception_abi import ExceptionLoweringMode
@@ -109,6 +110,12 @@ class FunctionLoweringHost(Protocol):
     def _cleanup_vars(self) -> list[CleanupEntry]: ...
     @_cleanup_vars.setter
     def _cleanup_vars(self, value: list[CleanupEntry]) -> None: ...
+    @property
+    def _reusable_cleanup_landing_pads(self) -> list[CleanupLandingPad]: ...
+    @_reusable_cleanup_landing_pads.setter
+    def _reusable_cleanup_landing_pads(
+        self, value: list[CleanupLandingPad]
+    ) -> None: ...
     @property
     def _constructor_cleanup_context_stack(self) -> list[ConstructorCleanupContext]: ...
     @_constructor_cleanup_context_stack.setter

@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupRangeContext
+from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.ir import MirVar
 
 __all__: list[str] = ["MirCleanupLoweringState"]
@@ -47,6 +48,9 @@ class MirCleanupLoweringState:
     ref_expr_owners: dict[str, tuple[int, MirVar, MirVar]] = field(
         default_factory=dict
     )
+    # Landing pads that destroy the class values owned at call sites of the function being
+    # lowered and may serve its later call sites. Another function starts a new list.
+    reusable_landing_pads: list[CleanupLandingPad] = field(default_factory=list)
 
     @classmethod
     def create(cls) -> MirCleanupLoweringState:

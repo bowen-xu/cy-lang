@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo
+from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.eh import MirEHRegion
 from cyc.mir.ir import (
     MirBasicBlock,
@@ -171,6 +172,7 @@ class FunctionExecutionState:
     ref_expr_owners: dict[str, tuple[int, MirVar, MirVar]] = field(
         default_factory=dict
     )
+    cleanup_landing_pads: list[CleanupLandingPad] = field(default_factory=list)
 
 
 @dataclass(slots=True)

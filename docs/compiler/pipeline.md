@@ -238,7 +238,7 @@ The cross-module class layout dependency closure must include base classes and f
 
 Class methods record the symbol identity of their declaring class during HIR name binding; generic class instantiation updates the template owner to the concrete class. Call diagnostics for inherited methods may display the actual receiver, while dependency collection and ABI symbols continue to use the declaring identity.
 
-May-unwind calls and the cleanup they trigger are specified in `mir.md` §4.6. In a function lowered without the runtime cleanup stack, every call site outside an exception region that has owned values alive gets its own landing pad and that pad destroys all live cleanup entries, so nested owned temporaries such as `g([g([…])])` make the cleanup code of a function grow with the square of the nesting depth. Outside an exception region, a by-value class argument snapshot is guarded only until the call takes ownership of it.
+May-unwind calls and the cleanup they trigger are specified in `mir.md` §4.6. In a function lowered without the runtime cleanup stack, a call site outside an exception region that has owned values alive unwinds to a landing pad that destroys all live cleanup entries, and call sites that have the same values alive share one pad. Nested owned temporaries such as `g([g([…])])` therefore still make the cleanup code of a function grow with the square of the nesting depth, with one pad per level. Outside an exception region, a by-value class argument snapshot is guarded only until the call takes ownership of it.
 
 - `cyc/mir/ir.py`
 - `cyc/mir/lower.py`

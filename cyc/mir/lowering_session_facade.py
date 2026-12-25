@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo, CleanupRangeContext
+from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.cleanup_state import MirCleanupLoweringState
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import MirCatchCleanupLayout, MirCatchLandingSequence, MirEHRegion
@@ -860,6 +861,14 @@ class MirLoweringSessionFacade:
     def _ref_expr_owners(self, value: dict[str, tuple[int, MirVar, MirVar]]) -> None:
         self._cleanup_state.ref_expr_owners = value
 
+    @property
+    def _reusable_cleanup_landing_pads(self) -> list[CleanupLandingPad]:
+        return self._cleanup_state.reusable_landing_pads
+
+    @_reusable_cleanup_landing_pads.setter
+    def _reusable_cleanup_landing_pads(self, value: list[CleanupLandingPad]) -> None:
+        self._cleanup_state.reusable_landing_pads = value
+
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """Switch the active block through the controlled session boundary."""
 
@@ -892,6 +901,7 @@ class MirLoweringSessionFacade:
             class_field_guard_state=self._class_field_guard_state,
             ref_owner_state=self._ref_owner_state,
             ref_expr_owners=self._ref_expr_owners,
+            cleanup_landing_pads=self._reusable_cleanup_landing_pads,
         )
 
     def apply_function_execution_state(self, state: FunctionExecutionState) -> None:
@@ -920,6 +930,7 @@ class MirLoweringSessionFacade:
         self._class_field_guard_state = state.class_field_guard_state
         self._ref_owner_state = state.ref_owner_state
         self._ref_expr_owners = state.ref_expr_owners
+        self._reusable_cleanup_landing_pads = state.cleanup_landing_pads
 
     def set_probe_function_state(
         self,

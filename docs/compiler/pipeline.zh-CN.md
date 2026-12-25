@@ -246,7 +246,7 @@ HIR 运行时语法遍历须覆盖引用目标、删除目标、切片边界、�
 
 class 方法在 HIR 名称绑定时记录其声明 class 的符号身份；泛型 class 具体化时将模板 owner 更新为具体 class。继承方法的调用诊断可以显示实际接收者，但依赖收集和 ABI 符号仍使用声明身份。
 
-可能 unwind 的调用及其触发的 cleanup 在 `mir.md` §4.6 中说明。在不用运行时 cleanup 栈 lowering 的函数里，异常 region 之外每个调用时仍有 owned 值存活的调用点都有自己的 landing pad，该 pad 销毁所有存活的 cleanup 条目，所以像 `g([g([…])])` 这样嵌套的 owned 临时值会使一个函数的 cleanup 代码随嵌套深度的平方增长。在异常 region 之外，按值传递的 class 实参 snapshot 只守卫到调用取得所有权为止。
+可能 unwind 的调用及其触发的 cleanup 在 `mir.md` §4.6 中说明。在不用运行时 cleanup 栈 lowering 的函数里，异常 region 之外调用时仍有 owned 值存活的调用点会 unwind 到一个销毁所有存活 cleanup 条目的 landing pad，存活值相同的调用点共用一个 pad。所以像 `g([g([…])])` 这样嵌套的 owned 临时值仍会使一个函数的 cleanup 代码随嵌套深度的平方增长，每层一个 pad。在异常 region 之外，按值传递的 class 实参 snapshot 只守卫到调用取得所有权为止。
 
 - `cyc/mir/ir.py`
 - `cyc/mir/lower.py`

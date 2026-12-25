@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import tempfile
 import unittest
-from itertools import pairwise
+from collections import Counter
 from pathlib import Path
 from typing import Final, cast, override
 
 from cyc.compiler import compile_file
+from cyc.mir.eh import MirEHRegion, MirInvokeTerminator, MirLandingPad
 from cyc.mir.ir import MirFunction, MirInstr, MirModule, MirVar, Opcode
 from cyc.profiler import NullCompilerProfiler
 
@@ -71,7 +72,30 @@ class _MirCapture(NullCompilerProfiler):
             self.mir = cast(MirModule, obj)
 
 
+# The nested calls on the right of an assignment, and the same calls inside a try block.
+_PLAIN_STATEMENT: Final[str] = "    total: int64 = EXPR\n"
+_IN_TRY_STATEMENT: Final[str] = (
+    "    total: int64 = 0\n"
+    "    try:\n"
+    "        total = EXPR\n"
+    "    except ValueError:\n"
+    "        total = -1\n"
+)
+
+
 def _nested_program(depth: int) -> str:
+    return _nested_body(depth, _PLAIN_STATEMENT)
+
+
+def _nested_in_try_program(depth: int) -> str:
+    return _nested_body(depth, _IN_TRY_STATEMENT)
+
+
+def _nested_body(depth: int, statement: str) -> str:
+    """Return a program whose ``main`` assigns ``depth`` nested calls where ``statement`` says."""
+
+    expression = "g([" * depth + "x" + "])" * depth
+    assignment = statement.replace("EXPR", expression)
     return (
         "def g(xs: list[int64]) -> int64:\n"
         "    return xs[0]\n"
@@ -79,9 +103,117 @@ def _nested_program(depth: int) -> str:
         "\n"
         "def main() -> int64:\n"
         "    x: int64 = 3\n"
-        f"    total: int64 = {'g([' * depth}x{'])' * depth}\n"
+        f"{assignment}"
         "    return total\n"
     )
+
+
+# ``main`` holds two class values across calls that take them by reference, so no argument
+# snapshot is involved. The calls find ``a`` alive, then ``a`` and ``b``, then ``a``, ``b``
+# and ``c``.
+_LIVE_VALUES_PROGRAM: Final[str] = """
+class Item:
+    value: int64
+    def __init__(self, v: int64):
+        self.value = v
+    def __del__(self):
+        pass
+
+def make(v: int64) -> Item:
+    return Item(v)
+
+def first(a: cref[Item], b: cref[Item], c: cref[Item]) -> int64:
+    return a().value
+
+def main() -> int64:
+    a: Item = make(1)
+    b: Item = make(2)
+    total: int64 = first(a, b, a)
+    c: Item = make(3)
+    total = total + first(a, b, c)
+    return total
+"""
+
+# The same value is alive at a call in a loop body and at a call after the loop.
+_LOOP_PROGRAM: Final[str] = """
+class Item:
+    value: int64
+    def __init__(self, v: int64):
+        self.value = v
+    def __del__(self):
+        pass
+
+def make(v: int64) -> Item:
+    return Item(v)
+
+def first(a: cref[Item]) -> int64:
+    return a().value
+
+def main() -> int64:
+    a: Item = make(1)
+    total: int64 = 0
+    i: int64 = 0
+    while i < 3:
+        total = total + first(a)
+        i = i + 1
+    total = total + first(a)
+    return total
+"""
+
+# A tuple is alive at both calls.
+_TUPLE_PROGRAM: Final[str] = """
+class Item:
+    value: int64
+    def __init__(self, v: int64):
+        self.value = v
+    def __del__(self):
+        pass
+
+def make(v: int64) -> Item:
+    return Item(v)
+
+def first(a: cref[Item], t: tuple[Item, int64]) -> int64:
+    return a().value
+
+def main() -> int64:
+    a: Item = make(1)
+    t: tuple[Item, int64] = (make(2), 3)
+    total: int64 = first(a, t)
+    total = total + first(a, t)
+    return total
+"""
+
+# Two functions lowered one after the other that each keep lists alive across calls that may
+# raise: ``inner`` one list and then two, ``main`` one list.
+_TWO_FUNCTIONS_PROGRAM: Final[str] = """
+def pick(xs: list[int64]) -> int64:
+    return xs[0]
+
+def inner() -> int64:
+    xs: list[int64] = [1]
+    ys: list[int64] = [2, 3]
+    total: int64 = pick(xs)
+    total = total + pick(ys)
+    return total
+
+def main() -> int64:
+    xs: list[int64] = [1]
+    total: int64 = inner()
+    total = total + inner()
+    return total
+"""
+
+
+def _lower_module(program: str, tmpdir: str) -> MirModule:
+    """Lower ``program`` and return the MIR module."""
+
+    source = Path(tmpdir) / "main.cy"
+    _ = source.write_text(program, encoding="utf-8")
+    capture = _MirCapture()
+    _ = compile_file(str(source), search_paths=[tmpdir], compiled={}, profiler=capture)
+    module = capture.mir
+    assert module is not None
+    return module
 
 
 def _lower_function(program: str, name: str, tmpdir: str) -> MirFunction:
@@ -90,12 +222,12 @@ def _lower_function(program: str, name: str, tmpdir: str) -> MirFunction:
     The MIR name of a function with typed parameters carries their types after ``__``.
     """
 
-    source = Path(tmpdir) / "main.cy"
-    _ = source.write_text(program, encoding="utf-8")
-    capture = _MirCapture()
-    _ = compile_file(str(source), search_paths=[tmpdir], compiled={}, profiler=capture)
-    module = capture.mir
-    assert module is not None
+    return _named_function(_lower_module(program, tmpdir), name)
+
+
+def _named_function(module: MirModule, name: str) -> MirFunction:
+    """Return the function of ``module`` declared as ``name``, without its parameter types."""
+
     return next(
         function
         for function in module.functions
@@ -137,6 +269,32 @@ def _flag_loads(function: MirFunction, slot_name_part: str) -> int:
     return loads
 
 
+def _cleanup_pads(function: MirFunction) -> Counter[str]:
+    """Count the may-unwind calls of ``function`` per cleanup landing pad they unwind to.
+
+    The landing pads of exception regions are left out: every call of a region unwinds to
+    the pad of the region by construction.
+    """
+
+    region_labels = {
+        region.landing_pad.label
+        for region in function.eh_regions
+        if isinstance(region, MirEHRegion)
+    }
+    pads = {
+        label: pad
+        for label, pad in function.landing_blocks.items()
+        if isinstance(pad, MirLandingPad) and pad.cleanup
+    }
+    return Counter(
+        terminator.unwind_label
+        for block in function.blocks.values()
+        if isinstance(terminator := block.terminator, MirInvokeTerminator)
+        and terminator.unwind_label in pads
+        and terminator.unwind_label not in region_labels
+    )
+
+
 class NestedCallCleanupStructureTests(unittest.TestCase):
     """Check what the cleanup of nested container-literal arguments guards and how large it is."""
 
@@ -157,31 +315,89 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
             work = _lower_function(_REGION_PROGRAM, "work", tmpdir)
         self.assertGreaterEqual(_flag_loads(work, "_arg_snap"), 1)
 
-    def test_cleanup_tests_only_the_literals_alive_at_each_call(self) -> None:
-        # A literal is registered before its elements are lowered, so every may-unwind call
-        # made while it is alive gets a landing pad that releases it. The ``__reserve__`` of
-        # level ``k`` and the ``__init__`` of the next level's literal see ``k`` literals
-        # (``depth ** 2`` tests), and the ``append``, argument copy and call of every level
-        # run once all literals exist (``3 * depth ** 2``), plus one test per literal at
-        # function exit. That quadratic cleanup cost is what remains for nested owned
-        # temporaries. A cleanup that also tests released snapshots, or anything else that
-        # is not alive at the call, ends above the bound.
+    def test_call_sites_with_the_same_live_literals_share_one_landing_pad(self) -> None:
+        # A literal is registered before its elements are lowered, so a pad has to release
+        # every literal alive at the calls it serves. Call sites that have the same literals
+        # alive need the same destruction and share one pad. Of nested calls ``depth`` levels
+        # deep that leaves one pad per level: the pad made for level ``k`` releases the ``k``
+        # literals around it. Cleanup tests grow to ``depth * (depth + 1) // 2``, plus one per
+        # literal at function exit, where a pad per call site needs about ``4 * depth ** 2``.
+        # A cleanup that also tests released snapshots ends above that.
         for depth in (1, 2, 4, 8):
             with self.subTest(depth=depth), tempfile.TemporaryDirectory() as tmpdir:
                 main = _lower_main(_nested_program(depth), tmpdir)
-                tests = _flag_loads(main, "list_lit")
-                self.assertGreaterEqual(tests, 4 * depth)
-                self.assertLessEqual(tests, 4 * depth * depth + depth)
+                self.assertEqual(len(_cleanup_pads(main)), depth)
+                self.assertEqual(
+                    _flag_loads(main, "list_lit"), depth * (depth + 3) // 2
+                )
 
     def test_function_size_grows_no_faster_than_the_cleanup_it_must_emit(self) -> None:
-        # The normal path grows linearly and the cleanup quadratically, so doubling the
-        # depth at most quadruples the function.
-        sizes: list[int] = []
+        # The normal path grows linearly. The cleanup still grows quadratically, since each
+        # pad releases every literal around it, but from ``depth * (depth + 3) // 2`` tests
+        # of five instructions each: 2.5 instructions per level squared, plus a linear part.
         for depth in (4, 8, 16):
-            with tempfile.TemporaryDirectory() as tmpdir:
-                sizes.append(_instructions(_lower_main(_nested_program(depth), tmpdir)))
-        for shallow, deep in pairwise(sizes):
-            self.assertLessEqual(deep, 4 * shallow)
+            with self.subTest(depth=depth), tempfile.TemporaryDirectory() as tmpdir:
+                size = _instructions(_lower_main(_nested_program(depth), tmpdir))
+                self.assertLessEqual(size, 3 * depth * depth + 30 * depth + 40)
+                self.assertGreaterEqual(size, 30 * depth)
+
+    def test_a_pad_serves_the_calls_that_find_the_same_values_alive(self) -> None:
+        # ``make(2)`` finds ``a`` alive. The first ``first`` call finds ``a`` and ``b`` alive,
+        # and so does ``make(3)``, which therefore unwinds to the same pad. The last call
+        # finds ``c`` alive too and gets a pad of its own.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            main = _lower_main(_LIVE_VALUES_PROGRAM, tmpdir)
+        self.assertEqual(sorted(_cleanup_pads(main).values()), [1, 1, 2])
+
+    def test_a_pad_serves_calls_lowered_after_the_loop_it_was_made_in(self) -> None:
+        # The call in the loop body and the call after the loop find the same value alive.
+        # Lowering order is not execution order, but a pad only depends on the values alive
+        # at the call, so both calls share it.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            main = _lower_main(_LOOP_PROGRAM, tmpdir)
+        self.assertEqual(sorted(_cleanup_pads(main).values()), [2])
+
+    def test_a_live_tuple_keeps_one_pad_per_call_site(self) -> None:
+        # Only class values are described when a pad is recorded. While a tuple is alive no
+        # pad is shared: the two ``first`` calls find the same values alive and still get a
+        # pad each, as every call site did before pads were shared.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            main = _lower_main(_TUPLE_PROGRAM, tmpdir)
+        self.assertEqual(sorted(_cleanup_pads(main).values()), [1, 1, 1])
+
+    def test_each_function_keeps_the_landing_pads_of_its_own_calls(self) -> None:
+        # ``inner`` shares one pad between the calls that find one list alive and another
+        # between those that find two; ``main`` shares one pad between its four such calls.
+        # Every call unwinds to a landing pad of its own function: a pad is offered to the
+        # call sites of the function it was lowered in only.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            module = _lower_module(_TWO_FUNCTIONS_PROGRAM, tmpdir)
+        for function in module.functions:
+            for block in function.blocks.values():
+                if isinstance(terminator := block.terminator, MirInvokeTerminator):
+                    self.assertIn(
+                        terminator.unwind_label,
+                        function.landing_blocks,
+                        function.name,
+                    )
+        self.assertEqual(
+            sorted(_cleanup_pads(_named_function(module, "inner")).values()), [3, 7]
+        )
+        self.assertEqual(
+            sorted(_cleanup_pads(_named_function(module, "main")).values()), [4]
+        )
+
+    def test_calls_inside_a_try_block_share_pads(self) -> None:
+        # Inside a try block each pad releases the compiler temporaries alive at its calls.
+        # The snapshot of a released argument keeps its guard there (see the region test
+        # above), so every level of the nesting has two sets of live values: the literals
+        # alone, and the literals with the snapshots of the levels within.
+        for depth in (1, 2, 4):
+            with self.subTest(depth=depth), tempfile.TemporaryDirectory() as tmpdir:
+                main = _lower_main(_nested_in_try_program(depth), tmpdir)
+                pads = _cleanup_pads(main)
+                self.assertEqual(len(pads), 2 * depth)
+                self.assertGreaterEqual(sum(pads.values()), 4 * depth)
 
 
 if __name__ == "__main__":

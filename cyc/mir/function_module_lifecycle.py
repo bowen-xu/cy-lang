@@ -264,6 +264,7 @@ class FunctionModuleLifecycleMixin:
                 current_block=entry,
                 variables={},
                 cleanup_entries=[],
+                cleanup_landing_pads=[],
                 by_ref_capture_names=set(),
                 capture_parameter_modes=FunctionCaptureParameterModes(),
                 current_origin_module=None,

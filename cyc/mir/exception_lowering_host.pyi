@@ -17,7 +17,8 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVarDecl,
 )
-from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.cleanup_contract import CleanupEntry, CleanupKind
+from cyc.mir.cleanup_landing_pads import ClassCleanupEntryState
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import (
     MirCatchClause,
@@ -601,6 +602,26 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     ) -> MirCatchLandingSequence: ...
     def _enter_scope(self) -> None: ...
     def _cleanup_entry_has_effect(self, entry: CleanupEntry) -> bool: ...
+    def _cleanup_owner_moved(self, kind: CleanupKind, allocation: MirVar | None) -> bool: ...
+    def _cleanup_landing_pads_depend_on_the_cleanup_list(self, is_function_exit: bool) -> bool: ...
+    def _class_cleanup_entry_state(self, entry: CleanupEntry) -> ClassCleanupEntryState | None: ...
+    def _cleanup_entry_is_skipped_at_function_exit(self, entry: CleanupEntry) -> bool: ...
+    def _cleanup_entry_is_skipped_in_scope(self, entry: CleanupEntry) -> bool: ...
+    def _shared_cleanup_landing_pad_label(
+        self,
+        parent_unwind_label: str | None,
+        start: int,
+        *,
+        is_function_exit: bool,
+    ) -> str | None: ...
+    def _remember_cleanup_landing_pad(
+        self,
+        label: str,
+        parent_unwind_label: str | None,
+        start: int,
+        *,
+        is_function_exit: bool,
+    ) -> None: ...
     def _zero_cost_function_needs_cleanup(self) -> bool: ...
     def _emit_temp_cleanup_entries(
         self,

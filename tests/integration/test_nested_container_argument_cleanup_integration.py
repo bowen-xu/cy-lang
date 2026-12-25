@@ -274,6 +274,102 @@ def main() -> int64:
     )
 
 
+# The same call counting as ``g``, but the result is an integer, so the nested expression can
+# be assigned to a local without copying a class value that a call returned.
+_TOP: Final[str] = """
+def top(xs: list[Item]) -> int64:
+    global calls
+    calls = calls + 1
+    if calls == raise_at_call:
+        raise ValueError("boom")
+    return len(xs)
+"""
+
+# Two by-value list arguments: each call copies both lists before it is made.
+_PICK: Final[str] = """
+calls: int64 = 0
+raise_at_call: int64 = 0
+
+def pick(xs: list[Item], ys: list[Item]) -> int64:
+    global calls
+    calls = calls + 1
+    if calls == raise_at_call:
+        raise ValueError("boom")
+    return len(xs) + len(ys)
+"""
+
+
+def _checked_program(
+    callee: str, body: str, *, raise_at_call: int, expected: int, expected_calls: int
+) -> str:
+    """Return a program that runs ``exercise`` from ``body`` and checks what it left behind.
+
+    ``exercise`` has no control flow other than loops over integers, so the lowering gives
+    its calls landing pads of their own. ``main`` catches the exception of the call selected
+    by ``raise_at_call``, ``0`` for none, and checks the result, the number of calls made and
+    that every ``Item`` was destroyed exactly once.
+    """
+
+    return (
+        _TRACKED_ITEM
+        + callee
+        + _AUDIT
+        + body
+        + f"""
+def main() -> int64:
+    global raise_at_call
+    raise_at_call = {raise_at_call}
+    total: int64 = 0
+    try:
+        total = exercise()
+    except ValueError:
+        total = -1
+    if total != {expected}:
+        return 2
+    if calls != {expected_calls}:
+        return 3
+    if audit(0) != 42:
+        return 4
+    return 42
+"""
+    )
+
+
+# Both calls find ``xs`` and ``ys`` alive and so unwind to the same landing pad.
+_SAME_VALUES_BODY: Final[str] = """
+def exercise() -> int64:
+    xs: list[Item] = [Item(1), Item(2)]
+    ys: list[Item] = [Item(3)]
+    total: int64 = pick(xs, ys)
+    total = total + pick(xs, ys)
+    return total
+"""
+
+# The call after the loop finds the same value alive as the calls of the loop body, whose
+# landing pad was emitted before, at a point the loop jumps back to.
+_LOOP_THEN_CALL_BODY: Final[str] = """
+def exercise() -> int64:
+    xs: list[Item] = [Item(1)]
+    total: int64 = 0
+    i: int64 = 0
+    while i < 3:
+        total = total + count(xs)
+        i = i + 1
+    total = total + count(xs)
+    return total
+"""
+
+# ``xs`` holds another list at the second call than at the first.
+_REASSIGNED_BODY: Final[str] = """
+def exercise() -> int64:
+    xs: list[Item] = [Item(1)]
+    total: int64 = count(xs)
+    xs = [Item(2)]
+    total = total + count(xs)
+    return total
+"""
+
+
 # The copy hook of the second argument raises, so the snapshot of the first argument is
 # already alive when the call unwinds.
 _POISON: Final[str] = """
@@ -509,6 +605,91 @@ class NestedContainerArgumentCleanupTests(unittest.TestCase):
                     self,
                     _region_program(placement),
                     f"nested_argument_region_{placement}",
+                )
+
+    def test_calls_with_the_same_values_alive_share_one_cleanup(self) -> None:
+        # Both calls find the same values alive, so they unwind to one landing pad. Either
+        # call may be the one that raises; the copies made for it are destroyed as well.
+        for raise_at_call, expected, calls in ((0, 6, 2), (1, -1, 1), (2, -1, 2)):
+            with self.subTest(raise_at_call=raise_at_call):
+                _assert_success(
+                    self,
+                    _checked_program(
+                        _PICK,
+                        _SAME_VALUES_BODY,
+                        raise_at_call=raise_at_call,
+                        expected=expected,
+                        expected_calls=calls,
+                    ),
+                    f"nested_argument_same_values_{raise_at_call}",
+                )
+
+    def test_a_call_after_a_loop_shares_the_pad_of_the_loop_body(self) -> None:
+        # The loop jumps back to code that was lowered before the call after it. A landing pad
+        # depends only on the values alive at the call, so the call after the loop shares the
+        # pad of the loop body, whichever of the four calls raises.
+        for raise_at_call in (0, 2, 4):
+            with self.subTest(raise_at_call=raise_at_call):
+                _assert_success(
+                    self,
+                    _checked_program(
+                        _COUNT,
+                        _LOOP_THEN_CALL_BODY,
+                        raise_at_call=raise_at_call,
+                        expected=-1 if raise_at_call else 4,
+                        expected_calls=raise_at_call or 4,
+                    ),
+                    f"nested_argument_loop_then_call_{raise_at_call}",
+                )
+
+    def test_a_reassigned_value_is_cleaned_once_when_a_later_call_raises(self) -> None:
+        # The pad of the first call releases the old list. After the assignment the cleanup
+        # list holds another entry for ``xs``, so the second call cannot unwind to that pad.
+        for raise_at_call in (0, 2):
+            with self.subTest(raise_at_call=raise_at_call):
+                _assert_success(
+                    self,
+                    _checked_program(
+                        _COUNT,
+                        _REASSIGNED_BODY,
+                        raise_at_call=raise_at_call,
+                        expected=-1 if raise_at_call else 2,
+                        expected_calls=2,
+                    ),
+                    f"nested_argument_reassigned_{raise_at_call}",
+                )
+
+    def test_nested_literals_in_a_try_block_are_cleaned_when_a_call_raises(
+        self,
+    ) -> None:
+        # Inside a try block every landing pad releases the temporaries alive at its calls,
+        # and calls that find the same temporaries alive share one. The calls run innermost
+        # first, so ``raise_at_call`` 1 raises before any list holds its elements and ``depth``
+        # raises from the outermost call, when all of them do. Only the calls made before the
+        # raising one are counted.
+        depth = 6
+        body = f"""
+def exercise() -> int64:
+    x = Item(3)
+    total: int64 = 0
+    try:
+        total = top([{_nested_expression(depth - 1)}, Item(7)])
+    except ValueError:
+        total = -1
+    return total
+"""
+        for raise_at_call, expected in ((0, 2), (1, -1), (depth, -1)):
+            with self.subTest(raise_at_call=raise_at_call):
+                _assert_success(
+                    self,
+                    _checked_program(
+                        _G + _TOP,
+                        body,
+                        raise_at_call=raise_at_call,
+                        expected=expected,
+                        expected_calls=raise_at_call or depth,
+                    ),
+                    f"nested_argument_in_try_{raise_at_call}",
                 )
 
     def test_literals_in_main_are_destroyed_before_the_module_ends(self) -> None:
