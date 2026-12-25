@@ -143,7 +143,7 @@ LLVM O1/O2/O3 统一优化，并由 backend optimization gate 验证。前端只
 HIR 到 backend 的稳定契约包括：
 
 - `CanonicalTypeKey`：分别表达 semantic identity 与 storage ABI identity；`repr()` 仅用于诊断。
-- `structural_type_key()`：类型的结构身份，用作语义分析、MIR lowering 与 codegen 中按类型记忆的表的键；分开构造的相等类型共享同一个键。
+- `structural_type_key()`：类型的结构身份，用作 MIR lowering 与 codegen 中按类型记忆的表的键；分开构造的相等类型共享同一个键。
 - `HirProvenance`、resolved call/runtime dispatch metadata：声明 owner、写入阶段和复制语义。
 - `ExceptionEffectSummary`：以 sequence/branch/loop/try 组合 unwind、cleanup、payload 与动态调用 effect。
 - `FunctionSymbolIdentity`：传播 source name、owner、origin module、实例种类与 capability；ABI 名只由集中 encoder 生成。

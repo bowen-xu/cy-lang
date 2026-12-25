@@ -139,7 +139,7 @@ Post-inference no longer performs benchmark-specific canonicalization. Adjacent 
 Stable contracts from HIR to the backend include:
 
 - `CanonicalTypeKey`: distinguishes semantic identity from storage ABI identity; `repr()` is reserved for diagnostics.
-- `structural_type_key()`: structural identity of a type for the per-type memo tables of semantic analysis, MIR lowering, and codegen; equal types built apart share one key.
+- `structural_type_key()`: structural identity of a type for the per-type memo tables of MIR lowering and codegen; equal types built apart share one key.
 - `HirProvenance` and resolved call/runtime dispatch metadata: declare ownership, write phase, and copy semantics.
 - `ExceptionEffectSummary`: composes unwind, cleanup, payload, and dynamic-call effects across sequences, branches, loops, and `try` blocks.
 - `FunctionSymbolIdentity`: propagates source name, owner, origin module, instance kind, and capabilities; ABI names are produced exclusively by a centralized encoder.
