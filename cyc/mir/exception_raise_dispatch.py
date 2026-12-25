@@ -198,6 +198,25 @@ class ExceptionRaiseDispatchMixin:
             return self._zero_cost_region_unwind_label(stack[-2])
         return self._zero_cost_region_unwind_label(stack[-1])
 
+    def _cleanup_landing_pads_are_emitted_at_the_call(
+        self: ExceptionLoweringHost,
+    ) -> bool:
+        """Report whether a call lowered here gets a landing pad emitted with the call itself.
+
+        Outside every exception region each call unwinds to a pad that is created and filled while
+        the call is lowered, so cleanup emitted for a later call cannot run before lowering has
+        reached that later point. Inside a region, or a catch body, calls share a pad that was
+        created before them: its cleanup may be filled in after a release and still serve the
+        calls before that release, so values released by a call in the region have to stay in it.
+        ``main`` keeps only its uncaught-exception region on the stack, and that pad just rethrows.
+        """
+
+        return (
+            self._uses_zero_cost_exceptions()
+            and not self._zero_cost_catch_cleanup_stack
+            and all(region.name == "main_uncaught" for region in self._zero_cost_eh_region_stack)
+        )
+
     def _zero_cost_function_cleanup_unwind_label(
         self: ExceptionLoweringHost, *, force: bool = False
     ) -> str | None:

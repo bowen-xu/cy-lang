@@ -74,6 +74,7 @@ class CallClassSnapshotHost(Protocol):
     def _store_class_cleanup_initialized_flag(
         self, flag: MirVar, value: bool
     ) -> None: ...
+    def _cleanup_landing_pads_are_emitted_at_the_call(self) -> bool: ...
     def _dynamic_slot_var_for_alloc(self, alloc: MirVar) -> MirVar: ...
     def _emit_dynamic_cleanup_push(
         self,
@@ -321,9 +322,11 @@ def release_call_class_arg_snapshots(
     """Disarm caller cleanup on argument snapshots before the call takes ownership.
 
     The release is idempotent. Landing pads emitted before this point still test the guard
-    flag at runtime, so the flag is cleared. Every cleanup emitted from here on must skip
-    the snapshot: the callee owns it now, so its registered cleanup can never run again and
-    a guarded destroy would only add dead code.
+    flag at runtime, so the flag is cleared. Where every call gets its own landing pad, the
+    snapshot is also marked as moved: the callee owns it now, so cleanup emitted for a later
+    call would only add a guarded destroy that can never run. Inside an exception region the
+    calls share one pad whose cleanup is emitted when the region ends, and that pad also
+    serves the calls before the release, so there the guard has to stay.
 
     Args:
         host: MIR lowering host.
@@ -339,6 +342,7 @@ def release_call_class_arg_snapshots(
         guard.released = True
         if guard.flag_var is not None:
             host._store_class_cleanup_initialized_flag(guard.flag_var, False)
-            guard.snap_alloc.mark_cleanup_ownership_moved("class")
+            if host._cleanup_landing_pads_are_emitted_at_the_call():
+                guard.snap_alloc.mark_cleanup_ownership_moved("class")
         else:
             host._emit_dynamic_cleanup_deactivate_for_alloc(guard.snap_alloc)

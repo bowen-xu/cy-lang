@@ -274,6 +274,150 @@ def main() -> int64:
     )
 
 
+# The copy hook of the second argument raises, so the snapshot of the first argument is
+# already alive when the call unwinds.
+_POISON: Final[str] = """
+class Poison:
+    def __init__(self):
+        pass
+    def __assign__(self, other: cref[Poison]):
+        raise ValueError("boom")
+
+def pair(a: Item, b: Poison) -> int64:
+    return a.value
+"""
+
+# Where the call is lowered. Every placement puts it inside an exception region, whose
+# landing pad is emitted after the call and also serves it.
+_REGION_BODIES: Final[dict[str, str]] = {
+    "finally_block": """
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    try:
+        total = pair(item, Poison())
+    finally:
+        global handled
+        handled = handled + 1
+    return total
+""",
+    "except_block": """
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    try:
+        total = pair(item, Poison())
+    except ValueError:
+        global handled
+        handled = handled + 1
+        total = -1
+    return total
+""",
+    "except_handler": """
+def fail() -> int64:
+    raise ValueError("first")
+
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    try:
+        total = fail()
+    except ValueError:
+        try:
+            total = pair(item, Poison())
+        except ValueError:
+            global handled
+            handled = handled + 1
+            total = -1
+    return total
+""",
+    "destructor": """
+class Holder:
+    item: Item
+    def __init__(self):
+        self.item = Item(3)
+    def __del__(self):
+        try:
+            pair(self.item, Poison())
+        except ValueError:
+            global handled
+            handled = handled + 1
+
+def exercise() -> int64:
+    holder: Holder = Holder()
+    return 0
+""",
+    "loop_with_except": """
+flaky_copies: int64 = 0
+
+class Flaky:
+    def __init__(self):
+        pass
+    def __assign__(self, other: cref[Flaky]):
+        global flaky_copies
+        flaky_copies = flaky_copies + 1
+        if flaky_copies == 2:
+            raise ValueError("boom")
+
+def pair_flaky(a: Item, b: Flaky) -> int64:
+    return a.value
+
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    for i in range(3):
+        try:
+            total = total + pair_flaky(item, Flaky())
+        except ValueError:
+            global handled
+            handled = handled + 1
+            total = total + 100
+    return total
+""",
+}
+
+# What ``exercise`` returns when the exception is handled where the placement says.
+_REGION_RESULTS: Final[dict[str, int]] = {
+    "finally_block": -1,
+    "except_block": -1,
+    "except_handler": -1,
+    "destructor": 0,
+    "loop_with_except": 106,
+}
+
+
+def _region_program(placement: str) -> str:
+    """Return a program that lowers ``pair(item, Poison())`` inside an exception region.
+
+    ``item`` is copied into the snapshot of the first argument before the copy of ``Poison``
+    raises. The caller still owns that snapshot at this point, so its cleanup has to run;
+    the landing pad that handles the call is emitted after the whole region was lowered.
+    """
+
+    return (
+        _TRACKED_ITEM
+        + _AUDIT
+        + _POISON
+        + "handled: int64 = 0\n"
+        + _REGION_BODIES[placement]
+        + f"""
+def main() -> int64:
+    result: int64 = 0
+    try:
+        result = exercise()
+    except ValueError:
+        result = -1
+    if result != {_REGION_RESULTS[placement]}:
+        return 2
+    if handled != 1:
+        return 3
+    if audit(0) != 42:
+        return 4
+    return 42
+"""
+    )
+
+
 def _compile(source: str, tmpdir: str) -> str:
     source_path = Path(tmpdir) / "case.cy"
     _ = source_path.write_text(source, encoding="utf-8")
@@ -353,6 +497,18 @@ class NestedContainerArgumentCleanupTests(unittest.TestCase):
                     self,
                     _loop_program(iterations=4, raise_at_call=raise_at_call),
                     f"nested_argument_loop_{raise_at_call}",
+                )
+
+    def test_copy_failure_in_a_region_cleans_the_earlier_snapshot(self) -> None:
+        # The calls in a try block, a catch body, a destructor or a loop body share the landing
+        # pad of their region, which is emitted after the call. That pad also serves the call, so
+        # it has to release the snapshot of the first argument; the handler runs exactly once.
+        for placement in _REGION_BODIES:
+            with self.subTest(placement=placement):
+                _assert_success(
+                    self,
+                    _region_program(placement),
+                    f"nested_argument_region_{placement}",
                 )
 
     def test_literals_in_main_are_destroyed_before_the_module_ends(self) -> None:
