@@ -13,6 +13,7 @@ from cyc.hir.nodes import (
     HirType,
     HirVarDecl,
 )
+from cyc.mir.callable_storage_abi import CallableStorageAbiResolver
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo, CleanupRangeContext
 from cyc.mir.cleanup_state import MirCleanupLoweringState
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
@@ -42,6 +43,7 @@ from cyc.mir.ir import (
 )
 from cyc.mir.lower_contract import FinallyFrame
 from cyc.mir.lowering_module_session import MirLoweringModuleSession
+from cyc.mir.runtime_vref_targets import RuntimeVrefTargetResolver
 
 __all__: list[str] = ["MirLoweringSessionFacade"]
 
@@ -383,6 +385,26 @@ class MirLoweringSessionFacade:
     @_zero_cost_support_stack.setter
     def _zero_cost_support_stack(self, value: set[int]) -> None:
         self._analysis_state.zero_cost_support_stack = value
+
+    @property
+    def _callable_storage_abi_resolver(self) -> CallableStorageAbiResolver | None:
+        return self._analysis_state.callable_storage_abi_resolver
+
+    @_callable_storage_abi_resolver.setter
+    def _callable_storage_abi_resolver(
+        self, value: CallableStorageAbiResolver | None
+    ) -> None:
+        self._analysis_state.callable_storage_abi_resolver = value
+
+    @property
+    def _runtime_vref_target_resolver(self) -> RuntimeVrefTargetResolver | None:
+        return self._analysis_state.runtime_vref_target_resolver
+
+    @_runtime_vref_target_resolver.setter
+    def _runtime_vref_target_resolver(
+        self, value: RuntimeVrefTargetResolver | None
+    ) -> None:
+        self._analysis_state.runtime_vref_target_resolver = value
 
     @property
     def _expected_clean_callable_type_stack(self) -> list[HirType | None]:

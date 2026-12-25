@@ -13,7 +13,10 @@ from cyc.hir.nodes import (
     HirType,
     HirVarDecl,
 )
-from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.callable_storage_abi import (
+    CallableStorageAbi,
+    CallableStorageAbiResolver,
+)
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo
 from cyc.mir.eh import MirEHRegion
 from cyc.mir.ir import (
@@ -24,6 +27,7 @@ from cyc.mir.ir import (
     MirVar,
 )
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
+from cyc.mir.runtime_vref_targets import RuntimeVrefTargetResolver
 
 __all__: list[str] = [
     "MODULE_FINI_FUNCTION_NAME",
@@ -91,6 +95,10 @@ class MirLoweringAnalysisState:
     exception_effect_summary_cache: dict[int, ExceptionEffectSummary]
     control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary]
     zero_cost_support_stack: set[int]
+    # Created on first use and re-created whenever the module class table is replaced,
+    # because every entry was resolved against that table.
+    callable_storage_abi_resolver: CallableStorageAbiResolver | None = None
+    runtime_vref_target_resolver: RuntimeVrefTargetResolver | None = None
 
     @classmethod
     def create(cls) -> MirLoweringAnalysisState:

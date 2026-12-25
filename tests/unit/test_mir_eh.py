@@ -42,6 +42,7 @@ from cyc.hir.nodes import (
     HirTry,
     HirTupleLiteral,
     HirTupleType,
+    HirType,
     HirUnresolvedType,
     HirVarDecl,
     HirVariantConsExpr,
@@ -81,6 +82,7 @@ from cyc.mir.exception_contract import ExceptBindingUseKind
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
+from cyc.mir.expression_result_storage import ExpressionResultStorageMixin
 from cyc.mir.function_contract import FunctionCaptureParameterModes
 from cyc.mir.function_params import FunctionParamLoweringMixin
 from cyc.mir.functions import FunctionLoweringMixin
@@ -3470,6 +3472,9 @@ class MirEHModelTests(unittest.TestCase):
             def _canonical_type(self, typ):
                 return typ
 
+            def _protocol_runtime_key(self, _typ: HirType | None) -> str | None:
+                return None
+
         lowerer = Lowerer()
 
         self.assertEqual(lowerer._collect_runtime_vref_target_names(module), {"Runner"})
@@ -4227,7 +4232,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
         call.runtime_dispatch.type_object_static_requirement = requirement
 
-        class Lowerer(VariantLoweringMixin):
+        class Lowerer(ExpressionResultStorageMixin, VariantLoweringMixin):
             _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = MirFunction(
                 name="caller",
@@ -4284,7 +4289,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
         call.runtime_dispatch.type_object_static_requirement = requirement
 
-        class Lowerer(VariantLoweringMixin):
+        class Lowerer(ExpressionResultStorageMixin, VariantLoweringMixin):
             _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = MirFunction(
                 name="caller",
@@ -4362,7 +4367,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
         call.runtime_dispatch.type_object_static_requirement = requirement
 
-        class Lowerer(VariantLoweringMixin):
+        class Lowerer(ExpressionResultStorageMixin, VariantLoweringMixin):
             _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = MirFunction(
                 name="caller",
@@ -4471,7 +4476,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
         call.runtime_dispatch.type_object_static_requirement = requirement
 
-        class Lowerer(VariantLoweringMixin):
+        class Lowerer(ExpressionResultStorageMixin, VariantLoweringMixin):
             _classes: ClassVar[dict[str, HirClass]] = classes
             _current_func = MirFunction(
                 name="caller",
@@ -4536,7 +4541,7 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
         call.runtime_dispatch.type_object_static_requirement = requirement
 
-        class Lowerer(VariantLoweringMixin):
+        class Lowerer(ExpressionResultStorageMixin, VariantLoweringMixin):
             _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func = MirFunction(
                 name="caller",
@@ -4639,7 +4644,7 @@ class MirEHModelTests(unittest.TestCase):
         callback.resolved_type = callable_type
         call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
 
-        class Lowerer(VariantLoweringMixin):
+        class Lowerer(ExpressionResultStorageMixin, VariantLoweringMixin):
             _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func: MirFunction | None = None
 
@@ -4695,7 +4700,7 @@ class MirEHModelTests(unittest.TestCase):
         funcs.resolved_type = tuple_type
         call = HirCall(callee=HirNameRef("dispatch"), args=[funcs])
 
-        class Lowerer(VariantLoweringMixin):
+        class Lowerer(ExpressionResultStorageMixin, VariantLoweringMixin):
             _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func: MirFunction | None = None
 
@@ -4765,7 +4770,7 @@ class MirEHModelTests(unittest.TestCase):
         funcs.resolved_type = tuple_type
         call = HirCall(callee=HirNameRef("dispatch"), args=[funcs])
 
-        class Lowerer(VariantLoweringMixin):
+        class Lowerer(ExpressionResultStorageMixin, VariantLoweringMixin):
             _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func: MirFunction | None = None
 
@@ -4842,7 +4847,7 @@ class MirEHModelTests(unittest.TestCase):
         values.resolved_type = list_type
         call = HirCall(callee=HirNameRef("dispatch"), args=[values])
 
-        class Lowerer(VariantLoweringMixin):
+        class Lowerer(ExpressionResultStorageMixin, VariantLoweringMixin):
             _classes: ClassVar[dict[str, HirClass]] = classes
             _current_func = MirFunction(
                 name="caller",
@@ -4906,7 +4911,7 @@ class MirEHModelTests(unittest.TestCase):
         callback.resolved_type = callable_type
         call = HirCall(callee=HirNameRef("dispatch"), args=[callback])
 
-        class Lowerer(VariantLoweringMixin):
+        class Lowerer(ExpressionResultStorageMixin, VariantLoweringMixin):
             _classes: ClassVar[dict[str, HirClass]] = {}
             _current_func: MirFunction | None = None
 

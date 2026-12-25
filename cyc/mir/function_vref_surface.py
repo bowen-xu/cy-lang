@@ -14,35 +14,33 @@ from cyc.hir.decorators import (
 )
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
-    HirArrayType,
     HirClass,
-    HirConstrainedProtocolType,
-    HirCrefType,
     HirExpression,
     HirFunction,
-    HirFuncType,
     HirModule,
     HirNewExpr,
     HirProtocol,
     HirProtocolMethod,
-    HirRefType,
-    HirTupleType,
     HirType,
-    HirTypeObjectType,
     HirUnresolvedType,
     HirUnsafeCastExpr,
     HirVarDecl,
     HirVrefExpr,
-    HirVrefType,
 )
 from cyc.hir.type_identity import semantic_type_spelling, semantic_types_equal
-from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.function_host import FunctionLoweringHost
+from cyc.mir.runtime_vref_targets import (
+    RuntimeVrefTargetResolver,
+    runtime_vref_targets_of_type,
+)
 from cyc.vref_abi import is_vref_protocol_method_name
 
 
 class FunctionVrefSurfaceMixin:
     """Encapsulate MIR lowering behavior for module_surface."""
+
+    # Owned by the lowering session; declared here for hosts that compose this mixin alone.
+    _runtime_vref_target_resolver: RuntimeVrefTargetResolver | None = None
 
     def _update_vref_callable_param_abi_metadata(
         self: FunctionLoweringHost,
@@ -258,55 +256,28 @@ class FunctionVrefSurfaceMixin:
         typ = self._canonical_type(typ)
         if typ is None:
             return
-        # Every level that nests a generic class reaches its type argument again through
-        # each field that stores it, so the same type is reached once per path. Each type
-        # is visited once per set of classes already expanded instead.
-        pending: list[tuple[HirType | None, frozenset[str]]] = [(typ, seen_classes)]
-        # The value keeps the type alive, so that a later type cannot reuse its id.
-        visited: dict[tuple[int, frozenset[str]], HirType] = {}
-        while pending:
-            typ, seen_classes = pending.pop()
-            if typ is None or (id(typ), seen_classes) in visited:
-                continue
-            visited[(id(typ), seen_classes)] = typ
-            if isinstance(typ, HirVrefType):
-                inner = self._canonical_type(typ.inner)
-                if isinstance(inner, HirUnresolvedType):
-                    names.add(inner.name)
-                elif isinstance(inner, HirConstrainedProtocolType):
-                    key = self._protocol_runtime_key(inner)
-                    if key is not None:
-                        names.add(key)
-                pending.append((inner, seen_classes))
-            elif isinstance(
+        if seen_classes:
+            # A caller-supplied path makes the answer specific to that path.
+            names |= runtime_vref_targets_of_type(
                 typ,
-                (
-                    HirTypeObjectType,
-                    HirRefType,
-                    HirCrefType,
-                    HirArrayType,
-                ),
-            ):
-                pending.append((typ.inner, seen_classes))
-            elif isinstance(typ, HirTupleType):
-                pending.extend((element, seen_classes) for element in typ.elements)
-            elif is_variant_family_type(typ):
-                pending.extend((member, seen_classes) for member in typ.members)
-            elif isinstance(typ, HirFuncType):
-                pending.append((typ.return_type, seen_classes))
-                pending.extend((param, seen_classes) for param in typ.params)
-            elif isinstance(typ, HirUnresolvedType) and typ.name not in seen_classes:
-                cls = self._classes.get(typ.name)
-                if cls is None:
-                    continue
-                next_seen = seen_classes | {cls.name}
-                pending.extend(
-                    (type_arg, next_seen) for type_arg in cls.generic_type_args
-                )
-                fields = cls.field_types or cls.direct_field_types
-                pending.extend(
-                    (field_type, next_seen) for field_type in fields.values()
-                )
+                classes=self._classes,
+                protocol_runtime_key=self._protocol_runtime_key,
+                canonical_type=self._canonical_type,
+                seen_classes=seen_classes,
+            )
+            return
+        # The resolver is rebuilt when the module class table is replaced, since every
+        # memoized entry was resolved against the table the resolver was created with.
+        classes = self._classes
+        resolver = self._runtime_vref_target_resolver
+        if resolver is None or resolver.classes is not classes:
+            resolver = RuntimeVrefTargetResolver(
+                classes=classes,
+                protocol_runtime_key=self._protocol_runtime_key,
+                canonical_type=self._canonical_type,
+            )
+            self._runtime_vref_target_resolver = resolver
+        names |= resolver.for_type(typ)
 
     def _vref_class_interface_methods(
         self: FunctionLoweringHost, cls: HirClass

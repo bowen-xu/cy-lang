@@ -17,7 +17,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
-    clean_callable_storage_abi_for_type,
+    CallableStorageAbiResolver,
 )
 from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.expression_helper_contract import callable_storage_metadata_for_abi
@@ -27,6 +27,9 @@ from cyc.mir.ir import MirVar
 
 class ExpressionResultStorageMixin:
     """Encapsulate MIR helpers related to result_storage."""
+
+    # Owned by the lowering session; declared here for hosts that compose this mixin alone.
+    _callable_storage_abi_resolver: CallableStorageAbiResolver | None = None
 
     def _mark_callable_result_storage_abi(
         self: FunctionLoweringHost,
@@ -152,11 +155,16 @@ class ExpressionResultStorageMixin:
         self: FunctionLoweringHost,
         typ: HirType | None,
     ) -> CallableStorageAbi | None:
-        return clean_callable_storage_abi_for_type(
-            typ,
-            canonical_type=lambda value: self._canonical_type(value),
-            classes=self._classes,
-        )
+        # The resolver is rebuilt when the module class table is replaced, since every
+        # memoized entry was resolved against the table the resolver was created with.
+        classes = self._classes
+        resolver = self._callable_storage_abi_resolver
+        if resolver is None or resolver.classes is not classes:
+            resolver = CallableStorageAbiResolver(
+                classes=classes, canonical_type=self._canonical_type
+            )
+            self._callable_storage_abi_resolver = resolver
+        return resolver.for_type(typ)
 
     def _mark_ref_inner_clean_callable_storage_abi(
         self: FunctionLoweringHost, result: MirVar, ref_type: HirType | None

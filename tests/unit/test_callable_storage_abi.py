@@ -2,7 +2,9 @@ import os
 import tempfile
 import textwrap
 import unittest
-from typing import cast
+from collections.abc import Callable
+from typing import Final, cast
+from unittest import mock
 
 from cyc.codegen.callable_storage_meta import (
     bind_storage_value_metadata_from_meta,
@@ -46,8 +48,10 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.type_identity import semantic_type_spelling
+from cyc.mir import callable_storage_abi
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
+    CallableStorageAbiResolver,
     clean_callable_storage_abi_for_type,
 )
 from cyc.mir.eh import (
@@ -78,6 +82,7 @@ from tests.unit.codegen_ir_helpers import LLVMCodeGen
 
 INT64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
 CALLABLE_INT = HirFuncType(params=[INT64], return_type=INT64)
+_STORAGE_WALK: Final[str] = "_walk_clean_callable_storage_abi"
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -5007,6 +5012,141 @@ def make(values: list[tuple[callable[[int64], int64]]]) -> list[tuple[callable[[
             run_linked_main_value(ir, module_name="self_ref_node_callable"),
             42,
         )
+
+
+class CallableStorageAbiResolverTests(unittest.TestCase):
+    """The resolver answers what the plain walk answers and walks a type once per table."""
+
+    def test_the_resolver_agrees_with_the_plain_walk(self) -> None:
+        classes, levels = _nested_instance_model(depth=4)
+        outer = levels[0]
+        wrapped = (
+            HirRefType(outer),
+            HirArrayType(outer, 2),
+            HirTupleType([outer, CALLABLE_INT]),
+            HirFuncType(params=[outer], return_type=CALLABLE_INT),
+            HirUnresolvedType(name="Node"),
+            HirUnresolvedType(name="PlainCycleNode"),
+            INT64,
+            CALLABLE_INT,
+        )
+        resolver = CallableStorageAbiResolver(classes=classes)
+
+        for typ in (*levels, *wrapped):
+            self.assertEqual(
+                _describe(resolver.for_type(typ)),
+                _describe(clean_callable_storage_abi_for_type(typ, classes=classes)),
+            )
+        outer_abi = resolver.for_type(outer)
+        assert outer_abi is not None
+        self.assertIn("callable(clean)", outer_abi.describe())
+
+    def test_a_type_is_walked_once_per_cycle_guard_path(self) -> None:
+        classes, levels = _nested_instance_model(depth=5)
+        original = cast(
+            "Callable[..., CallableStorageAbi | None]",
+            getattr(callable_storage_abi, _STORAGE_WALK),
+        )
+
+        with mock.patch.object(
+            callable_storage_abi, _STORAGE_WALK, autospec=True, side_effect=original
+        ) as walk:
+            _ = CallableStorageAbiResolver(classes=classes).for_type(levels[0])
+            resolver_walks = walk.call_count
+            walk.reset_mock()
+            _ = clean_callable_storage_abi_for_type(levels[0], classes=classes)
+            plain_walks = walk.call_count
+
+        # Every level stores the next one in two fields and an int. Both fields lead to
+        # the same type under the same cycle-guard path, so it is walked once: two walks
+        # a level and one for the callable at the end. The public function starts every
+        # call with an empty memo, so it walks the same amount again for the same type.
+        self.assertEqual(resolver_walks, 2 * 5 + 1)
+        self.assertEqual(plain_walks, resolver_walks)
+
+    def test_asking_again_for_a_type_walks_nothing(self) -> None:
+        classes, levels = _nested_instance_model(depth=4)
+        resolver = CallableStorageAbiResolver(classes=classes)
+        _ = [resolver.for_type(typ) for typ in levels]
+        original = cast(
+            "Callable[..., CallableStorageAbi | None]",
+            getattr(callable_storage_abi, _STORAGE_WALK),
+        )
+
+        # Lowering asks for every MIR value and codegen again for every LLVM type.
+        with mock.patch.object(
+            callable_storage_abi, _STORAGE_WALK, autospec=True, side_effect=original
+        ) as walk:
+            for _ in range(20):
+                _ = [resolver.for_type(typ) for typ in levels]
+
+        self.assertEqual(walk.call_count, 0)
+
+    def test_each_resolver_answers_for_its_own_class_table(self) -> None:
+        with_callable = HirClass(name="Box")
+        with_callable.direct_field_types = {"value": CALLABLE_INT}
+        with_callable.field_types = dict(with_callable.direct_field_types)
+        plain = HirClass(name="Box")
+        plain.direct_field_types = {"value": INT64}
+        plain.field_types = dict(plain.direct_field_types)
+
+        for cls, expected in (
+            (with_callable, "fields(value=callable(clean))"),
+            (plain, None),
+        ):
+            resolver = CallableStorageAbiResolver(classes={cls.name: cls})
+
+            abi = resolver.for_type(HirUnresolvedType(name="Box"))
+
+            self.assertEqual(_describe(abi), expected)
+
+
+def _describe(abi: CallableStorageAbi | None) -> str | None:
+    return abi.describe() if abi is not None else None
+
+
+def _nested_instance_model(depth: int) -> tuple[dict[str, HirClass], list[HirType]]:
+    """Return generic instances ``box__box__…`` that store the next level twice.
+
+    Each level is a class of its own name whose first two fields hold the next
+    level and whose third field is an int. The classes ``Node`` (a pointer to
+    itself and a callable) and ``PlainCycleNode`` (a pointer to itself only)
+    exercise the cycle guard.
+    """
+
+    classes: dict[str, HirClass] = {}
+    names: list[str] = []
+    inner_name = "fn"
+    inner_type: HirType = CALLABLE_INT
+    for _ in range(depth):
+        name = f"box__{inner_name}"
+        cls = HirClass(name=name)
+        cls.is_generic_class_instance = True
+        cls.direct_field_types = {
+            "first": inner_type,
+            "second": inner_type,
+            "count": INT64,
+        }
+        cls.field_types = dict(cls.direct_field_types)
+        classes[name] = cls
+        names.append(name)
+        inner_name, inner_type = name, HirUnresolvedType(name=name)
+    node = HirClass(name="Node")
+    node.direct_field_types = {
+        "next": HirPtrType(inner=HirUnresolvedType(name="Node")),
+        "callback": CALLABLE_INT,
+    }
+    node.field_types = dict(node.direct_field_types)
+    classes[node.name] = node
+    plain = HirClass(name="PlainCycleNode")
+    plain.direct_field_types = {
+        "next": HirPtrType(inner=HirUnresolvedType(name="PlainCycleNode")),
+        "value": INT64,
+    }
+    plain.field_types = dict(plain.direct_field_types)
+    classes[plain.name] = plain
+    # Outermost first, one fresh object per level as the front end produces them.
+    return classes, [HirUnresolvedType(name=name) for name in reversed(names)]
 
 
 if __name__ == "__main__":

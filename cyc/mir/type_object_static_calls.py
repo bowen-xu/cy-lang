@@ -14,7 +14,6 @@ from cyc.mir.call_class_snapshots import (
     CallClassSnapshotHost,
     release_call_class_arg_snapshots,
 )
-from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.variant_contract import (
     TypeObjectStaticCallPayload,
@@ -223,14 +222,7 @@ class TypeObjectStaticCallLoweringMixin:
         self: VariantLoweringHost,
         typ: HirType | None,
     ) -> bool:
-        return (
-            clean_callable_storage_abi_for_type(
-                typ,
-                canonical_type=self._canonical_type,
-                classes=self._classes,
-            )
-            is not None
-        )
+        return self._callable_storage_abi_for_clean_signature(typ) is not None
 
     def _emit_type_object_static_table_call(
         self: VariantLoweringHost,

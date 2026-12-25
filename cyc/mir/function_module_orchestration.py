@@ -164,7 +164,10 @@ class FunctionModuleOrchestrationMixin:
             )
         )
         self._mark_clean_callable_field_storage(hir_module)
-        self._prepare_vref_callable_param_abi_metadata(hir_module)
+        # Every vref target of the module is read by the three preparations below; the
+        # walk over all declared and expression types is done once and shared.
+        vref_target_names = self._collect_runtime_vref_target_names(hir_module)
+        self._prepare_vref_callable_param_abi_metadata(hir_module, vref_target_names)
         module_state = self.capture_function_module_state()
         self.apply_function_module_state(
             replace(
@@ -183,11 +186,11 @@ class FunctionModuleOrchestrationMixin:
         self.apply_function_module_state(
             replace(
                 module_state,
-                runtime_vref_method_names=self._collect_runtime_vref_method_names(
-                    hir_module
+                runtime_vref_method_names=(
+                    self._collect_runtime_vref_method_names(vref_target_names)
                 ),
                 runtime_vref_reachable_method_names=(
-                    self._collect_runtime_vref_reachable_method_names(hir_module)
+                    self._collect_runtime_vref_reachable_method_names(vref_target_names)
                 ),
             )
         )

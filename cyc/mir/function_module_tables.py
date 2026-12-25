@@ -289,10 +289,10 @@ class FunctionModuleTableMixin:
                 mir.functions.append(self._lower_function(default_func))
 
     def _collect_runtime_vref_method_names(
-        self: FunctionLoweringHost, hir_module: HirModule
+        self: FunctionLoweringHost, target_names: set[str]
     ) -> set[str]:
         names: set[str] = set()
-        for target in self._collect_runtime_vref_target_names(hir_module):
+        for target in target_names:
             target_cls = self._vref_class_for_target_name(target)
             if target_cls is not None:
                 for cls in self._vref_runtime_classes_for_target(target_cls.name):
@@ -310,10 +310,10 @@ class FunctionModuleTableMixin:
         return names
 
     def _collect_runtime_vref_reachable_method_names(
-        self: FunctionLoweringHost, hir_module: HirModule
+        self: FunctionLoweringHost, target_names: set[str]
     ) -> set[str]:
         names: set[str] = set()
-        for target in self._collect_runtime_vref_target_names(hir_module):
+        for target in target_names:
             target_cls = self._vref_class_for_target_name(target)
             if target_cls is not None:
                 for cls in self._vref_runtime_classes_for_target(target_cls.name):
@@ -328,10 +328,10 @@ class FunctionModuleTableMixin:
         return names
 
     def _prepare_vref_callable_param_abi_metadata(
-        self: FunctionLoweringHost, hir_module: HirModule
+        self: FunctionLoweringHost, hir_module: HirModule, target_names: set[str]
     ) -> None:
         self._clear_vref_callable_param_abi_metadata(hir_module)
-        for target in self._collect_runtime_vref_target_names(hir_module):
+        for target in target_names:
             target_cls = self._vref_class_for_target_name(target)
             if target_cls is not None:
                 for method in self._vref_class_interface_methods_for_target_name(

@@ -24,16 +24,26 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVarDecl,
 )
+from cyc.hir.type_identity import structural_type_key
 from cyc.hir.type_normalization import is_variant_family_type
 
 __all__: list[str] = [
     "CallableStorageAbi",
+    "CallableStorageAbiResolver",
     "CanonicalTypeFn",
     "clean_callable_storage_abi_for_type",
 ]
 
 
 CanonicalTypeFn = Callable[[HirType | None], HirType | None]
+
+# Structural identity of a type for the storage walk, paired with the cycle-guard path the
+# entry was computed under.
+type _AbiEntryKey = tuple[tuple[object, ...], frozenset[str]]
+
+
+def _keep_type(typ: HirType | None) -> HirType | None:
+    return typ
 
 
 def _class_field_types(
@@ -234,6 +244,57 @@ class CallableStorageAbi:
         return self.kind
 
 
+class CallableStorageAbiResolver:
+    """Resolve the clean callable storage ABI of types against one class table.
+
+    Lowering and codegen ask for the ABI of a type once per MIR value and once per
+    LLVM type, and the plain walk restarts from the root every time. A value nested
+    ``d`` container levels deep therefore costs ``O(d)`` per query, which made
+    lowering quadratic in the nesting depth. This resolver computes each query once.
+
+    An entry is keyed by the structure of the canonical type together with the
+    cycle-guard path. Those are exactly the inputs the walk reads besides ``classes``
+    and ``canonical_type``, which stay fixed for the lifetime of a resolver, so a
+    reused entry is the same answer the plain walk would return.
+
+    Attributes:
+        classes: Class table every entry of this resolver was resolved against.
+        canonical_type: Normalization applied to a type before it is walked.
+    """
+
+    classes: Mapping[str, HirClass]
+    canonical_type: CanonicalTypeFn
+    _entries: dict[_AbiEntryKey, CallableStorageAbi | None]
+
+    def __init__(
+        self,
+        *,
+        classes: Mapping[str, HirClass],
+        canonical_type: CanonicalTypeFn | None = None,
+    ) -> None:
+        self.classes = classes
+        self.canonical_type = canonical_type or _keep_type
+        self._entries = {}
+
+    def for_type(self, typ: HirType | None) -> CallableStorageAbi | None:
+        """Return the clean callable storage ABI of ``typ``, computing it at most once.
+
+        Args:
+            typ: Type to inspect; may be unresolved.
+
+        Returns:
+            The storage ABI node, or ``None`` when the type holds no clean callable.
+        """
+
+        return _resolve_clean_callable_storage_abi(
+            typ,
+            canonical_type=self.canonical_type,
+            classes=self.classes,
+            seen_classes=frozenset(),
+            entries=self._entries,
+        )
+
+
 def clean_callable_storage_abi_for_type(
     typ: HirType | None,
     *,
@@ -246,58 +307,97 @@ def clean_callable_storage_abi_for_type(
     Resolves nominal classes through ``classes`` and traverses their fields with a
     ``seen_classes`` cycle guard so self-referential classes (e.g. ``Node`` holding
     ``ptr[Node]``) terminate without container-specific special cases.
+
+    Every call starts with an empty memo. Code that resolves many types against one
+    class table should keep a ``CallableStorageAbiResolver`` instead, so repeated
+    queries and shared sub-types are not walked again.
+
+    Args:
+        typ: Type to inspect; may be unresolved.
+        canonical_type: Normalization applied to each visited type; identity by default.
+        classes: Class table used to resolve nominal types; they hold no clean
+            callable when omitted.
+        seen_classes: Classes already expanded on the path to ``typ``.
+
+    Returns:
+        The storage ABI node, or ``None`` when the type holds no clean callable.
     """
 
-    canonical_type = canonical_type or (lambda value: value)
+    return _resolve_clean_callable_storage_abi(
+        typ,
+        canonical_type=canonical_type or _keep_type,
+        classes=classes,
+        seen_classes=seen_classes,
+        entries={},
+    )
+
+
+def _resolve_clean_callable_storage_abi(
+    typ: HirType | None,
+    *,
+    canonical_type: CanonicalTypeFn,
+    classes: Mapping[str, HirClass] | None,
+    seen_classes: frozenset[str],
+    entries: dict[_AbiEntryKey, CallableStorageAbi | None],
+) -> CallableStorageAbi | None:
+    """Memoized entry point of the storage walk; one entry per type and guard path."""
+
     typ = canonical_type(typ)
     while isinstance(typ, HirConstType):
         typ = canonical_type(typ.inner)
+    key = (structural_type_key(typ), seen_classes)
+    if key in entries:
+        return entries[key]
+    abi = _walk_clean_callable_storage_abi(
+        typ,
+        canonical_type=canonical_type,
+        classes=classes,
+        seen_classes=seen_classes,
+        entries=entries,
+    )
+    entries[key] = abi
+    return abi
+
+
+def _walk_clean_callable_storage_abi(
+    typ: HirType | None,
+    *,
+    canonical_type: CanonicalTypeFn,
+    classes: Mapping[str, HirClass] | None,
+    seen_classes: frozenset[str],
+    entries: dict[_AbiEntryKey, CallableStorageAbi | None],
+) -> CallableStorageAbi | None:
+    """Build the ABI node of one canonical, ``const``-stripped type."""
+
+    def child(inner: HirType | None) -> CallableStorageAbi | None:
+        return _resolve_clean_callable_storage_abi(
+            inner,
+            canonical_type=canonical_type,
+            classes=classes,
+            seen_classes=seen_classes,
+            entries=entries,
+        )
+
     if isinstance(typ, HirFuncType):
         return CallableStorageAbi.callable()
     if isinstance(typ, (HirPtrType, HirRefType, HirCrefType)):
-        child = clean_callable_storage_abi_for_type(
-            typ.inner,
-            canonical_type=canonical_type,
-            classes=classes,
-            seen_classes=seen_classes,
-        )
-        return CallableStorageAbi.ref(child) if child is not None else None
+        resolved = child(typ.inner)
+        return CallableStorageAbi.ref(resolved) if resolved is not None else None
     if isinstance(typ, HirArrayType):
-        child = clean_callable_storage_abi_for_type(
-            typ.inner,
-            canonical_type=canonical_type,
-            classes=classes,
-            seen_classes=seen_classes,
-        )
-        return CallableStorageAbi.array(child) if child is not None else None
+        resolved = child(typ.inner)
+        return CallableStorageAbi.array(resolved) if resolved is not None else None
     if isinstance(typ, HirTupleType):
-        children = tuple(
-            clean_callable_storage_abi_for_type(
-                element,
-                canonical_type=canonical_type,
-                classes=classes,
-                seen_classes=seen_classes,
-            )
-            for element in typ.elements
-        )
+        children = tuple(child(element) for element in typ.elements)
         return (
             CallableStorageAbi.tuple(children)
-            if any(child is not None for child in children)
+            if any(resolved is not None for resolved in children)
             else None
         )
     if is_variant_family_type(typ):
-        children = tuple(
-            clean_callable_storage_abi_for_type(
-                member,
-                canonical_type=canonical_type,
-                classes=classes,
-                seen_classes=seen_classes,
-            )
-            for member in typ.members
-        )
+        children = tuple(child(member) for member in typ.members)
         return (
             CallableStorageAbi.variant(children)
-            if any(child is not None for child in children)
+            if any(resolved is not None for resolved in children)
             else None
         )
     if isinstance(typ, HirUnresolvedType) and classes is not None:
@@ -305,15 +405,16 @@ def clean_callable_storage_abi_for_type(
         if cls is None or cls.name in seen_classes:
             return None
         next_seen = seen_classes | {cls.name}
-        entries: list[tuple[str, CallableStorageAbi]] = []
+        field_entries: list[tuple[str, CallableStorageAbi]] = []
         for field_name, field_type in _class_field_types(cls, classes):
-            field_abi = clean_callable_storage_abi_for_type(
+            field_abi = _resolve_clean_callable_storage_abi(
                 field_type,
                 canonical_type=canonical_type,
                 classes=classes,
                 seen_classes=next_seen,
+                entries=entries,
             )
             if field_abi is not None:
-                entries.append((field_name, field_abi))
-        return CallableStorageAbi.fields(entries) if entries else None
+                field_entries.append((field_name, field_abi))
+        return CallableStorageAbi.fields(field_entries) if field_entries else None
     return None

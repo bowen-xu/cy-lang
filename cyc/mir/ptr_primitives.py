@@ -22,7 +22,6 @@ from cyc.mir.call_ordered_args import (
     OrderedCallLoweringHost,
     ensure_remaining_call_unpack_temps,
 )
-from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.class_assign import (
     ClassAssignLoweringHost,
     emit_class_assign_call,
@@ -40,11 +39,7 @@ def _attach_storage_abi(
     var: MirVar,
     hir_type: HirType | None,
 ) -> None:
-    abi = clean_callable_storage_abi_for_type(
-        hir_type,
-        canonical_type=host._canonical_type,
-        classes=host._classes,
-    )
+    abi = host._callable_storage_abi_for_clean_signature(hir_type)
     var.callable_storage_abi = abi
     if abi is None or hir_type is None:
         return
@@ -91,11 +86,7 @@ def lower_ptr_intrinsic_call(
     if kind == "type_desc":
         dest = mf.new_var("type_desc")
         dest.type = result_type
-        abi = clean_callable_storage_abi_for_type(
-            elem_type,
-            canonical_type=host._canonical_type,
-            classes=host._classes,
-        )
+        abi = host._callable_storage_abi_for_clean_signature(elem_type)
         host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.TYPE_DESC,
@@ -274,11 +265,7 @@ def lower_ptr_intrinsic_call(
 
     if kind == "destroy":
         ptr_var, _ = host._lower_expr(expr.args[0])
-        abi = clean_callable_storage_abi_for_type(
-            elem_type,
-            canonical_type=host._canonical_type,
-            classes=host._classes,
-        )
+        abi = host._callable_storage_abi_for_clean_signature(elem_type)
         host._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.PTR_DESTROY,
@@ -549,11 +536,7 @@ def _lower_ptr_init(
     #    built-in containers, and classes without custom __assign__): value-boundary STORE
     #    traps if dst is null, retains/copies the source value, and writes without running
     #    any destructor on uninitialized *dst.
-    elem_clean_abi = clean_callable_storage_abi_for_type(
-        elem_type,
-        canonical_type=host._canonical_type,
-        classes=host._classes,
-    )
+    elem_clean_abi = host._callable_storage_abi_for_clean_signature(elem_type)
     if isinstance(elem_type, HirFuncType) or elem_clean_abi is not None:
         val_var, _ = host._lower_expr_with_callable_abi_context(
             expr.args[1],
