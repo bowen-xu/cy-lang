@@ -68,6 +68,19 @@ def g(xs: list[Item]) -> Item:
     return xs[0]
 """
 
+# Same call counting as ``g``; the literals of the loop program are siblings, not nested.
+_COUNT: Final[str] = """
+calls: int64 = 0
+raise_at_call: int64 = 0
+
+def count(xs: list[Item]) -> int64:
+    global calls
+    calls = calls + 1
+    if calls == raise_at_call:
+        raise ValueError("boom")
+    return len(xs)
+"""
+
 _FAIL: Final[str] = """
 def fail() -> Item:
     raise ValueError("boom")
@@ -224,6 +237,43 @@ def main() -> int64:
     )
 
 
+def _loop_program(iterations: int, raise_at_call: int) -> str:
+    """Return a program that builds two literals per loop iteration of ``loop_exercise``.
+
+    ``loop_exercise`` has no branch or loop-condition temporaries, so it is lowered without
+    the runtime cleanup stack although it contains a loop. Each iteration creates its own
+    literals and argument snapshots and hands them to ``count`` before the next one starts.
+    """
+
+    expected = -1 if raise_at_call else 4 * iterations
+    return (
+        _TRACKED_ITEM
+        + _COUNT
+        + _AUDIT
+        + f"""
+def loop_exercise(n: int64) -> int64:
+    total: int64 = 0
+    for i in range(n):
+        total = total + count([Item(3), Item(7)]) + count([Item(5), Item(9)])
+    return total
+
+def main() -> int64:
+    global raise_at_call
+    raise_at_call = {raise_at_call}
+    total: int64 = 0
+    try:
+        total = loop_exercise({iterations})
+    except ValueError:
+        total = -1
+    if total != {expected}:
+        return 2
+    if audit(0) != 42:
+        return 3
+    return 42
+"""
+    )
+
+
 def _compile(source: str, tmpdir: str) -> str:
     source_path = Path(tmpdir) / "case.cy"
     _ = source_path.write_text(source, encoding="utf-8")
@@ -293,6 +343,17 @@ class NestedContainerArgumentCleanupTests(unittest.TestCase):
             _repeated_program(depth=3, second_call_raises=True),
             "nested_argument_repeated_raise",
         )
+
+    def test_snapshots_rebuilt_in_a_loop_are_destroyed_once_per_iteration(self) -> None:
+        # Two calls per iteration. ``raise_at_call`` 3 raises from the first call of the
+        # second iteration, 4 from its second call.
+        for raise_at_call in (0, 3, 4):
+            with self.subTest(raise_at_call=raise_at_call):
+                _assert_success(
+                    self,
+                    _loop_program(iterations=4, raise_at_call=raise_at_call),
+                    f"nested_argument_loop_{raise_at_call}",
+                )
 
     def test_literals_in_main_are_destroyed_before_the_module_ends(self) -> None:
         source = _entry_program(depth=6)
