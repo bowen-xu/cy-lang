@@ -160,6 +160,11 @@ class TypeInferenceModuleSession:
     resolving_type_aliases: set[str] = field(default_factory=set)
     module_assigned: set[str] = field(default_factory=set)
     grounding: GroundingSpace = field(default_factory=lambda: grounding_for_module(None))
+    # Import reachability of a root module, by ``id`` of the root. The root is stored
+    # beside its entry, so a cached id always belongs to a live module.
+    reachable_modules: dict[int, tuple[HirModule, list[HirModule]]] = field(
+        default_factory=dict
+    )
 
     def reset(self, module: HirModule) -> None:
         """Start a new module inference pass and clear the binding cache from the previous module."""
@@ -171,6 +176,7 @@ class TypeInferenceModuleSession:
         self.protocols = {}
         self.resolving_type_aliases = set()
         self.module_assigned = set()
+        self.reachable_modules = {}
         self.grounding = grounding_for_module(module.name)
 
     def configure_bindings(
@@ -190,6 +196,7 @@ class TypeInferenceModuleSession:
         self.grounding = grounding
         self.module_assigned = module_assigned
         self.resolving_type_aliases = set()
+        self.reachable_modules = {}
 
 
 @dataclass(slots=True)
