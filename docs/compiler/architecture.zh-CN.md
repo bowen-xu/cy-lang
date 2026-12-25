@@ -143,6 +143,7 @@ LLVM O1/O2/O3 统一优化，并由 backend optimization gate 验证。前端只
 HIR 到 backend 的稳定契约包括：
 
 - `CanonicalTypeKey`：分别表达 semantic identity 与 storage ABI identity；`repr()` 仅用于诊断。
+- `structural_type_key()`：类型的结构身份，用作语义分析、MIR lowering 与 codegen 中按类型记忆的表的键；分开构造的相等类型共享同一个键。
 - `HirProvenance`、resolved call/runtime dispatch metadata：声明 owner、写入阶段和复制语义。
 - `ExceptionEffectSummary`：以 sequence/branch/loop/try 组合 unwind、cleanup、payload 与动态调用 effect。
 - `FunctionSymbolIdentity`：传播 source name、owner、origin module、实例种类与 capability；ABI 名只由集中 encoder 生成。
@@ -160,7 +161,7 @@ HIR 到 backend 的稳定契约包括：
 
 主要任务：
 
-- 函数、class method lowering，以及跨标准库与用户泛型类统一传播的递归 `CallableStorageAbi` 元数据（`callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的类 `fields`）。
+- 函数、class method lowering，以及跨标准库与用户泛型类统一传播的递归 `CallableStorageAbi` 元数据（`callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的类 `fields`）。一个类型的 ABI 每张 class 表只解析一次（`CallableStorageAbiResolver`），模块可能提到的运行期 vref 目标每个模块只收集一次（`cyc/mir/runtime_vref_targets.py`）。
 - 表达式 lowering 到三地址码。
 - `if`、`while`、`for`、`break`、`continue` lowering。
 - tuple、class field、method call 的基础 lowering。
