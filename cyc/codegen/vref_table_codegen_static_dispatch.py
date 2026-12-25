@@ -16,10 +16,7 @@ from cyc.hir.nodes import (
     HirRefType,
     HirType,
 )
-from cyc.mir.callable_storage_abi import (
-    CallableStorageAbi,
-    clean_callable_storage_abi_for_type,
-)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar
 
 __all__: list[str] = ["VrefTableCodegenStaticDispatchMixin"]
@@ -364,9 +361,8 @@ class VrefTableCodegenStaticDispatchMixin:
         """Return the LLVM ABI type of a type-object static/constructor parameter."""
 
         if callable_storage_abi is not None or callable_abi == "clean":
-            storage_abi = callable_storage_abi or clean_callable_storage_abi_for_type(
-                hir_type,
-                classes=self._hir_class_map,
+            storage_abi = callable_storage_abi or self._clean_callable_storage_abi(
+                hir_type
             )
             if storage_abi is not None:
                 return self._llvm_type_for_callable_storage_abi(hir_type, storage_abi)
@@ -381,11 +377,7 @@ class VrefTableCodegenStaticDispatchMixin:
 
         return self._llvm_type_for_callable_storage_abi(
             hir_type,
-            callable_storage_abi
-            or clean_callable_storage_abi_for_type(
-                hir_type,
-                classes=self._hir_class_map,
-            ),
+            callable_storage_abi or self._clean_callable_storage_abi(hir_type),
         )
 
     def _llvm_type_object_constructor_result_type(
@@ -396,8 +388,5 @@ class VrefTableCodegenStaticDispatchMixin:
 
         return self._llvm_type_for_callable_storage_abi(
             hir_type,
-            clean_callable_storage_abi_for_type(
-                hir_type,
-                classes=self._hir_class_map,
-            ),
+            self._clean_callable_storage_abi(hir_type),
         )

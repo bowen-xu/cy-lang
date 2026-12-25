@@ -6,6 +6,7 @@ from cyc.codegen.codegen_state import CodegenModuleState
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.declaration_context import CodegenDeclarationContext
 from cyc.hir.nodes import HirClass, HirProtocol
+from cyc.mir.callable_storage_abi import CallableStorageAbiResolver
 from cyc.mir.ir import MirFunction
 from cyc.mir.module_abi import MirCallableAbiMetadata
 
@@ -211,6 +212,16 @@ class CodegenSessionFacade:
     @_unsigned_values.setter
     def _unsigned_values(self, value: set[str]) -> None:
         self._module_state.unsigned_values = value
+
+    @property
+    def _callable_storage_abi_resolver(self) -> CallableStorageAbiResolver | None:
+        return self._module_state.callable_storage_abi_resolver
+
+    @_callable_storage_abi_resolver.setter
+    def _callable_storage_abi_resolver(
+        self, value: CallableStorageAbiResolver | None
+    ) -> None:
+        self._module_state.callable_storage_abi_resolver = value
 
     @property
     def _hir_classes(self) -> list[HirClass]:

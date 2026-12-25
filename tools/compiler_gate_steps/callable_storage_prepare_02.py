@@ -224,9 +224,7 @@ def run(state: _CallableStoragePrepareState) -> object:
     )
     vref_text = (COMPILER_GATE_ROOT / "cyc/codegen/vref.py").read_text(encoding="utf-8")
     state.vref_dispatch_param_retain_consumes_clean_callable_storage_abi = (
-        "clean_callable_storage_abi_for_type(" in vref_text
-        and "param_type" in vref_text
-        and "classes=self._hir_class_map" in vref_text
+        "self._clean_callable_storage_abi(param_type)" in vref_text
         and "callable_storage_abi=callable_storage_abi" in vref_text
         and "clean_callable=clean_callable_param" in vref_text
     )

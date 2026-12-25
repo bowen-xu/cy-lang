@@ -12,7 +12,10 @@ from cyc.hir.nodes import (
     HirUnionType,
     HirVariantType,
 )
-from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.callable_storage_abi import (
+    CallableStorageAbi,
+    CallableStorageAbiResolver,
+)
 from cyc.mir.ir import MirVar
 
 __all__: list[str] = ["LLVMTypeCodegenHost"]
@@ -35,6 +38,12 @@ class LLVMTypeCodegenHost(Protocol):
     def _class_types(self) -> dict[str, object]: ...
     @property
     def _hir_class_map(self) -> dict[str, HirClass]: ...
+    @property
+    def _callable_storage_abi_resolver(self) -> CallableStorageAbiResolver | None: ...
+    @_callable_storage_abi_resolver.setter
+    def _callable_storage_abi_resolver(
+        self, value: CallableStorageAbiResolver | None
+    ) -> None: ...
 
     def _struct_type(self, elements: Iterable[object]) -> object: ...
     def _ptr_to(self, typ: object) -> object: ...
@@ -108,6 +117,9 @@ class LLVMTypeCodegenHost(Protocol):
         hir_type: HirFuncType,
     ) -> object: ...
     def _llvm_clean_function_type(self, hir_type: HirFuncType) -> object: ...
+    def _clean_callable_storage_abi(
+        self, hir_type: HirType | None
+    ) -> CallableStorageAbi | None: ...
     def _llvm_type_for_callable_storage_abi(
         self,
         hir_type: HirType | None,

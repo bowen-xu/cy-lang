@@ -371,8 +371,7 @@ def run(state: CompilerGateState) -> object:
                 "clean_callable=clean_callable",
                 "callable_param_storage_abis[arg_index]",
                 "arg_callable_storage_abis[arg_index]",
-                "clean_callable_storage_abi_for_type(",
-                "classes=self._hir_class_map",
+                "self._clean_callable_storage_abi(",
             )
         )
     )

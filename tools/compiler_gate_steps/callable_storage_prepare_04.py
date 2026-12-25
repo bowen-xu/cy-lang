@@ -116,7 +116,7 @@ def run(state: _CallableStoragePrepareState) -> object:
             "selected_member_storage_abi",
             'metadata.get("callable_storage_abi")',
             'metadata.get("callable_abi")',
-            "clean_callable_storage_abi_for_type(",
+            "self._clean_callable_storage_abi(",
         )
     )
     state.expr_utils_text = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/expr_utils.py")

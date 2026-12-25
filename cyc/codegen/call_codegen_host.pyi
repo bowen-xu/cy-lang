@@ -311,6 +311,9 @@ class CallCodegenHost(Protocol):
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> object: ...
     def _llvm_type(self, hir_type: HirType | None) -> object: ...
+    def _clean_callable_storage_abi(
+        self, hir_type: HirType | None
+    ) -> CallableStorageAbi | None: ...
     def _llvm_type_for_callable_storage_abi(
         self,
         hir_type: HirType,
