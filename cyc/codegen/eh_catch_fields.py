@@ -27,8 +27,12 @@ from cyc.mir.eh import (
     MirCaughtExceptionFieldInstr,
     MirEndCatchInstr,
     MirReportUnraisableInstr,
+    exception_slot,
+    exception_slot_dest,
+    exception_slot_source,
 )
 from cyc.mir.exception_abi import EXCEPTION_OBJECT_FIELDS
+from cyc.mir.ir import MirInstr, Opcode
 
 __all__: list[str] = ["EHCatchFieldAccessMixin"]
 
@@ -39,6 +43,26 @@ class EHCatchFieldAccessMixin:
     """Handle caught exception lifetime, field loads, and compatible state mapping."""
 
     def _translate_eh_instr(self: EHCodegenHost, instruction: object) -> bool:
+        if (
+            isinstance(instruction, MirInstr)
+            and instruction.opcode is Opcode.EH_SLOT_STORE
+        ):
+            _ = self._store(
+                self._lookup_mir_var(exception_slot_source(instruction)),
+                self._exception_slots[exception_slot(instruction)],
+            )
+            return True
+        if (
+            isinstance(instruction, MirInstr)
+            and instruction.opcode is Opcode.EH_SLOT_LOAD
+        ):
+            dest = exception_slot_dest(instruction)
+            value = self._load(
+                self._exception_slots[exception_slot(instruction)],
+                name=dest.name.strip("%"),
+            )
+            _ = self._bind_mir_var(dest, value)
+            return True
         if isinstance(instruction, MirBeginCatchInstr):
             landing_value = self._lookup_mir_var(instruction.landing_pad)
             caught = self._emit_begin_catch(landing_value)

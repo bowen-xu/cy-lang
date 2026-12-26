@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from cyc.codegen.eh_codegen_contracts import EHIRLandingPadLike, EHIRValueLike
 from cyc.codegen.eh_codegen_host import EHCodegenHost
+from cyc.codegen.function_codegen_contracts import function_exception_slots
 from cyc.eh_abi import EH_TERMINATE_SYMBOL, eh_typeinfo_symbol
-from cyc.mir.eh import MirLandingPad
+from cyc.mir.eh import MirExceptionSlot, MirLandingPad
 from cyc.mir.ir import MirFunction
 
 __all__: list[str] = ["EHPersonalityAndLandingPadMixin"]
@@ -16,6 +17,30 @@ class EHPersonalityAndLandingPadMixin:
 
     def _eh_landingpad_type(self: EHCodegenHost) -> object:
         return self._struct_type([self._ptr_to(self._int8), self._int32])
+
+    def _allocate_exception_slots(
+        self: EHCodegenHost, function: MirFunction
+    ) -> dict[MirExceptionSlot, EHIRValueLike]:
+        """Allocate in the entry block the exception slots the landing pads of ``function`` use.
+
+        A cleanup body reached from several landing pads reads the value of the exception back
+        from its slot, so every slot exists before the first block is translated.
+        """
+
+        slots: dict[MirExceptionSlot, EHIRValueLike] = {}
+        used = function_exception_slots(function)
+        for slot in MirExceptionSlot:
+            if slot not in used:
+                continue
+            if slot is MirExceptionSlot.LANDING_PAD_VALUE:
+                slots[slot] = self._alloca(
+                    self._eh_landingpad_type(), name="cleanup_landing_pad_slot"
+                )
+            else:
+                slots[slot] = self._alloca(
+                    self._ptr_to(self._int8), name="cleanup_caught_exception_slot"
+                )
+        return slots
 
     def _declare_eh_personality(self: EHCodegenHost, name: str) -> EHIRValueLike:
         existing = self._find_global(name)

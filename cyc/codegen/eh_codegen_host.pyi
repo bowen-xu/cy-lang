@@ -18,6 +18,7 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import (
     MirCatchDispatchTerminator,
     MirCaughtExceptionField,
+    MirExceptionSlot,
     MirInvokeTerminator,
     MirReportUnraisableInstr,
     MirRethrowTerminator,
@@ -33,6 +34,7 @@ class EHCodegenHost(Protocol):
     @property
     def _block_cache(self) -> dict[str, object]: ...
     _builder: object
+    _exception_slots: dict[MirExceptionSlot, EHIRValueLike]
     _extra_personality_functions: dict[str, str]
     @property
     def _func_cache(self) -> dict[str, object]: ...
@@ -51,6 +53,9 @@ class EHCodegenHost(Protocol):
         name: str = ...,
         builder: object | None = ...,
     ) -> EHIRValueLike: ...
+    def _allocate_exception_slots(
+        self, function: MirFunction
+    ) -> dict[MirExceptionSlot, EHIRValueLike]: ...
     def _append_basic_block(self, function: object, name: str) -> object: ...
     def _array_type(self, element_type: object, count: int) -> object: ...
     def _attach_clean_callable_function_type(

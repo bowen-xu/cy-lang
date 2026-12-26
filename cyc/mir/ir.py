@@ -141,6 +141,10 @@ class Opcode(Enum):
     THROW = auto()
     # Destructor re-threw during active exception cleanup: bind secondary exception and call std::terminate.
     EH_TERMINATE = auto()
+    # Keep a value of the exception in a slot of the function, and read it back: a cleanup body
+    # reached from several landing pads cannot use the landingpad result of any one of them.
+    EH_SLOT_STORE = auto()
+    EH_SLOT_LOAD = auto()
     # Call
     CALL = auto()
     CALL_NORETURN = auto()

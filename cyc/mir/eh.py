@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import TypeGuard
 
 from cyc.eh_abi import EH_PERSONALITY_SYMBOL
 from cyc.hir.nodes import HirPrimitiveType, HirType, HirUrefType, PrimitiveKind
@@ -25,6 +26,7 @@ from cyc.mir.ir import (
     MirOperand,
     MirTerminator,
     MirVar,
+    Opcode,
 )
 
 DEFAULT_EH_PERSONALITY = EH_PERSONALITY_SYMBOL
@@ -50,6 +52,7 @@ __all__: list[str] = [
     "MirCleanupKind",
     "MirEHRegion",
     "MirEndCatchInstr",
+    "MirExceptionSlot",
     "MirHeapDeleteInvokeTerminator",
     "MirInvokeTerminator",
     "MirIteratorNextEHLayout",
@@ -63,6 +66,12 @@ __all__: list[str] = [
     "build_catch_landing_sequence",
     "build_iterator_next_eh_layout",
     "build_try_catch_layout",
+    "exception_slot",
+    "exception_slot_dest",
+    "exception_slot_source",
+    "is_exception_slot_instruction",
+    "load_exception_slot",
+    "store_exception_slot",
 ]
 
 
@@ -236,6 +245,18 @@ class MirBeginCatchInstr(MirInstruction):
 
     landing_pad: MirVar
     dest: MirVar | None = None
+
+
+class MirExceptionSlot(Enum):
+    """Function-level slot in which a landing pad keeps a value of the exception for a cleanup body.
+
+    A cleanup body reached from several landing pads cannot use the SSA result of the
+    ``landingpad`` or ``begin_catch`` of any one of them. Each landing pad keeps the value
+    in the slot of its function before it branches into the body, and the body reads it back.
+    """
+
+    LANDING_PAD_VALUE = "landing_pad_value"
+    CAUGHT_EXCEPTION = "caught_exception"
 
 
 class MirCaughtExceptionField(Enum):
@@ -579,3 +600,63 @@ def build_iterator_next_eh_layout(
         unmatched_block=unmatched_block,
         landing_sequence=sequence,
     )
+
+
+def store_exception_slot(slot: MirExceptionSlot, value: MirVar) -> MirInstr:
+    """Return the instruction that keeps ``value`` of the exception in ``slot``.
+
+    The value is one the landing pad being emitted produced for the exception that entered it.
+    """
+
+    return MirInstr(
+        opcode=Opcode.EH_SLOT_STORE,
+        lhs=MirOperand(kind="var", value=value),
+        rhs=MirOperand(kind="const", value=slot),
+    )
+
+
+def load_exception_slot(slot: MirExceptionSlot, dest: MirVar) -> MirInstr:
+    """Return the instruction that reads what ``slot`` keeps into ``dest``."""
+
+    return MirInstr(
+        opcode=Opcode.EH_SLOT_LOAD,
+        dest=dest,
+        rhs=MirOperand(kind="const", value=slot),
+    )
+
+
+def is_exception_slot_instruction(instruction: object) -> TypeGuard[MirInstr]:
+    """Report whether ``instruction`` keeps a value of the exception in a slot or reads one back."""
+
+    return isinstance(instruction, MirInstr) and instruction.opcode in (
+        Opcode.EH_SLOT_STORE,
+        Opcode.EH_SLOT_LOAD,
+    )
+
+
+def exception_slot(instruction: MirInstr) -> MirExceptionSlot:
+    """Return the slot that an exception slot instruction keeps a value in or reads one from."""
+
+    if instruction.rhs is None or not isinstance(
+        instruction.rhs.value, MirExceptionSlot
+    ):
+        raise TypeError(f"{instruction.opcode.name} requires an exception slot")
+    return instruction.rhs.value
+
+
+def exception_slot_source(instruction: MirInstr) -> MirVar:
+    """Return the value of the exception that an exception slot store keeps in its slot."""
+
+    if instruction.lhs is None or not isinstance(instruction.lhs.value, MirVar):
+        raise TypeError(
+            f"{instruction.opcode.name} requires a variable as its left operand"
+        )
+    return instruction.lhs.value
+
+
+def exception_slot_dest(instruction: MirInstr) -> MirVar:
+    """Return the variable that an exception slot load reads its slot into."""
+
+    if instruction.dest is None:
+        raise TypeError(f"{instruction.opcode.name} requires a destination variable")
+    return instruction.dest
