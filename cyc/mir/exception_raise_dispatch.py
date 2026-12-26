@@ -213,10 +213,12 @@ class ExceptionRaiseDispatchMixin:
 
         Outside every exception region each call unwinds to a pad that is created and filled while
         the call is lowered, so cleanup emitted for a later call cannot run before lowering has
-        reached that later point. Inside a region, or a catch body, calls share a pad that was
-        created before them: its cleanup may be filled in after a release and still serve the
-        calls before that release, so values released by a call in the region have to stay in it.
-        ``main`` keeps only its uncaught-exception region on the stack, and that pad just rethrows.
+        reached that later point. Inside a `finally` region or a catch body the calls share a pad
+        that was created before them: its cleanup may be filled in after a release and still serve
+        the calls before that release, so values released by a call there have to stay in it. The
+        condition treats every region that way, a `try` block with `except` clauses only included,
+        where the calls do get a pad each. ``main`` keeps only its uncaught-exception region on
+        the stack, and that pad just rethrows.
         """
 
         return (
