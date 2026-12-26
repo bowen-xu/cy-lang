@@ -26,7 +26,23 @@ from cyc.mir.lower_contract import FinallyFrame
 __all__: list[str] = [
     "ExceptionLoweringStateMixin",
     "MirExceptionLoweringState",
+    "PendingFinallyBody",
 ]
+
+
+@dataclass(slots=True)
+class PendingFinallyBody:
+    """Record where a ``finally`` body that is lowered for a pending exception runs.
+
+    Attributes:
+        region: Region whose landing pad ends that exception, or ``None`` when the body runs
+            in no region of its own.
+        loop_count: Number of loops around the ``try`` statement. A loop the body has of its
+            own came onto the loop stack after that many.
+    """
+
+    region: MirEHRegion | None
+    loop_count: int
 
 
 @dataclass(slots=True)
@@ -53,11 +69,8 @@ class MirExceptionLoweringState:
     zero_cost_finally_pending_exception_stack: list[MirCatchLandingSequence | None] = (
         field(default_factory=list)
     )
-    # The region each body of that stack is lowered in, in the same order; ``None`` for a
-    # body lowered in no region of its own.
-    zero_cost_finally_body_region_stack: list[MirEHRegion | None] = field(
-        default_factory=list
-    )
+    # Where each body of that stack is lowered, in the same order.
+    zero_cost_finally_body_stack: list[PendingFinallyBody] = field(default_factory=list)
     # The exception the statement being lowered ended by leaving its ``finally`` body.
     zero_cost_finally_ended_exception: MirCatchLandingSequence | None = None
     finally_stack: list[FinallyFrame] = field(default_factory=list)
@@ -234,14 +247,12 @@ class ExceptionLoweringStateMixin:
         self._exception_state.zero_cost_finally_pending_exception_stack = value
 
     @property
-    def _zero_cost_finally_body_region_stack(self) -> list[MirEHRegion | None]:
-        return self._exception_state.zero_cost_finally_body_region_stack
+    def _zero_cost_finally_body_stack(self) -> list[PendingFinallyBody]:
+        return self._exception_state.zero_cost_finally_body_stack
 
-    @_zero_cost_finally_body_region_stack.setter
-    def _zero_cost_finally_body_region_stack(
-        self, value: list[MirEHRegion | None]
-    ) -> None:
-        self._exception_state.zero_cost_finally_body_region_stack = value
+    @_zero_cost_finally_body_stack.setter
+    def _zero_cost_finally_body_stack(self, value: list[PendingFinallyBody]) -> None:
+        self._exception_state.zero_cost_finally_body_stack = value
 
     @property
     def _zero_cost_finally_ended_exception(self) -> MirCatchLandingSequence | None:

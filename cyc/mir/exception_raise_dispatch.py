@@ -214,10 +214,27 @@ class ExceptionRaiseDispatchMixin:
         pending = self._zero_cost_finally_pending_exception_stack
         if not pending or pending[-1] is not ended:
             return stack
-        left = self._zero_cost_finally_body_region_stack[-1]
+        left = self._zero_cost_finally_body_stack[-1].region
         if left is None:
             return stack
         return [region for region in stack if region is not left]
+
+    def _loop_leaves_pending_finally_body(
+        self: ExceptionLoweringHost, loop_count: int
+    ) -> bool:
+        """Return whether a ``break`` or ``continue`` leaves the body of a pending ``finally``.
+
+        Args:
+            loop_count: Number of loops on the loop stack; the statement leaves the
+                innermost.
+
+        The loops around the ``try`` statement were on the stack when its body was lowered
+        for the exception, so leaving one of them leaves the body. A loop of the body itself
+        came later: leaving it the body goes on, and its exception stays pending.
+        """
+
+        bodies = self._zero_cost_finally_body_stack
+        return not bodies or loop_count <= bodies[-1].loop_count
 
     def _active_zero_cost_unwind_label(self: ExceptionLoweringHost) -> str | None:
         if not self._uses_zero_cost_exceptions():

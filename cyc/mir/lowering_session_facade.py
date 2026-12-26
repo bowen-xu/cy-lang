@@ -24,7 +24,10 @@ from cyc.mir.exception_lowering_contract import (
     ExceptionLoweringStateSlots,
     ExceptionTryTransferFrame,
 )
-from cyc.mir.exception_lowering_state import MirExceptionLoweringState
+from cyc.mir.exception_lowering_state import (
+    MirExceptionLoweringState,
+    PendingFinallyBody,
+)
 from cyc.mir.function_contract import (
     ClassCallableFieldStorageMetadata,
     FunctionCaptureParameterModes,
@@ -245,14 +248,12 @@ class MirLoweringSessionFacade:
         self._exception_state.zero_cost_finally_pending_exception_stack = value
 
     @property
-    def _zero_cost_finally_body_region_stack(self) -> list[MirEHRegion | None]:
-        return self._exception_state.zero_cost_finally_body_region_stack
+    def _zero_cost_finally_body_stack(self) -> list[PendingFinallyBody]:
+        return self._exception_state.zero_cost_finally_body_stack
 
-    @_zero_cost_finally_body_region_stack.setter
-    def _zero_cost_finally_body_region_stack(
-        self, value: list[MirEHRegion | None]
-    ) -> None:
-        self._exception_state.zero_cost_finally_body_region_stack = value
+    @_zero_cost_finally_body_stack.setter
+    def _zero_cost_finally_body_stack(self, value: list[PendingFinallyBody]) -> None:
+        self._exception_state.zero_cost_finally_body_stack = value
 
     @property
     def _zero_cost_finally_ended_exception(self) -> MirCatchLandingSequence | None:

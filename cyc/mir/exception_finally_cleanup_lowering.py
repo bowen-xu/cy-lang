@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
+from cyc.mir.exception_lowering_state import PendingFinallyBody
 
 __all__: list[str] = ["ExceptionFinallyCleanupLoweringMixin"]
 
@@ -321,7 +322,11 @@ class ExceptionFinallyCleanupLoweringMixin:
         self._zero_cost_finally_pending_exception_stack.append(pending_exception)
         # The landing pad of the region the body runs in ends the pending exception, so
         # that region is the one a statement of the body leaves once it ended the exception.
-        self._zero_cost_finally_body_region_stack.append(region_of_the_body)
+        self._zero_cost_finally_body_stack.append(
+            PendingFinallyBody(
+                region=region_of_the_body, loop_count=len(self._loop_stack)
+            )
+        )
         saved_cleanup_vars = self._cleanup_vars
         self.replace_cleanup_entries(list(outgoing_cleanup_vars))
         try:
@@ -342,7 +347,7 @@ class ExceptionFinallyCleanupLoweringMixin:
             raise RuntimeError(
                 "zero-cost finally pending exception stack was unbalanced"
             )
-        _ = self._zero_cost_finally_body_region_stack.pop()
+        _ = self._zero_cost_finally_body_stack.pop()
 
     def _emit_zero_cost_finally_pending_exception_exit(
         self: ExceptionLoweringHost,

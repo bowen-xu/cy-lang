@@ -194,6 +194,30 @@ _EXIT_WITH_A_RAISING_CALL: Final[dict[str, str]] = {
 _PENDING_EXCEPTIONS: Final[dict[str, int]] = {"Failure(1)": 1, 'ValueError("first")': 0}
 
 
+# Bodies with a loop of their own that ``break`` or ``continue`` leaves, so the body goes on
+# with the exception it ran for until a later statement or the end of the body. The
+# statements, what ``main`` sees (``None``: the exception goes on) and how many payloads the
+# body creates.
+_INNER_LOOP_BODIES: Final[dict[str, tuple[str, int | None, int]]] = {
+    "continue_then_raise": (
+        'for x in range(3):\n    total = count([Item(3)], 0)\n    if x == 2:\n        raise TypeError("second")\n    continue',
+        -2,
+        0,
+    ),
+    "break_then_the_exception_goes_on": ("for x in range(2):\n    break", None, 0),
+    "break_after_a_list_then_the_exception_goes_on": (
+        "for x in range(2):\n    break\ntotal = count([Item(3)], 0)",
+        None,
+        0,
+    ),
+    "continue_then_the_exception_goes_on": (
+        "for x in range(2):\n    continue",
+        None,
+        0,
+    ),
+}
+
+
 def _lines(statements: str, margin: str) -> list[str]:
     """Return the lines of ``statements`` that hold something, each behind ``margin``."""
 
@@ -264,7 +288,8 @@ def main() -> int64:
 def _payload_main(expected: int, destroyed: int) -> str:
     """Return a ``main`` that runs ``exercise`` and checks its result, the payloads and the items.
 
-    It returns the tag of a ``Failure`` that reaches it and ``-2`` for a ``TypeError``.
+    It returns the tag of a ``Failure`` that reaches it, ``-1`` for a ``ValueError`` and
+    ``-2`` for a ``TypeError``.
     Exactly ``destroyed`` payloads have to have been destroyed, none twice or never, and
     every ``Item`` exactly once.
     """
@@ -276,6 +301,8 @@ def main() -> int64:
         result = exercise()
     except Failure as f:
         result = f.tag
+    except ValueError:
+        result = -1
     except TypeError:
         result = -2
     if result != {expected}:
@@ -571,6 +598,35 @@ def main() -> int64:
                             ),
                             f"finally_body_leaves_{placement}_{case}_{owns}",
                         )
+
+    def test_a_loop_exit_that_stays_in_the_body_keeps_its_exception_pending(
+        self,
+    ) -> None:
+        # A break or continue of a loop of the body leaves that loop only, so the body goes
+        # on with the exception it ran for. A later statement ends that exception when it
+        # leaves the body, or the exception goes on when the body ends. Either way its
+        # payload is destroyed exactly once.
+        for case, (pending, owned) in enumerate(_PENDING_EXCEPTIONS.items()):
+            goes_on = 1 if owned else -1
+            for owns, (body, expected, created) in _INNER_LOOP_BODIES.items():
+                with self.subTest(pending=pending, body=owns):
+                    _assert_success(
+                        self,
+                        _program(
+                            _TRACKED_FAILURE,
+                            _exercise(
+                                f"raise {pending}",
+                                body,
+                                caught=False,
+                                takes_item=False,
+                            ),
+                            _payload_main(
+                                goes_on if expected is None else expected,
+                                owned + created,
+                            ),
+                        ),
+                        f"finally_body_inner_loop_{case}_{owns}",
+                    )
 
 
 if __name__ == "__main__":

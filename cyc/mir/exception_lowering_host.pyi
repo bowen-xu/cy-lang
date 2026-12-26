@@ -39,6 +39,7 @@ from cyc.mir.exception_lowering_contract import (
     ExceptionLoweringStateSlots,
     ExceptionTryTransferFrame,
 )
+from cyc.mir.exception_lowering_state import PendingFinallyBody
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.function_contract import FunctionExecutionState
 from cyc.mir.function_host import FunctionLoweringHost
@@ -207,14 +208,15 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         self, value: list[MirCatchLandingSequence | None]
     ) -> None: ...
     @property
-    def _zero_cost_finally_body_region_stack(self) -> list[MirEHRegion | None]: ...
-    @_zero_cost_finally_body_region_stack.setter
-    def _zero_cost_finally_body_region_stack(
-        self, value: list[MirEHRegion | None]
+    def _zero_cost_finally_body_stack(self) -> list[PendingFinallyBody]: ...
+    @_zero_cost_finally_body_stack.setter
+    def _zero_cost_finally_body_stack(
+        self, value: list[PendingFinallyBody]
     ) -> None: ...
     @property
     def _zero_cost_finally_ended_exception(self) -> MirCatchLandingSequence | None: ...
     def _active_zero_cost_eh_regions(self) -> list[MirEHRegion]: ...
+    def _loop_leaves_pending_finally_body(self, loop_count: int) -> bool: ...
     def set_zero_cost_finally_ended_exception(
         self, exception: MirCatchLandingSequence | None
     ) -> None: ...
