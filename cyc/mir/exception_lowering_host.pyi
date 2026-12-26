@@ -430,13 +430,11 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         values: ExceptionObjectValues,
         name: str,
     ) -> ExceptionObjectSlots: ...
-    def _build_zero_cost_finally_call_override_region(
+    def _build_zero_cost_finally_body_unwind_region(
         self,
-        old_landing_pad: MirLandingPad,
         *,
-        region_name: str,
-        parent_unwind_label: str | None = None,
-        old_exception: MirCatchLandingSequence | None = None,
+        parent_unwind_label: str | None,
+        pending_exception: MirCatchLandingSequence | None,
     ) -> MirEHRegion: ...
     def _build_zero_cost_finally_cleanup_region(
         self,
@@ -595,6 +593,25 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         *,
         cleanup_start: int = 0,
         dynamic_mark: MirVar | None = None,
+    ) -> None: ...
+    def _emit_zero_cost_finally_body_for_pending_exception(
+        self,
+        stmt: HirTry,
+        *,
+        region: MirEHRegion,
+        pending_exception: MirCatchLandingSequence | None,
+        parent_unwind_label: str | None,
+        outgoing_cleanup_vars: list[CleanupEntry],
+        cleanup_start: int,
+    ) -> None: ...
+    def _emit_zero_cost_finally_pending_exception_exit(
+        self,
+        landing_pad: MirLandingPad,
+        *,
+        pending_exception: MirCatchLandingSequence | None,
+        parent_unwind_label: str | None,
+        outgoing_cleanup_vars: list[CleanupEntry],
+        cleanup_start: int,
     ) -> None: ...
     def _emit_zero_cost_finally_override_exception_cleanup(self) -> None: ...
     def _emit_zero_cost_finally_pending_exception_sequence(

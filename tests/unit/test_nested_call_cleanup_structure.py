@@ -9,7 +9,13 @@ from pathlib import Path
 from typing import Final, cast, override
 
 from cyc.compiler import compile_file
-from cyc.mir.eh import MirEHRegion, MirInvokeTerminator, MirLandingPad
+from cyc.mir.eh import (
+    FINALLY_BODY_UNWIND_REGION_NAME,
+    MirEHRegion,
+    MirInvokeTerminator,
+    MirLandingPad,
+    MirRethrowTerminator,
+)
 from cyc.mir.ir import MirFunction, MirInstr, MirModule, MirVar, Opcode
 from cyc.profiler import NullCompilerProfiler
 
@@ -44,6 +50,37 @@ _REGION_PROGRAM: Final[str] = (
     "    finally:\n"
     "        global finalized\n"
     "        finalized = finalized + 1\n"
+    "    return total\n"
+    "\n"
+    "def main() -> int64:\n"
+    "    return work(Item(3))\n"
+)
+
+# The finally body runs for the exception of the protected block. It copies ``Item(7)`` for
+# a call whose other argument may raise, so the copy and the value it was made from are alive
+# at a call that may unwind.
+_FINALLY_BODY_PROGRAM: Final[str] = (
+    "class Item:\n"
+    "    value: int64\n"
+    "    def __init__(self, v: int64):\n"
+    "        self.value = v\n"
+    "    def __assign__(self, other: cref[Item]):\n"
+    "        self.value = other().value\n"
+    "    def __del__(self):\n"
+    "        pass\n"
+    "\n"
+    "def first(a: Item, n: int64) -> int64:\n"
+    "    return n\n"
+    "\n"
+    "def pick() -> int64:\n"
+    '    raise ValueError("second")\n'
+    "\n"
+    "def work(item: Item) -> int64:\n"
+    "    total: int64 = 0\n"
+    "    try:\n"
+    '        raise ValueError("first")\n'
+    "    finally:\n"
+    "        total = first(Item(7), pick())\n"
     "    return total\n"
     "\n"
     "def main() -> int64:\n"
@@ -441,6 +478,33 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
                     self.assertEqual(
                         _flag_loads(main, "list_lit"), depth * (depth + 3) // 2
                     )
+
+    def test_calls_in_a_finally_body_clean_up_before_its_landing_pad(self) -> None:
+        # A finally body that runs for an exception raises into a landing pad of its own,
+        # which ends that exception and destroys nothing the body owns. A call of the body
+        # that finds a value alive therefore unwinds to a pad that destroys the values alive
+        # first and then continues to that landing pad. ``pick`` finds the copy made for the
+        # call and the value it was made from alive. The copy call of ``Item`` and the call
+        # of ``first`` both find one value alive, the value and the copy respectively, and
+        # share a pad.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            work = _lower_function(_FINALLY_BODY_PROGRAM, "work", tmpdir)
+        body_pads = [
+            region.landing_pad.label
+            for region in work.eh_regions
+            if isinstance(region, MirEHRegion)
+            and region.name == FINALLY_BODY_UNWIND_REGION_NAME
+        ]
+        self.assertEqual(len(body_pads), 1)
+        cleanup_pads = _cleanup_pads(work)
+        self.assertEqual(sorted(cleanup_pads.values()), [1, 2])
+        rethrowing_to_body = [
+            block
+            for block in work.blocks.values()
+            if isinstance(terminator := block.terminator, MirRethrowTerminator)
+            and terminator.unwind_label == body_pads[0]
+        ]
+        self.assertEqual(len(rethrowing_to_body), len(cleanup_pads))
 
 
 if __name__ == "__main__":

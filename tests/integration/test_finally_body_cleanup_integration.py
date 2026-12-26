@@ -1,0 +1,426 @@
+"""Values owned while a ``finally`` body runs are destroyed once on every way out of the body."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Final
+
+from cyc.compiler import compile_file
+from tests.integration.lljit_execution_helpers import (
+    InProcessRunResult,
+    run_linked_main_result,
+)
+
+__all__: list[str] = ["FinallyBodyCleanupTests"]
+
+_SUCCESS: Final[int] = 42
+
+# Every ``Item`` records its construction, and ``__del__`` reports both a value that is
+# destroyed twice and one that is never destroyed.
+_TRACKED_ITEM: Final[str] = """
+alive: list[bool] = []
+created: int64 = 0
+destroyed: int64 = 0
+destroyed_twice: int64 = 0
+
+class Item:
+    value: int64
+    id: int64
+    def __init__(self, v: int64):
+        global alive
+        global created
+        self.value = v
+        self.id = len(alive)
+        alive.append(True)
+        created = created + 1
+    def __assign__(self, other: cref[Item]):
+        global alive
+        global created
+        self.value = other().value
+        self.id = len(alive)
+        alive.append(True)
+        created = created + 1
+    def __del__(self):
+        global destroyed
+        global destroyed_twice
+        if alive[self.id]:
+            alive[self.id] = False
+            destroyed = destroyed + 1
+        else:
+            destroyed_twice = destroyed_twice + 1
+"""
+
+# The protected block raises a ``ValueError`` and the ``finally`` body a ``TypeError``, so a
+# test can tell which of the two exceptions went on. ``first`` copies its first argument and
+# ``count`` receives a list by value.
+_CALLEES: Final[str] = """
+def fail() -> int64:
+    raise ValueError("first")
+
+def fail_type() -> int64:
+    raise TypeError("second")
+
+def make(v: int64) -> Item:
+    return Item(v)
+
+def first(a: Item, n: int64) -> int64:
+    return n
+
+def count(xs: list[Item], n: int64) -> int64:
+    return len(xs) + n
+"""
+
+_AUDIT: Final[str] = """
+def audit(expected_alive: int64) -> int64:
+    leaked: int64 = 0
+    for is_alive in alive:
+        if is_alive:
+            leaked = leaked + 1
+    if leaked == expected_alive and destroyed_twice == 0 and created - destroyed == expected_alive:
+        return 42
+    return 1
+"""
+
+# Counts how often the ``finally`` body ran.
+_BUMP: Final[str] = """
+runs: int64 = 0
+
+def bump() -> int64:
+    global runs
+    runs = runs + 1
+    return 0
+"""
+
+_PROTECTED_RAISES: Final[str] = 'raise ValueError("first")'
+_BODY_RUNS: Final[str] = "total = bump()"
+
+# Bodies that end with an exception raised by a call, each with other values alive at the
+# call: a by-value copy of a parameter, a list literal, the result of a call stored in one,
+# the values of an earlier statement, and values made in a nested scope or in a loop. The
+# last body declares a variable of its own, which makes the function use the runtime
+# cleanup stack.
+_RAISING_BODIES: Final[dict[str, str]] = {
+    "argument_copy": "total = first(item, fail_type())",
+    "list_literal": "total = count([Item(1), Item(2)], fail_type())",
+    "call_in_a_literal": "total = count([Item(1), make(2)], fail_type())",
+    "after_a_returned_call": (
+        "total = count([Item(1), Item(2)], 0)\n"
+        "total = total + count([Item(3), Item(4)], fail_type())"
+    ),
+    "in_a_nested_scope": "if total == 0:\n    total = count([Item(1), Item(2)], fail_type())",
+    "in_a_loop": "for i in range(2):\n    total = count([Item(1)], fail_type())",
+    "with_a_variable_of_the_body": (
+        "xs: list[Item] = [Item(1), Item(2)]\ntotal = count([Item(3)], fail_type())"
+    ),
+}
+
+# Protected blocks that leave temporaries behind: a list literal with its elements and their
+# copies, and the temporaries of an earlier statement, which a scope keeps until it ends.
+_PROTECTED_WITH_TEMPORARIES: Final[dict[str, str]] = {
+    "one_statement": "total = count([Item(1), Item(2)], fail())",
+    "after_a_returned_call": (
+        "total = first(item, 0)\ntotal = count([Item(1), Item(2)], fail())"
+    ),
+}
+
+# Bodies that raise after the protected block raised. The first two raise only under a
+# condition, and the second one has made a copy of the parameter before.
+_RAISING_AFTER_PROTECTED: Final[dict[str, str]] = {
+    "raise": 'if total == 0:\n    raise TypeError("second")',
+    "call_then_raise": 'total = first(item, 0)\nif total == 0:\n    raise TypeError("second")',
+    "call": "total = count([make(5)], fail_type())",
+}
+
+# Where the exception that leaves the ``try`` is handled.
+_PLACEMENTS: Final[dict[str, bool]] = {
+    "leaving_function": False,
+    "caught_in_function": True,
+}
+
+
+def _lines(statements: str, margin: str) -> list[str]:
+    """Return the lines of ``statements`` that hold something, each behind ``margin``."""
+
+    return [margin + line for line in statements.split("\n") if line.strip()]
+
+
+def _exercise(
+    protected: str, body: str, *, caught: bool, takes_item: bool = True
+) -> str:
+    """Return ``exercise``: ``protected`` in a ``try`` whose ``finally`` body is ``body``.
+
+    With ``caught``, ``exercise`` handles the exceptions of the ``try`` itself and returns
+    ``-1`` for a ``ValueError`` and ``-2`` for a ``TypeError``; otherwise they reach ``main``.
+    It takes an ``Item`` by value when ``takes_item``, so that the body can copy it again.
+    """
+
+    margin = " " * (8 if caught else 4)
+    lines = [
+        f"def exercise({'item: Item' if takes_item else ''}) -> int64:",
+        "    total: int64 = 0",
+    ]
+    if caught:
+        lines.append("    try:")
+    lines += [margin + "try:"]
+    lines += _lines(protected, margin + "    ")
+    lines += [margin + "finally:"]
+    lines += _lines(body, margin + "    ")
+    if caught:
+        lines += [
+            "    except ValueError:",
+            "        return -1",
+            "    except TypeError:",
+            "        return -2",
+        ]
+    lines.append("    return total")
+    return "\n" + "\n".join(lines) + "\n"
+
+
+def _main(expected: int, *, runs: int = 1, call: str = "exercise(item)") -> str:
+    """Return a ``main`` that runs ``exercise`` and checks its result, the runs and the values.
+
+    It owns one ``Item``, which has to stay alive, and every other ``Item`` has to have been
+    destroyed exactly once. The body of the ``finally`` clause has to have run ``runs`` times.
+    """
+
+    return f"""
+def main() -> int64:
+    global runs
+    runs = 0
+    result: int64 = 0
+    item: Item = Item(3)
+    try:
+        result = {call}
+    except ValueError:
+        result = -1
+    except TypeError:
+        result = -2
+    if result != {expected}:
+        return 2
+    if runs != {runs}:
+        return 3
+    if audit(1) != 42:
+        return 4
+    return 42
+"""
+
+
+def _program(declarations: str, exercise: str, main: str) -> str:
+    return _TRACKED_ITEM + _CALLEES + _AUDIT + _BUMP + declarations + exercise + main
+
+
+def _finally_program(protected: str, body: str, *, caught: bool, expected: int) -> str:
+    """Return a program running ``protected`` under ``try``/``finally`` with the body ``body``."""
+
+    return _program(
+        "",
+        _exercise(protected, _BODY_RUNS + "\n" + body, caught=caught),
+        _main(expected),
+    )
+
+
+def _compile(source: str, tmpdir: str) -> str:
+    source_path = Path(tmpdir) / "case.cy"
+    _ = source_path.write_text(source, encoding="utf-8")
+    return compile_file(str(source_path), search_paths=[tmpdir], compiled={})
+
+
+def _run(source: str, *, module_name: str, opt_level: int) -> InProcessRunResult:
+    """Compile ``source`` and run its ``main`` under LLJIT, capturing what it prints."""
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ir = _compile(source, tmpdir)
+    return run_linked_main_result(ir, module_name=module_name, opt_level=opt_level)
+
+
+def _assert_success(test_case: unittest.TestCase, source: str, name: str) -> None:
+    for opt_level in (0, 2):
+        with test_case.subTest(opt_level=opt_level):
+            result = _run(
+                source, module_name=f"{name}_o{opt_level}", opt_level=opt_level
+            )
+            test_case.assertEqual(result.returncode, _SUCCESS, result.stderr)
+
+
+class FinallyBodyCleanupTests(unittest.TestCase):
+    """A ``finally`` body that runs for an exception destroys every value on its way out."""
+
+    def test_a_call_of_the_body_destroys_what_the_body_made(self) -> None:
+        # The protected block raised, so the body runs for that exception. Its own call
+        # raises after earlier values of the body were made: they are destroyed, and the
+        # exception of the body goes on.
+        for placement, caught in _PLACEMENTS.items():
+            for body, statements in _RAISING_BODIES.items():
+                with self.subTest(placement=placement, body=body):
+                    _assert_success(
+                        self,
+                        _finally_program(
+                            _PROTECTED_RAISES, statements, caught=caught, expected=-2
+                        ),
+                        f"finally_body_raises_{placement}_{body}",
+                    )
+
+    def test_a_call_of_the_body_destroys_what_the_protected_block_owned(self) -> None:
+        # The protected block stops in the middle of a statement and still owns its
+        # temporaries when the body runs. The body raises: those temporaries are destroyed
+        # as well, before the locals of the function.
+        for placement, caught in _PLACEMENTS.items():
+            for protected, block in _PROTECTED_WITH_TEMPORARIES.items():
+                for body, statements in _RAISING_AFTER_PROTECTED.items():
+                    with self.subTest(
+                        placement=placement, protected=protected, body=body
+                    ):
+                        _assert_success(
+                            self,
+                            _finally_program(
+                                block, statements, caught=caught, expected=-2
+                            ),
+                            f"finally_body_after_protected_{placement}_{protected}_{body}",
+                        )
+
+    def test_a_body_that_raises_after_a_returned_call_leaves_nothing_behind(
+        self,
+    ) -> None:
+        # Nothing raised before the body, so it runs at the end of the protected block.
+        for body, statements in _RAISING_BODIES.items():
+            with self.subTest(body=body):
+                _assert_success(
+                    self,
+                    _finally_program(
+                        "total = first(item, 0)", statements, caught=False, expected=-2
+                    ),
+                    f"finally_body_raises_after_call_{body}",
+                )
+
+    def test_return_in_the_body_destroys_what_the_protected_block_owned(self) -> None:
+        # The return of the body replaces the exception of the protected block, whose
+        # temporaries are destroyed before the function returns.
+        exercise = """
+def exercise(item: Item) -> int64:
+    total: int64 = 0
+    try:
+        total = count([Item(1), Item(2)], fail())
+    finally:
+        total = bump()
+        return 5
+    return total
+"""
+        _assert_success(self, _program("", exercise, _main(5)), "finally_body_return")
+
+    def test_break_and_continue_in_the_body_destroy_what_the_protected_block_owned(
+        self,
+    ) -> None:
+        # Either statement leaves the loop or starts its next iteration while the protected
+        # block still owns its temporaries. ``break`` ends the loop after the first
+        # iteration, ``continue`` runs a second one.
+        for leaving, runs in (("break", 1), ("continue", 2)):
+            with self.subTest(leaving=leaving):
+                exercise = f"""
+def exercise(item: Item) -> int64:
+    total: int64 = 0
+    for i in range(2):
+        try:
+            total = count([Item(1), Item(2)], fail())
+        finally:
+            total = bump()
+            {leaving}
+    return total
+"""
+                _assert_success(
+                    self,
+                    _program("", exercise, _main(0, runs=runs)),
+                    f"finally_body_{leaving}",
+                )
+
+    def test_the_body_runs_once_when_its_call_raises(self) -> None:
+        # The exception raised by the body replaces the one the body ran for; it must not
+        # start the body again. ``flaky`` raises five times and then returns, so a lowering
+        # that re-enters the body ends instead of hanging and fails on the count.
+        flaky = """
+def flaky() -> int64:
+    global runs
+    runs = runs + 1
+    if runs > 5:
+        return 0
+    raise TypeError("second")
+"""
+        for protected, name in (
+            ("return fail()", "after_a_return"),
+            (_PROTECTED_RAISES, "after_a_raise"),
+        ):
+            for placement, caught in _PLACEMENTS.items():
+                with self.subTest(protected=name, placement=placement):
+                    _assert_success(
+                        self,
+                        _program(
+                            flaky,
+                            _exercise(
+                                protected,
+                                "total = flaky()",
+                                caught=caught,
+                                takes_item=False,
+                            ),
+                            _main(-2, call="exercise()"),
+                        ),
+                        f"finally_body_runs_once_{name}_{placement}",
+                    )
+
+    def test_the_body_destroys_its_own_values_before_those_of_the_block(self) -> None:
+        # ``Tracked`` notes its tag when it is destroyed. The body raised while its argument
+        # copy and the value the copy was made from were alive; the protected block had
+        # stopped with a copy and a value of its own alive. The four values are destroyed
+        # from the newest to the oldest: each copy before the value it was made from, and
+        # those of the body before those of the protected block. A value destroyed twice or
+        # never would change the sequence as well.
+        program = """
+order: list[int64] = []
+
+class Tracked:
+    tag: int64
+    def __init__(self, t: int64):
+        self.tag = t
+    def __assign__(self, other: cref[Tracked]):
+        self.tag = other().tag
+    def __del__(self):
+        global order
+        order.append(self.tag)
+
+def first(a: Tracked, n: int64) -> int64:
+    return n
+
+def fail() -> int64:
+    raise ValueError("first")
+
+def fail_type() -> int64:
+    raise TypeError("second")
+
+def exercise() -> int64:
+    total: int64 = 0
+    try:
+        total = first(Tracked(1), fail())
+    finally:
+        total = first(Tracked(2), fail_type())
+    return total
+
+def main() -> int64:
+    result: int64 = 0
+    try:
+        result = exercise()
+    except TypeError:
+        result = -2
+    if result != -2:
+        return 2
+    code: int64 = 0
+    for tag in order:
+        code = code * 10 + tag
+    if code != 2211:
+        return 3
+    return 42
+"""
+        _assert_success(self, program, "finally_body_destruction_order")
+
+
+if __name__ == "__main__":
+    unittest.main()

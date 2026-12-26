@@ -23,6 +23,7 @@ from cyc.mir.cleanup_landing_pads import (
 from cyc.mir.cleanup_models import mir_hir_type, required_class_cleanup_metadata
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
+    FINALLY_BODY_UNWIND_REGION_NAME,
     MirBeginCatchInstr,
     MirCatchClause,
     MirEHRegion,
@@ -220,9 +221,10 @@ class ExceptionRaiseDispatchMixin:
         is owned from its copy to the call that takes it, and every call in between has a pad
         already.
 
-        In a ``finally`` region the calls share the pad of the region, which is filled in when
-        the protected block ends and also serves the calls made before a release, so values
-        released by a call there have to stay in it.
+        In the region of a protected block the calls share the pad of the region, which is
+        filled in when the block ends and also serves the calls made before a release, so
+        values released by a call there have to stay in it. The calls of a ``finally`` body
+        lowered for a pending exception keep a pad of their own.
         """
 
         return (
@@ -608,7 +610,8 @@ class ExceptionRaiseDispatchMixin:
 
         Only the regions of a ``finally`` clause have such a pad. It is filled in when the
         protected block ends, so it serves every call of the block, whatever is released in
-        between.
+        between. The region that receives what the ``finally`` body raises is not one of them:
+        its pad ends the pending exception and destroys nothing of the body.
         """
 
         if not self._uses_zero_cost_exceptions():
@@ -616,7 +619,10 @@ class ExceptionRaiseDispatchMixin:
         stack = self._zero_cost_eh_region_stack
         if not stack:
             return False
-        return stack[-1].name.startswith("zero_finally")
+        name = stack[-1].name
+        return (
+            name.startswith("zero_finally") and name != FINALLY_BODY_UNWIND_REGION_NAME
+        )
 
     def _outer_zero_cost_unwind_label(self: ExceptionLoweringHost) -> str | None:
         if not self._uses_zero_cost_exceptions():

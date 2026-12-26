@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
+    FINALLY_BODY_UNWIND_REGION_NAME,
     MirBeginCatchInstr,
     MirBuildStrValueInstr,
     MirCatchClause,
@@ -41,17 +42,34 @@ from cyc.mir.lower_contract import FinallyBody
 class ExceptionFinallyCleanupRegionsMixin:
     """Encapsulate zero-cost EH behavior for zero_cost_lowering."""
 
-    def _build_zero_cost_finally_call_override_region(
+    def _build_zero_cost_finally_body_unwind_region(
         self: ExceptionLoweringHost,
-        old_landing_pad: MirLandingPad,
         *,
-        region_name: str,
-        parent_unwind_label: str | None = None,
-        old_exception: MirCatchLandingSequence | None = None,
+        parent_unwind_label: str | None,
+        pending_exception: MirCatchLandingSequence | None,
     ) -> MirEHRegion:
+        """Build the region that receives what the ``finally`` body raises.
+
+        The landing pad ends the exception the body ran for, destroys the locals when that
+        exception was leaving the function and lets the new one continue. It destroys nothing
+        the body owns: the values alive in the body are destroyed before an exception
+        reaches the pad.
+
+        Args:
+            parent_unwind_label: Landing pad the pending exception was going to, ``None`` at
+                the function exit.
+            pending_exception: The exception the body runs for, or ``None`` when it was not
+                caught because nothing can override it.
+
+        Returns:
+            The region to lower the body in.
+        """
+
         mf = self._current_func
         saved_block = self._current_block
-        landing_block = mf.new_block(f"{region_name}_cleanup_landing")
+        landing_block = mf.new_block(
+            f"{FINALLY_BODY_UNWIND_REGION_NAME}_cleanup_landing"
+        )
         landing_pad = MirLandingPad(
             label=landing_block.label,
             cleanup=True,
@@ -70,15 +88,12 @@ class ExceptionFinallyCleanupRegionsMixin:
             mf.personality = DEFAULT_EH_PERSONALITY
 
         self.activate_mir_block(landing_block)
-        if old_exception is None:
-            old_exception = self._emit_zero_cost_finally_pending_exception_sequence(
-                old_landing_pad
+        if pending_exception is not None:
+            self._emit_exception_payload_dynamic_value_cleanup(
+                pending_exception.payload,
+                pending_exception.type_id,
             )
-        self._emit_exception_payload_dynamic_value_cleanup(
-            old_exception.payload,
-            old_exception.type_id,
-        )
-        self._current_block.instructions.append(MirEndCatchInstr())
+            self._current_block.instructions.append(MirEndCatchInstr())
         is_function_exit = self._is_function_exit_unwind_label(parent_unwind_label)
         if is_function_exit and self._zero_cost_function_needs_cleanup():
             previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
@@ -104,7 +119,9 @@ class ExceptionFinallyCleanupRegionsMixin:
             )
         self.activate_mir_block(saved_block)
 
-        region = MirEHRegion(name=region_name, landing_pad=landing_pad)
+        region = MirEHRegion(
+            name=FINALLY_BODY_UNWIND_REGION_NAME, landing_pad=landing_pad
+        )
         mf.eh_regions.append(region)
         return region
 
