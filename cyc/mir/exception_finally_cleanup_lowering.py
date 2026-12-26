@@ -34,6 +34,32 @@ def _block_is_open(block: MirBasicBlock) -> bool:
     return block.terminator is None
 
 
+def _cleanup_list_of_the_body_run_for_an_exception(
+    protected_cleanup_vars: list[CleanupEntry],
+    current_cleanup_vars: list[CleanupEntry],
+) -> list[CleanupEntry]:
+    """Return the cleanup list the copy of a ``finally`` body starts with.
+
+    The protected block still owns what it owned when the exception was raised, so its
+    longest list is the base. A variable of the body that owns a resource is registered
+    where the body is lowered first, on the normal path: a ``for`` target and a variable a
+    ``match`` case binds are registered only where they are first bound. That registration
+    is what makes a store into the variable put it back on the cleanup stack, so the
+    variables of the body follow the entries of the protected block.
+    """
+
+    protected = {(entry.kind, entry.variable_name) for entry in protected_cleanup_vars}
+    return [
+        *protected_cleanup_vars,
+        *(
+            entry
+            for entry in current_cleanup_vars
+            if not entry.variable_name.startswith("%")
+            and (entry.kind, entry.variable_name) not in protected
+        ),
+    ]
+
+
 class ExceptionFinallyCleanupLoweringMixin:
     """Encapsulate zero-cost EH behavior for zero_cost_lowering."""
 
@@ -278,7 +304,10 @@ class ExceptionFinallyCleanupLoweringMixin:
         The protected block still owns the temporaries it owned when the exception was
         raised, so the cleanup list is the longest one seen in that block and the values from
         ``cleanup_start`` on are cleaned up as the body leaves them: by a ``raise``, a
-        ``return``, ``break``, ``continue`` or a call that raises.
+        ``return``, ``break``, ``continue`` or a call that raises. The list also keeps the
+        variables of the body that were registered when it was lowered for the normal path,
+        because only a registered variable is put back on the cleanup stack when it is
+        stored into.
 
         A call of the body that raises unwinds to a pad of its own, which destroys those
         values before the exception reaches the landing pad of ``region``. That pad is
@@ -328,7 +357,11 @@ class ExceptionFinallyCleanupLoweringMixin:
             )
         )
         saved_cleanup_vars = self._cleanup_vars
-        self.replace_cleanup_entries(list(outgoing_cleanup_vars))
+        self.replace_cleanup_entries(
+            _cleanup_list_of_the_body_run_for_an_exception(
+                outgoing_cleanup_vars, saved_cleanup_vars
+            )
+        )
         try:
             if body_region is not None:
                 with self._zero_cost_eh_region(body_region):

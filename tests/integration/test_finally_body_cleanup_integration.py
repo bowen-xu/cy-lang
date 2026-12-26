@@ -194,6 +194,29 @@ _EXIT_WITH_A_RAISING_CALL: Final[dict[str, str]] = {
 _PENDING_EXCEPTIONS: Final[dict[str, int]] = {"Failure(1)": 1, 'ValueError("first")': 0}
 
 
+# Protected blocks that raise from a call, so the ``try`` statement also has a normal path
+# and its body is lowered for that path before it is lowered for the exception: the block,
+# the exception it raises and how many payloads that exception owns.
+_RAISING_CALLS: Final[dict[str, tuple[str, int]]] = {
+    "failure": ("total = fail_with(1)", 1),
+    "value_error": ("total = fail()", 0),
+}
+
+# Bodies with a loop whose target is bound there for the first time and owns what it is
+# given: the statements and what ``main`` sees, ``None`` when the exception goes on.
+_LOOP_TARGET_BODIES: Final[dict[str, tuple[str, int | None]]] = {
+    "over_a_list_literal": (
+        "for x in [Item(1), Item(2)]:\n    total = count([x], 0)",
+        None,
+    ),
+    "over_a_variable": (
+        "xs: list[Item] = [Item(1), Item(2)]\nfor x in xs:\n    total = count([x], 0)",
+        None,
+    ),
+    "without_a_call": ("for x in [Item(1), Item(2)]:\n    total = total + 1", None),
+}
+
+
 # Bodies with a loop of their own that ``break`` or ``continue`` leaves, so the body goes on
 # with the exception it ran for until a later statement or the end of the body. The
 # statements, what ``main`` sees (``None``: the exception goes on) and how many payloads the
@@ -626,6 +649,29 @@ def main() -> int64:
                             ),
                         ),
                         f"finally_body_inner_loop_{case}_{owns}",
+                    )
+
+    def test_a_loop_target_of_the_body_is_destroyed_when_the_body_runs_for_an_exception(
+        self,
+    ) -> None:
+        # The protected block raises from a call, so the body is lowered for the normal path
+        # first. A loop target is registered once per function, there, and that is what puts
+        # each value of the target back on the cleanup stack. The copy of the body that runs
+        # for the exception has to keep the registration, or every value of the target leaks.
+        for raises, (protected, owned) in _RAISING_CALLS.items():
+            goes_on = 1 if owned else -1
+            for owns, (body, leaves_with) in _LOOP_TARGET_BODIES.items():
+                with self.subTest(protected=raises, body=owns):
+                    _assert_success(
+                        self,
+                        _program(
+                            _TRACKED_FAILURE,
+                            _exercise(protected, body, caught=False, takes_item=False),
+                            _payload_main(
+                                goes_on if leaves_with is None else leaves_with, owned
+                            ),
+                        ),
+                        f"finally_body_loop_target_{raises}_{owns}",
                     )
 
 
