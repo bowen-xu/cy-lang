@@ -26,6 +26,8 @@ class MirModule:
     type_defs: list[MirTypeDef]       # variant/class 的类型信息
 ```
 
+`functions` 依次保存声明遍历顺序下的定义和 external 声明，其后是函数值、模块生命周期函数和嵌套函数。标准库 prelude 的定义只有在已 lowering 的代码引用它、codegen 按类型解析到它、或 `vref` 见证表需要它时才在其中；其余的根本不被 lowering（见 [`pipeline.zh-CN.md`](pipeline.zh-CN.md) 的 MIR Lowering 一节）。
+
 ### 2.2 MirFunction
 
 ```python

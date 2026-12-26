@@ -187,6 +187,9 @@ Read:
 - `cyc/mir/control_flow.py`
 - `cyc/mir/lifetimes.py`
 - `cyc/mir/cleanup.py`
+- `cyc/mir/function_module_orchestration.py`
+- `cyc/mir/prelude_definition_demand.py`
+- `cyc/mir/mir_references.py`
 
 Reading goals:
 
@@ -194,6 +197,7 @@ Reading goals:
 - Inspect `MirLowerer`'s mixin composition: `lower.py` acts as the dispatch hub while feature semantics live in focused mixins.
 - Trace a single function through parameter lowering, local variable slots, expression temporaries, and return cleanup.
 - Understand how HIR-resolved metadata is consumed; MIR should not re-guess overloads or typing rules.
+- See which definitions a module ends up with: `MirModuleLoweringOrchestrator.run()` lowers the declarations, the function values and the lifecycle functions, then asks `PreludeDefinitionDemand.resolve()` for the prelude definitions that MIR refers to. `MirReferenceScanner` is the one place that decides what a lowered function refers to; the methods codegen resolves from a type and the methods a `vref` witness table can call are the exceptions `PreludeDefinitionDemand` has to know about.
 
 ## 8. Feature-Specific MIR Subsystems
 

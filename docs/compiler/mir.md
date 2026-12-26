@@ -26,6 +26,8 @@ class MirModule:
     type_defs: list[MirTypeDef]       # Type metadata for variants/classes
 ```
 
+`functions` holds the definitions and the external declarations in the order of the declaration walk, followed by the function values, the module lifecycle functions and the nested functions. A definition of the standard-library prelude is in it only when the lowered code refers to it, when codegen resolves it from a type, or when a `vref` witness table needs it; the other ones are not lowered at all ([`pipeline.md`](pipeline.md), MIR Lowering).
+
 ### 2.2 MirFunction
 
 ```python

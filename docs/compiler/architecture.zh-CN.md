@@ -162,6 +162,7 @@ HIR 到 backend 的稳定契约包括：
 主要任务：
 
 - 函数、class method lowering，以及跨标准库与用户泛型类统一传播的递归 `CallableStorageAbi` 元数据（`callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的类 `fields`）。一个类型的 ABI 每张 class 表只解析一次（`CallableStorageAbiResolver`），模块可能提到的运行期 vref 目标每个模块只收集一次（`cyc/mir/runtime_vref_targets.py`）。
+- 按需 lowering 模块中标准库 prelude 的定义（`cyc/mir/prelude_definition_demand.py`、`cyc/mir/mir_references.py`）。标准库 prelude 的函数和方法具有 internal linkage，只有在已 lowering 的 MIR 指名它时，或 codegen 按类型解析到它时才被 lowering；codegen 对模块用到的 class 的 `__del__`、`__hash__`、`__eq__` 和 `__assign__`，以及 `vref` 的见证表这样做。用户定义和 external 声明总是就地 lowering，linkage 不变。什么算作引用见 [`pipeline.zh-CN.md`](pipeline.zh-CN.md)。
 - 表达式 lowering 到三地址码。
 - `if`、`while`、`for`、`break`、`continue` lowering。
 - tuple、class field、method call 的基础 lowering。

@@ -157,6 +157,7 @@ Output: `MirModule`, containing `MirFunction`, `MirBasicBlock`, and `MirInstr`.
 Key responsibilities:
 
 - Lowering functions, class methods, and recursive `CallableStorageAbi` metadata (`callable`, `ref`, `array`, `tuple`, `variant`, and cycle-guarded class `fields`) uniformly across stdlib and user generic classes. The ABI of a type is resolved once per class table (`CallableStorageAbiResolver`), and the runtime vref targets a module can mention are collected once per module (`cyc/mir/runtime_vref_targets.py`).
+- Lowering the prelude definitions of the module on demand (`cyc/mir/prelude_definition_demand.py`, `cyc/mir/mir_references.py`). A function or method of the standard-library prelude has internal linkage and is lowered only when the MIR lowered so far names it, or when codegen resolves it from a type, which it does for `__del__`, `__hash__`, `__eq__` and `__assign__` of a class the module uses and for the witness table of a `vref`. User definitions and external declarations are always lowered, in place and with their linkage. [`pipeline.md`](pipeline.md) describes what counts as a reference.
 - Lowering expressions into three-address code.
 - Lowering `if`, `while`, `for`, `break`, and `continue`.
 - Basic lowering of tuples, class fields, and method calls.
