@@ -161,9 +161,12 @@ class ExceptionCatchPayloadCleanupMixin:
             )
             return match_var
 
+        # The comparisons end up in the program. The order of the set of builtin names depends
+        # on the hash seed of the compiler process, so it is walked in sorted order; the
+        # classes follow their declaration order.
         matching_ids = [
             self._exception_type_id(name)
-            for name in BUILTIN_EXCEPTIONS
+            for name in sorted(BUILTIN_EXCEPTIONS)
             if exception_matches(name, caught_name)
         ]
         matching_ids.extend(
