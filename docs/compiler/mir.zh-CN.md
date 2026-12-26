@@ -251,9 +251,9 @@ variant 方法派发仍属于后续工作；当前已支持 `{tag, data}` 构造
 
 可能 unwind 的调用会变成带 normal 边和 unwind 边的 invoke（`MirInvokeTerminator`）。在控制流不需要运行时 cleanup 栈的函数里（`cyc/mir/dynamic_cleanup.py` 的 `function_needs_dynamic_cleanup`），异常 region 之外调用时仍有 owned 值存活的调用点会 unwind 到一个 landing pad，该 pad 按逆序销毁所有存活的 cleanup 条目，然后 resume 异常，或把它 rethrow 给外层 region；在 `main` 里这个 region 是未捕获异常的处理者。存活值相同、所有权状态也相同的调用点需要同样的销毁，所以它们共用一个 pad（`cyc/mir/cleanup_landing_pads.py`）：只要 pad 覆盖的条目没有变化、此后新增的条目在这里都不销毁任何东西，后来的调用就可以用这个 pad。只有 class 值参与描述，所以调用时还有 owned 的 tuple、array、variant 或 callable 存活的调用点会有自己的 pad，构造函数一旦初始化了字段也是如此。带 `finally` 子句的 `try` 块里，各调用共用这个块的 landing pad，它在块结束时生成；只有 `except` 子句的 `try` 块里，各调用点仍有自己的 pad，由它 rethrow 给处理者。
 
-容器字面量从 `__init__` 之后起就是 owned 的，早于其元素的 lowering，所以在它存活期间发出的每个可能 unwind 的调用都会释放它。对于 `total = g([g([… g([x]) …])])` 这样的嵌套调用，每一层的字面量在内层 lowering 期间都存活，最内层调用返回之后所有字面量也都存活。每个 pad 都必须释放它的调用点处存活的所有字面量，所以 cleanup 仍随嵌套深度的平方增长。共用之后每层只剩一个 pad：嵌套 50 层时 `main` 约有 7,500 条 MIR 指令，而每个调用点一个 pad 时约有 51,500 条。正常路径仍是线性的。每一处销毁都是可达的：外层各 list 已经分配，内层调用抛异常时必须释放。只有让存活值集合不同的 pad 之间也共享 cleanup 代码，或者在运行时保存 unwinding 记录，才能消除平方增长。
+容器字面量从 `__init__` 之后起就是 owned 的，早于其元素的 lowering，所以在它存活期间发出的每个可能 unwind 的调用都会释放它。对于 `total = g([g([… g([x]) …])])` 这样的嵌套调用，每一层的字面量在内层 lowering 期间都存活，最内层调用返回之后所有字面量也都存活。每个 pad 都必须释放它的调用点处存活的所有字面量，所以 cleanup 仍随嵌套深度的平方增长。共用之后每层只剩一个 pad：嵌套 50 层时 `main` 约有 7,500 条 MIR 指令，而每个调用点一个 pad 时约有 51,500 条。正常路径仍是线性的。每一处销毁都是可达的：外层各 list 已经分配，内层调用抛异常时必须释放。在只有 `except` 子句的 `try` 块里，以及在 `except` 体里，同样的嵌套调用占用的指令数相同。只有让存活值集合不同的 pad 之间也共享 cleanup 代码，或者在运行时保存 unwinding 记录，才能消除平方增长。
 
-按值传递的 class 实参会被求值到一个 snapshot 槽里，由调用方守卫，直到该调用取得所有权。调用之前生成的 landing pad 会检查这个守卫，因为后面的实参可能抛异常。在异常 region 之外，从该调用起生成的 cleanup 会跳过这个 snapshot，该调用本身也可以 unwind 到 snapshot 存在之前记录的 pad。在异常 region 之内守卫要保留。带 `finally` 子句时，以及在 `except` 体里，各调用共用一个在 region 结束时才生成的 pad，它同时服务于释放之前的调用。只有 `except` 子句的 `try` 块里，每个调用有自己的 pad，但之前各次调用释放的 snapshot 仍留在 cleanup 列表里，这使每层嵌套多出一组存活值。
+按值传递的 class 实参会被求值到一个 snapshot 槽里，由调用方守卫，直到该调用取得所有权。调用之前生成的 landing pad 会检查这个守卫，因为后面的实参可能抛异常。从该调用起，cleanup 会跳过这个 snapshot，该调用本身也可以 unwind 到 snapshot 存在之前记录的 pad。只要调用的 pad 是随调用本身生成的，这一点就成立：在异常 region 之外、只有 `except` 子句的 `try` 块里、`except` 体里，在 `finally` region 之内也是如此。以后才填充的 pad（包括 `try` 块的 unmatched 路径和外层 `finally` 的 cleanup）只会在该调用的 pad 释放完调用方仍拥有的值之后运行。带 `finally` 子句时守卫要保留：块里的各调用共用这个块的 landing pad，它在块结束时才生成，同时服务于释放之前的调用。
 
 ---
 
