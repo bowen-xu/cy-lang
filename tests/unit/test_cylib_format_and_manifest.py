@@ -288,6 +288,19 @@ class NativeImageExtractionTests(unittest.TestCase):
         self.assertIn('section "__CY,__cymeta"', darwin_ir)
         self.assertIn('section ".cymeta"', linux_ir)
 
+    def test_cymeta_section_ir_starts_its_code_with_a_function_that_never_unwinds(self) -> None:
+        ir = cymeta_section_ir(
+            b"\x01\x02", symbol="__cymeta_demo", target_triple="arm64-apple-darwin25.0.0"
+        )
+
+        # The linker records an unwind entry where the `__text` of the object starts. Without a
+        # function there, the entry falls on the first function of the Cy support runtime.
+        self.assertEqual(ir.count("\ndefine "), 1)
+        self.assertIn(
+            "define private void @__cymeta_code_anchor() nounwind noinline {\nentry:\n  ret void\n}",
+            ir,
+        )
+
 
 class ManifestAndArchiveTests(unittest.TestCase):
     """Verify manifest serialization, SourceSpan roundtrips, and archive validation."""

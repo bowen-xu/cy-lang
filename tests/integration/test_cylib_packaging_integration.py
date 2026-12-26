@@ -93,6 +93,73 @@ def main() -> int64:
 """
 
 
+def _uint(image: bytes, offset: int, width: int) -> int:
+    """Read one little-endian unsigned integer of ``width`` bytes from a Mach-O image."""
+
+    return int.from_bytes(image[offset : offset + width], "little")
+
+
+def _unwind_info_offset(image: bytes) -> int | None:
+    """Return the file offset of the ``__unwind_info`` section of a Mach-O 64 image."""
+
+    if len(image) < 32 or _uint(image, 0, 4) != 0xFEEDFACF:
+        return None
+    command_count = _uint(image, 16, 4)
+    command = 32
+    for _ in range(command_count):
+        kind, size = _uint(image, command, 4), _uint(image, command + 4, 4)
+        if kind == 0x19 and image[command + 8 : command + 24].rstrip(b"\0") == b"__TEXT":
+            for index in range(_uint(image, command + 64, 4)):
+                header = command + 72 + 80 * index
+                if image[header : header + 16].rstrip(b"\0") == b"__unwind_info":
+                    return _uint(image, header + 48, 4)
+        command += size
+    return None
+
+
+def _shared_unwind_function_starts(image: bytes) -> list[int]:
+    """Return the function starts that two entries of the compact unwind table of an image name.
+
+    The linker records an unwind entry where the ``__text`` of each object it links starts. A
+    dynamic ``.cylib` embeds its ``cymeta`` container through an object that holds no other
+    code, so an empty ``__text`` of that object puts its entry on the first function of the Cy
+    support runtime. Which of two entries at one start the unwinder reads is not defined, and
+    the one without unwind information makes a throw through that function terminate.
+
+    Args:
+        image: The bytes of a Mach-O 64 image. Any other image has no such table.
+
+    Returns:
+        The sorted function offsets that more than one entry of the table names.
+    """
+
+    base = _unwind_info_offset(image)
+    if base is None:
+        return []
+    index_offset, index_count = _uint(image, base + 20, 4), _uint(image, base + 24, 4)
+    shared: set[int] = set()
+    for index in range(index_count):
+        entry = base + index_offset + 12 * index
+        first, page = _uint(image, entry, 4), _uint(image, entry + 4, 4)
+        if page == 0 or _uint(image, base + page, 4) != 3:
+            # No second-level page, or a regular one the Cy linker does not emit.
+            continue
+        second = _uint(image, base + page + 4, 4)
+        if second & 0xFFFF == 12:
+            # lld keeps the entry offset and the entry count in 16-bit fields.
+            entries, count = 12, second >> 16
+        else:
+            # The layout of the classic linker has 32-bit fields after a 20-byte header.
+            entries, count = second, _uint(image, base + page + 8, 4)
+        starts = [
+            # A compressed entry keeps the function offset in its low 24 bits.
+            first + (_uint(image, base + page + entries + 4 * item, 4) & 0x00FFFFFF)
+            for item in range(count)
+        ]
+        shared.update(start for start in starts if starts.count(start) > 1)
+    return sorted(shared)
+
+
 def _run_cli(args: list[str], *, cache_dir: Path, cwd: Path) -> subprocess.CompletedProcess[str]:
     """Invoke `python -m cyc.main` with an isolated `CY_CACHE_DIR`."""
 
@@ -209,6 +276,7 @@ class CylibPackagingIntegrationTests(unittest.TestCase):
             self.assertIsNotNone(detect_native_image(raw))
             self.assertIsNotNone(extract_cymeta_section(raw))
             archive = CylibArchive.read(str(cylib_out))
+            self.assertEqual(_shared_unwind_function_starts(raw), [])
             self.assertEqual(archive.manifest.linkage, Linkage.DYNAMIC)
 
             native_lib = ctypes.CDLL(str(cylib_out))

@@ -77,6 +77,7 @@ Both `.cylib` metadata and `.cyd` cache indices share the binary `SectionContain
 - **Dynamic `.cylib`**: The file is a standard Mach-O 64-bit or ELF64 shared library—system loaders (`dyld` / `ld.so` / `dlopen`) inspect binary headers rather than file extensions. Its `cymeta` container is embedded into a read-only data section via `cymeta_section_ir()` (`cyc/cylib/native_image.py`):
   - Mach-O: segment `__CY`, section `__cymeta` (`__CY,__cymeta`)
   - ELF: section `.cymeta`
+  - The object that carries the section also defines a one-instruction private function (`__cymeta_code_anchor`). The Mach-O linker records an unwind entry where the `__text` of every object starts; the `__text` of an object without code is empty, which would put that entry on the first function of the Cy support runtime instead, and a throw through that function could then fail to unwind.
   - `CylibArchive.from_bytes()` transparently accepts both bare static containers and Mach-O/ELF images, and enforces that `manifest.linkage` matches the container's physical form.
   - During `cy run`, `CylibLinkPlan.load_dynamic_images()` opens dynamic `.cylib` images via `ctypes.CDLL(..., mode=ctypes.RTLD_GLOBAL)`; during `cy build`, the dynamic `.cylib` is passed directly to the linker.
 
