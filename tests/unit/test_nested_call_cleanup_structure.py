@@ -8,6 +8,10 @@ from collections import Counter
 from pathlib import Path
 from typing import Final, cast, override
 
+from cyc.codegen.function_codegen_contracts import (
+    branch_target_label,
+    conditional_branch_labels,
+)
 from cyc.compiler import compile_file
 from cyc.mir.eh import (
     FINALLY_BODY_UNWIND_REGION_NAME,
@@ -337,23 +341,78 @@ def _cleanup_pads(function: MirFunction) -> Counter[str]:
     the pad of the region by construction.
     """
 
-    region_labels = {
+    pads = {
+        label
+        for label, pad in function.landing_blocks.items()
+        if isinstance(pad, MirLandingPad) and pad.cleanup
+    } - {
         region.landing_pad.label
         for region in function.eh_regions
         if isinstance(region, MirEHRegion)
-    }
-    pads = {
-        label: pad
-        for label, pad in function.landing_blocks.items()
-        if isinstance(pad, MirLandingPad) and pad.cleanup
     }
     return Counter(
         terminator.unwind_label
         for block in function.blocks.values()
         if isinstance(terminator := block.terminator, MirInvokeTerminator)
         and terminator.unwind_label in pads
-        and terminator.unwind_label not in region_labels
     )
+
+
+def _branch_targets(terminator: MirInstr) -> tuple[str, ...]:
+    """Return the blocks a branch goes to, one way or both; none for any other instruction."""
+
+    if terminator.opcode is Opcode.BR:
+        return (branch_target_label(terminator),)
+    if terminator.opcode is Opcode.BR_COND:
+        return conditional_branch_labels(terminator)
+    return ()
+
+
+def _continued_pads(function: MirFunction) -> dict[str, str]:
+    """Return, per cleanup landing pad, the earlier pad whose body it continues into.
+
+    A call site that owns what an earlier pad releases plus newer values gets a pad that
+    releases only the newer values and then branches into the body of the earlier pad, the
+    block named after it with ``_body``. The branches of a pad are followed up to the body of
+    the next pad and no further, so the result holds one link of the chain per pad. The pads
+    left out of it continue into no other pad and end the exception themselves.
+    """
+
+    labels = set(_cleanup_pads(function))
+    bodies = {f"{label}_body": label for label in labels}
+    continued: dict[str, str] = {}
+    for label in labels:
+        reached: set[str] = set()
+        pending = [label]
+        while pending:
+            current = pending.pop()
+            if current in reached:
+                continue
+            reached.add(current)
+            terminator = function.blocks[current].terminator
+            if not isinstance(terminator, MirInstr):
+                continue
+            for target in _branch_targets(terminator):
+                if target in bodies and bodies[target] != label:
+                    continued[label] = bodies[target]
+                else:
+                    pending.append(target)
+    return continued
+
+
+def _pads_that_end_the_exception(function: MirFunction) -> set[str]:
+    """Return the cleanup landing pads that continue into no other pad."""
+
+    continued = _continued_pads(function)
+    return set(_cleanup_pads(function)) - set(continued)
+
+
+def _pad_label(level: int) -> str:
+    """Return the label of the pad lowered ``level`` pads after the first one of a function."""
+
+    if level == 0:
+        return "call_exception_cleanup"
+    return f"call_exception_cleanup_{level}"
 
 
 class NestedCallCleanupStructureTests(unittest.TestCase):
@@ -381,35 +440,69 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
         # A literal is registered before its elements are lowered, so a pad has to release
         # every literal alive at the calls it serves. Call sites that have the same literals
         # alive need the same destruction and share one pad. Of nested calls ``depth`` levels
-        # deep that leaves one pad per level: the pad made for level ``k`` releases the ``k``
-        # literals around it. Cleanup tests grow to ``depth * (depth + 1) // 2``, plus one per
-        # literal at function exit, where a pad per call site needs about ``4 * depth ** 2``.
-        # A cleanup that also tests released snapshots ends above that.
+        # deep that leaves one pad per level. The pad of level ``k`` releases only the literal
+        # of that level and continues into the pad of the level below it, which releases the
+        # rest, so cleanup tests add up to ``2 * depth``: one per literal here and one per
+        # literal at function exit. A pad per level that released every literal around it
+        # needed ``depth * (depth + 3) // 2`` of them, and a pad per call site about
+        # ``4 * depth ** 2``.
         for depth in (1, 2, 4, 8):
             with self.subTest(depth=depth), tempfile.TemporaryDirectory() as tmpdir:
                 main = _lower_main(_nested_program(depth), tmpdir)
                 self.assertEqual(len(_cleanup_pads(main)), depth)
-                self.assertEqual(
-                    _flag_loads(main, "list_lit"), depth * (depth + 3) // 2
-                )
+                self.assertEqual(_flag_loads(main, "list_lit"), 2 * depth)
 
-    def test_function_size_grows_no_faster_than_the_cleanup_it_must_emit(self) -> None:
-        # The normal path grows linearly. The cleanup still grows quadratically, since each
-        # pad releases every literal around it, but from ``depth * (depth + 3) // 2`` tests
-        # of five instructions each: 2.5 instructions per level squared, plus a linear part.
+    def test_the_pads_of_nested_calls_form_one_chain(self) -> None:
+        # The pad of each level continues into the pad of the level inside it, down to the
+        # first pad, which ends the exception once for all of them. The calls of ``main`` sit
+        # in an exception region, where that pad rethrows; the pads of ``inner`` resume.
+        for depth in (2, 4, 8):
+            with self.subTest(depth=depth), tempfile.TemporaryDirectory() as tmpdir:
+                main = _lower_main(_nested_program(depth), tmpdir)
+                self.assertEqual(
+                    _continued_pads(main),
+                    {
+                        _pad_label(level): _pad_label(level - 1)
+                        for level in range(1, depth)
+                    },
+                )
+                self.assertEqual(_pads_that_end_the_exception(main), {_pad_label(0)})
+        with tempfile.TemporaryDirectory() as tmpdir:
+            inner = _lower_function(_TWO_FUNCTIONS_PROGRAM, "inner", tmpdir)
+        self.assertEqual(
+            _continued_pads(inner),
+            {"function_cleanup_landing_1": "function_cleanup_landing"},
+        )
+        self.assertEqual(
+            _pads_that_end_the_exception(inner), {"function_cleanup_landing"}
+        )
+
+    def test_function_size_grows_linearly_with_the_nesting_depth(self) -> None:
+        # The normal path grows linearly, and so does the cleanup: every pad releases the one
+        # literal of its level, a test of five instructions, and branches into the pad below.
+        # A pad per level that released every literal around it took ``depth * (depth + 1) // 2``
+        # such tests, 2.5 instructions per level squared.
         for depth in (4, 8, 16):
             with self.subTest(depth=depth), tempfile.TemporaryDirectory() as tmpdir:
                 size = _instructions(_lower_main(_nested_program(depth), tmpdir))
-                self.assertLessEqual(size, 3 * depth * depth + 30 * depth + 40)
+                self.assertLessEqual(size, 32 * depth + 40)
                 self.assertGreaterEqual(size, 30 * depth)
 
     def test_a_pad_serves_the_calls_that_find_the_same_values_alive(self) -> None:
         # ``make(2)`` finds ``a`` alive. The first ``first`` call finds ``a`` and ``b`` alive,
         # and so does ``make(3)``, which therefore unwinds to the same pad. The last call
-        # finds ``c`` alive too and gets a pad of its own.
+        # finds ``c`` alive too and gets a pad of its own, which releases ``c`` and continues
+        # into the pad that releases ``b``, which continues into the pad that releases ``a``.
         with tempfile.TemporaryDirectory() as tmpdir:
             main = _lower_main(_LIVE_VALUES_PROGRAM, tmpdir)
         self.assertEqual(sorted(_cleanup_pads(main).values()), [1, 1, 2])
+        self.assertEqual(
+            _continued_pads(main),
+            {
+                "call_exception_cleanup_1": "call_exception_cleanup",
+                "call_exception_cleanup_2": "call_exception_cleanup_1",
+            },
+        )
 
     def test_a_pad_serves_calls_lowered_after_the_loop_it_was_made_in(self) -> None:
         # The call in the loop body and the call after the loop find the same value alive.
@@ -421,11 +514,19 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
 
     def test_a_live_tuple_keeps_one_pad_per_call_site(self) -> None:
         # Only class values are described when a pad is recorded. While a tuple is alive no
-        # pad is shared: the two ``first`` calls find the same values alive and still get a
-        # pad each, as every call site did before pads were shared.
+        # pad can serve another call: the two ``first`` calls find the same values alive and
+        # still get a pad each. Each releases the tuple itself and continues into the pad made
+        # when only ``a`` was alive, which releases ``a``.
         with tempfile.TemporaryDirectory() as tmpdir:
             main = _lower_main(_TUPLE_PROGRAM, tmpdir)
         self.assertEqual(sorted(_cleanup_pads(main).values()), [1, 1, 1])
+        self.assertEqual(
+            _continued_pads(main),
+            {
+                "call_exception_cleanup_1": "call_exception_cleanup",
+                "call_exception_cleanup_2": "call_exception_cleanup",
+            },
+        )
 
     def test_each_function_keeps_the_landing_pads_of_its_own_calls(self) -> None:
         # ``inner`` shares one pad between the calls that find one list alive and another
@@ -475,9 +576,11 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
                     main = _lower_main(_nested_body(depth, statement), tmpdir)
                     self.assertEqual(len(_cleanup_pads(main)), depth)
                     self.assertEqual(_flag_loads(main, "_arg_snap"), 0)
-                    self.assertEqual(
-                        _flag_loads(main, "list_lit"), depth * (depth + 3) // 2
-                    )
+                    self.assertEqual(_flag_loads(main, "list_lit"), 2 * depth)
+                    # Each pad releases the literal of its level and continues into an earlier
+                    # one, whatever exception region encloses the calls.
+                    self.assertEqual(len(_continued_pads(main)), depth - 1)
+                    self.assertEqual(len(_pads_that_end_the_exception(main)), 1)
 
     def test_calls_in_a_finally_body_clean_up_before_its_landing_pad(self) -> None:
         # A finally body that runs for an exception raises into a landing pad of its own,
@@ -486,7 +589,8 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
         # first and then continues to that landing pad. ``pick`` finds the copy made for the
         # call and the value it was made from alive. The copy call of ``Item`` and the call
         # of ``first`` both find one value alive, the value and the copy respectively, and
-        # share a pad.
+        # share a pad. The pad of ``pick`` releases the copy and continues into that pad,
+        # so one rethrow to the landing pad of the body serves both.
         with tempfile.TemporaryDirectory() as tmpdir:
             work = _lower_function(_FINALLY_BODY_PROGRAM, "work", tmpdir)
         body_pads = [
@@ -498,13 +602,17 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
         self.assertEqual(len(body_pads), 1)
         cleanup_pads = _cleanup_pads(work)
         self.assertEqual(sorted(cleanup_pads.values()), [1, 2])
+        self.assertEqual(
+            _continued_pads(work),
+            {"call_exception_cleanup_1": "call_exception_cleanup"},
+        )
         rethrowing_to_body = [
             block
             for block in work.blocks.values()
             if isinstance(terminator := block.terminator, MirRethrowTerminator)
             and terminator.unwind_label == body_pads[0]
         ]
-        self.assertEqual(len(rethrowing_to_body), len(cleanup_pads))
+        self.assertEqual(len(rethrowing_to_body), 1)
 
 
 if __name__ == "__main__":
