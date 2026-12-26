@@ -211,20 +211,23 @@ class ExceptionRaiseDispatchMixin:
     ) -> bool:
         """Report whether a call lowered here gets a landing pad emitted with the call itself.
 
-        Outside every exception region each call unwinds to a pad that is created and filled while
-        the call is lowered, so cleanup emitted for a later call cannot run before lowering has
-        reached that later point. Inside a `finally` region or a catch body the calls share a pad
-        that was created before them: its cleanup may be filled in after a release and still serve
-        the calls before that release, so values released by a call there have to stay in it. The
-        condition treats every region that way, a `try` block with `except` clauses only included,
-        where the calls do get a pad each. ``main`` keeps only its uncaught-exception region on
-        the stack, and that pad just rethrows.
+        Unless it shares the pad of a ``finally`` region, a call unwinds to a pad that is
+        created and filled while the call is lowered: the pad of the function exit outside
+        every exception region, or a pad of its own inside one. Cleanup emitted for a later
+        call therefore cannot run before lowering has reached that later point. A pad that is
+        filled in later, the unmatched path of a ``try`` block or the cleanup of an enclosing
+        ``finally``, is reached only after the pad of the call has run: an argument snapshot
+        is owned from its copy to the call that takes it, and every call in between has a pad
+        already.
+
+        In a ``finally`` region the calls share the pad of the region, which is filled in when
+        the protected block ends and also serves the calls made before a release, so values
+        released by a call there have to stay in it.
         """
 
         return (
             self._uses_zero_cost_exceptions()
-            and not self._zero_cost_catch_cleanup_stack
-            and all(region.name == "main_uncaught" for region in self._zero_cost_eh_region_stack)
+            and not self._active_zero_cost_region_handles_scope_cleanup()
         )
 
     def _cleanup_landing_pads_depend_on_the_cleanup_list(
@@ -601,6 +604,13 @@ class ExceptionRaiseDispatchMixin:
     def _active_zero_cost_region_handles_scope_cleanup(
         self: ExceptionLoweringHost,
     ) -> bool:
+        """Report whether a call lowered here unwinds to the landing pad of the innermost region.
+
+        Only the regions of a ``finally`` clause have such a pad. It is filled in when the
+        protected block ends, so it serves every call of the block, whatever is released in
+        between.
+        """
+
         if not self._uses_zero_cost_exceptions():
             return False
         stack = self._zero_cost_eh_region_stack

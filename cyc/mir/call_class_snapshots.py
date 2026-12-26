@@ -322,11 +322,11 @@ def release_call_class_arg_snapshots(
     """Disarm caller cleanup on argument snapshots before the call takes ownership.
 
     The release is idempotent. Landing pads emitted before this point still test the guard
-    flag at runtime, so the flag is cleared. Where every call gets its own landing pad, the
-    snapshot is also marked as moved: the callee owns it now, so cleanup emitted for a later
-    call would only add a guarded destroy that can never run. Inside an exception region the
-    calls share one pad whose cleanup is emitted when the region ends, and that pad also
-    serves the calls before the release, so there the guard has to stay.
+    flag at runtime, so the flag is cleared. Where the call gets a landing pad of its own,
+    the snapshot is also marked as moved: the callee owns it now, so cleanup emitted for a
+    later call would only add a guarded destroy that can never run. In a ``finally`` region
+    the calls share the pad of the region, which is emitted when the protected block ends
+    and also serves the calls made before the release, so there the guard has to stay.
 
     Args:
         host: MIR lowering host.

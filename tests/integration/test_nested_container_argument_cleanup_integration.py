@@ -371,7 +371,7 @@ def exercise() -> int64:
 
 
 # The copy hook of the second argument raises, so the snapshot of the first argument is
-# already alive when the call unwinds.
+# already alive when the copy of the second one unwinds.
 _POISON: Final[str] = """
 class Poison:
     def __init__(self):
@@ -383,8 +383,8 @@ def pair(a: Item, b: Poison) -> int64:
     return a.value
 """
 
-# Where the call is lowered. Every placement puts it inside an exception region, whose
-# landing pad is emitted after the call and also serves it.
+# Where the call is lowered. The copy of ``Poison`` raises while the caller still owns the
+# snapshot of ``item``, whatever exception region encloses the call.
 _REGION_BODIES: Final[dict[str, str]] = {
     "finally_block": """
 def exercise() -> int64:
@@ -470,6 +470,53 @@ def exercise() -> int64:
             total = total + 100
     return total
 """,
+    "except_in_finally": """
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    try:
+        try:
+            total = pair(item, Poison())
+        except ValueError:
+            global handled
+            handled = handled + 1
+            total = -1
+    finally:
+        total = total + 0
+    return total
+""",
+    "except_body_in_finally": """
+def fail() -> int64:
+    raise ValueError("first")
+
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    try:
+        try:
+            total = fail()
+        except ValueError:
+            total = pair(item, Poison())
+    finally:
+        global handled
+        handled = handled + 1
+    return total
+""",
+    "nested_try": """
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    try:
+        try:
+            total = pair(item, Poison())
+        except TypeError:
+            total = -2
+    except ValueError:
+        global handled
+        handled = handled + 1
+        total = -1
+    return total
+""",
 }
 
 # What ``exercise`` returns when the exception is handled where the placement says.
@@ -479,23 +526,137 @@ _REGION_RESULTS: Final[dict[str, int]] = {
     "except_handler": -1,
     "destructor": 0,
     "loop_with_except": 106,
+    "except_in_finally": -1,
+    "except_body_in_finally": -1,
+    "nested_try": -1,
+}
+
+# Two by-value class arguments that are both copied without raising.
+_BOTH: Final[str] = """
+def both(a: Item, b: Item) -> int64:
+    return a.value
+"""
+
+# ``both`` takes the ownership of its two snapshots and returns. The next call in the same
+# region raises while the caller owns the snapshot of its first argument. The cleanup emitted
+# for that call comes after the first release: it skips the released snapshots and destroys
+# the new one. In the loop the copy of ``Flaky`` raises in the second iteration only.
+_RELEASED_BODIES: Final[dict[str, str]] = {
+    "try_block": """
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    try:
+        total = both(item, Item(5))
+        total = total + pair(item, Poison())
+    except ValueError:
+        global handled
+        handled = handled + 1
+        total = -1
+    return total
+""",
+    "try_block_in_finally": """
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    try:
+        try:
+            total = both(item, Item(5))
+            total = total + pair(item, Poison())
+        except ValueError:
+            global handled
+            handled = handled + 1
+            total = -1
+    finally:
+        total = total + 0
+    return total
+""",
+    "except_body": """
+def fail() -> int64:
+    raise ValueError("first")
+
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    try:
+        total = fail()
+    except ValueError:
+        try:
+            total = both(item, Item(5))
+            total = total + pair(item, Poison())
+        except ValueError:
+            global handled
+            handled = handled + 1
+            total = -1
+    return total
+""",
+    "loop": """
+flaky_copies: int64 = 0
+
+class Flaky:
+    def __init__(self):
+        pass
+    def __assign__(self, other: cref[Flaky]):
+        global flaky_copies
+        flaky_copies = flaky_copies + 1
+        if flaky_copies == 2:
+            raise ValueError("boom")
+
+def pair_flaky(a: Item, b: Flaky) -> int64:
+    return a.value
+
+def exercise() -> int64:
+    item: Item = Item(3)
+    total: int64 = 0
+    for i in range(3):
+        try:
+            total = total + both(item, Item(5))
+            total = total + pair_flaky(item, Flaky())
+        except ValueError:
+            global handled
+            handled = handled + 1
+            total = total + 100
+    return total
+""",
+}
+
+# What ``exercise`` returns: ``3`` for every call that is made, plus ``100`` for the raise.
+_RELEASED_RESULTS: Final[dict[str, int]] = {
+    "try_block": -1,
+    "try_block_in_finally": -1,
+    "except_body": -1,
+    "loop": 115,
 }
 
 
 def _region_program(placement: str) -> str:
-    """Return a program that lowers ``pair(item, Poison())`` inside an exception region.
+    """Return a program that lowers ``pair(item, Poison())`` where ``placement`` says.
 
     ``item`` is copied into the snapshot of the first argument before the copy of ``Poison``
-    raises. The caller still owns that snapshot at this point, so its cleanup has to run;
-    the landing pad that handles the call is emitted after the whole region was lowered.
+    raises. The caller still owns that snapshot at this point, so its cleanup has to run. In
+    a ``finally`` region that is the landing pad of the region, emitted after the whole block
+    was lowered; where the call has a pad of its own, it is that pad.
+    """
+
+    return _placement_program(
+        _POISON, _REGION_BODIES[placement], _REGION_RESULTS[placement]
+    )
+
+
+def _placement_program(callees: str, body: str, expected: int) -> str:
+    """Return a program that runs ``exercise`` from ``body`` and checks what it left behind.
+
+    ``main`` catches the exception that leaves ``exercise`` and expects it to return
+    ``expected``, the handler inside ``exercise`` to have run once, and every ``Item`` to have
+    been destroyed exactly once.
     """
 
     return (
         _TRACKED_ITEM
         + _AUDIT
-        + _POISON
+        + callees
         + "handled: int64 = 0\n"
-        + _REGION_BODIES[placement]
+        + body
         + f"""
 def main() -> int64:
     result: int64 = 0
@@ -503,7 +664,7 @@ def main() -> int64:
         result = exercise()
     except ValueError:
         result = -1
-    if result != {_REGION_RESULTS[placement]}:
+    if result != {expected}:
         return 2
     if handled != 1:
         return 3
@@ -596,15 +757,31 @@ class NestedContainerArgumentCleanupTests(unittest.TestCase):
                 )
 
     def test_copy_failure_in_a_region_cleans_the_earlier_snapshot(self) -> None:
-        # The calls in a try block, a catch body, a destructor or a loop body share the landing
-        # pad of their region, which is emitted after the call. That pad also serves the call, so
-        # it has to release the snapshot of the first argument; the handler runs exactly once.
+        # The copy of the second argument raises while the caller still owns the snapshot of
+        # the first. The call made during the copy unwinds to a landing pad emitted before the
+        # release of that snapshot: its own pad in a try block, a catch body, a destructor or a
+        # loop, the pad of the region in a finally block. The snapshot is destroyed and the
+        # handler runs exactly once.
         for placement in _REGION_BODIES:
             with self.subTest(placement=placement):
                 _assert_success(
                     self,
                     _region_program(placement),
                     f"nested_argument_region_{placement}",
+                )
+
+    def test_a_call_after_a_release_cleans_only_what_it_still_owns(self) -> None:
+        # Cleanup emitted after a release skips the released snapshots wherever the call has
+        # a pad of its own. The next call raises after copying its first argument: that copy
+        # is destroyed once, the released ones are left to the callee that owns them.
+        for placement, expected in _RELEASED_RESULTS.items():
+            with self.subTest(placement=placement):
+                _assert_success(
+                    self,
+                    _placement_program(
+                        _BOTH + _POISON, _RELEASED_BODIES[placement], expected
+                    ),
+                    f"nested_argument_released_{placement}",
                 )
 
     def test_calls_with_the_same_values_alive_share_one_cleanup(self) -> None:

@@ -82,6 +82,30 @@ _IN_TRY_STATEMENT: Final[str] = (
     "        total = -1\n"
 )
 
+# The same calls where the lowering gives every may-unwind call a landing pad of its own:
+# in a try block with ``except`` clauses, also when a ``finally`` region encloses it, and in
+# an ``except`` body.
+_PAD_PER_CALL_STATEMENTS: Final[dict[str, str]] = {
+    "try_block": _IN_TRY_STATEMENT,
+    "try_block_in_finally": (
+        "    total: int64 = 0\n"
+        "    try:\n"
+        "        try:\n"
+        "            total = EXPR\n"
+        "        except ValueError:\n"
+        "            total = -1\n"
+        "    finally:\n"
+        "        total = total + 0\n"
+    ),
+    "except_body": (
+        "    total: int64 = 0\n"
+        "    try:\n"
+        '        raise ValueError("first")\n'
+        "    except ValueError:\n"
+        "        total = EXPR\n"
+    ),
+}
+
 
 def _nested_program(depth: int) -> str:
     return _nested_body(depth, _PLAIN_STATEMENT)
@@ -307,10 +331,11 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
                 main = _lower_main(_nested_program(depth), tmpdir)
                 self.assertEqual(_flag_loads(main, "_arg_snap"), 0)
 
-    def test_cleanup_keeps_argument_snapshots_inside_exception_regions(self) -> None:
-        # Inside a try region the calls share one landing pad, emitted when the region ends.
-        # That pad also serves the calls made before the first argument's snapshot is released,
-        # such as the copy of the second argument, so it still has to test the first guard.
+    def test_cleanup_keeps_argument_snapshots_inside_a_finally_region(self) -> None:
+        # Inside a finally region the calls share the landing pad of the region, emitted when
+        # the region ends. That pad also serves the calls made before the first argument's
+        # snapshot is released, such as the copy of the second argument, so it still has to
+        # test the first guard.
         with tempfile.TemporaryDirectory() as tmpdir:
             work = _lower_function(_REGION_PROGRAM, "work", tmpdir)
         self.assertGreaterEqual(_flag_loads(work, "_arg_snap"), 1)
@@ -388,16 +413,34 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
         )
 
     def test_calls_inside_a_try_block_share_pads(self) -> None:
-        # Inside a try block each pad releases the compiler temporaries alive at its calls.
-        # The snapshot of a released argument keeps its guard there (see the region test
-        # above), so every level of the nesting has two sets of live values: the literals
-        # alone, and the literals with the snapshots of the levels within.
+        # Inside a try block each pad releases the compiler temporaries alive at its calls,
+        # and calls that find the same temporaries alive share one, as outside every region.
         for depth in (1, 2, 4):
             with self.subTest(depth=depth), tempfile.TemporaryDirectory() as tmpdir:
                 main = _lower_main(_nested_in_try_program(depth), tmpdir)
                 pads = _cleanup_pads(main)
-                self.assertEqual(len(pads), 2 * depth)
+                self.assertEqual(len(pads), depth)
                 self.assertGreaterEqual(sum(pads.values()), 4 * depth)
+
+    def test_calls_with_a_pad_of_their_own_skip_released_snapshots(self) -> None:
+        # A snapshot released by a call is owned by the callee, and the cleanup of every call
+        # lowered after that point is emitted after the release. Where each call has a landing
+        # pad of its own, the cleanup skips the snapshot from there on. A pad that is filled
+        # in later, the cleanup of the enclosing finally included, only runs after the pad of
+        # the call has released what was still owned. So these placements clean up no more
+        # than a statement outside every exception region.
+        for placement, statement in _PAD_PER_CALL_STATEMENTS.items():
+            for depth in (1, 2, 4):
+                with (
+                    self.subTest(placement=placement, depth=depth),
+                    tempfile.TemporaryDirectory() as tmpdir,
+                ):
+                    main = _lower_main(_nested_body(depth, statement), tmpdir)
+                    self.assertEqual(len(_cleanup_pads(main)), depth)
+                    self.assertEqual(_flag_loads(main, "_arg_snap"), 0)
+                    self.assertEqual(
+                        _flag_loads(main, "list_lit"), depth * (depth + 3) // 2
+                    )
 
 
 if __name__ == "__main__":
