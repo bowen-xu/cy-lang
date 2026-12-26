@@ -178,6 +178,21 @@ _RAISING_OVER_PENDING: Final[dict[str, str]] = {
     "list_literal": "total = count([Item(1)], {raised})",
 }
 
+# Statements that leave the body after its exception has ended, each with a call that raises
+# ``TypeError`` once the body owns a value. A ``return`` returns what its expression gives
+# and a ``raise`` raises what its expression constructs.
+_EXIT_WITH_A_RAISING_CALL: Final[dict[str, str]] = {
+    "return_after_an_argument_copy": "return first(Item(3), fail_type())",
+    "return_after_a_list_literal": "return count([Item(3)], fail_type())",
+    "raise_after_an_argument_copy": "raise Failure(first(Item(4), fail_type()))",
+    "raise_after_a_list_literal": "raise Failure(count([Item(4)], fail_type()))",
+    "return_in_a_conditional": "return pick(fail_type()) if total == 0 else pick(2)",
+}
+
+# The exception the protected block raises and how many payloads it owns: a user exception
+# owns one and a built-in one none.
+_PENDING_EXCEPTIONS: Final[dict[str, int]] = {"Failure(1)": 1, 'ValueError("first")': 0}
+
 
 def _lines(statements: str, margin: str) -> list[str]:
     """Return the lines of ``statements`` that hold something, each behind ``margin``."""
@@ -526,6 +541,35 @@ def main() -> int64:
                                 _payload_main(expected, destroyed),
                             ),
                             f"finally_body_payload_{placement}_{case}_{owns}",
+                        )
+
+    def test_what_the_leaving_statement_raises_after_the_exception_ended_goes_on(
+        self,
+    ) -> None:
+        # The statement that leaves the body ends the exception the body ran for first. What
+        # its own expression then raises leaves the try statement as well: it must not reach
+        # the landing pad that ended the pending exception, which would destroy its payload a
+        # second time. The call that raises comes after another call, so the lowerer is in
+        # another block by then, or in the branch of a conditional.
+        for placement, caught in _PLACEMENTS.items():
+            for case, (pending, owned) in enumerate(_PENDING_EXCEPTIONS.items()):
+                for owns, statement in _EXIT_WITH_A_RAISING_CALL.items():
+                    with self.subTest(
+                        placement=placement, pending=pending, statement=owns
+                    ):
+                        _assert_success(
+                            self,
+                            _program(
+                                _TRACKED_FAILURE,
+                                _exercise(
+                                    f"raise {pending}",
+                                    statement,
+                                    caught=caught,
+                                    takes_item=False,
+                                ),
+                                _payload_main(-2, owned),
+                            ),
+                            f"finally_body_leaves_{placement}_{case}_{owns}",
                         )
 
 

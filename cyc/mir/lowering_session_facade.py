@@ -245,6 +245,27 @@ class MirLoweringSessionFacade:
         self._exception_state.zero_cost_finally_pending_exception_stack = value
 
     @property
+    def _zero_cost_finally_body_region_stack(self) -> list[MirEHRegion | None]:
+        return self._exception_state.zero_cost_finally_body_region_stack
+
+    @_zero_cost_finally_body_region_stack.setter
+    def _zero_cost_finally_body_region_stack(
+        self, value: list[MirEHRegion | None]
+    ) -> None:
+        self._exception_state.zero_cost_finally_body_region_stack = value
+
+    @property
+    def _zero_cost_finally_ended_exception(self) -> MirCatchLandingSequence | None:
+        return self._exception_state.zero_cost_finally_ended_exception
+
+    def set_zero_cost_finally_ended_exception(
+        self, exception: MirCatchLandingSequence | None
+    ) -> None:
+        """Record the exception the statement being lowered ended, ``None`` for none."""
+
+        self._exception_state.zero_cost_finally_ended_exception = exception
+
+    @property
     def _finally_stack(self) -> list[FinallyFrame]:
         return self._exception_state.finally_stack
 

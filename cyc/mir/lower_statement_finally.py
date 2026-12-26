@@ -44,7 +44,11 @@ class StatementFinallyLoweringOrchestrator:
     host: LoweringHost
 
     def lower_stmt(self, stmt: HirStatement) -> None:
-        """Dispatch an HIR statement to the corresponding syntax unit."""
+        """Dispatch an HIR statement to the corresponding syntax unit.
+
+        The exception a ``finally`` body runs for stays ended only until the statement
+        that ended it is lowered: a block reached without that statement still owes it.
+        """
 
         host = self.host
         active_func = cast("MirFunction | None", host._current_func)
@@ -53,8 +57,12 @@ class StatementFinallyLoweringOrchestrator:
             if active_func is not None
             else nullcontext()
         )
-        with span_ctx:
-            self._lower_stmt_inner(stmt)
+        ended_exception = host._zero_cost_finally_ended_exception
+        try:
+            with span_ctx:
+                self._lower_stmt_inner(stmt)
+        finally:
+            host.set_zero_cost_finally_ended_exception(ended_exception)
 
     def _lower_stmt_inner(self, stmt: HirStatement) -> None:
         host = self.host

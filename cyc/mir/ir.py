@@ -424,7 +424,6 @@ class MirBasicBlock:
         default=None, init=False, repr=False, compare=True
     )
     predecessors: list[str] = field(default_factory=list)
-    zero_cost_finally_exception_consumed: bool = False
     cleanup_emitted_start: int | None = None
     _debug_tracker: MirDebugLocationTracker | None = field(
         default=None, init=False, repr=False, compare=False
@@ -436,7 +435,6 @@ class MirBasicBlock:
         instructions: list[MirInstruction] | None = None,
         terminator: MirInstr | MirTerminator | None = None,
         predecessors: list[str] | None = None,
-        zero_cost_finally_exception_consumed: bool = False,
         cleanup_emitted_start: int | None = None,
         *,
         debug_tracker: MirDebugLocationTracker | None = None,
@@ -449,9 +447,6 @@ class MirBasicBlock:
         self._terminator = None
         self.terminator = terminator
         self.predecessors = list(predecessors) if predecessors is not None else []
-        self.zero_cost_finally_exception_consumed = (
-            zero_cost_finally_exception_consumed
-        )
         self.cleanup_emitted_start = cleanup_emitted_start
 
     @property

@@ -305,7 +305,23 @@ class ExceptionFinallyCleanupLoweringMixin:
             and not self._finally_body_calls_only_zero_cost_no_unwind_functions(body)
             else None
         )
+        # Without a region of its own the body runs in the region of the ``try`` statement
+        # while a statement of it can raise, so that its calls still reach a landing pad.
+        runs_in_the_try_region = (
+            body_region is None
+            and isinstance(pending_exception, MirCatchLandingSequence)
+            and self._finally_body_needs_active_eh_region_after_pending_exception(body)
+        )
+        if body_region is not None:
+            region_of_the_body: MirEHRegion | None = body_region
+        elif runs_in_the_try_region:
+            region_of_the_body = region
+        else:
+            region_of_the_body = None
         self._zero_cost_finally_pending_exception_stack.append(pending_exception)
+        # The landing pad of the region the body runs in ends the pending exception, so
+        # that region is the one a statement of the body leaves once it ended the exception.
+        self._zero_cost_finally_body_region_stack.append(region_of_the_body)
         saved_cleanup_vars = self._cleanup_vars
         self.replace_cleanup_entries(list(outgoing_cleanup_vars))
         try:
@@ -313,11 +329,7 @@ class ExceptionFinallyCleanupLoweringMixin:
                 with self._zero_cost_eh_region(body_region):
                     body_region.cleanup_start = cleanup_start
                     self._emit_finally_body(body)
-            elif isinstance(
-                pending_exception, MirCatchLandingSequence
-            ) and self._finally_body_needs_active_eh_region_after_pending_exception(
-                body
-            ):
+            elif runs_in_the_try_region:
                 with self._zero_cost_eh_region(region):
                     region.cleanup_start = cleanup_start
                     self._emit_finally_body(body)
@@ -330,6 +342,7 @@ class ExceptionFinallyCleanupLoweringMixin:
             raise RuntimeError(
                 "zero-cost finally pending exception stack was unbalanced"
             )
+        _ = self._zero_cost_finally_body_region_stack.pop()
 
     def _emit_zero_cost_finally_pending_exception_exit(
         self: ExceptionLoweringHost,

@@ -195,17 +195,37 @@ class ExceptionRaiseDispatchMixin:
             for region in self._zero_cost_eh_region_stack
         )
 
+    def _active_zero_cost_eh_regions(
+        self: ExceptionLoweringHost,
+    ) -> list[MirEHRegion]:
+        """Return the exception regions an exception raised here reaches, innermost last.
+
+        A ``raise``, ``return``, ``break`` or ``continue`` of a ``finally`` body runs for an
+        exception ends it, and the rest of that statement is lowered as code after the
+        ``try`` statement: the region of the body, whose landing pad ends that exception,
+        is left until the statement ends. The lowerer moves to another block many times
+        while lowering a statement, so this is lowering state and not a property of a block.
+        """
+
+        stack = self._zero_cost_eh_region_stack
+        ended = self._zero_cost_finally_ended_exception
+        if not stack or ended is None:
+            return stack
+        pending = self._zero_cost_finally_pending_exception_stack
+        if not pending or pending[-1] is not ended:
+            return stack
+        left = self._zero_cost_finally_body_region_stack[-1]
+        if left is None:
+            return stack
+        return [region for region in stack if region is not left]
+
     def _active_zero_cost_unwind_label(self: ExceptionLoweringHost) -> str | None:
         if not self._uses_zero_cost_exceptions():
             return None
-        stack = self._zero_cost_eh_region_stack
-        if not stack:
+        regions = self._active_zero_cost_eh_regions()
+        if not regions:
             return None
-        if self._current_block.zero_cost_finally_exception_consumed:
-            if len(stack) < 2:
-                return None
-            return self._zero_cost_region_unwind_label(stack[-2])
-        return self._zero_cost_region_unwind_label(stack[-1])
+        return self._zero_cost_region_unwind_label(regions[-1])
 
     def _cleanup_landing_pads_are_emitted_at_the_call(
         self: ExceptionLoweringHost,
@@ -477,10 +497,7 @@ class ExceptionRaiseDispatchMixin:
                     fallback if region.cleanup_start is None else region.cleanup_start
                 )
 
-        regions = self._zero_cost_eh_region_stack
-        if self._current_block.zero_cost_finally_exception_consumed:
-            regions = regions[:-1]
-        for region in reversed(regions):
+        for region in reversed(self._active_zero_cost_eh_regions()):
             if region.cleanup_start is None or region.cleanup_start <= current_index:
                 return self._zero_cost_region_unwind_label(region), (
                     fallback if region.cleanup_start is None else region.cleanup_start
@@ -497,12 +514,7 @@ class ExceptionRaiseDispatchMixin:
         elif self._active_zero_cost_unwind_label() is None:
             return 0
         else:
-            region_index = (
-                -2 if self._current_block.zero_cost_finally_exception_consumed else -1
-            )
-            if len(self._zero_cost_eh_region_stack) < -region_index:
-                return fallback
-            region = self._zero_cost_eh_region_stack[region_index]
+            region = self._active_zero_cost_eh_regions()[-1]
         return (
             fallback
             if region.cleanup_start is None

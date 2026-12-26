@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirWhile,
 )
 from cyc.mir.cleanup_models import CleanupEntry
+from cyc.mir.eh import MirCatchLandingSequence
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 from cyc.mir.lower_contract import FinallyBody, FinallyFrame
@@ -41,7 +42,11 @@ class LoweringHost(Protocol):
     _finally_stack: list[FinallyFrame]
     _cleanup_vars: list[CleanupEntry]
     _var_map: dict[str, MirVar]
-
+    @property
+    def _zero_cost_finally_ended_exception(self) -> MirCatchLandingSequence | None: ...
+    def set_zero_cost_finally_ended_exception(
+        self, _exception: MirCatchLandingSequence | None
+    ) -> None: ...
     def _lower_stmt(self, _statement: HirStatement) -> None: ...
     def _lower_var_decl(self, decl: HirVarDecl) -> None: ...
     def _lower_assign(self, _statement: HirAssign) -> None: ...

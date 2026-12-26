@@ -53,6 +53,13 @@ class MirExceptionLoweringState:
     zero_cost_finally_pending_exception_stack: list[MirCatchLandingSequence | None] = (
         field(default_factory=list)
     )
+    # The region each body of that stack is lowered in, in the same order; ``None`` for a
+    # body lowered in no region of its own.
+    zero_cost_finally_body_region_stack: list[MirEHRegion | None] = field(
+        default_factory=list
+    )
+    # The exception the statement being lowered ended by leaving its ``finally`` body.
+    zero_cost_finally_ended_exception: MirCatchLandingSequence | None = None
     finally_stack: list[FinallyFrame] = field(default_factory=list)
     constructor_initialized_fields_stack: list[set[str]] = field(default_factory=list)
     constructor_cleanup_context_stack: list[ConstructorCleanupContext] = field(
@@ -225,6 +232,27 @@ class ExceptionLoweringStateMixin:
         self, value: list[MirCatchLandingSequence | None]
     ) -> None:
         self._exception_state.zero_cost_finally_pending_exception_stack = value
+
+    @property
+    def _zero_cost_finally_body_region_stack(self) -> list[MirEHRegion | None]:
+        return self._exception_state.zero_cost_finally_body_region_stack
+
+    @_zero_cost_finally_body_region_stack.setter
+    def _zero_cost_finally_body_region_stack(
+        self, value: list[MirEHRegion | None]
+    ) -> None:
+        self._exception_state.zero_cost_finally_body_region_stack = value
+
+    @property
+    def _zero_cost_finally_ended_exception(self) -> MirCatchLandingSequence | None:
+        return self._exception_state.zero_cost_finally_ended_exception
+
+    def set_zero_cost_finally_ended_exception(
+        self, exception: MirCatchLandingSequence | None
+    ) -> None:
+        """Record the exception the statement being lowered ended, ``None`` for none."""
+
+        self._exception_state.zero_cost_finally_ended_exception = exception
 
     @property
     def _finally_stack(self) -> list[FinallyFrame]:
