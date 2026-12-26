@@ -52,6 +52,34 @@ class Item:
             destroyed_twice = destroyed_twice + 1
 """
 
+# A user exception owns a payload, the object its constructor made of the fields. Its
+# destructor reports a payload that is destroyed twice and one that is never destroyed.
+_TRACKED_FAILURE: Final[str] = """
+payloads_alive: int64 = 0
+payloads_destroyed: int64 = 0
+payloads_destroyed_twice: int64 = 0
+
+class Failure(Exception):
+    tag: int64
+    def __init__(self, v: int64):
+        global payloads_alive
+        self.tag = v
+        payloads_alive = payloads_alive + 1
+    def __del__(self):
+        global payloads_alive
+        global payloads_destroyed
+        global payloads_destroyed_twice
+        if payloads_alive > 0:
+            payloads_alive = payloads_alive - 1
+            payloads_destroyed = payloads_destroyed + 1
+        else:
+            payloads_destroyed_twice = payloads_destroyed_twice + 1
+
+def fail_with(v: int64) -> int64:
+    raise Failure(v)
+    return 0
+"""
+
 # The protected block raises a ``ValueError`` and the ``finally`` body a ``TypeError``, so a
 # test can tell which of the two exceptions went on. ``first`` copies its first argument and
 # ``count`` receives a list by value.
@@ -70,6 +98,9 @@ def first(a: Item, n: int64) -> int64:
 
 def count(xs: list[Item], n: int64) -> int64:
     return len(xs) + n
+
+def pick(n: int64) -> int64:
+    return n
 """
 
 _AUDIT: Final[str] = """
@@ -139,6 +170,14 @@ _PLACEMENTS: Final[dict[str, bool]] = {
     "caught_in_function": True,
 }
 
+# Calls of the body that raise ``{raised}`` over the exception the body runs for, each with
+# what the body owns at the call: nothing, a by-value copy of an argument or a list literal.
+_RAISING_OVER_PENDING: Final[dict[str, str]] = {
+    "nothing": "total = pick({raised})",
+    "argument_copy": "total = first(Item(1), {raised})",
+    "list_literal": "total = count([Item(1)], {raised})",
+}
+
 
 def _lines(statements: str, margin: str) -> list[str]:
     """Return the lines of ``statements`` that hold something, each behind ``margin``."""
@@ -202,6 +241,33 @@ def main() -> int64:
     if runs != {runs}:
         return 3
     if audit(1) != 42:
+        return 4
+    return 42
+"""
+
+
+def _payload_main(expected: int, destroyed: int) -> str:
+    """Return a ``main`` that runs ``exercise`` and checks its result, the payloads and the items.
+
+    It returns the tag of a ``Failure`` that reaches it and ``-2`` for a ``TypeError``.
+    Exactly ``destroyed`` payloads have to have been destroyed, none twice or never, and
+    every ``Item`` exactly once.
+    """
+
+    return f"""
+def main() -> int64:
+    result: int64 = 0
+    try:
+        result = exercise()
+    except Failure as f:
+        result = f.tag
+    except TypeError:
+        result = -2
+    if result != {expected}:
+        return 2
+    if payloads_destroyed != {destroyed} or payloads_destroyed_twice != 0 or payloads_alive != 0:
+        return 3
+    if audit(0) != 42:
         return 4
     return 42
 """
@@ -420,6 +486,47 @@ def main() -> int64:
     return 42
 """
         _assert_success(self, program, "finally_body_destruction_order")
+
+    def test_a_call_that_raises_over_an_exception_destroys_the_pending_payload(
+        self,
+    ) -> None:
+        # A user exception owns a payload, the object its constructor made. A call of the body
+        # raises over the exception the body ran for while the body owns values: they are
+        # destroyed, then the payload of the pending exception exactly once, and the new
+        # exception reaches its handler with its own payload intact. No statement of the body
+        # can override an exception. So when nothing above catches what the body raises, the
+        # body starts without a catch and the pending exception is caught after the body; in
+        # the second placement a clause of the function catches it and the body starts with
+        # one.
+        for placement, caught in _PLACEMENTS.items():
+            # The exception of the protected block, the call of the body that raises over it,
+            # the result ``main`` expects and the payloads destroyed.
+            for case, (pending, raised, expected, destroyed) in enumerate(
+                (
+                    ("Failure(1)", "fail_with(7)", 7, 2),
+                    ("Failure(1)", "fail_type()", -2, 1),
+                    ('ValueError("first")', "fail_with(7)", 7, 1),
+                    ('ValueError("first")', "fail_type()", -2, 0),
+                )
+            ):
+                for owns, statements in _RAISING_OVER_PENDING.items():
+                    with self.subTest(
+                        placement=placement, pending=pending, raised=raised, owns=owns
+                    ):
+                        _assert_success(
+                            self,
+                            _program(
+                                _TRACKED_FAILURE,
+                                _exercise(
+                                    f"raise {pending}",
+                                    statements.format(raised=raised),
+                                    caught=caught,
+                                    takes_item=False,
+                                ),
+                                _payload_main(expected, destroyed),
+                            ),
+                            f"finally_body_payload_{placement}_{case}_{owns}",
+                        )
 
 
 if __name__ == "__main__":

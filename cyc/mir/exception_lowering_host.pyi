@@ -433,6 +433,7 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     def _build_zero_cost_finally_body_unwind_region(
         self,
         *,
+        pending_landing_pad: MirLandingPad,
         parent_unwind_label: str | None,
         pending_exception: MirCatchLandingSequence | None,
     ) -> MirEHRegion: ...

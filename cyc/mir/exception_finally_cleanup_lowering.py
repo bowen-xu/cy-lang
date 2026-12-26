@@ -297,6 +297,7 @@ class ExceptionFinallyCleanupLoweringMixin:
         body = stmt.finally_body
         body_region = (
             self._build_zero_cost_finally_body_unwind_region(
+                pending_landing_pad=region.landing_pad,
                 parent_unwind_label=parent_unwind_label,
                 pending_exception=pending_exception,
             )

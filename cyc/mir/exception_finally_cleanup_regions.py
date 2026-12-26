@@ -45,21 +45,24 @@ class ExceptionFinallyCleanupRegionsMixin:
     def _build_zero_cost_finally_body_unwind_region(
         self: ExceptionLoweringHost,
         *,
+        pending_landing_pad: MirLandingPad,
         parent_unwind_label: str | None,
         pending_exception: MirCatchLandingSequence | None,
     ) -> MirEHRegion:
         """Build the region that receives what the ``finally`` body raises.
 
-        The landing pad ends the exception the body ran for, destroys the locals when that
-        exception was leaving the function and lets the new one continue. It destroys nothing
-        the body owns: the values alive in the body are destroyed before an exception
-        reaches the pad.
+        The landing pad ends the exception the body ran for, which destroys its payload, and
+        lets the new one continue. When the new one leaves the function, the locals are
+        destroyed as well. The pad destroys nothing the body owns: the values alive in the
+        body are destroyed before an exception reaches it.
 
         Args:
+            pending_landing_pad: Landing pad that received the pending exception; the
+                exception is caught through it when the body ran without a catch.
             parent_unwind_label: Landing pad the pending exception was going to, ``None`` at
                 the function exit.
             pending_exception: The exception the body runs for, or ``None`` when it was not
-                caught because nothing can override it.
+                caught because no statement of the body can override it.
 
         Returns:
             The region to lower the body in.
@@ -88,12 +91,19 @@ class ExceptionFinallyCleanupRegionsMixin:
             mf.personality = DEFAULT_EH_PERSONALITY
 
         self.activate_mir_block(landing_block)
-        if pending_exception is not None:
-            self._emit_exception_payload_dynamic_value_cleanup(
-                pending_exception.payload,
-                pending_exception.type_id,
+        overridden = pending_exception
+        if overridden is None:
+            # No statement of the body can override the exception, so it was not caught; a
+            # call of the body can still raise over it, and then its payload is destroyed
+            # here as it would have been by the catch of the body.
+            overridden = self._emit_zero_cost_finally_pending_exception_sequence(
+                pending_landing_pad
             )
-            self._current_block.instructions.append(MirEndCatchInstr())
+        self._emit_exception_payload_dynamic_value_cleanup(
+            overridden.payload,
+            overridden.type_id,
+        )
+        self._current_block.instructions.append(MirEndCatchInstr())
         is_function_exit = self._is_function_exit_unwind_label(parent_unwind_label)
         if is_function_exit and self._zero_cost_function_needs_cleanup():
             previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
