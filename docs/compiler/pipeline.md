@@ -240,6 +240,8 @@ Class methods record the symbol identity of their declaring class during HIR nam
 
 May-unwind calls and the cleanup they trigger are specified in `mir.md` §4.6. In a function lowered without the runtime cleanup stack, a call site outside an exception region that has owned values alive unwinds to a landing pad that destroys all live cleanup entries, and call sites that have the same values alive share one pad. Nested owned temporaries such as `g([g([…])])` therefore still make the cleanup code of a function grow with the square of the nesting depth, with one pad per level. A by-value class argument snapshot is guarded only until the call takes ownership of it, except in the `try` block of a `finally` clause, where the calls share one landing pad.
 
+Whether a function supports zero-cost exception lowering and whether a `try` statement has one of the shapes with a zero-cost lowering are decided by analyses of the HIR that ask each other recursively: a function is analyzed for every call site that may reach it, and every `try` statement is analyzed by each analysis of the statements that enclose it. While the outermost analysis runs, a question asked a second time gets its earlier answer: the eligibility of a function and the shape analyses of `try` statements (`cyc/mir/zero_cost_analysis_memo.py`) are remembered until that analysis returns, and nothing is kept for the next one. An answer that relied on a function being assumed eligible, because that function was already being checked, is not remembered, and an analysis whose argument carries state beyond its content, such as the unwind visiting state with its static callable targets, is computed every time it is asked.
+
 - `cyc/mir/ir.py`
 - `cyc/mir/lower.py`
 

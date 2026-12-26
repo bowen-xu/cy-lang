@@ -11,6 +11,7 @@ from cyc.hir.nodes import (
     HirTry,
 )
 from cyc.mir.exception_finally_host import ExceptionFinallyHost
+from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 __all__: list[str] = ["ExceptionTryFinallyShapeAnalysisMixin"]
 
@@ -18,6 +19,7 @@ __all__: list[str] = ["ExceptionTryFinallyShapeAnalysisMixin"]
 class ExceptionTryFinallyShapeAnalysisMixin:
     """Provide structural normalization and cleanup checks for combined try/finally."""
 
+    @remembered_analysis
     def _try_except_finally_supports_zero_cost_fast_path(
         self: ExceptionFinallyHost,
         stmt: HirTry,

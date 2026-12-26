@@ -33,6 +33,7 @@ from cyc.mir.function_contract import (
     MirFunctionContextState,
     MirLoopState,
     MirLoweringAnalysisState,
+    ZeroCostAnalysisCache,
 )
 from cyc.mir.ir import (
     MirBasicBlock,
@@ -384,6 +385,10 @@ class MirLoweringSessionFacade:
     @_zero_cost_support_stack.setter
     def _zero_cost_support_stack(self, value: set[int]) -> None:
         self._analysis_state.zero_cost_support_stack = value
+
+    @property
+    def _zero_cost_analysis_cache(self) -> ZeroCostAnalysisCache:
+        return self._analysis_state.zero_cost_analysis
 
     @property
     def _expected_clean_callable_type_stack(self) -> list[HirType | None]:

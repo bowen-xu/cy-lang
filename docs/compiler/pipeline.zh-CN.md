@@ -248,6 +248,8 @@ class 方法在 HIR 名称绑定时记录其声明 class 的符号身份；泛�
 
 可能 unwind 的调用及其触发的 cleanup 在 `mir.md` §4.6 中说明。在不用运行时 cleanup 栈 lowering 的函数里，异常 region 之外调用时仍有 owned 值存活的调用点会 unwind 到一个销毁所有存活 cleanup 条目的 landing pad，存活值相同的调用点共用一个 pad。所以像 `g([g([…])])` 这样嵌套的 owned 临时值仍会使一个函数的 cleanup 代码随嵌套深度的平方增长，每层一个 pad。按值传递的 class 实参 snapshot 只守卫到调用取得所有权为止，只有在带 `finally` 子句的 `try` 块里例外，那里的各调用共用一个 landing pad。
 
+函数是否支持零成本异常 lowering、`try` 语句是否属于可零成本 lowering 的形状，由相互递归询问的 HIR 分析决定：每个可能到达某函数的调用点都会分析该函数，每条 `try` 语句也会被外围语句的各个分析各分析一次。在最外层分析运行期间，同一个问题被再次询问时直接沿用先前的答案：函数的资格判定和 `try` 语句的形状分析（`cyc/mir/zero_cost_analysis_memo.py`）会被记住，直到该分析返回；返回后不保留任何结果。若某个答案依赖于“正在被检查的函数被假定为合格”，则不记住它；实参携带内容之外状态的分析（例如带有静态 callable 目标的 unwind visiting state）每次被询问都重新计算。
+
 - `cyc/mir/ir.py`
 - `cyc/mir/lower.py`
 

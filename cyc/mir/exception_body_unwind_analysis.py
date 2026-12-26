@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
 from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
 from cyc.mir.exception_unwind_host import ExceptionUnwindHost
 from cyc.mir.ir import MirFunction
+from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 __all__: list[str] = ["ExceptionBodyUnwindAnalysisMixin"]
 
@@ -414,6 +415,7 @@ class ExceptionBodyUnwindAnalysisMixin:
         )
         return self._legacy_thrown_names_from_summary(summary)
 
+    @remembered_analysis
     def _zero_cost_try_body_effect_summary(
         self: ExceptionUnwindHost,
         stmt: HirTry,

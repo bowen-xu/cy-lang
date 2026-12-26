@@ -9,6 +9,7 @@ from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirClass,
     HirFunction,
+    HirNode,
     HirProtocol,
     HirType,
     HirVarDecl,
@@ -38,6 +39,7 @@ __all__: list[str] = [
     "MirFunctionContextState",
     "MirLoopState",
     "MirLoweringAnalysisState",
+    "ZeroCostAnalysisCache",
 ]
 
 MODULE_INIT_FUNCTION_NAME = "__cy_module_init"
@@ -86,12 +88,40 @@ class MirFunctionContextState:
 
 
 @dataclass(slots=True)
+class ZeroCostAnalysisCache:
+    """Remember the results of the zero-cost exception analyses of the query in progress.
+
+    A result is kept only when no function was assumed to support zero-cost exception
+    lowering while it was computed, because such a result depends on the functions that
+    were being checked. Everything is forgotten when the outermost analysis returns.
+    """
+
+    eligibility: dict[int, bool] = field(default_factory=dict)
+    analyses: dict[tuple[object, ...], object] = field(default_factory=dict)
+    assumptions: int = 0
+    depth: int = 0
+    # The keys name HIR nodes by identity. These nodes have to outlive the results, because
+    # a node that is freed may hand its identity to the next one created.
+    nodes: list[HirNode] = field(default_factory=list)
+
+    def clear(self) -> None:
+        """Forget every result of the query that ended."""
+
+        self.eligibility.clear()
+        self.analyses.clear()
+        self.nodes.clear()
+
+
+@dataclass(slots=True)
 class MirLoweringAnalysisState:
     """Own the cross-feature effect-analysis cache for MIR lowering."""
 
     exception_effect_summary_cache: dict[int, ExceptionEffectSummary]
     control_flow_effect_summary_cache: dict[int, ExceptionEffectSummary]
     zero_cost_support_stack: set[int]
+    zero_cost_analysis: ZeroCostAnalysisCache = field(
+        default_factory=ZeroCostAnalysisCache
+    )
 
     @classmethod
     def create(cls) -> MirLoweringAnalysisState:

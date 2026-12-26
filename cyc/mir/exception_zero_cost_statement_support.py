@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.exception_finally_host import ExceptionFinallyHost
+from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 __all__: list[str] = ["ExceptionZeroCostStatementSupportMixin"]
 
@@ -262,6 +263,7 @@ class ExceptionZeroCostStatementSupportMixin:
             current_func
         )
 
+    @remembered_analysis
     def _try_finally_supports_zero_cost_normal_only(
         self: ExceptionFinallyHost,
         stmt: HirTry,

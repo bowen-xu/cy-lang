@@ -418,20 +418,42 @@ class FunctionZeroCostEligibilityMixin:
     ) -> bool:
         module_state = self.capture_function_module_state()
         support_stack = module_state.zero_cost_support_stack
+        cache = self._zero_cost_analysis_cache
         if id(func) in support_stack:
             # Functions already on the active verification stack have passed header
             # checks and are co-inductively eligible unless another path fails.
+            cache.assumptions += 1
             return True
-        self.apply_function_module_state(
-            replace(
-                module_state,
-                zero_cost_support_stack=support_stack | {id(func)},
-            )
-        )
+        # The question is asked again for every call site that may reach the function, so
+        # the answer is kept for the rest of the query. It is kept only when no function was
+        # assumed eligible while it was computed, because the answer then depends on the
+        # functions that were being checked; a query made for a function of its own is the
+        # answer whatever was assumed below it.
+        cache.depth += 1
         try:
-            return self._function_supports_zero_cost_fast_path_uncached(func)
+            cached = cache.eligibility.get(id(func))
+            if cached is not None:
+                return cached
+            is_root_query = not support_stack
+            assumptions = cache.assumptions
+            self.apply_function_module_state(
+                replace(
+                    module_state,
+                    zero_cost_support_stack=support_stack | {id(func)},
+                )
+            )
+            try:
+                result = self._function_supports_zero_cost_fast_path_uncached(func)
+            finally:
+                self.apply_function_module_state(module_state)
+            if is_root_query or cache.assumptions == assumptions:
+                cache.eligibility[id(func)] = result
+                cache.nodes.append(func)
+            return result
         finally:
-            self.apply_function_module_state(module_state)
+            cache.depth -= 1
+            if cache.depth == 0:
+                cache.clear()
 
     def _function_is_exception_record_identity_helper(
         self: FunctionLoweringHost, func: HirFunction

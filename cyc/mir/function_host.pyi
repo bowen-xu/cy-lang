@@ -68,6 +68,7 @@ from cyc.mir.function_contract import (
     FunctionCaptureParameterModes,
     FunctionExecutionState,
     FunctionModuleState,
+    ZeroCostAnalysisCache,
 )
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
@@ -271,6 +272,8 @@ class FunctionLoweringHost(Protocol):
     def _zero_cost_support_stack(self) -> set[int]: ...
     @_zero_cost_support_stack.setter
     def _zero_cost_support_stack(self, value: set[int]) -> None: ...
+    @property
+    def _zero_cost_analysis_cache(self) -> ZeroCostAnalysisCache: ...
     @property
     def _capture_parameter_modes(self) -> FunctionCaptureParameterModes: ...
     @_capture_parameter_modes.setter

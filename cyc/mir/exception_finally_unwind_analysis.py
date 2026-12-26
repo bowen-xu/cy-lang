@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirWhile,
 )
 from cyc.mir.exception_contract import CleanCallableAnalysisContext
+from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 
 class ExceptionFinallyUnwindAnalysisMixin:
@@ -126,6 +127,7 @@ class ExceptionFinallyUnwindAnalysisMixin:
                 return False
         return True
 
+    @remembered_analysis
     def _try_finally_supports_zero_cost_unwind_cleanup(
         self: ExceptionFinallyHost,
         stmt: HirTry,
