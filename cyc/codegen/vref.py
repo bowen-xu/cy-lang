@@ -16,7 +16,6 @@ from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
 from cyc.codegen.vref_tables import VrefTableCodegenMixin
 from cyc.codegen.vref_wrapper_codegen_contracts import VrefIRValueLike
 from cyc.hir.nodes import HirFunction, HirType
-from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.vref_abi import abi_identity_hash
 
@@ -575,10 +574,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
                 parameter = method.params[param_index]
                 param_type = parameter.type_annotation or parameter.resolved_type
             callable_storage_abi = (
-                clean_callable_storage_abi_for_type(
-                    param_type,
-                    classes=self._hir_class_map,
-                )
+                self._clean_callable_storage_abi(param_type)
                 if clean_callable_param
                 else None
             )

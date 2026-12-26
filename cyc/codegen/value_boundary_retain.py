@@ -145,8 +145,7 @@ class ValueBoundaryRetainMixin:
         size = resolved_array_size(array_type)
         child_abi = array_element_storage_abi(
             array_type,
-            callable_storage_abi,
-            classes=self._hir_class_map,
+            callable_storage_abi or self._clean_callable_storage_abi(array_type),
         )
         llvm_array_type = (
             self._llvm_type_for_callable_storage_abi(array_type, callable_storage_abi)

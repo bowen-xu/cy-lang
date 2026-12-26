@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
+from cyc.mir.callable_storage_abi import CallableStorageAbiResolver
 from cyc.mir.ir import MirFunction
 from cyc.mir.module_abi import MirCallableAbiMetadata
 
@@ -49,3 +50,5 @@ class CodegenModuleState:
     cleanup_terminate_blocks: dict[str, object] = field(default_factory=dict)
     global_strs: list[ContainerIRValueLike] = field(default_factory=list)
     unsigned_values: set[str] = field(default_factory=set)
+    # Created on first use; every entry is resolved against the declaration class map.
+    callable_storage_abi_resolver: CallableStorageAbiResolver | None = None

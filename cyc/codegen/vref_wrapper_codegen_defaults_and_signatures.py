@@ -9,7 +9,6 @@ from cyc.codegen.vref_wrapper_codegen_contracts import (
 from cyc.codegen.vref_wrapper_codegen_host import VrefWrapperCodegenHost
 from cyc.hir.nodes import HirFunction, HirFuncType, HirType
 from cyc.hir.protocol_defaults import protocol_default_function
-from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 
 __all__: list[str] = ["VrefWrapperCodegenDefaultsAndSignaturesMixin"]
 
@@ -142,10 +141,7 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin:
         ):
             return self._llvm_clean_callable_type(parameter_type)
         if clean:
-            storage_abi = clean_callable_storage_abi_for_type(
-                parameter_type,
-                classes=self._hir_class_map,
-            )
+            storage_abi = self._clean_callable_storage_abi(parameter_type)
             if storage_abi is not None and parameter_type is not None:
                 return self._llvm_type_for_callable_storage_abi(
                     parameter_type,

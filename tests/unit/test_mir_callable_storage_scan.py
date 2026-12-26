@@ -12,7 +12,7 @@ from unittest import mock
 
 from cyc.compiler import compile_file
 from cyc.hir.type_normalization import is_variant_family_type
-from cyc.mir import function_vref_surface
+from cyc.mir import runtime_vref_targets
 from cyc.mir.function_callable_scan_core import FunctionCallableScanCoreMixin
 from cyc.mir.function_host import FunctionLoweringHost
 
@@ -99,7 +99,7 @@ def _counting_type_checks() -> Generator[mock.MagicMock, None, None]:
     """Count the type classifications of the vref target scan without changing them."""
 
     with mock.patch.object(
-        function_vref_surface,
+        runtime_vref_targets,
         _TYPE_CHECK,
         autospec=True,
         side_effect=is_variant_family_type,

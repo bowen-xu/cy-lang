@@ -19,7 +19,6 @@ from cyc.codegen.variant_codegen_host import VariantCodegenHost
 from cyc.hir.nodes import HirType, HirUnresolvedType
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
-    clean_callable_storage_abi_for_type,
 )
 from cyc.mir.ir import MirInstr
 
@@ -48,10 +47,7 @@ class VariantCodegenConstructionAndAccessMixin:
             selected_member_storage_abi is None
             and metadata.get("callable_abi") == "clean"
         ):
-            selected_member_storage_abi = clean_callable_storage_abi_for_type(
-                value_type,
-                classes=self._hir_class_map,
-            )
+            selected_member_storage_abi = self._clean_callable_storage_abi(value_type)
         member_callable_storage_abis = (
             self._variant_member_callable_storage_abis_for_selected_member(
                 variant_type,

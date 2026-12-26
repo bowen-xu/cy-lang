@@ -233,8 +233,7 @@ class ContainerCleanupOwnedDestructorsMixin:
         count = self._array_static_size(hir_type)
         element_abi = array_element_callable_storage_abi(
             hir_type,
-            callable_storage_abi,
-            classes=self._hir_class_map,
+            callable_storage_abi or self._clean_callable_storage_abi(hir_type),
         )
 
         def element_dtor() -> ContainerIRFunctionLike | None:

@@ -121,6 +121,8 @@ post-inference 不再包含针对 Fibonacci 源码形态的 HIR rewrite。相邻
 `FunctionSymbolIdentity` 显式传播 source/owner/origin/instance/capability。MIR 与 codegen
 消费这些 metadata，不从 `repr(type)` 或最终 mangled spelling 反推语义。
 
+按类型记忆的表以同一模块里的 `structural_type_key()` 为键：它生成普通的元组，结构相等的类型键也相等。遍历能依赖的只有这一点，因为类型节点不可哈希，而同一个类型通常对应多个相等的对象（每个泛型实例都持有其类型实参的副本）。根模块经 import 可达的模块集合在类型推导开始前就已解析完；`TypeInferenceModuleSession.reachable_modules` 每趟推导只收集一次，因为每次 class 推导都要在其中查找 origin module，模块准备阶段又要对每一对 class 发问。
+
 **Print**
 - `builtins/print.cy`
 - `cyc/hir/modules.py` 与 `cyc/hir/module_load_setup.py`
@@ -239,6 +241,8 @@ primitive arithmetic / comparison 的 native body 不再由 C++ support header �
 HIR 运行时语法遍历须覆盖引用目标、删除目标、切片边界、反射的求值表达式、数组及泛型构造实参；不沿已解析定义、scope 或其它反向语义链接递归。函数默认值与 match 分支保留调用方现有的遍历契约，不可把未调用的默认表达式擅自加入运行时依赖。
 
 普通局部声明的固定大小栈槽在函数入口分配，以支配所有跨分支或循环的后续访问；初始化、构造和清理仍在原有控制流和作用域执行。match 右值主体物化到槽、从槽加载主体以及将 tuple 绑定值写入槽时，沿实际来源传播递归 `CallableStorageAbi` 元数据（`cyc/mir/callable_storage_abi.py` 中的 `callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的类 `fields`）；该 metadata 不包含所有权或 cleanup 状态，不能从不完整类型重新猜测 ABI。
+
+lowering 对每个 MIR 值请求一次类型的存储 ABI，codegen 再对每个 LLVM 类型请求一次。`CallableStorageAbiResolver`（`cyc/mir/callable_storage_abi.py`）针对一张 class 表对每个类型只解析一次，并按结构键与环检测路径记忆；lowering session 与 codegen session 各保留一个 resolver，并在 class 表被替换时重建它。`clean_callable_storage_abi_for_type()` 仍然每次调用都从空的记忆开始，供一次性的调用方使用。出于同样的原因，模块准备阶段只收集一次所有声明类型和表达式类型的运行期 vref 目标（`cyc/mir/runtime_vref_targets.py` 中的 `RuntimeVrefTargetResolver`），并由三个使用方共享这份集合，而不是每个使用方各遍历一遍模块。这两个阶段每条生成指令的成本必须与类型的嵌套深度无关：每遇到一个值就从根类型重新遍历一次，会使它随深度增长。
 
 函数形参若已分配局部存储，名称读取必须从当前绑定的存储加载，而不能直接复用函数入口 SSA 值；对形参的重新赋值应在后续读取中可见。只有名称仍直接绑定入口变量、没有物化存储时才读取入口值。cleanup 因 match 等收窄绑定回退查找原 owner 时，也必须优先使用物化存储槽，而不能选择仍保存在 locals 中的旧参数 SSA 值。引用、聚合和方法接收者继续遵循各自的存储与 ABI 规则。
 

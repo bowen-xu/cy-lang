@@ -21,10 +21,7 @@ from cyc.codegen.variant_codegen_contracts import (
 from cyc.codegen.variant_codegen_host import VariantCodegenHost
 from cyc.hir.nodes import HirType
 from cyc.hir.type_normalization import is_variant_family_type
-from cyc.mir.callable_storage_abi import (
-    CallableStorageAbi,
-    clean_callable_storage_abi_for_type,
-)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirVar
 
 __all__: list[str] = ["VariantCodegenAddressAndCopyMixin"]
@@ -197,10 +194,7 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
         member_abis = variant_member_callable_storage_abis(callable_storage_abi)
         if member_abis is None:
             member_abis = tuple(
-                clean_callable_storage_abi_for_type(
-                    member,
-                    classes=self._hir_class_map,
-                )
+                self._clean_callable_storage_abi(member)
                 for member in normalized_type.members
             )
         return member_abis if any(abi is not None for abi in member_abis) else None
@@ -231,13 +225,7 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
     ) -> bool:
         """Determine whether a type recursively contains callable runtime storage."""
 
-        return (
-            clean_callable_storage_abi_for_type(
-                variant_type,
-                classes=self._hir_class_map,
-            )
-            is not None
-        )
+        return self._clean_callable_storage_abi(variant_type) is not None
 
     @override
     def _emit_variant_copy_value(

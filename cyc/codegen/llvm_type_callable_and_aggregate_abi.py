@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import cast
 
 from cyc.codegen.callable_storage_meta import (
-    array_element_callable_storage_abi,
     child_callable_storage_abi,
     tuple_element_callable_storage_abi,
 )
@@ -41,7 +40,7 @@ from cyc.hir.type_normalization import (
 )
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
-    clean_callable_storage_abi_for_type,
+    CallableStorageAbiResolver,
 )
 from cyc.mir.exception_abi import EXCEPTION_OBJECT_TYPE_NAME
 from cyc.mir.ir import MirVar
@@ -51,6 +50,26 @@ __all__: list[str] = ["LLVMTypeCodegenCallableAndAggregateAbiMixin"]
 
 class LLVMTypeCodegenCallableAndAggregateAbiMixin:
     """Maintain LLVM layouts for callables and aggregates under legacy and clean ABIs."""
+
+    # Owned by the codegen session; declared here for hosts that compose this mixin alone.
+    _callable_storage_abi_resolver: CallableStorageAbiResolver | None = None
+
+    def _clean_callable_storage_abi(
+        self: LLVMTypeCodegenHost,
+        hir_type: HirType | None,
+    ) -> CallableStorageAbi | None:
+        """Return the clean callable storage ABI of ``hir_type`` among the declared classes.
+
+        The resolver is rebuilt when the declaration class map is replaced, since every
+        memoized entry was resolved against the map the resolver was created with.
+        """
+
+        classes = self._hir_class_map
+        resolver = self._callable_storage_abi_resolver
+        if resolver is None or resolver.classes is not classes:
+            resolver = CallableStorageAbiResolver(classes=classes)
+            self._callable_storage_abi_resolver = resolver
+        return resolver.for_type(hir_type)
 
     def _llvm_legacy_exception_state_type(
         self: LLVMTypeCodegenHost,
@@ -267,10 +286,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
         # Derived MIR values such as iterators may only keep a full HIR type; recover
         # the clean ABI from it instead of falling back to the removed legacy callable layout.
         if callable_storage_abi is None:
-            callable_storage_abi = clean_callable_storage_abi_for_type(
-                hir_type,
-                classes=self._hir_class_map,
-            )
+            callable_storage_abi = self._clean_callable_storage_abi(hir_type)
             if callable_storage_abi is None:
                 return self._llvm_type(hir_type)
         if isinstance(hir_type, HirConstType):
@@ -310,11 +326,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
                 inner_type = self._int8
             return self._ptr_to(inner_type)
         if isinstance(hir_type, HirArrayType) and callable_storage_abi.kind == "array":
-            child_abi = array_element_callable_storage_abi(
-                hir_type,
-                callable_storage_abi,
-                classes=self._hir_class_map,
-            )
+            child_abi = child_callable_storage_abi(callable_storage_abi, "array")
             if child_abi is None:
                 return self._llvm_type(hir_type)
             return self._array_type(
@@ -368,10 +380,7 @@ class LLVMTypeCodegenCallableAndAggregateAbiMixin:
     ) -> object:
         return self._llvm_type_for_callable_storage_abi(
             hir_type,
-            clean_callable_storage_abi_for_type(
-                hir_type,
-                classes=self._hir_class_map,
-            ),
+            self._clean_callable_storage_abi(hir_type),
         )
 
     def _llvm_tuple_type_for_abi(

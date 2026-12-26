@@ -14,7 +14,10 @@ from cyc.hir.nodes import (
     HirType,
     HirVarDecl,
 )
-from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.callable_storage_abi import (
+    CallableStorageAbi,
+    CallableStorageAbiResolver,
+)
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo
 from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.eh import MirEHRegion
@@ -26,6 +29,7 @@ from cyc.mir.ir import (
     MirVar,
 )
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
+from cyc.mir.runtime_vref_targets import RuntimeVrefTargetResolver
 
 __all__: list[str] = [
     "MODULE_FINI_FUNCTION_NAME",
@@ -122,6 +126,10 @@ class MirLoweringAnalysisState:
     zero_cost_analysis: ZeroCostAnalysisCache = field(
         default_factory=ZeroCostAnalysisCache
     )
+    # Created on first use and re-created whenever the module class table is replaced,
+    # because every entry was resolved against that table.
+    callable_storage_abi_resolver: CallableStorageAbiResolver | None = None
+    runtime_vref_target_resolver: RuntimeVrefTargetResolver | None = None
 
     @classmethod
     def create(cls) -> MirLoweringAnalysisState:

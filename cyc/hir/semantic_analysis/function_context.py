@@ -70,6 +70,36 @@ def _collect_reachable_hir_modules(root: HirModule) -> list[HirModule]:
     return modules
 
 
+def _reachable_modules(
+    module_session: TypeInferenceModuleSession, root: HirModule
+) -> list[HirModule]:
+    """Return the modules reachable from ``root``, walking the import graph once per pass.
+
+    Import metadata is resolved before inference starts, so the reachable set of a
+    root does not change while its declarations are inferred. The set is needed
+    often: every class inference enters ``origin_module_type_bindings_scope``, also
+    the ones that return at once because the class is already inferred, and module
+    preparation asks for every pair of classes. With ``n`` generic instantiations
+    that is ``n * (n + prelude classes)`` walks of every declaration in the module.
+
+    Args:
+        module_session: Session of the current inference pass; owns the cache.
+        root: Module whose imports and nested modules are collected.
+
+    Returns:
+        The reachable modules in discovery order. Callers must not modify the list.
+    """
+
+    cached: tuple[HirModule, list[HirModule]] | None = (
+        module_session.reachable_modules.get(id(root))
+    )
+    if cached is not None:
+        return cached[1]
+    modules = _collect_reachable_hir_modules(root)
+    module_session.reachable_modules[id(root)] = (root, modules)
+    return modules
+
+
 @contextmanager
 def origin_module_type_bindings_scope(
     module_session: TypeInferenceModuleSession,
@@ -84,7 +114,7 @@ def origin_module_type_bindings_scope(
 
     origin_module: HirModule | None = None
     if origin_name is not None and root_module is not None:
-        for candidate in _collect_reachable_hir_modules(root_module):
+        for candidate in _reachable_modules(module_session, root_module):
             if candidate.name == origin_name:
                 origin_module = candidate
                 break
@@ -421,7 +451,7 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
         return None
 
     def _reachable_hir_modules(self, root: HirModule) -> list[HirModule]:
-        return _collect_reachable_hir_modules(root)
+        return _reachable_modules(self._module_session, root)
 
     def _should_skip_self_for_template_detection(self, func: HirFunction) -> bool:
         if not (func.params and func.params[0].name == "self"):

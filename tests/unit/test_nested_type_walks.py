@@ -1,0 +1,126 @@
+"""Cost of the walks over the types of a nested container: once per type, not once per use."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
+from typing import Final, TypeAlias, cast
+from unittest import mock
+
+from cyc.compiler import compile_file
+from cyc.hir.nodes import HirType
+from cyc.hir.semantic_analysis import function_context
+from cyc.hir.type_identity import structural_type_key
+from cyc.mir import callable_storage_abi, runtime_vref_targets
+from cyc.mir.callable_storage_abi import CallableStorageAbi
+
+__all__: list[str] = ["NestedTypeWalkTests"]
+
+_STORAGE_WALK: Final[str] = "_walk_clean_callable_storage_abi"
+_VREF_WALK: Final[str] = "runtime_vref_targets_of_type"
+_REACHABILITY_WALK: Final[str] = "_collect_reachable_hir_modules"
+_StorageWalk: TypeAlias = Callable[..., CallableStorageAbi | None]
+_VrefWalk: TypeAlias = Callable[..., frozenset[str]]
+
+
+class NestedTypeWalkTests(unittest.TestCase):
+    """The walks over the types of a nested container are done once per type, not once per use."""
+
+    def test_a_type_is_not_walked_again_for_every_value_of_that_type(self) -> None:
+        # Lowering asks for the storage ABI of a type for every MIR value and codegen
+        # again for every LLVM type. One walk per ask follows the whole nesting below
+        # the type again, once per value of every nesting level.
+        for depth in (3, 10):
+            with self.subTest(depth):
+                # Two: lowering and codegen keep a resolver of their own.
+                self.assertLessEqual(_most_storage_walks(depth), 2)
+
+    def test_the_vref_targets_of_a_type_are_collected_once(self) -> None:
+        # Module preparation used to collect the targets of every declared type and of
+        # every expression type three times over, each time with a full walk per type.
+        for depth in (3, 10):
+            with self.subTest(depth):
+                self.assertEqual(_most_vref_walks(depth), 1)
+
+    def test_the_import_graph_is_walked_once_per_module(self) -> None:
+        shallow = _reachability_walks(depth=3)
+        deep = _reachability_walks(depth=10)
+
+        # Every class inference enters the scope that looks the origin module up in the
+        # modules the root can reach, and module preparation asks for every pair of
+        # classes. A walk per lookup grows with the square of the number of classes,
+        # which grows with the nesting depth.
+        self.assertGreater(shallow, 0)
+        self.assertEqual(deep, shallow)
+
+
+def _most_storage_walks(depth: int) -> int:
+    """Return how often one type under one cycle-guard path was walked while compiling."""
+
+    counts: Counter[object] = Counter()
+    original = cast("_StorageWalk", getattr(callable_storage_abi, _STORAGE_WALK))
+
+    def counting(
+        typ: HirType | None, *, seen_classes: frozenset[str], **rest: object
+    ) -> CallableStorageAbi | None:
+        counts[(structural_type_key(typ), seen_classes)] += 1
+        return original(typ, seen_classes=seen_classes, **rest)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        with mock.patch.object(
+            callable_storage_abi, _STORAGE_WALK, side_effect=counting
+        ):
+            _compile(_nested_list_program(depth), tmpdir)
+        return max(counts.values(), default=0)
+
+
+def _most_vref_walks(depth: int) -> int:
+    """Return how often one type was walked for its vref targets while compiling."""
+
+    counts: Counter[object] = Counter()
+    original = cast("_VrefWalk", getattr(runtime_vref_targets, _VREF_WALK))
+
+    def counting(typ: HirType, **kwargs: object) -> frozenset[str]:
+        counts[structural_type_key(typ)] += 1
+        return original(typ, **kwargs)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        with mock.patch.object(runtime_vref_targets, _VREF_WALK, side_effect=counting):
+            _compile(_nested_list_program(depth), tmpdir)
+        return max(counts.values(), default=0)
+
+
+def _reachability_walks(depth: int) -> int:
+    """Return how often the import graph was collected while compiling a nested-list program."""
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        with mock.patch.object(
+            function_context,
+            _REACHABILITY_WALK,
+            autospec=True,
+            side_effect=getattr(function_context, _REACHABILITY_WALK),
+        ) as walk:
+            _compile(_nested_list_program(depth), tmpdir)
+        return walk.call_count
+
+
+def _compile(program: str, tmpdir: str) -> None:
+    source = Path(tmpdir) / "main.cy"
+    _ = source.write_text(program, encoding="utf-8")
+    _ = compile_file(str(source), search_paths=[tmpdir], compiled={})
+
+
+def _nested_list_program(depth: int) -> str:
+    return (
+        "def main() -> int64:\n"
+        "    x: int64 = 3\n"
+        f"    value: {'list[' * depth}int64{']' * depth} = {'[' * depth}x{']' * depth}\n"
+        "    return x\n"
+    )
+
+
+if __name__ == "__main__":
+    unittest.main()

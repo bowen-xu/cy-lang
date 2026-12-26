@@ -67,6 +67,9 @@ class VrefWrapperCodegenHost(Protocol):
         *,
         name: str = "",
     ) -> VrefIRValueLike: ...
+    def _clean_callable_storage_abi(
+        self, hir_type: HirType | None
+    ) -> CallableStorageAbi | None: ...
     def _coerce_value_to_type(
         self,
         value: object,

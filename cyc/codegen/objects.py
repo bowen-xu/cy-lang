@@ -19,10 +19,7 @@ from cyc.codegen.value_codegen_contracts import (
 )
 from cyc.codegen.variant_codegen_contracts import VariantInstructionMetadata
 from cyc.hir.nodes import HirArrayType, HirLiteral, HirType, HirUnresolvedType
-from cyc.mir.callable_storage_abi import (
-    CallableStorageAbi,
-    clean_callable_storage_abi_for_type,
-)
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import MirHeapDeleteInvokeTerminator
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -194,8 +191,8 @@ class ObjectLifecycleCodegenMixin:
         self._emit_default_array_element_ctors(array_ptr, array_type, meta)
         elem_storage_abi = array_element_callable_storage_abi(
             array_type,
-            cast(CallableStorageAbi | None, meta.get("callable_storage_abi")),
-            classes=self._hir_class_map,
+            cast(CallableStorageAbi | None, meta.get("callable_storage_abi"))
+            or self._clean_callable_storage_abi(array_type),
         )
         for idx, value_var in enumerate(_metadata_mir_vars(meta, "values")):
             elem_ptr = self._gep(
@@ -471,8 +468,8 @@ class ObjectLifecycleCodegenMixin:
         metadata = metadata or {}
         elem_storage_abi = array_element_callable_storage_abi(
             hir_type,
-            metadata.get("callable_storage_abi"),
-            classes=self._hir_class_map,
+            metadata.get("callable_storage_abi")
+            or self._clean_callable_storage_abi(hir_type),
         )
         for idx in range(constructed_count - 1, -1, -1):
             elem_ptr = self._gep(
@@ -514,10 +511,7 @@ class ObjectLifecycleCodegenMixin:
     ) -> object:
         storage_abi = metadata.get(
             "callable_storage_abi"
-        ) or clean_callable_storage_abi_for_type(
-            hir_type,
-            classes=self._hir_class_map,
-        )
+        ) or self._clean_callable_storage_abi(hir_type)
         if storage_abi is not None:
             return self._llvm_type_for_callable_storage_abi(hir_type, storage_abi)
         return self._llvm_type(hir_type)
