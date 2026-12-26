@@ -35,6 +35,10 @@ from cyc.mir.function_external_dependency_types import (
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirModule
 from cyc.mir.module_abi import MirCallableAbiMetadata
+from cyc.mir.prelude_definition_demand import (
+    PreludeDefinitionDemand,
+    is_prelude_definition,
+)
 
 
 @dataclass(slots=True)
@@ -44,9 +48,14 @@ class MirModuleLoweringOrchestrator:
     host: FunctionLoweringHost
 
     def run(self, hir_module: HirModule) -> MirModule:
-        """Generate MIR in order of preparation, declarations, function-value completion, and finalization."""
+        """Generate MIR in order of preparation, declarations, function-value completion, and finalization.
+
+        The prelude definitions nothing refers to yet are left out along the way. They are the last
+        step: the MIR lowered before them decides which of them has to be lowered after all.
+        """
 
         self.host._prepare_module_lowering(hir_module)
+        demand = PreludeDefinitionDemand(self.host)
         mir = MirModule(
             name=hir_module.name,
             callable_abi_metadata=MirCallableAbiMetadata(
@@ -65,9 +74,10 @@ class MirModuleLoweringOrchestrator:
             ),
         )
         mir.global_vars.extend(self.host._collect_module_globals(hir_module))
-        self.host._lower_module_declarations(hir_module, mir)
-        self.host._lower_module_function_values(hir_module, mir)
+        self.host._lower_module_declarations(hir_module, mir, demand)
+        self.host._lower_module_function_values(hir_module, mir, demand)
         self.host._finalize_module_lowering(mir)
+        demand.resolve(mir)
         return mir
 
 
@@ -211,6 +221,7 @@ class FunctionModuleOrchestrationMixin:
         self: FunctionLoweringHost,
         hir_module: HirModule,
         mir: MirModule,
+        demand: PreludeDefinitionDemand,
     ) -> None:
         """Complete escaping function-value targets while avoiding duplicate lowering."""
 
@@ -226,14 +237,19 @@ class FunctionModuleOrchestrationMixin:
                 continue
             if self._module_function_lowering_should_skip(target):
                 continue
+            if demand.holds(lowered_name):
+                # A prelude definition left out at its declaration site: the MIR of the code
+                # that takes it as a value names it, so ``resolve()`` lowers it then.
+                continue
             if self._should_externalize_imported_dependency(target):
                 self._append_external_function_declaration(target, mir)
             else:
                 mir_func = self._lower_function(target)
-                if target.provenance.is_std_prelude:
-                    mir_func.is_internal_linkage = True
-                    mir_func.is_synthetic_helper = True
-                mir.functions.append(mir_func)
+                self._append_lowered_definition(
+                    mir,
+                    mir_func,
+                    internal=is_prelude_definition(target, None),
+                )
             lowered_function_names.add(lowered_name)
 
     def _finalize_module_lowering(
@@ -254,6 +270,7 @@ class FunctionModuleOrchestrationMixin:
         self: FunctionLoweringHost,
         hir_module: HirModule,
         mir: MirModule,
+        demand: PreludeDefinitionDemand,
     ) -> None:
         """Lower top-level function/class/protocol and namespace class declarations."""
 
@@ -278,18 +295,14 @@ class FunctionModuleOrchestrationMixin:
                 if self._should_externalize_imported_dependency(decl):
                     self._append_external_function_declaration(decl, mir)
                     continue
-                mir_func = self._lower_function(decl)
-                if decl.provenance.is_std_prelude:
-                    mir_func.is_internal_linkage = True
-                    mir_func.is_synthetic_helper = True
-                mir.functions.append(mir_func)
+                demand.lower_definition(mir, decl, None)
             elif isinstance(decl, HirClass):
                 if self._is_generic_class_template(decl):
                     continue
                 if self._should_externalize_imported_dependency(decl):
                     self._declare_external_class_methods_once(decl, mir)
                     continue
-                self._lower_class_once(decl, mir)
+                self._lower_class_once(decl, mir, demand)
             elif isinstance(decl, HirProtocol):
                 self._lower_protocol_defaults(decl, mir)
         for decl in self._iter_namespace_class_declarations(hir_module):
@@ -298,7 +311,7 @@ class FunctionModuleOrchestrationMixin:
             if self._should_externalize_imported_dependency(decl):
                 self._declare_external_class_methods_once(decl, mir)
                 continue
-            self._lower_class_once(decl, mir)
+            self._lower_class_once(decl, mir, demand)
 
     def _should_externalize_imported_dependency(
         self: FunctionLoweringHost,

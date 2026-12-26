@@ -61,6 +61,7 @@ from cyc.mir.ir import (
     MirVar,
     Opcode,
 )
+from cyc.mir.prelude_definition_demand import PreludeDefinitionDemand
 
 
 def _active_function(host: FunctionLoweringHost) -> MirFunction:
@@ -210,6 +211,7 @@ class FunctionDeclarationLoweringMixin:
         self: FunctionLoweringHost,
         cls: HirClass,
         mir: MirModule,
+        demand: PreludeDefinitionDemand,
     ) -> None:
         """Lower class methods as functions with mangled names."""
         for member in cls.members:
@@ -236,11 +238,27 @@ class FunctionDeclarationLoweringMixin:
                 if member.provenance.provider_sealed_interface:
                     self._append_external_function_declaration(member, mir, cls=cls)
                     continue
-                mir_func = self._lower_method(member, cls)
-                if cls.provenance.is_std_prelude or member.provenance.is_std_prelude:
-                    mir_func.is_internal_linkage = True
-                    mir_func.is_synthetic_helper = True
-                mir.functions.append(mir_func)
+                demand.lower_definition(mir, member, cls)
+
+    def _append_lowered_definition(
+        self: FunctionLoweringHost,
+        mir: MirModule,
+        mir_func: MirFunction,
+        *,
+        internal: bool,
+    ) -> None:
+        """Add a lowered definition to the module, marking a prelude definition as its own.
+
+        Args:
+            mir: The module being lowered.
+            mir_func: The definition that was lowered.
+            internal: Whether the definition is a prelude one lowered with internal linkage.
+        """
+
+        if internal:
+            mir_func.is_internal_linkage = True
+            mir_func.is_synthetic_helper = True
+        mir.functions.append(mir_func)
 
     def _lower_method(
         self: FunctionLoweringHost, func: HirFunction, cls: HirClass

@@ -85,6 +85,7 @@ from cyc.mir.ir import (
     MirTypeObjectStaticWitnessTable,
     MirVar,
 )
+from cyc.mir.prelude_definition_demand import PreludeDefinitionDemand
 from cyc.mir.runtime_vref_targets import RuntimeVrefTargetResolver
 
 __all__: list[str] = ["FunctionLoweringHost"]
@@ -297,10 +298,16 @@ class FunctionLoweringHost(Protocol):
     def capture_function_execution_state(self) -> FunctionExecutionState: ...
     def capture_function_module_state(self) -> FunctionModuleState: ...
     def _lower_module_declarations(
-        self, hir_module: HirModule, mir: MirModule
+        self,
+        hir_module: HirModule,
+        mir: MirModule,
+        demand: PreludeDefinitionDemand,
     ) -> None: ...
     def _lower_module_function_values(
-        self, hir_module: HirModule, mir: MirModule
+        self,
+        hir_module: HirModule,
+        mir: MirModule,
+        demand: PreludeDefinitionDemand,
     ) -> None: ...
     def _finalize_module_lowering(self, mir: MirModule) -> None: ...
     def _prepare_module_lowering(self, hir_module: HirModule) -> None: ...
@@ -1489,8 +1496,25 @@ class FunctionLoweringHost(Protocol):
         clean_vref_list_iterator_names: set[str] | None = None,
         clean_vref_dict_view_iterator_names: set[str] | None = None,
     ) -> bool: ...
-    def _lower_class(self, cls: HirClass, mir: MirModule) -> None: ...
-    def _lower_class_once(self, cls: HirClass, mir: MirModule) -> None: ...
+    def _append_lowered_definition(
+        self,
+        mir: MirModule,
+        mir_func: MirFunction,
+        *,
+        internal: bool,
+    ) -> None: ...
+    def _lower_class(
+        self,
+        cls: HirClass,
+        mir: MirModule,
+        demand: PreludeDefinitionDemand,
+    ) -> None: ...
+    def _lower_class_once(
+        self,
+        cls: HirClass,
+        mir: MirModule,
+        demand: PreludeDefinitionDemand,
+    ) -> None: ...
     def _lower_function(self, func: HirFunction) -> MirFunction: ...
     def _lower_alloc_call(
         self, expr: HirCall
