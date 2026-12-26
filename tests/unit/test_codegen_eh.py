@@ -19763,9 +19763,11 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 %"vref_fn', function_ir)
             self.assertIn('unwind label %"function_cleanup_landing"', function_ir)
             cleanup_start = function_ir.index('function_cleanup_landing:')
-            cleanup_end = function_ir.index('resume {i8*, i32} %"function_cleanup_landing_lp"', cleanup_start)
+            # The pad of the ``len`` call continues into this pad, so the pad resumes with the
+            # value it kept in its slot, not with the result of its own landing pad.
+            cleanup_end = function_ir.index('resume {i8*, i32} %', cleanup_start)
             cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertIn('resume {i8*, i32} %"function_cleanup_landing_lp"', function_ir)
+            self.assertIn('resume {i8*, i32} %', function_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
         self.assertIn('invoke i64 @"apply_list"(', handled_list_ir)
