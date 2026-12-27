@@ -540,6 +540,8 @@ narrowed_type = self._match_narrowed_expr_type(expr)
 
 If the expression matches an active narrowing entry, the narrowed type is used directly.
 
+An entry is matched by a structural key (`cyc/hir/match_narrowing.py`). The lookup compares the keys on the stack with the expression part by part and stops where they differ, instead of building the key of the whole expression, so the cost of a lookup follows the length of the keys and not the size of the expression.
+
 ### `match` Narrowing
 
 `match` narrowing lives in `match_flow.py` and follows the same mechanism: each `case` establishes its own temporary narrowing scope and restores the stack when leaving the case.

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, override
 
 __all__: list[str] = ["ExpressionUnaryAndAttributeLoweringMixin"]
 
-from cyc.hir.match_narrowing import match_expr_key
+from cyc.hir.match_narrowing import match_narrowing_value
 from cyc.hir.nodes import (
     HirAttr,
     HirCrefType,
@@ -239,13 +239,7 @@ class ExpressionUnaryAndAttributeLoweringMixin(_ExpressionUnaryAndAttributeHost,
 
     @override
     def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:
-        key = match_expr_key(expr)
-        if key is None:
-            return None
-        for mapping in reversed(self._match_narrowing_stack):
-            if key in mapping:
-                return mapping[key]
-        return None
+        return match_narrowing_value(expr, self._match_narrowing_stack)
 
     @override
     def _lower_match_narrowed_expr_value(

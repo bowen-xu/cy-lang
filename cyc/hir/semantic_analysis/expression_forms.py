@@ -11,7 +11,7 @@ from cyc.features.exceptions import (
 from cyc.hir.call_resolution import (
     lookup_module_decl,
 )
-from cyc.hir.match_narrowing import match_expr_key
+from cyc.hir.match_narrowing import match_narrowing_value
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
@@ -443,13 +443,7 @@ class ExpressionFormInferenceMixin(_ExpressionFormInferenceHostBase):
         return exception_record_field_type(field_name)
 
     def _match_narrowed_expr_type(self, expr: HirExpression) -> HirType | None:
-        key = match_expr_key(expr)
-        if key is None:
-            return None
-        for mapping in reversed(self._match_narrowing_stack):
-            if key in mapping:
-                return mapping[key]
-        return None
+        return match_narrowing_value(expr, self._match_narrowing_stack)
 
     def _infer_subscript_expr(self, expr: HirSubscript) -> None:
         self._infer_expr(expr.obj)

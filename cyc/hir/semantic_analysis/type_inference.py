@@ -14,7 +14,7 @@ from cyc.hir.decorators import (
     decorators_mark_staticmethod,
 )
 from cyc.hir.diagnostics import DiagnosticSink
-from cyc.hir.match_narrowing import match_expr_key
+from cyc.hir.match_narrowing import match_narrowing_value
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayIteratorType,
@@ -4718,13 +4718,7 @@ class TypeInferrer(
     ) -> HirType | None:
         """Look up the match narrowing type for expression-form."""
 
-        key = match_expr_key(expr)
-        if key is None:
-            return None
-        for mapping in reversed(self._state.match_narrowing_stack):
-            if key in mapping:
-                return mapping[key]
-        return None
+        return match_narrowing_value(expr, self._state.match_narrowing_stack)
 
     def expression_form_normalize_class_interface_target_type(
         self, typ: HirType

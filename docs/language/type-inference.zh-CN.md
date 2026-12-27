@@ -546,6 +546,8 @@ narrowed_type = self._match_narrowed_expr_type(expr)
 
 如果当前表达式在 narrowing 环境中，就直接使用收窄后的类型。
 
+条目靠结构化的键来匹配（`cyc/hir/match_narrowing.py`）。查找时把栈里的键和表达式逐部分比较，遇到不同就停，不为整个表达式构造键，所以一次查找的代价取决于键的长度，而不是表达式的大小。
+
 ### match narrowing
 
 `match` 相关 narrowing 在 `match_flow.py`，机制类似：每个 case 建立自己的临时 narrowing 环境，case 结束后恢复。
