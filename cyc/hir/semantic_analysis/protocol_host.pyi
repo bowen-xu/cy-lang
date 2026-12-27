@@ -195,6 +195,9 @@ class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
         self,
         cls: HirClass,
     ) -> list[HirFunction]: ...
+    def _classes_satisfying_class_interface(
+        self, interface_type: HirType
+    ) -> list[str]: ...
     def _clear_inferred_function(self, func: HirFunction) -> None: ...
     def _closed_interface_value_mismatch(
         self,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import dataclass
 from typing import override
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
@@ -386,21 +387,84 @@ class ProtocolClassSurfaceMixin(ProtocolInferenceMixinBase):
     def _class_satisfies_class_interface(
         self, actual_type: HirType, interface_type: HirType
     ) -> bool | None:
-        actual_type = self._resolve_type(actual_type)
-        if not isinstance(actual_type, HirUnresolvedType):
+        actual_cls = self._class_of_type(actual_type)
+        target = self._class_interface_target(interface_type)
+        if actual_cls is None or target is None:
             return None
-        actual_cls = self._classes.get(actual_type.name)
+        self._infer_class(target.cls)
+        return self._class_satisfies_resolved_class_interface(
+            actual_cls, target, interface_type
+        )
+
+    @override
+    def _classes_satisfying_class_interface(self, interface_type: HirType) -> list[str]:
+        """Return the classes of the table, in name order, that satisfy an interface type.
+
+        The interface is resolved once for all of the classes instead of once per pair. That
+        is the same sequence of checks: resolving a class name adds no class, so every pair
+        of the original loop met the same target, and the first pair whose class exists is
+        also where the target was first inferred.
+        """
+
+        target = self._class_interface_target(interface_type)
+        if target is None:
+            return []
+        self._infer_class(target.cls)
+        return [
+            class_name
+            for class_name in sorted(self._classes)
+            if self._class_satisfies_interface_target(
+                HirUnresolvedType(name=class_name), target, interface_type
+            )
+        ]
+
+    def _class_interface_target(
+        self, interface_type: HirType
+    ) -> _ClassInterfaceTarget | None:
+        """Resolve an interface type to the class it names, or ``None`` when it names none."""
+
         class_name = self._class_interface_type_name(interface_type)
-        target_cls = self._classes.get(class_name) if class_name is not None else None
-        if actual_cls is None or target_cls is None:
+        cls = self._classes.get(class_name) if class_name is not None else None
+        return _ClassInterfaceTarget(cls) if cls is not None else None
+
+    def _class_of_type(self, typ: HirType) -> HirClass | None:
+        """Return the class a type names, or ``None`` when it names none of the table."""
+
+        resolved = self._resolve_type(typ)
+        if not isinstance(resolved, HirUnresolvedType):
             return None
-        self._infer_class(target_cls)
+        return self._classes.get(resolved.name)
+
+    def _class_satisfies_interface_target(
+        self,
+        actual_type: HirType,
+        target: _ClassInterfaceTarget,
+        interface_type: HirType,
+    ) -> bool | None:
+        """Return whether an actual type satisfies the interface a resolved target names."""
+
+        actual_cls = self._class_of_type(actual_type)
+        if actual_cls is None:
+            return None
+        return self._class_satisfies_resolved_class_interface(
+            actual_cls, target, interface_type
+        )
+
+    def _class_satisfies_resolved_class_interface(
+        self,
+        actual_cls: HirClass,
+        target: _ClassInterfaceTarget,
+        interface_type: HirType,
+    ) -> bool | None:
+        """Return whether a class of the table satisfies the interface a target names."""
+
+        target_cls = target.cls
         self._infer_class(actual_cls)
         if self._is_subclass(actual_cls.name, target_cls.name):
             return self._class_interface_explicit_bindings_match_actual(
                 actual_cls, interface_type
             )
-        if not is_interface_only_class(target_cls, self._classes):
+        if not target.is_interface_only(self._classes):
             return None
         structural_interface_type = self._class_interface_type_for_actual_bindings(
             interface_type,
@@ -421,3 +485,31 @@ class ProtocolClassSurfaceMixin(ProtocolInferenceMixinBase):
             self._class_concrete_method_for_requirement(actual_cls, method) is not None
             for method in methods
         )
+
+
+@dataclass(slots=True)
+class _ClassInterfaceTarget:
+    """A class interface resolved to the class it names, kept for checks against many classes.
+
+    Attributes:
+        cls: The class the interface type names.
+        interface_only: Whether ``cls`` contributes interface surface only. ``None`` until a
+            class that is not its subclass is checked against it.
+        table_size: Size of the class table ``interface_only`` was resolved with.
+    """
+
+    cls: HirClass
+    interface_only: bool | None = None
+    table_size: int = 0
+
+    def is_interface_only(self, classes: dict[str, HirClass]) -> bool:
+        """Return whether the class is an interface only, resolving it once per table size.
+
+        The answer is read through the class table, so it is read again when the table changed
+        size since it was last resolved.
+        """
+
+        if self.interface_only is None or self.table_size != len(classes):
+            self.interface_only = is_interface_only_class(self.cls, classes)
+            self.table_size = len(classes)
+        return self.interface_only

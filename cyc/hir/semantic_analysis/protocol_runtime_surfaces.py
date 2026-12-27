@@ -59,26 +59,15 @@ class ProtocolRuntimeSurfaceMixin(ProtocolInferenceMixinBase):
     @override
     def _cache_class_interface_runtime_classes(self) -> None:
         for cls in list(self._classes.values()):
-            class_type = HirUnresolvedType(name=cls.name)
-            result = [
-                class_name
-                for class_name in sorted(self._classes)
-                if self._class_satisfies_class_interface(
-                    HirUnresolvedType(name=class_name), class_type
+            cls.runtime_class_names = self._classes_satisfying_class_interface(
+                HirUnresolvedType(name=cls.name)
+            )
+            cls.runtime_class_names_by_key = {
+                key: self._classes_satisfying_class_interface(interface_type)
+                for key, interface_type in sorted(
+                    cls.vref_interface_types_by_key.items()
                 )
-            ]
-            cls.runtime_class_names = result
-            runtime_class_names_by_key: dict[str, list[str]] = {}
-            interface_types_by_key = cls.vref_interface_types_by_key
-            for key, interface_type in sorted(interface_types_by_key.items()):
-                runtime_class_names_by_key[key] = [
-                    class_name
-                    for class_name in sorted(self._classes)
-                    if self._class_satisfies_class_interface(
-                        HirUnresolvedType(name=class_name), interface_type
-                    )
-                ]
-            cls.runtime_class_names_by_key = runtime_class_names_by_key
+            }
 
     @override
     def _is_protocol_type(self, typ: HirType) -> bool:
