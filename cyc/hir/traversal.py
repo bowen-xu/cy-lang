@@ -69,10 +69,29 @@ __all__: list[str] = [
 
 
 def walk_hir(nodes: Iterable[HirNode]) -> Iterator[HirNode]:
-    """Traverse the given node and its expression and statement children in preorder."""
-    for node in nodes:
+    """Traverse the given nodes and their expression and statement children in preorder.
+
+    The walk keeps its own stack of nodes to visit instead of nesting one generator per level
+    of the tree. A nested ``yield from`` chain hands every node through every level above it,
+    which made walking a deeply nested expression cost the square of its depth. The children
+    of a node are still read after the node was yielded, so the walk sees what the caller did
+    to the node in between, as it did before.
+    """
+
+    roots = iter(nodes)
+    pending: list[HirNode] = []
+    while True:
+        if pending:
+            node = pending.pop()
+        else:
+            node = next(roots, None)
+            if node is None:
+                return
         yield node
-        yield from walk_hir_children(node)
+        children = direct_hir_children(node)
+        if children:
+            # The stack gives back its last node first, so the children go on it reversed.
+            pending.extend(reversed(children))
 
 
 def walk_hir_children(node: HirNode) -> Iterator[HirNode]:

@@ -93,6 +93,44 @@ class HirTraversalSyntaxTests(unittest.TestCase):
         call.resolved_func = call
         self.assertEqual(list(walk_hir([call])), [call, callee])
 
+    def test_walk_of_a_deeply_nested_expression_is_a_preorder_of_every_node_once(
+        self,
+    ) -> None:
+        # 5,000 levels: more than the interpreter lets nested generators or calls stack.
+        depth = 5_000
+        argument: HirNode = HirNameRef(name="x")
+        callees = [HirNameRef(name="g") for _ in range(depth)]
+        for callee in callees:
+            argument = HirCall(callee=callee, args=[argument])
+        root = argument
+        visited = list(walk_hir([root]))
+        self.assertEqual(len(visited), 2 * depth + 1)
+        self.assertIs(visited[0], root)
+        self.assertIs(visited[-2], callees[0])
+        names = [node.name for node in visited[1:] if isinstance(node, HirNameRef)]
+        self.assertEqual(names, ["g"] * depth + ["x"])
+        self.assertEqual(
+            sum(1 for node in visited if isinstance(node, HirCall)), depth
+        )
+
+    def test_walk_reads_the_children_of_a_node_after_the_node_was_yielded(self) -> None:
+        callee = HirNameRef(name="g")
+        call = HirCall(callee=callee, args=[])
+        walk = walk_hir([call])
+        self.assertIs(next(walk), call)
+        argument = HirNameRef(name="x")
+        call.args.append(argument)
+        self.assertEqual(list(walk), [callee, argument])
+
+    def test_walk_takes_one_root_at_a_time(self) -> None:
+        first, second, third = (HirNameRef(name=name) for name in ("a", "b", "c"))
+        roots = iter([first, second, third])
+        walk = walk_hir(roots)
+        self.assertIs(next(walk), first)
+        # The walk has not asked for the second root yet, so it goes to whoever asks for it.
+        self.assertIs(next(roots), second)
+        self.assertEqual(list(walk), [third])
+
     def test_function_defaults_and_match_guards_keep_existing_scope(self) -> None:
         default = HirNameRef(name="default")
         body = HirDel(target=HirNameRef(name="target"))
