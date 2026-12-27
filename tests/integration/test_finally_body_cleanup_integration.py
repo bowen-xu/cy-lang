@@ -378,6 +378,15 @@ _LEAVING_A_LOOP_IN_A_HANDLER: Final[dict[str, tuple[str, int, int]]] = {
     "continue": ("continue", 0, 2),
 }
 
+# What the handler of a ``try`` that sits in the block of another ``try`` raises: its
+# statement, what a handler around that ``try`` sees and how many payloads it owns.
+_NESTED_HANDLER_RAISES: Final[dict[str, tuple[str, int, int]]] = {
+    "failure": ("raise Failure(8)", 8, 1),
+    "failure_from_a_call": ("total = count([Item(3)], fail_with(8))", 8, 1),
+    "type_error": ('raise TypeError("second")', -2, 0),
+    "value_error_from_a_call": ("total = count([Item(3)], fail())", -1, 0),
+}
+
 
 def _lines(statements: str, margin: str) -> list[str]:
     """Return the lines of ``statements`` that hold something, each behind ``margin``."""
@@ -1041,6 +1050,100 @@ def exercise() -> int64:
                             _payload_main(expected, destroyed),
                         ),
                         f"finally_in_handler_loop_{leaves}_{raises}",
+                    )
+
+    def test_a_raise_in_a_handler_nested_in_a_handler_ends_what_it_caught(self) -> None:
+        # A try/except in the block of another try, which is in the body of a handler. The
+        # handler of the nested try raises a new exception: the exception that handler
+        # caught is ended first and its payload destroyed once, and the try around it
+        # catches what was raised. The calls of the block were lowered with the consumption
+        # of the catch body switched off, which the handler of the nested try must not
+        # inherit: its own catch would never be ended and the payload never destroyed.
+        for does, (handler, seen, raised) in _NESTED_HANDLER_RAISES.items():
+            with self.subTest(handler=does):
+                handler_lines = "\n".join(_lines(handler, " " * 16))
+                exercise = f"""
+def exercise() -> int64:
+    total: int64 = 0
+    try:
+        raise ValueError("outer")
+    except ValueError:
+        try:
+            try:
+                raise Failure(1)
+            except Failure:
+{handler_lines}
+        except Failure as f:
+            return f.tag
+        except ValueError:
+            return -1
+        except TypeError:
+            return -2
+    return total
+"""
+                _assert_success(
+                    self,
+                    _program(
+                        _TRACKED_FAILURE, exercise, _payload_main(seen, 1 + raised)
+                    ),
+                    f"nested_handler_in_a_handler_{does}",
+                )
+
+    def test_a_finally_in_a_handler_runs_for_what_a_nested_handler_raises(self) -> None:
+        # The try around the nested try is a try/finally in the body of a handler, whose
+        # block is lowered with the consumption of the catch body switched off. The handler
+        # of the nested try raises: it ends the exception it caught, and what it raises
+        # reaches the finally, which returns or leaves the loop in the handler.
+        for does, (handler, _, raised) in _NESTED_HANDLER_RAISES.items():
+            handler_lines = "\n".join(_lines(handler, " " * 16))
+            exercise = f"""
+def exercise() -> int64:
+    total: int64 = 0
+    try:
+        raise ValueError("outer")
+    except ValueError:
+        try:
+            try:
+                raise Failure(1)
+            except Failure:
+{handler_lines}
+        finally:
+            return 5
+    return total
+"""
+            with self.subTest(handler=does, body="return"):
+                _assert_success(
+                    self,
+                    _program(_TRACKED_FAILURE, exercise, _payload_main(5, 1 + raised)),
+                    f"finally_in_handler_nested_handler_{does}_returns",
+                )
+            for leaves, (body, expected, runs) in _LEAVING_A_LOOP_IN_A_HANDLER.items():
+                with self.subTest(handler=does, body=leaves):
+                    handler_lines = "\n".join(_lines(handler, " " * 20))
+                    exercise = f"""
+def exercise() -> int64:
+    total: int64 = 0
+    try:
+        raise ValueError("outer")
+    except ValueError:
+        for i in range(2):
+            try:
+                try:
+                    raise Failure(1)
+                except Failure:
+{handler_lines}
+            finally:
+                    {body}
+    return total
+"""
+                    _assert_success(
+                        self,
+                        _program(
+                            _TRACKED_FAILURE,
+                            exercise,
+                            _payload_main(expected, (1 + raised) * runs),
+                        ),
+                        f"finally_in_handler_nested_handler_{does}_{leaves}",
                     )
 
 
