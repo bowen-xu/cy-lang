@@ -5,7 +5,12 @@ from __future__ import annotations
 from typing import Protocol, cast
 
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.eh import MirLandingPad
+from cyc.mir.eh import (
+    MirExceptionSlot,
+    MirLandingPad,
+    exception_slot,
+    is_exception_slot_instruction,
+)
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar
 
 __all__: list[str] = [
@@ -13,6 +18,7 @@ __all__: list[str] = [
     "FunctionIRValueLike",
     "branch_target_label",
     "conditional_branch_labels",
+    "function_exception_slots",
     "function_landing_blocks",
     "mir_variable_type",
     "noreturn_argument_values",
@@ -43,6 +49,22 @@ def function_landing_blocks(function: MirFunction) -> dict[str, MirLandingPad]:
     """Narrow the compatibility landing-pad dictionary on a MIR function to EH metadata."""
 
     return cast(dict[str, MirLandingPad], cast(object, function.landing_blocks))
+
+
+def function_exception_slots(function: MirFunction) -> frozenset[MirExceptionSlot]:
+    """Return the slots in which landing pads of ``function`` keep a value of the exception.
+
+    Only a function with landing pads has such instructions, so the others are not searched.
+    """
+
+    if not function.landing_blocks:
+        return frozenset()
+    return frozenset(
+        exception_slot(instruction)
+        for block in function.blocks.values()
+        for instruction in block.instructions
+        if is_exception_slot_instruction(instruction)
+    )
 
 
 def tuple_callable_storage_abi(

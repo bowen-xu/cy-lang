@@ -1,11 +1,17 @@
-"""Share one cleanup landing pad between call sites that need the same cleanup.
+"""Share the destruction of cleanup landing pads between the call sites of a function.
 
 A function lowered without the runtime cleanup stack gives every call site that may unwind a
 landing pad of its own, which destroys every owned value alive at the call. Call sites that have
 the same values alive in the same ownership state need the same destruction, so the pad of one
-of them serves all of them: each pad still destroys everything alive at its calls and rethrows
-once. Only class values are described (``ClassCleanupEntryState``); a call site with any other
-owned value alive keeps a pad of its own. A pad serves the function it was lowered in only.
+of them serves all of them: each pad still destroys everything alive at its calls and ends the
+exception once.
+
+A call site that owns those values plus newer ones gets a pad that destroys only the newer
+values and then continues into the body of the earlier pad, which destroys the rest
+(``separate_cleanup_landing_pad_body``). Only class values are described
+(``ClassCleanupEntryState``): a pad is recorded, and looked up, only while every value it covers
+is a class value, but the newer values a pad destroys itself may be of any kind. A pad serves
+the function it was lowered in only.
 """
 
 from __future__ import annotations
@@ -14,15 +20,36 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import cast
 
+from cyc.hir.nodes import HirUrefType
 from cyc.mir.cleanup_models import CleanupEntry
-from cyc.mir.ir import MirFunction, MirVar
+from cyc.mir.eh import (
+    MirBeginCatchInstr,
+    MirExceptionSlot,
+    MirLandingPad,
+    MirResumeTerminator,
+    MirRethrowTerminator,
+    is_exception_slot_instruction,
+    load_exception_slot,
+    store_exception_slot,
+)
+from cyc.mir.ir import (
+    MirBasicBlock,
+    MirFunction,
+    MirInstr,
+    MirInstruction,
+    MirOperand,
+    MirVar,
+    Opcode,
+)
 
 __all__: list[str] = [
     "ClassCleanupEntryState",
     "CleanupLandingPad",
     "cleanup_landing_pad_entry_states",
     "find_cleanup_landing_pad",
+    "find_cleanup_landing_pad_to_continue",
     "same_class_cleanup_entry_state",
+    "separate_cleanup_landing_pad_body",
 ]
 
 
@@ -45,13 +72,19 @@ class ClassCleanupEntryState:
     field_guard: tuple[MirVar, MirVar, str] | None
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class CleanupLandingPad:
-    """A landing pad that destroys the class values owned at call sites of ``function``.
+    """A cleanup landing pad of ``function`` that later call sites may use.
 
-    The pad was emitted while the cleanup list of ``function`` held ``covered`` entries. It
-    destroys the owned class values among the entries ``start .. covered - 1`` in reverse order,
-    then resumes the exception or rethrows it to ``parent_unwind_label``.
+    The pad was emitted while the cleanup list of ``function`` held ``covered`` entries. What it
+    destroys comes from the entries ``start .. covered - 1``, in reverse order: all of them when
+    it continues into no other pad, only those above the pad it continues into otherwise. The
+    destruction may run through several blocks; ``end_block`` is the one that ends the exception
+    or branches into the body of that other pad.
+
+    Once a later pad continues into it, the block of the landing pad holds the landing pad and a
+    prologue only, and the destruction starts in the block ``body_label``
+    (``separate_cleanup_landing_pad_body``).
     """
 
     label: str
@@ -61,6 +94,8 @@ class CleanupLandingPad:
     entry_states: tuple[ClassCleanupEntryState, ...]
     # Left out of equality and of the repr: a function is compared block by block.
     function: MirFunction = field(compare=False, repr=False)
+    end_block: MirBasicBlock = field(compare=False, repr=False)
+    body_label: str | None = None
 
 
 def same_class_cleanup_entry_state(
@@ -93,18 +128,42 @@ def cleanup_landing_pad_entry_states(
     return cast("tuple[ClassCleanupEntryState, ...]", states)
 
 
-def _covers_unchanged_entries(
-    pad: CleanupLandingPad,
+def find_cleanup_landing_pad_to_continue(
+    pads: list[CleanupLandingPad],
     entries: Sequence[CleanupEntry],
+    *,
+    function: MirFunction,
+    parent_unwind_label: str | None,
+    start: int,
     entry_state: Callable[[CleanupEntry], ClassCleanupEntryState | None],
-) -> bool:
-    """Report whether the entries a pad covers are in the state they had when it was emitted."""
+) -> CleanupLandingPad | None:
+    """Return the newest recorded pad of ``function`` that a pad for ``entries`` would build on.
 
-    for offset, state in enumerate(pad.entry_states):
-        current = entry_state(entries[pad.start + offset])
-        if current is None or not same_class_cleanup_entry_state(state, current):
-            return False
-    return True
+    Such a pad has the same parent and start, finds the entries it covers in the state they had
+    when it was emitted, and covers no more entries than ``entries`` holds. A pad for ``entries``
+    unwinds to it when nothing newer is left to destroy, and otherwise destroys what is newer
+    itself and continues into its body. Pads whose own entries changed are removed on the way:
+    they describe values that are gone. A pad of another function, lowered in between with the
+    same list of pads, is left alone.
+
+    Only the newest pad of that parent and start is returned. The pads recorded before it cover
+    no more entries, unless the cleanup list shrank in between; leaving them alone costs nothing
+    but a few more instructions in the pad that continues into the newest one.
+    """
+    end = len(entries)
+    index = len(pads)
+    while index:
+        index -= 1
+        pad = pads[index]
+        if pad.function is not function:
+            continue
+        if pad.parent_unwind_label != parent_unwind_label or pad.start != start:
+            continue
+        if pad.covered > end or not _covers_unchanged_entries(pad, entries, entry_state):
+            del pads[index]
+            continue
+        return pad
+    return None
 
 
 def find_cleanup_landing_pad(
@@ -120,29 +179,176 @@ def find_cleanup_landing_pad(
     """Return the label of a recorded pad of ``function`` that a pad for ``entries`` would repeat.
 
     Such a pad has the same parent and start, finds the entries it covers in the state they had
-    when it was emitted, and every entry newer than those emits nothing for a pad here. Pads
-    whose own entries changed are removed on the way: they describe values that are gone. A pad
-    of another function, lowered in between with the same list of pads, is left alone.
+    when it was emitted, and every entry newer than those emits nothing for a pad here, so the
+    call can unwind to it. Pads whose own entries changed are removed on the way: they describe
+    values that are gone. A pad of another function, lowered in between with the same list of
+    pads, is left alone.
 
     Only the newest pad of that parent and start is examined beyond its own entries: the pads
     recorded before it cover no more entries, unless the cleanup list shrank in between, so an
     entry that is live for the newest pad is live for all of them. A pad left unused for that
     reason only costs a pad of its own.
     """
-    end = len(entries)
-    index = len(pads)
-    while index:
-        index -= 1
-        pad = pads[index]
-        if pad.function is not function:
-            continue
-        if pad.parent_unwind_label != parent_unwind_label or pad.start != start:
-            continue
-        if pad.covered > end or not _covers_unchanged_entries(pad, entries, entry_state):
-            del pads[index]
-            continue
-        covered = pad.covered
-        if all(newer_entry_is_silent(entry) for entry in entries[covered:end]):
-            return pad.label
+    pad = find_cleanup_landing_pad_to_continue(
+        pads,
+        entries,
+        function=function,
+        parent_unwind_label=parent_unwind_label,
+        start=start,
+        entry_state=entry_state,
+    )
+    if pad is None:
         return None
-    return None
+    if not all(newer_entry_is_silent(entry) for entry in entries[pad.covered :]):
+        return None
+    return pad.label
+
+
+def separate_cleanup_landing_pad_body(function: MirFunction, pad: CleanupLandingPad) -> str:
+    """Split the block of ``pad`` into its landing pad and its body; return the body label.
+
+    The first call leaves the landing pad in the block of ``pad`` with a prologue that keeps a
+    value of the exception in its slot, and moves the destruction into a new block that goes on
+    to the blocks it ran through before. Where the pad ends the exception it now reads the value
+    back, because the exception may have entered through any landing pad that continues into the
+    body. A pad that already continues into another one keeps the prologue it was emitted with.
+    Later calls return the label of the body.
+
+    Raises:
+        TypeError: If the block of the pad does not have the shape the pad builders give it.
+    """
+    if pad.body_label is not None:
+        return pad.body_label
+    landing_block = function.blocks[pad.label]
+    end_block = pad.end_block
+    instructions = landing_block.instructions
+    landing_terminator = landing_block.terminator
+    # What is added here belongs to the pad, not to the call site whose pad continues into it,
+    # so it takes the location of what the pad was emitted with.
+    span = function.debug_span_for(instructions[0] if instructions else landing_terminator)
+    body = function.new_block(f"{pad.label}_body")
+    with function.push_debug_span(span):
+        split = _prepare_prologue(function, pad, landing_block)
+        # Step 1: The landing pad has to stay the first instruction of its block, so the
+        # prologue stays with it and only the destruction moves.
+        moved = list(instructions[split.prologue_length :])
+        del instructions[split.prologue_length :]
+        landing_block.terminator = MirInstr(
+            opcode=Opcode.BR, lhs=MirOperand(kind="const", value=body.label)
+        )
+        # Step 2: The destruction starts in the body and goes on where it went on before. Where
+        # the pad ends the exception that block now reads the value back first, whether it is
+        # the body itself or a block the destruction reaches.
+        body.terminator = landing_terminator
+        # Appending stamps an instruction with the location that is active now. That is the
+        # location of the pad, which the moved instructions carry or never had one at all.
+        body.instructions.extend(moved)
+        if split.end is not None:
+            if end_block is landing_block:
+                end_block = body
+                body.cleanup_emitted_start = landing_block.cleanup_emitted_start
+                landing_block.cleanup_emitted_start = None
+            end_block.instructions.append(split.end.load)
+            end_block.terminator = split.end.terminator
+    pad.body_label = body.label
+    return body.label
+
+
+def _covers_unchanged_entries(
+    pad: CleanupLandingPad,
+    entries: Sequence[CleanupEntry],
+    entry_state: Callable[[CleanupEntry], ClassCleanupEntryState | None],
+) -> bool:
+    """Report whether the entries a pad covers are in the state they had when it was emitted."""
+
+    for offset, state in enumerate(pad.entry_states):
+        current = entry_state(entries[pad.start + offset])
+        if current is None or not same_class_cleanup_entry_state(state, current):
+            return False
+    return True
+
+
+def _prologue_length(instructions: Sequence[MirInstruction]) -> int:
+    """Return how many leading instructions of a landing block pass a value of the exception on."""
+
+    count = 0
+    for instruction in instructions:
+        if not isinstance(instruction, MirBeginCatchInstr) and not (
+            isinstance(instruction, MirInstr) and instruction.opcode is Opcode.EH_SLOT_STORE
+        ):
+            break
+        count += 1
+    return count
+
+
+@dataclass(frozen=True, slots=True)
+class _ExceptionEnd:
+    """How a split landing pad ends the exception: the value it reads back, then the terminator."""
+
+    load: MirInstr
+    terminator: MirResumeTerminator | MirRethrowTerminator
+
+
+@dataclass(frozen=True, slots=True)
+class _SplitPad:
+    """How a landing pad continues once its block is split into the landing pad and a body."""
+
+    prologue_length: int
+    # ``None`` for a pad that continues into another pad and ends no exception itself.
+    end: _ExceptionEnd | None
+
+
+def _prepare_prologue(
+    function: MirFunction, pad: CleanupLandingPad, landing_block: MirBasicBlock
+) -> _SplitPad:
+    """Complete the prologue of ``landing_block`` and build how the pad ends the exception.
+
+    A pad that ends the exception itself gets a prologue that keeps the value of the exception
+    and an ending that reads it back. A pad that continues into another one already has such a
+    prologue and ends no exception.
+    """
+
+    instructions = landing_block.instructions
+    prologue_length = _prologue_length(instructions)
+    ending = pad.end_block.terminator
+    if isinstance(ending, MirResumeTerminator):
+        landing_pad = cast("MirLandingPad", function.landing_blocks[pad.label])
+        if landing_pad.result is None:
+            raise TypeError(f"landing pad {pad.label!r} has no result to resume with")
+        instructions.insert(
+            0, store_exception_slot(MirExceptionSlot.LANDING_PAD_VALUE, landing_pad.result)
+        )
+        entered = function.new_var(f"{pad.label}_entered")
+        return _SplitPad(
+            prologue_length + 1,
+            _ExceptionEnd(
+                load_exception_slot(MirExceptionSlot.LANDING_PAD_VALUE, dest=entered),
+                MirResumeTerminator(landing_pad=entered),
+            ),
+        )
+    if isinstance(ending, MirRethrowTerminator):
+        first = instructions[0] if instructions else None
+        if not isinstance(first, MirBeginCatchInstr) or first.dest is None:
+            raise TypeError(f"landing pad {pad.label!r} rethrows without a caught exception")
+        instructions.insert(1, store_exception_slot(MirExceptionSlot.CAUGHT_EXCEPTION, first.dest))
+        entered = function.new_var(f"{pad.label}_entered")
+        entered.type = HirUrefType()
+        return _SplitPad(
+            prologue_length + 1,
+            _ExceptionEnd(
+                load_exception_slot(MirExceptionSlot.CAUGHT_EXCEPTION, dest=entered),
+                MirRethrowTerminator(
+                    caught_exception=entered,
+                    unwind_label=ending.unwind_label,
+                    normal_label=ending.normal_label,
+                ),
+            ),
+        )
+    if prologue_length == 0 or not any(
+        is_exception_slot_instruction(instruction) for instruction in instructions[:prologue_length]
+    ):
+        raise TypeError(
+            f"landing pad {pad.label!r} ends the exception in an unknown way and keeps no value "
+            + "of it for the landing pad it continues into"
+        )
+    return _SplitPad(prologue_length, None)

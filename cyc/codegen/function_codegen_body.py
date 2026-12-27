@@ -6,12 +6,13 @@ from typing import TYPE_CHECKING, cast
 
 from cyc.codegen.function_codegen_contracts import (
     FunctionIRFunctionLike,
+    FunctionIRValueLike,
     function_landing_blocks,
     mir_variable_type,
 )
 from cyc.codegen.function_codegen_host import FunctionCodegenHost
 from cyc.hir.nodes import HirType
-from cyc.mir.eh import MirLandingPad
+from cyc.mir.eh import MirExceptionSlot, MirLandingPad
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr
 
 __all__: list[str] = ["FunctionCodegenBodyMixin"]
@@ -48,6 +49,15 @@ class FunctionCodegenBodyMixin:
         @_block_cache.setter
         def _block_cache(self, _value: dict[str, object]) -> None: ...
 
+        # Allocated at function entry, before the first block is translated.
+        @property
+        def _exception_slots(self) -> dict[MirExceptionSlot, FunctionIRValueLike]: ...
+
+        @_exception_slots.setter
+        def _exception_slots(
+            self, _value: dict[MirExceptionSlot, FunctionIRValueLike]
+        ) -> None: ...
+
     # These fields are initialized together at function entry.
     _current_landing_blocks: (  # pyright: ignore[reportUninitializedInstanceVariable]  # initialized
         _LandingBlocks
@@ -78,6 +88,8 @@ class FunctionCodegenBodyMixin:
             function_landing_blocks(function)
         )
         self._current_mir_function = function
+        # The builder is still at the start of the entry block, where the slots belong.
+        self._exception_slots = self._allocate_exception_slots(function)
         self._seed_function_globals()
         self._block_cache = {
             "entry": entry_block

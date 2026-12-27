@@ -155,6 +155,8 @@ numeric opcode 仍可用于 compiler-internal 低级构造、inline builtin body
 | `LANDINGPAD` | `d = landingpad` | 异常 landing pad |
 | `RESUME` | `resume exc` | 继续传播异常 |
 | `THROW` | `throw exc` | 抛出异常 |
+| `EH_SLOT_STORE` | `eh_slot_store value, slot` | 把异常的一个值存进函数级的槽，供多个 landing pad 接续进入的 cleanup 体使用 |
+| `EH_SLOT_LOAD` | `d = eh_slot_load slot` | cleanup 体继续传播或重新抛出异常之前，把异常的值从槽里读回来 |
 
 ### 3.8 运行时、裸指针与容器无关原语
 
@@ -249,9 +251,11 @@ variant 方法派发仍属于后续工作；当前已支持 `{tag, data}` 构造
 
 ### 4.6 可能 unwind 的调用与 cleanup
 
-可能 unwind 的调用会变成带 normal 边和 unwind 边的 invoke（`MirInvokeTerminator`）。在控制流不需要运行时 cleanup 栈的函数里（`cyc/mir/dynamic_cleanup.py` 的 `function_needs_dynamic_cleanup`），异常 region 之外调用时仍有 owned 值存活的调用点会 unwind 到一个 landing pad，该 pad 按逆序销毁所有存活的 cleanup 条目，然后 resume 异常，或把它 rethrow 给外层 region；在 `main` 里这个 region 是未捕获异常的处理者。存活值相同、所有权状态也相同的调用点需要同样的销毁，所以它们共用一个 pad（`cyc/mir/cleanup_landing_pads.py`）：只要 pad 覆盖的条目没有变化、此后新增的条目在这里都不销毁任何东西，后来的调用就可以用这个 pad。只有 class 值参与描述，所以调用时还有 owned 的 tuple、array、variant 或 callable 存活的调用点会有自己的 pad，构造函数一旦初始化了字段也是如此。带 `finally` 子句的 `try` 块里，各调用共用这个块的 landing pad，它在块结束时生成；只有 `except` 子句的 `try` 块里，各调用点仍有自己的 pad，由它 rethrow 给处理者。
+可能 unwind 的调用会变成带 normal 边和 unwind 边的 invoke（`MirInvokeTerminator`）。在控制流不需要运行时 cleanup 栈的函数里（`cyc/mir/dynamic_cleanup.py` 的 `function_needs_dynamic_cleanup`），异常 region 之外调用时仍有 owned 值存活的调用点会 unwind 到一个 landing pad，该 pad 按逆序销毁所有存活的 cleanup 条目，然后 resume 异常，或把它 rethrow 给外层 region；在 `main` 里这个 region 是未捕获异常的处理者。存活值相同、所有权状态也相同的调用点需要同样的销毁，所以它们共用一个 pad（`cyc/mir/cleanup_landing_pads.py`）：只要 pad 覆盖的条目没有变化、此后新增的条目在这里都不销毁任何东西，后来的调用就可以用这个 pad。只有 class 值参与描述，所以调用时还有 owned 的 tuple、array、variant 或 callable 存活的调用点会有自己的 pad，它不服务于其他调用；构造函数一旦初始化了字段也是如此。带 `finally` 子句的 `try` 块里，各调用共用这个块的 landing pad，它在块结束时生成；只有 `except` 子句的 `try` 块里，各调用点仍有自己的 pad，由它 rethrow 给处理者。
 
-容器字面量从 `__init__` 之后起就是 owned 的，早于其元素的 lowering，所以在它存活期间发出的每个可能 unwind 的调用都会释放它。对于 `total = g([g([… g([x]) …])])` 这样的嵌套调用，每一层的字面量在内层 lowering 期间都存活，最内层调用返回之后所有字面量也都存活。每个 pad 都必须释放它的调用点处存活的所有字面量，所以 cleanup 仍随嵌套深度的平方增长。共用之后每层只剩一个 pad：嵌套 50 层时 `main` 约有 7,500 条 MIR 指令，而每个调用点一个 pad 时约有 51,500 条。正常路径仍是线性的。每一处销毁都是可达的：外层各 list 已经分配，内层调用抛异常时必须释放。在只有 `except` 子句的 `try` 块里，以及在 `except` 体里，同样的嵌套调用占用的指令数相同。只有让存活值集合不同的 pad 之间也共享 cleanup 代码，或者在运行时保存 unwinding 记录，才能消除平方增长。
+容器字面量从 `__init__` 之后起就是 owned 的，早于其元素的 lowering，所以在它存活期间发出的每个可能 unwind 的调用都会释放它。对于 `total = g([g([… g([x]) …])])` 这样的嵌套调用，每一层的字面量在内层 lowering 期间都存活，最内层调用返回之后所有字面量也都存活。如果每层一个 pad、各自释放它的调用点处存活的所有字面量，cleanup 仍会随嵌套深度的平方增长，所以 destruction 的共享不限于需要同一个 pad 的调用点：调用点处存活的值比某个已有 pad 释放的多时，它得到的新 pad 只释放多出来的那些值，然后接续进入那个 pad 的 cleanup 体，由 cleanup 体释放其余的值并只结束一次异常。这样每层只剩一个小 pad：嵌套 50 层时 `main` 约有 1,500 条 MIR 指令，而每层一个 pad、各自释放全部字面量时约有 7,500 条，每个调用点一个 pad 时约有 51,500 条。正常路径仍是线性的。每一处销毁都是可达的：外层各 list 已经分配，内层调用抛异常时必须释放。在只有 `except` 子句的 `try` 块里、在 `except` 体里以及在 `finally` 体里，同样的嵌套调用占用的指令数相同。因为还有别的种类的 owned 值存活、pad 无法服务于其他调用的调用点，也仍然接续进入更早的 pad，并把那个值留在自己的 pad 里释放。
+
+pad 在第一次被别的 pad 接续进入时被拆开（`cyc/mir/cleanup_landing_pads.py` 的 `separate_cleanup_landing_pad_body`）。`landingpad` 必须是所在块的第一条指令，所以 pad 所在的块保留 landing pad 和一段 prologue，prologue 把异常的一个值存进函数级的槽（`EH_SLOT_STORE`）；destruction 挪进一个新块，块名是 pad 的块名加 `_body`。pad 结束异常的地方先把值从槽里读回来（`EH_SLOT_LOAD`），因为异常可能是从这条链上任何一个 landing pad 进来的。各 pad 都 resume 的链存的是 landing pad 的结果；各 pad 都 rethrow 的链存的是各自的 pad 开始 catch 时得到的异常，这样链尾结束的那个 catch 正是进入的 pad 开始的那个。在 LLVM IR 里，这些槽是 entry 块开头的 alloca，即 `cleanup_landing_pad_slot` 和 `cleanup_caught_exception_slot`，只有存在 pad 接续进入另一个 pad 的函数才会得到一个。没有被接续进入的 pad 不会被拆开，也没有槽。
 
 按值传递的 class 实参会被求值到一个 snapshot 槽里，由调用方守卫，直到该调用取得所有权。调用之前生成的 landing pad 会检查这个守卫，因为后面的实参可能抛异常。从该调用起，cleanup 会跳过这个 snapshot，该调用本身也可以 unwind 到 snapshot 存在之前记录的 pad。只要调用的 pad 是随调用本身生成的，这一点就成立：在异常 region 之外、只有 `except` 子句的 `try` 块里、`except` 体里，在 `finally` region 之内也是如此。以后才填充的 pad（包括 `try` 块的 unmatched 路径和外层 `finally` 的 cleanup）只会在该调用的 pad 释放完调用方仍拥有的值之后运行。带 `finally` 子句时守卫要保留：块里的各调用共用这个块的 landing pad，它在块结束时才生成，同时服务于释放之前的调用。
 
