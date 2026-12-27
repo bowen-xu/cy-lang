@@ -5,11 +5,13 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Self, override
+from typing import Self, cast, override
 
 from cyc.hir.provenance import HirProvenance
 from cyc.hir.scope_contract import (
     CLONE_BOUNDARY_SCOPE_KEY,
+    CLONE_EXTERNAL_DECLARATION_KEY,
+    CloneKeepsRule,
     CloneScopeBoundary,
     SemanticScopeView,
     scope_is_within,
@@ -65,6 +67,27 @@ class HirNode:
 
         return self.provenance.name_span
 
+    def __deepcopy__(self, memo: dict[int, object]) -> Self:
+        """Copy this node; a clone keeps the declarations around its subtree by identity.
+
+        ``clone_hir_subtree`` puts a rule in its memo under ``CLONE_EXTERNAL_DECLARATION_KEY``.
+        A declaration the copy reaches and the rule names is kept by identity instead of
+        being copied, so the clone never copies a declaration around it. Without the rule
+        the node is copied the way ``copy.deepcopy`` copies any object.
+        """
+
+        keeps = cast("CloneKeepsRule | None", memo.get(CLONE_EXTERNAL_DECLARATION_KEY))
+        if keeps is not None and keeps(memo, self):
+            memo[id(self)] = self
+            return self
+        # What copy.deepcopy does for an object without __deepcopy__: a shallow copy whose
+        # fields are deep-copied as one state. The state is written back through vars(),
+        # which only reaches fields the node already has.
+        cloned = copy.copy(self)
+        memo[id(self)] = cloned
+        vars(cloned).update(copy.deepcopy(vars(self), memo))
+        return cloned
+
 
 class PrimitiveKind(Enum):
     """HIR primitive type kinds."""
@@ -101,6 +124,7 @@ class HirType(HirNode):
         compare=False,
     )
 
+    @override
     def __deepcopy__(self, memo: dict[int, object]) -> Self:
         """Clone this type tree without deep-copying ambient external scopes."""
 

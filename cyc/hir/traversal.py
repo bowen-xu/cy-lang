@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Iterable, Iterator, Mapping
+from itertools import chain
 
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
@@ -54,6 +55,8 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.scope_contract import (
     CLONE_BOUNDARY_SCOPE_KEY,
+    CLONE_EXTERNAL_DECLARATION_KEY,
+    CloneKeepsRule,
     CloneScopeBoundary,
     ParentScopeView,
     scope_is_within,
@@ -342,6 +345,58 @@ def _pin_item_external_references(
             )
 
 
+def _external_declaration_rule(
+    root: HirNode,
+    module: HirModule | None,
+    classes: Mapping[str, HirClass] | None,
+    internal_nodes: frozenset[int],
+) -> CloneKeepsRule:
+    """Return what tells the nodes of one clone which declarations around it they keep.
+
+    These are the declarations the clone used to pin into its memo one by one before
+    copying: of the declarations of ``module`` and the classes of ``classes``, every
+    function, class with its members and global variable declaration, and a member of such
+    a class; the module itself. A node of the cloned subtree is copied. The references of
+    the subtree are pinned before the copy, so the copy reaches one of these declarations
+    in rare cases only, and it is looked for then.
+    """
+
+    def keeps_declaration(node: HirNode, memo: dict[int, object]) -> bool:
+        if isinstance(node, HirFunction | HirClass):
+            if isinstance(node, HirClass):
+                for member in node.members:
+                    if id(member) not in internal_nodes:
+                        memo[id(member)] = member
+        elif not (isinstance(node, HirVarDecl) and node.is_global):
+            return False
+        memo[id(node)] = node
+        return True
+
+    def keeps(memo: dict[int, object], node: object) -> bool:
+        if node is root or id(node) in internal_nodes:
+            return False
+        if isinstance(node, HirModule):
+            return node is module
+        if not isinstance(node, HirFunction | HirClass | HirVarDecl):
+            return False
+        declarations = module.declarations if module is not None else ()
+        for owner in chain(
+            declarations, classes.values() if classes is not None else ()
+        ):
+            if owner is node:
+                return keeps_declaration(node, memo)
+            if (
+                isinstance(owner, HirClass)
+                and id(owner) not in internal_nodes
+                and any(member is node for member in owner.members)
+            ):
+                memo[id(node)] = node
+                return True
+        return False
+
+    return keeps
+
+
 def clone_hir_subtree[NodeT: HirNode](
     root: NodeT,
     *,
@@ -350,10 +405,15 @@ def clone_hir_subtree[NodeT: HirNode](
 ) -> NodeT:
     """Deep-copy an HIR class or function subtree without cloning outer scopes or declarations.
 
+    A declaration outside the subtree is kept by identity when the copy reaches it, which
+    ``HirNode.__deepcopy__`` decides with the rule of ``_external_declaration_rule``. The
+    scopes around the subtree are kept before the copy.
+
     Args:
         root: Subtree root (typically ``HirFunction`` or ``HirClass``) to clone.
-        module: Optional enclosing ``HirModule`` whose sibling declarations stay pinned.
-        classes: Optional class table whose external class definitions stay pinned.
+        module: Optional enclosing ``HirModule``; it, its scope and its sibling declarations
+            are kept by identity.
+        classes: Optional class table whose external class definitions are kept by identity.
 
     Returns:
         A freshly cloned ``NodeT`` with internal nodes/scopes duplicated and external
@@ -373,37 +433,26 @@ def clone_hir_subtree[NodeT: HirNode](
             memo[id(ancestor)] = ancestor
             ancestor = ancestor.parent
 
-    internal_funcs = {id(fn) for fn in walk_functions([root])}
-    internal_classes = {
-        id(cls) for cls in walk_hir([root]) if isinstance(cls, HirClass)
-    }
+    internal_nodes: set[int] = set()
+    internal_funcs: set[int] = set()
+    internal_classes: set[int] = set()
+    for node in walk_hir([root]):
+        internal_nodes.add(id(node))
+        if isinstance(node, HirFunction):
+            internal_funcs.add(id(node))
+        elif isinstance(node, HirClass):
+            internal_classes.add(id(node))
 
     if module is not None:
         memo[id(module)] = module
         if module.scope is not None:
             memo[id(module.scope)] = module.scope
-        for decl in module.declarations:
-            if decl is root:
-                continue
-            _pin_external_target(
-                decl,
-                internal_funcs=internal_funcs,
-                internal_classes=internal_classes,
-                root_scope=root_scope,
-                memo=memo,
-            )
-
-    if classes is not None:
-        for cls in classes.values():
-            if cls is root:
-                continue
-            _pin_external_target(
-                cls,
-                internal_funcs=internal_funcs,
-                internal_classes=internal_classes,
-                root_scope=root_scope,
-                memo=memo,
-            )
+    # The declarations around the subtree are kept when the copy reaches them instead of
+    # being pinned here one by one: pinning every class of the class table made a clone cost
+    # what the table costs.
+    memo[CLONE_EXTERNAL_DECLARATION_KEY] = _external_declaration_rule(
+        root, module, classes, frozenset(internal_nodes)
+    )
 
     for item in walk_hir([root]):
         item_scope = (
