@@ -27,7 +27,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_identity import structural_type_key
 from cyc.hir.type_normalization import is_variant_family_type
-from cyc.mir.class_walk_entries import ClassWalkEntries
+from cyc.mir.walk_class_entries import ClassWalkEntries
 
 __all__: list[str] = [
     "CallableStorageAbi",

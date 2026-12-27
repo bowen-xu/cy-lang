@@ -246,7 +246,7 @@ HIR 运行时语法遍历须覆盖引用目标、删除目标、切片边界、�
 
 lowering 对每个 MIR 值请求一次类型的存储 ABI，codegen 再对每个 LLVM 类型请求一次。`CallableStorageAbiResolver`（`cyc/mir/callable_storage_abi.py`）针对一张 class 表对每个类型只解析一次，并按结构键与环检测路径记忆；lowering session 与 codegen session 各保留一个 resolver，并在 class 表被替换时重建它。`clean_callable_storage_abi_for_type()` 仍然每次调用都从空的记忆开始，供一次性的调用方使用。出于同样的原因，模块准备阶段只收集一次所有声明类型和表达式类型的运行期 vref 目标（`cyc/mir/runtime_vref_targets.py` 中的 `RuntimeVrefTargetResolver`），并由三个使用方共享这份集合，而不是每个使用方各遍历一遍模块。
 
-这两个遍历还各为自己进入的每个 class 保留一份答案（`cyc/mir/class_walk_entries.py` 中的 `ClassWalkEntries`）。遍历遇到路径上已经进入过的 class 时停下，递归 class 因此能够结束，所以一个 class 的答案取决于这条路径。保留的答案带着它的遍历到过的 class（进入的和停下的），只在路径不含其中任何一个时再次使用；遍历曾因自己路径上的 class 而停下的答案，只对那条路径保留。vref 目标遍历把各层帧放在列表上而不是解释器栈上，所以深度嵌套的类型不会以递归方式遍历。
+这两个遍历还各为自己进入的每个 class 保留一份答案（`cyc/mir/walk_class_entries.py` 中的 `ClassWalkEntries`）。遍历遇到路径上已经进入过的 class 时停下，递归 class 因此能够结束，所以一个 class 的答案取决于这条路径。保留的答案带着它的遍历到过的 class（进入的和停下的），只在路径不含其中任何一个时再次使用；遍历曾因自己路径上的 class 而停下的答案，只对那条路径保留。vref 目标遍历把各层帧放在列表上而不是解释器栈上，所以深度嵌套的类型不会以递归方式遍历。
 
 这两个阶段每条生成指令的成本必须与类型的嵌套深度无关：每遇到一个值就从根类型重新遍历一次，会使它随深度增长；上面每多一层就把该层的 class 再进入一次，也是一样。
 

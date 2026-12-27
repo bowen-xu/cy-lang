@@ -28,11 +28,11 @@ from cyc.mir.callable_storage_abi import (
     CallableStorageAbiResolver,
     clean_callable_storage_abi_for_type,
 )
-from cyc.mir.class_walk_entries import ClassWalkEntries
 from cyc.mir.runtime_vref_targets import (
     RuntimeVrefTargetResolver,
     runtime_vref_targets_of_type,
 )
+from cyc.mir.walk_class_entries import ClassWalkEntries
 
 __all__: list[str] = [
     "ClassWalkEntriesTests",
