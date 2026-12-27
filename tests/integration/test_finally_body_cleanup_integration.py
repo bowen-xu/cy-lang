@@ -1113,13 +1113,16 @@ def exercise() -> int64:
                     "except Failure:\n"
                     f"{_indented(handler)}\n"
                 )
-                exercise = _handler_exercise(
-                    f"try:\n{_indented(nested)}\n"
-                    "except Failure as f:\n    return f.tag\n"
-                    "except ValueError:\n    return -1\n"
-                    "except TypeError:\n    return -2",
-                    "value_error",
+                # What the try around the nested one answers, read by the handler around it.
+                clauses = "\n".join(
+                    (
+                        f"try:\n{_indented(nested)}",
+                        "except Failure as f:\n    return f.tag",
+                        "except ValueError:\n    return -1",
+                        "except TypeError:\n    return -2",
+                    )
                 )
+                exercise = _handler_exercise(clauses, "value_error")
                 _assert_success(
                     self,
                     _program(
