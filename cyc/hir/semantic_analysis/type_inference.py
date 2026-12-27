@@ -1314,6 +1314,13 @@ class TypeInferrer(
 
         self._infer_class(cls)
 
+    def protocol_inference_class_table_inferred(self) -> bool:
+        """Return whether every class of the class table has been inferred."""
+
+        return all(
+            id(cls) in self._state.inferred_classes for cls in self._classes.values()
+        )
+
     def protocol_inference_infer_function(self, func: HirFunction) -> None:
         """Infer a function for protocol inference."""
 

@@ -191,6 +191,10 @@ class ProtocolInferenceHost(Protocol):
         """Infer a class."""
         ...
 
+    def protocol_inference_class_table_inferred(self) -> bool:
+        """Return whether every class of the class table has been inferred."""
+        ...
+
     def protocol_inference_infer_function(self, func: HirFunction) -> None:
         """Infer a function."""
         ...
@@ -403,6 +407,10 @@ class ProtocolInferenceAnalyzer(ProtocolInferenceMixin):
     @override
     def _infer_class(self, cls: HirClass) -> None:
         self._host.protocol_inference_infer_class(cls)
+
+    @override
+    def _class_table_inferred(self) -> bool:
+        return self._host.protocol_inference_class_table_inferred()
 
     @override
     def _infer_function(self, func: HirFunction) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import override
 
@@ -397,22 +398,31 @@ class ProtocolClassSurfaceMixin(ProtocolInferenceMixinBase):
         )
 
     @override
-    def _classes_satisfying_class_interface(self, interface_type: HirType) -> list[str]:
-        """Return the classes of the table, in name order, that satisfy an interface type.
+    def _classes_satisfying_class_interface(
+        self, interface_type: HirType, names: Sequence[str] | None = None
+    ) -> list[str]:
+        """Return the classes that satisfy an interface type, in name order.
 
         The interface is resolved once for all of the classes instead of once per pair. That
         is the same sequence of checks: resolving a class name adds no class, so every pair
         of the original loop met the same target, and the first pair whose class exists is
         also where the target was first inferred.
+
+        Args:
+            interface_type: The class interface a class has to satisfy.
+            names: Names of the classes of the table to check, in name order. Every class of
+                the table is checked when omitted.
         """
 
         target = self._class_interface_target(interface_type)
         if target is None:
             return []
         self._infer_class(target.cls)
+        if names is None:
+            names = sorted(self._classes)
         return [
             class_name
-            for class_name in sorted(self._classes)
+            for class_name in names
             if self._class_satisfies_interface_target(
                 HirUnresolvedType(name=class_name), target, interface_type
             )
@@ -427,6 +437,7 @@ class ProtocolClassSurfaceMixin(ProtocolInferenceMixinBase):
         cls = self._classes.get(class_name) if class_name is not None else None
         return _ClassInterfaceTarget(cls) if cls is not None else None
 
+    @override
     def _class_of_type(self, typ: HirType) -> HirClass | None:
         """Return the class a type names, or ``None`` when it names none of the table."""
 
