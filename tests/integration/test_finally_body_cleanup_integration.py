@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from typing import Final
 
-from cyc.compiler import compile_file
+from cyc.compiler import CompileError, compile_file
 from tests.integration.lljit_execution_helpers import (
     InProcessRunResult,
     run_linked_main_result,
@@ -318,6 +318,49 @@ _LOOP_LEAVING_BODIES: Final[dict[str, tuple[str, int, int]]] = {
 }
 
 
+# A ``main`` for a program that is only compiled.
+_UNRUN_MAIN: Final[str] = "def main() -> int64:\n    return 0\n"
+
+# The bare raise in the block of the inner try instead of its handler: the statements of the
+# block and what follows them.
+_BARE_RAISE_IN_A_BLOCK: Final[dict[str, tuple[str, str]]] = {
+    "then_a_finally": ("raise", "finally:\n    total = count([Item(3)], 0)"),
+    "after_a_list_then_a_finally": (
+        "total = count([Item(3)], 0)\nraise",
+        "finally:\n    total = pick(1)",
+    ),
+    "then_a_bare_except": ("raise", "except:\n    total = 7"),
+    "in_a_condition": (
+        "if total == 0:\n    raise\ntotal = 3",
+        "finally:\n    total = pick(1)",
+    ),
+}
+
+
+# A handler that raises the exception it caught again, under a ``finally`` clause. The
+# protected block of the inner ``try``, its clause, what ``main`` sees when that exception
+# goes on and how many payloads it owns: a user exception has one, a built-in one none.
+_RERAISED: Final[dict[str, tuple[str, str, int, int]]] = {
+    "user": ("total = count([Item(1), Item(2)], fail_with(1))", "Failure as e", 1, 1),
+    "builtin": ("total = count([Item(1), Item(2)], fail())", "ValueError as e", -1, 0),
+}
+
+# What the handler does before the ``finally`` clause runs.
+_RERAISING_HANDLERS: Final[dict[str, str]] = {
+    "raise": "raise",
+    "raise_after_a_list": "total = count([Item(3)], 0)\nraise",
+    "raise_the_binding": "raise e",
+}
+
+# What the ``finally`` clause does with the exception the handler let go on: its statements
+# and what ``main`` sees (``None``: the exception goes on).
+_RERAISE_FINALLY_BODIES: Final[dict[str, tuple[str, int | None]]] = {
+    "lets_it_go_on": ("total = count([Item(4)], 0)", None),
+    "raises_another": ('raise TypeError("finally")', -2),
+    "returns": ("return 5", 5),
+}
+
+
 def _lines(statements: str, margin: str) -> list[str]:
     """Return the lines of ``statements`` that hold something, each behind ``margin``."""
 
@@ -450,6 +493,15 @@ def _assert_success(test_case: unittest.TestCase, source: str, name: str) -> Non
                 source, module_name=f"{name}_o{opt_level}", opt_level=opt_level
             )
             test_case.assertEqual(result.returncode, _SUCCESS, result.stderr)
+
+
+def _assert_refused(test_case: unittest.TestCase, source: str, name: str) -> None:
+    with (
+        test_case.subTest(shape=name),
+        tempfile.TemporaryDirectory() as tmpdir,
+        test_case.assertRaisesRegex(CompileError, "unsupported zero-cost"),
+    ):
+        _ = _compile(source, tmpdir)
 
 
 class FinallyBodyCleanupTests(unittest.TestCase):
@@ -802,6 +854,72 @@ def exercise() -> int64:
                         ),
                         f"finally_body_leaves_loop_{case}_{owns}",
                     )
+
+    def test_a_bare_raise_in_the_block_of_a_nested_try_is_still_refused(self) -> None:
+        # A handler may raise the exception it caught again with a bare raise. In the block
+        # of a try nested in that handler the same statement lets a user exception go on
+        # without its payload being destroyed, so it is refused there.
+        for pending, (protected, clause, _, _) in _RERAISED.items():
+            for owns, (block, tail) in _BARE_RAISE_IN_A_BLOCK.items():
+                block_lines = "\n".join(_lines(block, " " * 12))
+                tail_lines = "\n".join(_lines(tail, " " * 8))
+                exercise = f"""
+def exercise() -> int64:
+    total: int64 = 0
+    try:
+        {protected}
+    except {clause}:
+        try:
+{block_lines}
+{tail_lines}
+    return total
+"""
+                _assert_refused(
+                    self,
+                    _program(_TRACKED_FAILURE, exercise, _UNRUN_MAIN),
+                    f"finally_bare_raise_in_block_{pending}_{owns}",
+                )
+
+    def test_a_handler_that_raises_again_under_a_finally_clause(self) -> None:
+        # The handler of the inner try raises the exception it caught again, by a bare raise
+        # or through its binding, after it made values of its own. Those values are destroyed
+        # and the payload goes on with them gone, until the finally clause lets it go on or
+        # replaces it.
+        for pending, (protected, clause, goes_on, owned) in _RERAISED.items():
+            for owns, handler in _RERAISING_HANDLERS.items():
+                for does, (body, expected) in _RERAISE_FINALLY_BODIES.items():
+                    with self.subTest(pending=pending, handler=owns, body=does):
+                        handler_lines = "\n".join(_lines(handler, " " * 12))
+                        body_lines = "\n".join(_lines(body, " " * 12))
+                        exercise = f"""
+def exercise() -> int64:
+    total: int64 = 0
+    try:
+        try:
+            {protected}
+        except {clause}:
+{handler_lines}
+        finally:
+{body_lines}
+    except Failure as f:
+        return f.tag
+    except ValueError:
+        return -1
+    except TypeError:
+        return -2
+    return total
+"""
+                        _assert_success(
+                            self,
+                            _program(
+                                _TRACKED_FAILURE,
+                                exercise,
+                                _payload_main(
+                                    goes_on if expected is None else expected, owned
+                                ),
+                            ),
+                            f"finally_reraise_{pending}_{owns}_{does}",
+                        )
 
 
 if __name__ == "__main__":

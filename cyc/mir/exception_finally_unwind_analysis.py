@@ -188,11 +188,23 @@ class ExceptionFinallyUnwindAnalysisMixin:
             ],
         ):
             return False
+        # A bare raise inside a nested ``try`` lets the exception go on that a handler of
+        # that ``try`` caught. The checks of the nested ``try`` cover it; the block itself
+        # may not hold one.
+        bare_raises_of_nested_tries = {
+            id(inside)
+            for nested_try in self._walk_statements(stmt.body)
+            if isinstance(nested_try, HirTry)
+            for inside in self._walk_statements([nested_try])
+            if isinstance(inside, HirRaise) and inside.expr is None
+        }
         saw_unwind_source = False
         for nested in self._walk_statements(stmt.body):
             if nested is stmt:
                 continue
             if isinstance(nested, HirRaise):
+                if id(nested) in bare_raises_of_nested_tries:
+                    continue
                 if not self._raise_supports_zero_cost_fast_path(
                     nested, visiting=visiting
                 ):
