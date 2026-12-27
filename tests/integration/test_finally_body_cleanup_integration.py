@@ -355,6 +355,29 @@ _RERAISE_FINALLY_BODIES: Final[dict[str, tuple[str, int | None]]] = {
     "returns": ("return 5", 5),
 }
 
+# A ``try``/``finally`` in the body of a handler, whose block raises from a call: the block
+# and how many payloads the exception it raises owns. In a handler a call used to unwind to
+# the cleanup pad of the handler and skip the ``finally``.
+_BLOCKS_RAISING_FROM_A_CALL: Final[dict[str, tuple[str, int]]] = {
+    "failure": ("total = pick(fail_with(1))", 1),
+    "value_error": ("total = pick(fail())", 0),
+    "failure_with_a_list": ("total = count([Item(1), Item(2)], fail_with(1))", 1),
+    "value_error_with_a_list": ("total = count([Item(1), Item(2)], fail())", 0),
+}
+
+# What the ``finally`` body does in a handler: its statement and what ``main`` sees.
+_RETURNING_IN_A_HANDLER: Final[dict[str, tuple[str, int]]] = {
+    "returns": ("return 5", 5),
+    "returns_a_call": ("return pick(1)", 1),
+}
+
+# What the ``finally`` body does with a loop around the ``try``: its statement, what
+# ``exercise`` returns and how many times the loop runs.
+_LEAVING_A_LOOP_IN_A_HANDLER: Final[dict[str, tuple[str, int, int]]] = {
+    "break": ("break", 0, 1),
+    "continue": ("continue", 0, 2),
+}
+
 
 def _lines(statements: str, margin: str) -> list[str]:
     """Return the lines of ``statements`` that hold something, each behind ``margin``."""
@@ -455,6 +478,31 @@ def main() -> int64:
 
 def _program(declarations: str, exercise: str, main: str) -> str:
     return _TRACKED_ITEM + _CALLEES + _AUDIT + _BUMP + declarations + exercise + main
+
+
+def _in_a_handler(protected: str, body: str, *, under_a_condition: bool) -> str:
+    """Return ``exercise`` whose handler holds ``protected`` under ``try``/``finally``.
+
+    The handler catches a ``ValueError`` and is still active while the ``try`` runs. With
+    ``under_a_condition`` the ``try`` is in an ``if`` of the handler.
+    """
+
+    depth = 3 if under_a_condition else 2
+    lines = [
+        "def exercise() -> int64:",
+        "    total: int64 = 0",
+        "    try:",
+        '        raise ValueError("outer")',
+        "    except ValueError:",
+    ]
+    if under_a_condition:
+        lines.append("        if total == 0:")
+    lines.append("    " * depth + "try:")
+    lines += _lines(protected, "    " * (depth + 1))
+    lines.append("    " * depth + "finally:")
+    lines += _lines(body, "    " * (depth + 1))
+    lines.append("    return total")
+    return "\n".join(lines) + "\n"
 
 
 def _finally_program(protected: str, body: str, *, caught: bool, expected: int) -> str:
@@ -915,6 +963,85 @@ def exercise() -> int64:
                             ),
                             f"finally_reraise_{pending}_{owns}_{does}",
                         )
+
+    def test_a_finally_in_a_handler_runs_for_a_call_of_its_block(self) -> None:
+        # The try/finally is in the body of a handler. A call of the block used to unwind to
+        # the cleanup pad of the handler, which skipped the finally: the exception went on
+        # although the body returns. It unwinds to the finally now, and the return ends the
+        # exception being handled, whose payload is destroyed once.
+        for does, (body, expected) in _RETURNING_IN_A_HANDLER.items():
+            for placement, under_a_condition in (
+                ("handler", False),
+                ("if_in_handler", True),
+            ):
+                for raises, (block, owned) in _BLOCKS_RAISING_FROM_A_CALL.items():
+                    with self.subTest(body=does, placement=placement, protected=raises):
+                        _assert_success(
+                            self,
+                            _program(
+                                _TRACKED_FAILURE,
+                                _in_a_handler(
+                                    block, body, under_a_condition=under_a_condition
+                                ),
+                                _payload_main(expected, owned),
+                            ),
+                            f"finally_in_handler_{does}_{placement}_{raises}",
+                        )
+
+    def test_a_finally_in_a_handler_runs_before_a_return_of_its_block(self) -> None:
+        # The block returns after a call that raised. The try is lowered for that return,
+        # with its block in the region of the finally; the call raises into the region and
+        # the return of the body replaces what the block was going to return.
+        for raises, (block, owned) in _BLOCKS_RAISING_FROM_A_CALL.items():
+            with self.subTest(protected=raises):
+                _assert_success(
+                    self,
+                    _program(
+                        _TRACKED_FAILURE,
+                        _in_a_handler(
+                            f"{block}\nreturn 1", "return 5", under_a_condition=False
+                        ),
+                        _payload_main(5, owned),
+                    ),
+                    f"finally_in_handler_before_return_{raises}",
+                )
+
+    def test_a_finally_in_a_handler_runs_for_a_call_of_its_block_in_a_loop(
+        self,
+    ) -> None:
+        # The try is in a loop in the body of a handler and its finally leaves the loop.
+        # The call of the block raises into the region of the finally on every iteration
+        # that gets there, and break or continue ends the exception being handled. A block
+        # that does not raise runs the body on the normal path.
+        blocks = dict(_BLOCKS_RAISING_FROM_A_CALL, nothing=("total = pick(0)", 0))
+        for leaves, (body, expected, runs) in _LEAVING_A_LOOP_IN_A_HANDLER.items():
+            for raises, (block, owned) in blocks.items():
+                with self.subTest(body=leaves, protected=raises):
+                    # A block that does not raise owns no payload, so this holds for it too.
+                    destroyed = owned * runs
+                    block_lines = "\n".join(_lines(block, " " * 16))
+                    exercise = f"""
+def exercise() -> int64:
+    total: int64 = 0
+    try:
+        raise ValueError("outer")
+    except ValueError:
+        for i in range(2):
+            try:
+{block_lines}
+            finally:
+                {body}
+    return total
+"""
+                    _assert_success(
+                        self,
+                        _program(
+                            _TRACKED_FAILURE,
+                            exercise,
+                            _payload_main(expected, destroyed),
+                        ),
+                        f"finally_in_handler_loop_{leaves}_{raises}",
+                    )
 
 
 if __name__ == "__main__":

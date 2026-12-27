@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager, nullcontext
+
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
 from cyc.mir.exception_lowering_state import PendingFinallyBody
 
@@ -58,6 +60,24 @@ def _cleanup_list_of_the_body_run_for_an_exception(
             and (entry.kind, entry.variable_name) not in protected
         ),
     ]
+
+
+def _while_the_protected_block_is_lowered(
+    host: ExceptionLoweringHost,
+) -> AbstractContextManager[None]:
+    """Return the context the protected block of a ``try`` is lowered in.
+
+    Inside a catch body every call unwinds to the cleanup pad of the catch body by
+    default, which would skip the ``finally`` of the ``try`` being lowered. While the
+    protected block is lowered the region of the ``finally`` has to be the innermost
+    one, as it is for a ``try`` with ``except`` clauses. An exception that leaves the
+    ``try`` still goes to that pad: it is the parent of the region, which is found
+    before this context is entered.
+    """
+
+    if host._zero_cost_catch_cleanup_stack:
+        return host._without_zero_cost_catch_body_consumption()
+    return nullcontext()
 
 
 class ExceptionFinallyCleanupLoweringMixin:
@@ -129,7 +149,10 @@ class ExceptionFinallyCleanupLoweringMixin:
 
         frame = FinallyFrame(body=stmt.finally_body)
         self._finally_stack.append(frame)
-        with self._zero_cost_eh_region(region):
+        with (
+            self._zero_cost_eh_region(region),
+            _while_the_protected_block_is_lowered(self),
+        ):
             self._enter_scope()
             try:
                 for s in stmt.body:
@@ -230,7 +253,10 @@ class ExceptionFinallyCleanupLoweringMixin:
         initial_cleanup_vars = list(self._cleanup_vars)
         outgoing_cleanup_vars = initial_cleanup_vars
 
-        with self._zero_cost_eh_region(region):
+        with (
+            self._zero_cost_eh_region(region),
+            _while_the_protected_block_is_lowered(self),
+        ):
             self._enter_scope()
             try:
                 for s in stmt.body:
