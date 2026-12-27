@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Final
 
 from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
@@ -26,6 +27,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_identity import structural_type_key
 from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.class_walk_entries import ClassWalkEntries
 
 __all__: list[str] = [
     "CallableStorageAbi",
@@ -41,6 +43,12 @@ CanonicalTypeFn = Callable[[HirType | None], HirType | None]
 # entry was computed under.
 type _AbiEntryKey = tuple[tuple[object, ...], frozenset[str]]
 type _FieldTypes = tuple[tuple[str, HirType], ...]
+# What a storage walk answers for one type: its ABI, every class the walk came to below it,
+# and those of them it stopped at because they were on the path.
+type _AbiAnswer = tuple[CallableStorageAbi | None, frozenset[str], frozenset[str]]
+
+_NO_CLASSES: Final[frozenset[str]] = frozenset()
+_NOTHING: Final[_AbiAnswer] = (None, _NO_CLASSES, _NO_CLASSES)
 
 
 def _keep_type(typ: HirType | None) -> HirType | None:
@@ -80,15 +88,19 @@ class _StorageWalkMemo:
     """What the storage walks that share it remember.
 
     Attributes:
-        entries: The ABI of each type walked, by its structure and the classes expanded on
-            the path to it.
+        entries: The answer for each type walked, by its structure and the classes expanded
+            on the path to it.
         field_types: The ordered field types of each class entered, by identity. They were
             read again every time a walk entered the class; they do not change while the
             class table of the walk does not.
+        classes: The answer kept for each class entered, for the paths it holds on.
     """
 
-    entries: dict[_AbiEntryKey, CallableStorageAbi | None] = field(default_factory=dict)
+    entries: dict[_AbiEntryKey, _AbiAnswer] = field(default_factory=dict)
     field_types: dict[int, _FieldTypes] = field(default_factory=dict)
+    classes: ClassWalkEntries[CallableStorageAbi | None] = field(
+        default_factory=ClassWalkEntries
+    )
 
 
 @dataclass(frozen=True)
@@ -275,6 +287,12 @@ class CallableStorageAbiResolver:
     reused entry is the same answer the plain walk would return. The same holds for
     the ordered field types of a class the walk enters.
 
+    The walks of one resolver also share what they came to. Each class is entered
+    once; the answer of that walk is kept and used on every later path that reaches
+    none of the classes the walk came to, where the walk would stop nowhere it did
+    not. A level of a nested instantiation is therefore not entered again for each
+    level above it.
+
     Attributes:
         classes: Class table every entry of this resolver was resolved against.
         canonical_type: Normalization applied to a type before it is walked.
@@ -358,23 +376,42 @@ def _resolve_clean_callable_storage_abi(
     seen_classes: frozenset[str],
     memo: _StorageWalkMemo,
 ) -> CallableStorageAbi | None:
+    """Return the ABI of a type, walking it once per type and guard path."""
+
+    return _ask_clean_callable_storage_abi(
+        typ,
+        canonical_type=canonical_type,
+        classes=classes,
+        seen_classes=seen_classes,
+        memo=memo,
+    )[0]
+
+
+def _ask_clean_callable_storage_abi(
+    typ: HirType | None,
+    *,
+    canonical_type: CanonicalTypeFn,
+    classes: Mapping[str, HirClass] | None,
+    seen_classes: frozenset[str],
+    memo: _StorageWalkMemo,
+) -> _AbiAnswer:
     """Memoized entry point of the storage walk; one entry per type and guard path."""
 
     typ = canonical_type(typ)
     while isinstance(typ, HirConstType):
         typ = canonical_type(typ.inner)
     key = (structural_type_key(typ), seen_classes)
-    if key in memo.entries:
-        return memo.entries[key]
-    abi = _walk_clean_callable_storage_abi(
-        typ,
-        canonical_type=canonical_type,
-        classes=classes,
-        seen_classes=seen_classes,
-        memo=memo,
-    )
-    memo.entries[key] = abi
-    return abi
+    answer = memo.entries.get(key)
+    if answer is None:
+        answer = _walk_clean_callable_storage_abi(
+            typ,
+            canonical_type=canonical_type,
+            classes=classes,
+            seen_classes=seen_classes,
+            memo=memo,
+        )
+        memo.entries[key] = answer
+    return answer
 
 
 def _class_field_types_once(
@@ -391,6 +428,32 @@ def _class_field_types_once(
     return known
 
 
+def _below(children: Sequence[_AbiAnswer]) -> tuple[frozenset[str], frozenset[str]]:
+    """Return the classes the walks of ``children`` came to, and those they stopped at."""
+
+    reached: set[str] = set()
+    blocked: set[str] = set()
+    for _, child_reached, child_blocked in children:
+        reached |= child_reached
+        blocked |= child_blocked
+    return frozenset(reached), frozenset(blocked)
+
+
+def _storage_members(
+    build: Callable[[tuple[CallableStorageAbi | None, ...]], CallableStorageAbi],
+    children: Sequence[_AbiAnswer],
+) -> _AbiAnswer:
+    """Return the answer for a tuple or variant, which holds the ABI of each member."""
+
+    abis = tuple(child[0] for child in children)
+    reached, blocked = _below(children)
+    return (
+        (build(abis) if any(abi is not None for abi in abis) else None),
+        reached,
+        blocked,
+    )
+
+
 def _walk_clean_callable_storage_abi(
     typ: HirType | None,
     *,
@@ -398,11 +461,16 @@ def _walk_clean_callable_storage_abi(
     classes: Mapping[str, HirClass] | None,
     seen_classes: frozenset[str],
     memo: _StorageWalkMemo,
-) -> CallableStorageAbi | None:
-    """Build the ABI node of one canonical, ``const``-stripped type."""
+) -> _AbiAnswer:
+    """Build the ABI node of one canonical, ``const``-stripped type.
 
-    def child(inner: HirType | None) -> CallableStorageAbi | None:
-        return _resolve_clean_callable_storage_abi(
+    Returns:
+        The ABI, the classes the walk came to below the type, and those of them it stopped
+        at because they were on the path.
+    """
+
+    def child(inner: HirType | None) -> _AbiAnswer:
+        return _ask_clean_callable_storage_abi(
             inner,
             canonical_type=canonical_type,
             classes=classes,
@@ -411,44 +479,82 @@ def _walk_clean_callable_storage_abi(
         )
 
     if isinstance(typ, HirFuncType):
-        return CallableStorageAbi.callable()
+        return CallableStorageAbi.callable(), _NO_CLASSES, _NO_CLASSES
     if isinstance(typ, (HirPtrType, HirRefType, HirCrefType)):
-        resolved = child(typ.inner)
-        return CallableStorageAbi.ref(resolved) if resolved is not None else None
-    if isinstance(typ, HirArrayType):
-        resolved = child(typ.inner)
-        return CallableStorageAbi.array(resolved) if resolved is not None else None
-    if isinstance(typ, HirTupleType):
-        children = tuple(child(element) for element in typ.elements)
+        abi, reached, blocked = child(typ.inner)
         return (
-            CallableStorageAbi.tuple(children)
-            if any(resolved is not None for resolved in children)
-            else None
+            (CallableStorageAbi.ref(abi) if abi is not None else None),
+            reached,
+            blocked,
+        )
+    if isinstance(typ, HirArrayType):
+        abi, reached, blocked = child(typ.inner)
+        return (
+            (CallableStorageAbi.array(abi) if abi is not None else None),
+            reached,
+            blocked,
+        )
+    if isinstance(typ, HirTupleType):
+        return _storage_members(
+            CallableStorageAbi.tuple, [child(element) for element in typ.elements]
         )
     if is_variant_family_type(typ):
-        children = tuple(child(member) for member in typ.members)
-        return (
-            CallableStorageAbi.variant(children)
-            if any(resolved is not None for resolved in children)
-            else None
+        return _storage_members(
+            CallableStorageAbi.variant, [child(member) for member in typ.members]
         )
     if isinstance(typ, HirUnresolvedType) and classes is not None:
         cls = classes.get(typ.name)
-        if cls is None or cls.name in seen_classes:
-            return None
-        next_seen = seen_classes | {cls.name}
-        field_entries: list[tuple[str, CallableStorageAbi]] = []
-        for field_name, field_type in _class_field_types_once(
-            cls, classes, memo.field_types
-        ):
-            field_abi = _resolve_clean_callable_storage_abi(
-                field_type,
-                canonical_type=canonical_type,
-                classes=classes,
-                seen_classes=next_seen,
-                memo=memo,
-            )
-            if field_abi is not None:
-                field_entries.append((field_name, field_abi))
-        return CallableStorageAbi.fields(field_entries) if field_entries else None
-    return None
+        if cls is None:
+            return _NOTHING
+        if cls.name in seen_classes:
+            return None, frozenset({cls.name}), frozenset({cls.name})
+        kept = memo.classes.answer(cls.name, seen_classes)
+        if kept is not None:
+            # The kept walk came to no class of this path, so this walk would stop
+            # nowhere it did not.
+            return kept[0], kept[1], _NO_CLASSES
+        return _walk_storage_class(
+            cls,
+            canonical_type=canonical_type,
+            classes=classes,
+            seen_classes=seen_classes,
+            memo=memo,
+        )
+    return _NOTHING
+
+
+def _walk_storage_class(
+    cls: HirClass,
+    *,
+    canonical_type: CanonicalTypeFn,
+    classes: Mapping[str, HirClass],
+    seen_classes: frozenset[str],
+    memo: _StorageWalkMemo,
+) -> _AbiAnswer:
+    """Walk the fields of a class that is not on the path, and keep the answer for other paths."""
+
+    entered = seen_classes | {cls.name}
+    field_entries: list[tuple[str, CallableStorageAbi]] = []
+    fields: list[_AbiAnswer] = []
+    for field_name, field_type in _class_field_types_once(
+        cls, classes, memo.field_types
+    ):
+        answer = _ask_clean_callable_storage_abi(
+            field_type,
+            canonical_type=canonical_type,
+            classes=classes,
+            seen_classes=entered,
+            memo=memo,
+        )
+        field_abi = answer[0]
+        fields.append(answer)
+        if field_abi is not None:
+            field_entries.append((field_name, field_abi))
+    reached, blocked = _below(fields)
+    answer = (
+        CallableStorageAbi.fields(field_entries) if field_entries else None,
+        reached | {cls.name},
+        blocked,
+    )
+    memo.classes.keep(cls.name, answer[0], answer[1], answer[2], seen_classes)
+    return answer

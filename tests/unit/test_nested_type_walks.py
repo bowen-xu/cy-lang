@@ -26,12 +26,16 @@ __all__: list[str] = ["NestedTypeWalkTests"]
 _STORAGE_WALK: Final[str] = "_walk_clean_callable_storage_abi"
 _FIELD_TYPES: Final[str] = "_class_field_types"
 _CONTAINS_WALK: Final[str] = "_type_walk_contains_runtime_callable_storage"
-_VREF_WALK: Final[str] = "runtime_vref_targets_of_type"
+_STORAGE_CLASS: Final[str] = "_walk_storage_class"
+_VREF_WALK_TYPE: Final[str] = "_VrefWalk"
+_VREF_WALK: Final[str] = "_start"
+_VREF_CLASS: Final[str] = "_vref_class_parts"
 _REACHABILITY_WALK: Final[str] = "_collect_reachable_hir_modules"
 _StorageWalk: TypeAlias = Callable[..., CallableStorageAbi | None]
 _FieldTypes: TypeAlias = Callable[..., list[tuple[str, HirType]]]
 _ContainsWalk: TypeAlias = Callable[..., bool]
-_VrefWalk: TypeAlias = Callable[..., frozenset[str]]
+_VrefStart: TypeAlias = Callable[..., object]
+_VrefClassParts: TypeAlias = Callable[..., list[tuple[HirType | None, frozenset[str]]]]
 
 
 class NestedTypeWalkTests(unittest.TestCase):
@@ -68,6 +72,22 @@ class NestedTypeWalkTests(unittest.TestCase):
             with self.subTest(depth):
                 self.assertEqual(_most_vref_walks(depth), 1)
 
+    def test_the_storage_walk_enters_a_class_once(self) -> None:
+        # Every level of the nesting reaches the class of each level below it, each
+        # time on the path of the levels in between, and the walk entered the class on
+        # every one of them: 13 times at depth 3 and 55 at depth 10. The answer of the
+        # first walk is now kept for every path that reaches none of the classes that
+        # walk came to. Two: lowering and codegen keep a resolver of their own.
+        for depth in (3, 10):
+            with self.subTest(depth):
+                self.assertLessEqual(_most_storage_class_entries(depth), 2)
+
+    def test_the_vref_target_walk_enters_a_class_once(self) -> None:
+        # The same, with a class entered 1,418 times at depth 3 and 6,346 at depth 10.
+        for depth in (3, 10):
+            with self.subTest(depth):
+                self.assertLessEqual(_most_vref_class_entries(depth), 1)
+
     def test_the_import_graph_is_walked_once_per_module(self) -> None:
         shallow = _reachability_walks(depth=3)
         deep = _reachability_walks(depth=10)
@@ -101,17 +121,52 @@ def _most_storage_walks(depth: int) -> int:
 
 
 def _most_vref_walks(depth: int) -> int:
-    """Return how often one type was walked for its vref targets while compiling."""
+    """Return how often one type was walked on one path for its vref targets while compiling."""
 
-    counts: Counter[object] = Counter()
-    original = cast("_VrefWalk", getattr(runtime_vref_targets, _VREF_WALK))
+    counts: Counter[tuple[int, frozenset[str]]] = Counter()
+    walk_type = cast("type", getattr(runtime_vref_targets, _VREF_WALK_TYPE))
+    start = cast("_VrefStart", getattr(walk_type, _VREF_WALK))
 
-    def counting(typ: HirType, **kwargs: object) -> frozenset[str]:
-        counts[structural_type_key(typ)] += 1
-        return original(typ, **kwargs)
+    def counting(walk: object, typ: HirType, path: frozenset[str]) -> object:
+        counts[(id(typ), path)] += 1
+        return start(walk, typ, path)
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        with mock.patch.object(runtime_vref_targets, _VREF_WALK, side_effect=counting):
+        with mock.patch.object(walk_type, _VREF_WALK, counting):
+            _compile(_nested_list_program(depth), tmpdir)
+        return max(counts.values(), default=0)
+
+
+def _most_storage_class_entries(depth: int) -> int:
+    """Return how often the storage walk entered one class while compiling."""
+
+    counts: Counter[str] = Counter()
+    original = cast("_StorageWalk", getattr(callable_storage_abi, _STORAGE_CLASS))
+
+    def counting(cls: HirClass, **rest: object) -> CallableStorageAbi | None:
+        counts[cls.name] += 1
+        return original(cls, **rest)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        with mock.patch.object(callable_storage_abi, _STORAGE_CLASS, counting):
+            _compile(_nested_list_program(depth), tmpdir)
+        return max(counts.values(), default=0)
+
+
+def _most_vref_class_entries(depth: int) -> int:
+    """Return how often the vref target walk entered one class while compiling."""
+
+    counts: Counter[str] = Counter()
+    original = cast("_VrefClassParts", getattr(runtime_vref_targets, _VREF_CLASS))
+
+    def counting(
+        cls: HirClass, entered: frozenset[str]
+    ) -> list[tuple[HirType | None, frozenset[str]]]:
+        counts[cls.name] += 1
+        return original(cls, entered)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        with mock.patch.object(runtime_vref_targets, _VREF_CLASS, counting):
             _compile(_nested_list_program(depth), tmpdir)
         return max(counts.values(), default=0)
 
