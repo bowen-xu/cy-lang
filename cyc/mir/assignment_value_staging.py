@@ -36,6 +36,7 @@ __all__: list[str] = [
     "emit_conditional_retired_destructor",
     "replace_dynamic_slot_throwing_owned_value",
     "replace_throwing_owned_value",
+    "retire_throwing_owned_value",
     "staged_owned_assignment",
     "throwing_owned_replacement_kind",
 ]
@@ -188,18 +189,22 @@ def throwing_owned_replacement_kind(
     return kind
 
 
-def replace_throwing_owned_value(
+def retire_throwing_owned_value(
     host: OwnedAssignmentStagingHost,
     address: MirVar,
     value: MirVar,
     target_type: HirType | None,
 ) -> MirVar | None:
-    """Install the new value first and move the old owned value to a separate slot for destruction.
+    """Move the old owned value of ``address`` to a separate slot for later destruction.
+
+    The caller commits the new value afterwards. That commit must be the only ``STORE`` that
+    writes the staged right-hand value: codegen moves an owned temporary into its first
+    ``STORE`` and copies it at every later one.
 
     Args:
         host: Lowering host providing the current MIR and ownership analysis.
-        address: Owned storage address to be overwritten.
-        value: Assignment RHS value with ownership already acquired.
+        address: Owned storage that is about to be overwritten and already holds a value.
+        value: Assignment RHS value with ownership already acquired; only its ABI metadata is read.
         target_type: Resolved type of the target value.
 
     Returns:
@@ -235,14 +240,52 @@ def replace_throwing_owned_value(
                 lhs=MirOperand(kind="var", value=old),
                 rhs=MirOperand(kind="var", value=retired),
             ),
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=value),
-                rhs=MirOperand(kind="var", value=address),
-            ),
         ]
     )
     return retired
+
+
+def replace_throwing_owned_value(
+    host: OwnedAssignmentStagingHost,
+    address: MirVar,
+    value: MirVar,
+    target_type: HirType | None,
+) -> MirVar | None:
+    """Install the new value first and move the old owned value to a separate slot for destruction.
+
+    Args:
+        host: Lowering host providing the current MIR and ownership analysis.
+        address: Owned storage address to be overwritten.
+        value: Assignment RHS value with ownership already acquired.
+        target_type: Resolved type of the target value.
+
+    Returns:
+        Old-value slot requiring cleanup, or ``None`` if transactional replacement is not needed.
+    """
+    retired = retire_throwing_owned_value(host, address, value, target_type)
+    if retired is None:
+        return None
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
+        MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="var", value=address),
+        )
+    )
+    return retired
+
+
+def _jump_unless_ended(
+    host: DynamicSlotOwnedReplacementHost, target_label: str
+) -> None:
+    """End the current block with a jump to ``target_label`` unless its lowering already ended it."""
+
+    end_block = host._current_block  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
+    if end_block.terminator is None:
+        end_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=target_label),
+        )
 
 
 def replace_dynamic_slot_throwing_owned_value(
@@ -252,7 +295,13 @@ def replace_dynamic_slot_throwing_owned_value(
     value: MirVar,
     target_type: HirType | None,
 ) -> tuple[MirVar, MirVar] | None:
-    """Perform transactional replacement on a dynamic cleanup slot: commit active slots in place and retire the old value, or write directly and register uninitialized slots."""
+    """Perform transactional replacement on a dynamic cleanup slot: commit active slots in place and retire the old value, or write directly and register uninitialized slots.
+
+    Both paths commit the staged value through one ``STORE`` in a block they share. Codegen moves
+    an owned temporary into its first ``STORE`` only and copies it at every later one, so a
+    ``STORE`` per path turned the copy on the second path into a value owned by the staging slot,
+    which the caller disarms without destroying it.
+    """
 
     if host._dynamic_cleanup_stack is None:  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
         return None
@@ -264,6 +313,7 @@ def replace_dynamic_slot_throwing_owned_value(
 
     function = host._current_func  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
     block = host._current_block  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
+    set_current_block = host._set_current_block  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
     i64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
     bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
 
@@ -287,50 +337,55 @@ def replace_dynamic_slot_throwing_owned_value(
         )
     )
 
-    active_block = function.new_block("dyn_replace_active")
-    uninit_block = function.new_block("dyn_replace_uninit")
+    # Step 1: only an active slot holds a value to retire; an uninitialized slot is not read.
+    # Step 2: both paths meet before the commit, so exactly one STORE writes the staged value.
+    # Step 3: re-registration differs per path: an active slot keeps its entry, a new one is pushed.
+    retire_block = function.new_block("dyn_replace_retire")
+    store_block = function.new_block("dyn_replace_store")
+    refresh_block = function.new_block("dyn_replace_refresh")
+    push_block = function.new_block("dyn_replace_push")
     done_block = function.new_block("dyn_replace_done")
     block.terminator = MirInstr(
         opcode=Opcode.BR_COND,
         lhs=MirOperand(kind="var", value=was_active),
-        rhs=MirOperand(kind="const", value=(active_block.label, uninit_block.label)),
+        rhs=MirOperand(kind="const", value=(retire_block.label, store_block.label)),
     )
 
-    host._set_current_block(active_block)  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
-    retired = replace_throwing_owned_value(host, address, value, target_type)
+    set_current_block(retire_block)
+    retired = retire_throwing_owned_value(host, address, value, target_type)
     if retired is None:
         raise RuntimeError("expected throwing owned replacement slot")
-    host._sync_assignment_callable_storage_metadata(address, value)  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
-    # Slot remains active; after committing the new value in place, only refresh the guard flag without pushing onto the dynamic cleanup stack again.
-    host._mark_cleanup_owner_reinitialized(  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
-        variable_name, push_dynamic_slot=False
-    )
-    if host._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
-        host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
-            opcode=Opcode.BR,
-            lhs=MirOperand(kind="const", value=done_block.label),
-        )
+    _jump_unless_ended(host, store_block.label)
 
-    host._set_current_block(uninit_block)  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
-    host._sync_assignment_callable_storage_metadata(address, value)  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
+    set_current_block(store_block)
+    store_block.instructions.append(
         MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=value),
             rhs=MirOperand(kind="var", value=address),
         )
     )
+    host._sync_assignment_callable_storage_metadata(address, value)  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
+    store_block.terminator = MirInstr(
+        opcode=Opcode.BR_COND,
+        lhs=MirOperand(kind="var", value=was_active),
+        rhs=MirOperand(kind="const", value=(refresh_block.label, push_block.label)),
+    )
+
+    set_current_block(refresh_block)
+    # Slot remains active; after committing the new value in place, only refresh the guard flag without pushing onto the dynamic cleanup stack again.
+    host._mark_cleanup_owner_reinitialized(  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
+        variable_name, push_dynamic_slot=False
+    )
+    _jump_unless_ended(host, done_block.label)
+
+    set_current_block(push_block)
     host._mark_cleanup_owner_reinitialized(  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
         variable_name, push_dynamic_slot=True
     )
-    uninit_end = host._current_block  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
-    if uninit_end.terminator is None:
-        uninit_end.terminator = MirInstr(
-            opcode=Opcode.BR,
-            lhs=MirOperand(kind="const", value=done_block.label),
-        )
+    _jump_unless_ended(host, done_block.label)
 
-    host._set_current_block(done_block)  # pyright: ignore[reportPrivateUsage]  # narrow dynamic-slot replacement host
+    set_current_block(done_block)
     return retired, was_active
 
 
