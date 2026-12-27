@@ -191,6 +191,9 @@ class MirLoweringAnalysisState:
     module_exception_type_names: ClassTableMemo[tuple[tuple[int, str], ...]] = field(
         default_factory=ClassTableMemo
     )
+    type_contains_callable_storage: ClassTableMemo[dict[tuple[object, ...], bool]] = (
+        field(default_factory=ClassTableMemo)
+    )
 
     @classmethod
     def create(cls) -> MirLoweringAnalysisState:

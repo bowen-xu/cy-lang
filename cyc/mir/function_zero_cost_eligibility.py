@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 
 __all__: list[str] = ["FunctionZeroCostEligibilityMixin"]
@@ -32,6 +33,7 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.hir.symbol_identity import FunctionCapability
+from cyc.hir.type_identity import structural_type_key
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.exception_abi import ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS
 from cyc.mir.exception_abi_reason import (
@@ -40,6 +42,66 @@ from cyc.mir.exception_abi_reason import (
 )
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirFunction
+
+
+def _type_walk_contains_runtime_callable_storage(
+    typ: HirType | None,
+    *,
+    classes: Mapping[str, HirClass],
+    canonical_type: Callable[[HirType | None], HirType | None],
+) -> bool:
+    """Walk a type once and tell whether it stores a callable that is lowered at runtime.
+
+    Args:
+        typ: Type to walk.
+        classes: Class table that resolves the classes the type names; their fields are
+            walked too. A class that is already being walked is left out, which stops a
+            recursive class.
+        canonical_type: Normalization applied to each type before it is inspected.
+
+    Returns:
+        Whether the type, or something it stores, is a callable.
+    """
+
+    active_classes: set[str] = set()
+
+    def contains(current: HirType | None) -> bool:
+        current = canonical_type(current)
+        if current is None:
+            return False
+        if isinstance(current, HirFuncType):
+            return True
+        if isinstance(
+            current,
+            (
+                HirConstType,
+                HirPtrType,
+                HirRefType,
+                HirCrefType,
+                HirVrefType,
+                HirArrayType,
+            ),
+        ):
+            return contains(current.inner)
+        if isinstance(current, HirTupleType):
+            return any(contains(element) for element in current.elements)
+        if is_variant_family_type(current):
+            return any(contains(member) for member in current.members)
+        if isinstance(current, HirUnresolvedType):
+            if current.name in active_classes:
+                return False
+            cls = classes.get(current.name)
+            if cls is None:
+                return False
+            active_classes.add(current.name)
+            try:
+                fields = cls.field_types or cls.direct_field_types
+                return any(contains(field_type) for field_type in fields.values())
+            finally:
+                active_classes.remove(current.name)
+        return False
+
+    return contains(typ)
 
 
 class FunctionZeroCostEligibilityMixin:
@@ -363,45 +425,33 @@ class FunctionZeroCostEligibilityMixin:
     def _type_contains_runtime_callable_storage(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        active_classes: set[str] = set()
+        """Return whether a type stores a callable that is lowered through the runtime.
 
-        def contains(current: HirType | None) -> bool:
-            current = self._canonical_type(current)
-            if current is None:
-                return False
-            if isinstance(current, HirFuncType):
-                return True
-            if isinstance(
-                current,
-                (
-                    HirConstType,
-                    HirPtrType,
-                    HirRefType,
-                    HirCrefType,
-                    HirVrefType,
-                    HirArrayType,
-                ),
-            ):
-                return contains(current.inner)
-            if isinstance(current, HirTupleType):
-                return any(contains(element) for element in current.elements)
-            if is_variant_family_type(current):
-                return any(contains(member) for member in current.members)
-            if isinstance(current, HirUnresolvedType):
-                if current.name in active_classes:
-                    return False
-                cls = self._classes.get(current.name)
-                if cls is None:
-                    return False
-                active_classes.add(current.name)
-                try:
-                    fields = cls.field_types or cls.direct_field_types
-                    return any(contains(field_type) for field_type in fields.values())
-                finally:
-                    active_classes.remove(current.name)
+        The zero-cost checks ask for many types and for the same type many times, and a
+        walk of a nested type follows the nesting to the bottom. A query always starts
+        without a class on its path, so the answer depends on the type and the class
+        table only; it is kept from the class table and the class fields it was read
+        from, until either is replaced or grows.
+        """
+
+        typ = self._canonical_type(typ)
+        if typ is None:
             return False
-
-        return contains(typ)
+        key = structural_type_key(typ)
+        classes, class_fields = self._classes, self._class_fields
+        memo = self._type_contains_callable_storage
+        known = memo.value_for(classes, class_fields)
+        answers: dict[tuple[object, ...], bool] = {} if known is None else known
+        if known is None:
+            memo.read(classes, class_fields, answers)
+        answer = answers.get(key)
+        if answer is not None:
+            return answer
+        answer = _type_walk_contains_runtime_callable_storage(
+            typ, classes=classes, canonical_type=self._canonical_type
+        )
+        answers[key] = answer
+        return answer
 
     def _exception_class_matches_builtin_base(
         self: FunctionLoweringHost, cls_name: str

@@ -5,24 +5,32 @@ from __future__ import annotations
 import tempfile
 import unittest
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Final, TypeAlias, cast
 from unittest import mock
 
 from cyc.compiler import compile_file
-from cyc.hir.nodes import HirType
+from cyc.hir.nodes import HirClass, HirType
 from cyc.hir.semantic_analysis import function_context
 from cyc.hir.type_identity import structural_type_key
-from cyc.mir import callable_storage_abi, runtime_vref_targets
+from cyc.mir import (
+    callable_storage_abi,
+    function_zero_cost_eligibility,
+    runtime_vref_targets,
+)
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 __all__: list[str] = ["NestedTypeWalkTests"]
 
 _STORAGE_WALK: Final[str] = "_walk_clean_callable_storage_abi"
+_FIELD_TYPES: Final[str] = "_class_field_types"
+_CONTAINS_WALK: Final[str] = "_type_walk_contains_runtime_callable_storage"
 _VREF_WALK: Final[str] = "runtime_vref_targets_of_type"
 _REACHABILITY_WALK: Final[str] = "_collect_reachable_hir_modules"
 _StorageWalk: TypeAlias = Callable[..., CallableStorageAbi | None]
+_FieldTypes: TypeAlias = Callable[..., list[tuple[str, HirType]]]
+_ContainsWalk: TypeAlias = Callable[..., bool]
 _VrefWalk: TypeAlias = Callable[..., frozenset[str]]
 
 
@@ -37,6 +45,21 @@ class NestedTypeWalkTests(unittest.TestCase):
             with self.subTest(depth):
                 # Two: lowering and codegen keep a resolver of their own.
                 self.assertLessEqual(_most_storage_walks(depth), 2)
+
+    def test_the_field_types_of_a_class_are_read_once_per_resolver(self) -> None:
+        # The storage ABI walk read the ordered field types of a class and its bases,
+        # with the class linearization, every time it entered the class.
+        for depth in (3, 10):
+            with self.subTest(depth):
+                self.assertLessEqual(_most_field_type_reads(depth), 2)
+
+    def test_whether_a_type_contains_a_callable_storage_is_walked_once(self) -> None:
+        # The zero-cost checks ask whether a type contains a callable storage for many
+        # types and for the same type many times, and every walk followed the nesting
+        # below the type again.
+        for depth in (3, 10):
+            with self.subTest(depth):
+                self.assertLessEqual(_most_contains_walks(depth), 2)
 
     def test_the_vref_targets_of_a_type_are_collected_once(self) -> None:
         # Module preparation used to collect the targets of every declared type and of
@@ -89,6 +112,46 @@ def _most_vref_walks(depth: int) -> int:
 
     with tempfile.TemporaryDirectory() as tmpdir:
         with mock.patch.object(runtime_vref_targets, _VREF_WALK, side_effect=counting):
+            _compile(_nested_list_program(depth), tmpdir)
+        return max(counts.values(), default=0)
+
+
+def _most_field_type_reads(depth: int) -> int:
+    """Return how often the field types of one class were read while compiling."""
+
+    counts: Counter[int] = Counter()
+    original = cast(_FieldTypes, getattr(callable_storage_abi, _FIELD_TYPES))
+
+    def counting(
+        cls: HirClass, classes: Mapping[str, HirClass]
+    ) -> list[tuple[str, HirType]]:
+        counts[id(cls)] += 1
+        return original(cls, classes)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        with mock.patch.object(
+            callable_storage_abi, _FIELD_TYPES, side_effect=counting
+        ):
+            _compile(_nested_list_program(depth), tmpdir)
+        return max(counts.values(), default=0)
+
+
+def _most_contains_walks(depth: int) -> int:
+    """Return how often one type was walked for the callable storage it contains."""
+
+    counts: Counter[object] = Counter()
+    original = cast(
+        _ContainsWalk, getattr(function_zero_cost_eligibility, _CONTAINS_WALK)
+    )
+
+    def counting(typ: HirType | None, **kwargs: object) -> bool:
+        counts[structural_type_key(typ) if typ is not None else None] += 1
+        return original(typ, **kwargs)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        with mock.patch.object(
+            function_zero_cost_eligibility, _CONTAINS_WALK, side_effect=counting
+        ):
             _compile(_nested_list_program(depth), tmpdir)
         return max(counts.values(), default=0)
 

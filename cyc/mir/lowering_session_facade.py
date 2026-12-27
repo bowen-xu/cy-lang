@@ -452,6 +452,18 @@ class MirLoweringSessionFacade:
         self._analysis_state.module_exception_type_names = value
 
     @property
+    def _type_contains_callable_storage(
+        self,
+    ) -> ClassTableMemo[dict[tuple[object, ...], bool]]:
+        return self._analysis_state.type_contains_callable_storage
+
+    @_type_contains_callable_storage.setter
+    def _type_contains_callable_storage(
+        self, value: ClassTableMemo[dict[tuple[object, ...], bool]]
+    ) -> None:
+        self._analysis_state.type_contains_callable_storage = value
+
+    @property
     def _zero_cost_analysis_cache(self) -> ZeroCostAnalysisCache:
         return self._analysis_state.zero_cost_analysis
 

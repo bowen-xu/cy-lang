@@ -8,7 +8,7 @@ zero-cost clean callable layout using orthogonal type constructors
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
@@ -40,6 +40,7 @@ CanonicalTypeFn = Callable[[HirType | None], HirType | None]
 # Structural identity of a type for the storage walk, paired with the cycle-guard path the
 # entry was computed under.
 type _AbiEntryKey = tuple[tuple[object, ...], frozenset[str]]
+type _FieldTypes = tuple[tuple[str, HirType], ...]
 
 
 def _keep_type(typ: HirType | None) -> HirType | None:
@@ -72,6 +73,22 @@ def _class_field_types(
             result.append((member.name, member_type))
             seen_names.add(member.name)
     return result
+
+
+@dataclass(slots=True)
+class _StorageWalkMemo:
+    """What the storage walks that share it remember.
+
+    Attributes:
+        entries: The ABI of each type walked, by its structure and the classes expanded on
+            the path to it.
+        field_types: The ordered field types of each class entered, by identity. They were
+            read again every time a walk entered the class; they do not change while the
+            class table of the walk does not.
+    """
+
+    entries: dict[_AbiEntryKey, CallableStorageAbi | None] = field(default_factory=dict)
+    field_types: dict[int, _FieldTypes] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -255,7 +272,8 @@ class CallableStorageAbiResolver:
     An entry is keyed by the structure of the canonical type together with the
     cycle-guard path. Those are exactly the inputs the walk reads besides ``classes``
     and ``canonical_type``, which stay fixed for the lifetime of a resolver, so a
-    reused entry is the same answer the plain walk would return.
+    reused entry is the same answer the plain walk would return. The same holds for
+    the ordered field types of a class the walk enters.
 
     Attributes:
         classes: Class table every entry of this resolver was resolved against.
@@ -264,7 +282,7 @@ class CallableStorageAbiResolver:
 
     classes: Mapping[str, HirClass]
     canonical_type: CanonicalTypeFn
-    _entries: dict[_AbiEntryKey, CallableStorageAbi | None]
+    _memo: _StorageWalkMemo
 
     def __init__(
         self,
@@ -274,7 +292,7 @@ class CallableStorageAbiResolver:
     ) -> None:
         self.classes = classes
         self.canonical_type = canonical_type or _keep_type
-        self._entries = {}
+        self._memo = _StorageWalkMemo()
 
     def for_type(self, typ: HirType | None) -> CallableStorageAbi | None:
         """Return the clean callable storage ABI of ``typ``, computing it at most once.
@@ -291,7 +309,7 @@ class CallableStorageAbiResolver:
             canonical_type=self.canonical_type,
             classes=self.classes,
             seen_classes=frozenset(),
-            entries=self._entries,
+            memo=self._memo,
         )
 
 
@@ -310,7 +328,7 @@ def clean_callable_storage_abi_for_type(
 
     Every call starts with an empty memo. Code that resolves many types against one
     class table should keep a ``CallableStorageAbiResolver`` instead, so repeated
-    queries and shared sub-types are not walked again.
+    queries, shared sub-types and the field types of a class are not walked again.
 
     Args:
         typ: Type to inspect; may be unresolved.
@@ -328,7 +346,7 @@ def clean_callable_storage_abi_for_type(
         canonical_type=canonical_type or _keep_type,
         classes=classes,
         seen_classes=seen_classes,
-        entries={},
+        memo=_StorageWalkMemo(),
     )
 
 
@@ -338,7 +356,7 @@ def _resolve_clean_callable_storage_abi(
     canonical_type: CanonicalTypeFn,
     classes: Mapping[str, HirClass] | None,
     seen_classes: frozenset[str],
-    entries: dict[_AbiEntryKey, CallableStorageAbi | None],
+    memo: _StorageWalkMemo,
 ) -> CallableStorageAbi | None:
     """Memoized entry point of the storage walk; one entry per type and guard path."""
 
@@ -346,17 +364,31 @@ def _resolve_clean_callable_storage_abi(
     while isinstance(typ, HirConstType):
         typ = canonical_type(typ.inner)
     key = (structural_type_key(typ), seen_classes)
-    if key in entries:
-        return entries[key]
+    if key in memo.entries:
+        return memo.entries[key]
     abi = _walk_clean_callable_storage_abi(
         typ,
         canonical_type=canonical_type,
         classes=classes,
         seen_classes=seen_classes,
-        entries=entries,
+        memo=memo,
     )
-    entries[key] = abi
+    memo.entries[key] = abi
     return abi
+
+
+def _class_field_types_once(
+    cls: HirClass,
+    classes: Mapping[str, HirClass],
+    field_types: dict[int, _FieldTypes],
+) -> _FieldTypes:
+    """Return the ordered field types of a class, reading them once for the walks of a memo."""
+
+    known = field_types.get(id(cls))
+    if known is None:
+        known = tuple(_class_field_types(cls, classes))
+        field_types[id(cls)] = known
+    return known
 
 
 def _walk_clean_callable_storage_abi(
@@ -365,7 +397,7 @@ def _walk_clean_callable_storage_abi(
     canonical_type: CanonicalTypeFn,
     classes: Mapping[str, HirClass] | None,
     seen_classes: frozenset[str],
-    entries: dict[_AbiEntryKey, CallableStorageAbi | None],
+    memo: _StorageWalkMemo,
 ) -> CallableStorageAbi | None:
     """Build the ABI node of one canonical, ``const``-stripped type."""
 
@@ -375,7 +407,7 @@ def _walk_clean_callable_storage_abi(
             canonical_type=canonical_type,
             classes=classes,
             seen_classes=seen_classes,
-            entries=entries,
+            memo=memo,
         )
 
     if isinstance(typ, HirFuncType):
@@ -406,13 +438,15 @@ def _walk_clean_callable_storage_abi(
             return None
         next_seen = seen_classes | {cls.name}
         field_entries: list[tuple[str, CallableStorageAbi]] = []
-        for field_name, field_type in _class_field_types(cls, classes):
+        for field_name, field_type in _class_field_types_once(
+            cls, classes, memo.field_types
+        ):
             field_abi = _resolve_clean_callable_storage_abi(
                 field_type,
                 canonical_type=canonical_type,
                 classes=classes,
                 seen_classes=next_seen,
-                entries=entries,
+                memo=memo,
             )
             if field_abi is not None:
                 field_entries.append((field_name, field_abi))
