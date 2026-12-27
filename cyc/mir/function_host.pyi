@@ -2,6 +2,7 @@
 
 from collections.abc import (
     Callable,
+    Container,
     Iterator,
     Mapping,
     Sequence,
@@ -70,6 +71,7 @@ from cyc.mir.function_contract import (
     FunctionCaptureParameterModes,
     FunctionExecutionState,
     FunctionModuleState,
+    LegacyCallableStorageTargetCollection,
 )
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
@@ -715,66 +717,61 @@ class FunctionLoweringHost(Protocol):
         self, hir_module: HirModule
     ) -> set[str]: ...
     def _collect_legacy_callable_storage_target_names_from_call(
-        self, expr: HirCall, names: set[str], *, scan_descendants: bool = True
+        self,
+        expr: HirCall,
+        collection: LegacyCallableStorageTargetCollection,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_call_target(
         self,
         expr: HirCall,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         resolved: HirFunction,
         *,
         skip_self: bool = False,
-        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_cref_load(
         self,
         expr: HirCrefLoadExpr,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         context: _LegacyCallableScanContext,
-        *,
-        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_dict(
         self,
         expr: HirDictLiteral,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         context: _LegacyCallableScanContext,
-        *,
-        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_expr(
         self,
         expr: HirExpression,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         *,
         expected_type: HirType | None = None,
         allow_clean_callable: bool = True,
-        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_new(
-        self, expr: HirNewExpr, names: set[str], *, scan_descendants: bool = True
+        self,
+        expr: HirNewExpr,
+        collection: LegacyCallableStorageTargetCollection,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_reference(
         self,
         expr: HirRefExpr | HirCrefExpr,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         context: _LegacyCallableScanContext,
-        *,
-        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_sequence(
         self,
         elements: list[HirExpression],
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         *,
         element_expected: HirType | None,
         allow_clean_callable: bool,
-        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_stmt(
         self,
         stmt: HirStatement,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         *,
         current_func: HirFunction | None = None,
         runtime_callable_names: set[str] | None = None,
@@ -782,28 +779,26 @@ class FunctionLoweringHost(Protocol):
     def _collect_legacy_callable_storage_target_names_from_tuple(
         self,
         expr: HirTupleLiteral,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         context: _LegacyCallableScanContext,
-        *,
-        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_var_decl(
         self,
         decl: HirVarDecl,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         *,
         runtime_callable_names: set[str] | None = None,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_variant(
         self,
         expr: HirVariantConsExpr,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         context: _LegacyCallableScanContext,
-        *,
-        scan_descendants: bool = True,
     ) -> None: ...
     def _collect_legacy_callable_storage_target_names_from_vref_call(
-        self, expr: HirCall, names: set[str], *, scan_descendants: bool = True
+        self,
+        expr: HirCall,
+        collection: LegacyCallableStorageTargetCollection,
     ) -> bool: ...
     def _collect_module_global_decls(
         self, hir_module: HirModule
@@ -2056,7 +2051,12 @@ class FunctionLoweringHost(Protocol):
         self, actual_cls: HirClass, interface_method: HirFunction
     ) -> HirFunction | None: ...
     def _vref_runtime_classes_for_target(self, target_name: str) -> list[HirClass]: ...
-    def _walk_expressions(self, expr: HirExpression) -> Iterator[HirExpression]: ...
+    def _walk_expressions(
+        self,
+        expr: HirExpression,
+        *,
+        skipped_subtrees: Container[int] = ...,
+    ) -> Iterator[HirExpression]: ...
     def _walk_reachable_statements(
         self, body: Sequence[HirStatement]
     ) -> Iterator[HirStatement]: ...

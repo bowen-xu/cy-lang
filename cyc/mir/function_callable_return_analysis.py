@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirReturn,
     HirVarDecl,
 )
+from cyc.mir.function_contract import LegacyCallableStorageTargetCollection
 from cyc.mir.function_host import FunctionLoweringHost
 
 
@@ -23,9 +24,7 @@ class FunctionCallableReturnAnalysisMixin:
     def _collect_legacy_callable_storage_target_names_from_new(
         self: FunctionLoweringHost,
         expr: HirNewExpr,
-        names: set[str],
-        *,
-        scan_descendants: bool = True,
+        collection: LegacyCallableStorageTargetCollection,
     ) -> None:
         ctor = expr.resolved_ctor
         if not isinstance(ctor, HirFunction):
@@ -49,10 +48,9 @@ class FunctionCallableReturnAnalysisMixin:
             )
             self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
-                names,
+                collection,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
-                scan_descendants=scan_descendants,
             )
         kwargs = expr.kwargs or {}
         for name, arg in kwargs.items():
@@ -66,10 +64,9 @@ class FunctionCallableReturnAnalysisMixin:
             )
             self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
-                names,
+                collection,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
-                scan_descendants=scan_descendants,
             )
         for param_index, param in enumerate(params):
             if param_index < receiver_offset:
@@ -81,7 +78,7 @@ class FunctionCallableReturnAnalysisMixin:
             expected = param.type_annotation or param.resolved_type
             self._collect_legacy_callable_storage_target_names_from_expr(
                 param.default,
-                names,
+                collection,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
             )

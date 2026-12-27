@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Container
 from dataclasses import dataclass, field
 
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.hir.exception_effects import ExceptionEffectSummary
 from cyc.hir.nodes import (
     HirClass,
+    HirExpression,
     HirFunction,
     HirProtocol,
     HirType,
@@ -37,6 +39,7 @@ __all__: list[str] = [
     "FunctionExecutionState",
     "FunctionModuleState",
     "LegacyCallableScanContext",
+    "LegacyCallableStorageTargetCollection",
     "MirCallableStorageState",
     "MirFunctionContextState",
     "MirLoopState",
@@ -209,6 +212,69 @@ class FunctionModuleState:
     runtime_vref_method_names: set[str]
     runtime_vref_reachable_method_names: set[str]
     class_callable_storage: dict[str, ClassCallableFieldStorageMetadata]
+
+
+class LegacyCallableStorageTargetCollection:
+    """Collect the legacy callable storage targets of one module scan.
+
+    Which targets a scan finds depends only on the set of ``(expression, expected
+    type, allow clean callable ABI)`` combinations it reaches: a combination adds a
+    target when its expected type is a callable type, and the rule of a call, a
+    constructor, or a container derives the combinations of its children from it.
+    Each combination is therefore scanned once, however many rules and walks reach
+    it; scanning it again would only add the same names.
+
+    The collection also remembers which subtrees a walk reached. A walk scans every
+    expression below the one it starts at, so a later walk stays out of such a subtree,
+    and an expression that a walk reached does not start a walk of its own.
+    """
+
+    __slots__: tuple[str, ...] = (
+        "_names",
+        "_scanned",
+        "_walked_subtrees",
+    )
+
+    def __init__(self) -> None:
+        self._names: set[str] = set()
+        # Both keys hold identities, so the values keep the objects alive: the identity
+        # of a freed object can be reused by a later one.
+        self._scanned: dict[
+            tuple[int, int, bool], tuple[HirExpression, HirType | None]
+        ] = {}
+        self._walked_subtrees: dict[int, HirExpression] = {}
+
+    @property
+    def names(self) -> set[str]:
+        """Return the lowered names of the targets found so far."""
+
+        return self._names
+
+    def start_scan(
+        self,
+        expr: HirExpression,
+        expected_type: HirType | None,
+        *,
+        allow_clean_callable: bool,
+    ) -> bool:
+        """Remember a combination and report whether it still has to be scanned."""
+
+        key = (id(expr), id(expected_type), allow_clean_callable)
+        if key in self._scanned:
+            return False
+        self._scanned[key] = (expr, expected_type)
+        return True
+
+    @property
+    def walked_subtrees(self) -> Container[int]:
+        """Return the identities of the expressions a walk reached with everything below."""
+
+        return self._walked_subtrees
+
+    def cover_descendants(self, expr: HirExpression) -> None:
+        """Record that a walk reaches ``expr`` and, after scanning it, everything below it."""
+
+        self._walked_subtrees[id(expr)] = expr
 
 
 @dataclass(frozen=True, slots=True)

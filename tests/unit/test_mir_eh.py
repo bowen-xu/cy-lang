@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from collections.abc import Container
 from dataclasses import replace
 from pathlib import Path
 from typing import ClassVar
@@ -18,6 +19,7 @@ from cyc.hir.nodes import (
     HirCrefLoadExpr,
     HirCrefType,
     HirDictLiteral,
+    HirExpression,
     HirExprStmt,
     HirFor,
     HirFunction,
@@ -83,7 +85,10 @@ from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
 from cyc.mir.expression_result_storage import ExpressionResultStorageMixin
-from cyc.mir.function_contract import FunctionCaptureParameterModes
+from cyc.mir.function_contract import (
+    FunctionCaptureParameterModes,
+    LegacyCallableStorageTargetCollection,
+)
 from cyc.mir.function_params import FunctionParamLoweringMixin
 from cyc.mir.functions import FunctionLoweringMixin
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
@@ -2117,7 +2122,9 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _expr_uses_dynamic_exception_abi_call(self, expr):
@@ -2164,7 +2171,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         class Lowerer(FunctionLoweringMixin, ExpressionHelperMixin):
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _vref_dynamic_call_can_use_clean_abi(self, expr):
@@ -2194,7 +2203,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         class Lowerer(FunctionLoweringMixin):
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _vref_dynamic_call_can_use_clean_abi(self, expr):
@@ -2224,7 +2235,9 @@ class MirEHModelTests(unittest.TestCase):
         )
 
         class Lowerer(FunctionLoweringMixin):
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _vref_dynamic_call_can_use_clean_abi(self, expr):
@@ -2623,7 +2636,9 @@ class MirEHModelTests(unittest.TestCase):
             def _expr_uses_dynamic_exception_abi_call(self, *args, **kwargs):
                 return False
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _vref_dynamic_call_can_use_clean_abi(self, expr):
@@ -2647,7 +2662,9 @@ class MirEHModelTests(unittest.TestCase):
             def _canonical_type(self, typ):
                 return typ
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _call_target_functions(self, expr):
@@ -2719,7 +2736,9 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[])
 
         class Lowerer(ExceptionLoweringMixin):
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _call_target_functions(self, expr):
@@ -2745,7 +2764,9 @@ class MirEHModelTests(unittest.TestCase):
             def _stmt_expressions(self, node):
                 return [call] if node is stmt else []
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _call_is_known_no_unwind_runtime_method(self, node):
@@ -2820,7 +2841,9 @@ class MirEHModelTests(unittest.TestCase):
             def _stmt_expressions(self, stmt):
                 return [call] if stmt is nested_stmt else []
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _call_target_functions(self, expr):
@@ -2864,7 +2887,9 @@ class MirEHModelTests(unittest.TestCase):
             ):
                 return False
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _call_target_functions(self, expr):
@@ -2894,7 +2919,9 @@ class MirEHModelTests(unittest.TestCase):
             def _stmt_expressions(self, node):
                 return [call] if node is stmt else []
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _call_target_functions(self, expr):
@@ -2939,7 +2966,9 @@ class MirEHModelTests(unittest.TestCase):
         call = HirCall(callee=HirNameRef("dispatch"), args=[HirNameRef("err")])
 
         class Lowerer(ExceptionLoweringMixin):
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
             def _call_target_functions(self, expr):
@@ -2989,7 +3018,7 @@ class MirEHModelTests(unittest.TestCase):
             _legacy_callable_storage_target_names = frozenset()
 
             def _collect_legacy_callable_storage_target_names_from_vref_call(
-                self, expr: HirCall, names: set[str], *, scan_descendants: bool = True
+                self, expr: HirCall, collection: LegacyCallableStorageTargetCollection
             ) -> bool:
                 return False
 
@@ -3008,14 +3037,18 @@ class MirEHModelTests(unittest.TestCase):
             def _lowered_function_name(self, func):
                 return func.name
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
         lowerer = Lowerer()
-        names: set[str] = set()
-        lowerer._collect_legacy_callable_storage_target_names_from_call(call, names)
+        collection = LegacyCallableStorageTargetCollection()
+        lowerer._collect_legacy_callable_storage_target_names_from_call(
+            call, collection
+        )
 
-        self.assertEqual(names, {"legacy_callable"})
+        self.assertEqual(collection.names, {"legacy_callable"})
 
     def test_runtime_callable_collection_uses_resolved_param_type_for_positional_call_args(
         self,
@@ -3033,7 +3066,7 @@ class MirEHModelTests(unittest.TestCase):
             _legacy_callable_storage_target_names = frozenset()
 
             def _collect_legacy_callable_storage_target_names_from_vref_call(
-                self, expr: HirCall, names: set[str], *, scan_descendants: bool = True
+                self, expr: HirCall, collection: LegacyCallableStorageTargetCollection
             ) -> bool:
                 return False
 
@@ -3049,30 +3082,32 @@ class MirEHModelTests(unittest.TestCase):
             def _lowered_function_name(self, func):
                 return func.name
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
         lowerer = Lowerer()
-        clean_names: set[str] = set()
+        clean = LegacyCallableStorageTargetCollection()
         lowerer._collect_legacy_callable_storage_target_names_from_call(
             HirCall(
                 callee=HirNameRef("takes_callback"),
                 args=[HirNameRef("clean_target", resolved_def=clean_target)],
             ),
-            clean_names,
+            clean,
         )
 
-        legacy_names: set[str] = set()
+        legacy = LegacyCallableStorageTargetCollection()
         lowerer._collect_legacy_callable_storage_target_names_from_call(
             HirCall(
                 callee=HirNameRef("takes_callback"),
                 args=[HirNameRef("legacy_target", resolved_def=legacy_target)],
             ),
-            legacy_names,
+            legacy,
         )
 
-        self.assertEqual(clean_names, set())
-        self.assertEqual(legacy_names, {"legacy_target"})
+        self.assertEqual(clean.names, set())
+        self.assertEqual(legacy.names, {"legacy_target"})
 
     def test_runtime_callable_collection_uses_resolved_param_type_for_constructor_args(
         self,
@@ -3101,32 +3136,34 @@ class MirEHModelTests(unittest.TestCase):
             def _lowered_function_name(self, func):
                 return func.name
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
         lowerer = Lowerer()
-        clean_names: set[str] = set()
+        clean = LegacyCallableStorageTargetCollection()
         lowerer._collect_legacy_callable_storage_target_names_from_new(
             HirNewExpr(
                 target_type=HirUnresolvedType("Box"),
                 args=[HirNameRef("clean_target", resolved_def=clean_target)],
                 resolved_ctor=ctor,
             ),
-            clean_names,
+            clean,
         )
 
-        legacy_names: set[str] = set()
+        legacy = LegacyCallableStorageTargetCollection()
         lowerer._collect_legacy_callable_storage_target_names_from_new(
             HirNewExpr(
                 target_type=HirUnresolvedType("Box"),
                 args=[HirNameRef("legacy_target", resolved_def=legacy_target)],
                 resolved_ctor=ctor,
             ),
-            legacy_names,
+            legacy,
         )
 
-        self.assertEqual(clean_names, set())
-        self.assertEqual(legacy_names, {"legacy_target"})
+        self.assertEqual(clean.names, set())
+        self.assertEqual(legacy.names, {"legacy_target"})
 
     def test_vref_clean_callable_param_metadata_uses_resolved_param_type(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -3336,19 +3373,21 @@ class MirEHModelTests(unittest.TestCase):
             def _lowered_function_name(self, func):
                 return func.name
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
         lowerer = Lowerer()
-        names: set[str] = set()
+        collection = LegacyCallableStorageTargetCollection()
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             list_literal,
-            names,
+            collection,
             expected_type=list_type,
             allow_clean_callable=True,
         )
 
-        self.assertEqual(names, set())
+        self.assertEqual(collection.names, set())
 
     def test_runtime_callable_collection_scans_variant_payload_storage_abi(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -3369,11 +3408,13 @@ class MirEHModelTests(unittest.TestCase):
             def _lowered_function_name(self, func):
                 return func.name
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
         lowerer = Lowerer()
-        clean_names: set[str] = set()
+        clean = LegacyCallableStorageTargetCollection()
         clean_value = HirNameRef("clean_target", resolved_def=clean_target)
         clean_variant = HirVariantConsExpr(
             variant_type=variant_type,
@@ -3382,12 +3423,12 @@ class MirEHModelTests(unittest.TestCase):
         )
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             clean_variant,
-            clean_names,
+            clean,
             expected_type=variant_type,
             allow_clean_callable=True,
         )
 
-        legacy_names: set[str] = set()
+        legacy = LegacyCallableStorageTargetCollection()
         legacy_value = HirNameRef("legacy_target", resolved_def=legacy_target)
         legacy_variant = HirVariantConsExpr(
             variant_type=variant_type,
@@ -3396,13 +3437,13 @@ class MirEHModelTests(unittest.TestCase):
         )
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             legacy_variant,
-            legacy_names,
+            legacy,
             expected_type=variant_type,
             allow_clean_callable=True,
         )
 
-        self.assertEqual(clean_names, set())
-        self.assertEqual(legacy_names, {"legacy_target"})
+        self.assertEqual(clean.names, set())
+        self.assertEqual(legacy.names, {"legacy_target"})
 
     def test_runtime_callable_collection_scans_set_callable_storage_abi(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -3431,34 +3472,36 @@ class MirEHModelTests(unittest.TestCase):
             def _lowered_function_name(self, func):
                 return func.name
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
         lowerer = Lowerer()
-        clean_names: set[str] = set()
+        clean = LegacyCallableStorageTargetCollection()
         clean_set = HirSetLiteral(
             elements=[HirNameRef("clean_target", resolved_def=clean_target)]
         )
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             clean_set,
-            clean_names,
+            clean,
             expected_type=set_type,
             allow_clean_callable=True,
         )
 
-        legacy_names: set[str] = set()
+        legacy = LegacyCallableStorageTargetCollection()
         legacy_set = HirSetLiteral(
             elements=[HirNameRef("legacy_target", resolved_def=legacy_target)]
         )
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             legacy_set,
-            legacy_names,
+            legacy,
             expected_type=set_type,
             allow_clean_callable=True,
         )
 
-        self.assertEqual(clean_names, set())
-        self.assertEqual(legacy_names, {"legacy_target"})
+        self.assertEqual(clean.names, set())
+        self.assertEqual(legacy.names, {"legacy_target"})
 
     def test_runtime_vref_target_collection_uses_resolved_class_field_type(self):
         field = HirVarDecl(name="runner")
@@ -3497,60 +3540,62 @@ class MirEHModelTests(unittest.TestCase):
             def _lowered_function_name(self, func):
                 return func.name
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
         lowerer = Lowerer()
-        clean_ref_names: set[str] = set()
+        clean_ref_targets = LegacyCallableStorageTargetCollection()
         clean_ref = HirRefExpr(
             target=HirNameRef("clean_target", resolved_def=clean_target)
         )
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             clean_ref,
-            clean_ref_names,
+            clean_ref_targets,
             expected_type=HirRefType(inner=callable_type),
             allow_clean_callable=True,
         )
 
-        legacy_ref_names: set[str] = set()
+        legacy_ref_targets = LegacyCallableStorageTargetCollection()
         legacy_ref = HirRefExpr(
             target=HirNameRef("legacy_target", resolved_def=legacy_target)
         )
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             legacy_ref,
-            legacy_ref_names,
+            legacy_ref_targets,
             expected_type=HirRefType(inner=callable_type),
             allow_clean_callable=True,
         )
 
-        clean_cref_load_names: set[str] = set()
+        clean_cref_load_targets = LegacyCallableStorageTargetCollection()
         clean_cref = HirCrefExpr(
             target=HirNameRef("clean_target", resolved_def=clean_target)
         )
         clean_cref_load = HirCrefLoadExpr(source=clean_cref)
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             clean_cref_load,
-            clean_cref_load_names,
+            clean_cref_load_targets,
             expected_type=callable_type,
             allow_clean_callable=True,
         )
 
-        legacy_cref_load_names: set[str] = set()
+        legacy_cref_load_targets = LegacyCallableStorageTargetCollection()
         legacy_cref = HirCrefExpr(
             target=HirNameRef("legacy_target", resolved_def=legacy_target)
         )
         legacy_cref_load = HirCrefLoadExpr(source=legacy_cref)
         lowerer._collect_legacy_callable_storage_target_names_from_expr(
             legacy_cref_load,
-            legacy_cref_load_names,
+            legacy_cref_load_targets,
             expected_type=callable_type,
             allow_clean_callable=True,
         )
 
-        self.assertEqual(clean_ref_names, set())
-        self.assertEqual(legacy_ref_names, {"legacy_target"})
-        self.assertEqual(clean_cref_load_names, set())
-        self.assertEqual(legacy_cref_load_names, {"legacy_target"})
+        self.assertEqual(clean_ref_targets.names, set())
+        self.assertEqual(legacy_ref_targets.names, {"legacy_target"})
+        self.assertEqual(clean_cref_load_targets.names, set())
+        self.assertEqual(legacy_cref_load_targets.names, {"legacy_target"})
 
     def test_clean_callable_storage_matcher_accepts_ref_callable_literals(self):
         int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -3589,7 +3634,9 @@ class MirEHModelTests(unittest.TestCase):
             def _call_target_functions(self, expr):
                 return []
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
         lowerer = Lowerer()
@@ -3801,7 +3848,9 @@ class MirEHModelTests(unittest.TestCase):
             def _lowered_function_name(self, func):
                 return func.name
 
-            def _walk_expressions(self, expr):
+            def _walk_expressions(
+                self, expr: HirExpression, *, skipped_subtrees: Container[int] = ()
+            ) -> list[HirExpression]:
                 return [expr]
 
         lowerer = Lowerer()

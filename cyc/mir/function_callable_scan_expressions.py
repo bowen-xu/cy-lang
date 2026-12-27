@@ -24,6 +24,7 @@ from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
 )
+from cyc.mir.function_contract import LegacyCallableStorageTargetCollection
 from cyc.mir.function_host import FunctionLoweringHost
 
 
@@ -33,10 +34,8 @@ class FunctionCallableExpressionScanMixin:
     def _collect_legacy_callable_storage_target_names_from_dict(
         self: FunctionLoweringHost,
         expr: HirDictLiteral,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         context: _LegacyCallableScanContext,
-        *,
-        scan_descendants: bool = True,
     ) -> None:
         """Scan dict literals using separate storage constraints for keys and values."""
 
@@ -53,26 +52,22 @@ class FunctionCallableExpressionScanMixin:
         for key, value in expr.entries:
             self._collect_legacy_callable_storage_target_names_from_expr(
                 key,
-                names,
+                collection,
                 expected_type=key_expected,
                 allow_clean_callable=False,
-                scan_descendants=scan_descendants,
             )
             self._collect_legacy_callable_storage_target_names_from_expr(
                 value,
-                names,
+                collection,
                 expected_type=value_expected,
                 allow_clean_callable=value_allows_clean,
-                scan_descendants=scan_descendants,
             )
 
     def _collect_legacy_callable_storage_target_names_from_variant(
         self: FunctionLoweringHost,
         expr: HirVariantConsExpr,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         context: _LegacyCallableScanContext,
-        *,
-        scan_descendants: bool = True,
     ) -> None:
         """Propagate the type and child ABI for the selected variant member."""
 
@@ -96,19 +91,16 @@ class FunctionCallableExpressionScanMixin:
         )
         self._collect_legacy_callable_storage_target_names_from_expr(
             expr.value,
-            names,
+            collection,
             expected_type=member_expected,
             allow_clean_callable=allow_clean_callable,
-            scan_descendants=scan_descendants,
         )
 
     def _collect_legacy_callable_storage_target_names_from_reference(
         self: FunctionLoweringHost,
         expr: HirRefExpr | HirCrefExpr,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         context: _LegacyCallableScanContext,
-        *,
-        scan_descendants: bool = True,
     ) -> None:
         """Propagate the inner type and ABI of ref/cref storage to the target expression."""
 
@@ -119,19 +111,16 @@ class FunctionCallableExpressionScanMixin:
         )
         self._collect_legacy_callable_storage_target_names_from_expr(
             expr.target,
-            names,
+            collection,
             expected_type=target_expected,
             allow_clean_callable=context.child_allows_clean_callable("ref", 0),
-            scan_descendants=scan_descendants,
         )
 
     def _collect_legacy_callable_storage_target_names_from_cref_load(
         self: FunctionLoweringHost,
         expr: HirCrefLoadExpr,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         context: _LegacyCallableScanContext,
-        *,
-        scan_descendants: bool = True,
     ) -> None:
         """Restore a cref load result constraint back to the source cref storage constraint."""
 
@@ -142,44 +131,39 @@ class FunctionCallableExpressionScanMixin:
         )
         self._collect_legacy_callable_storage_target_names_from_expr(
             expr.source,
-            names,
+            collection,
             expected_type=source_expected,
             allow_clean_callable=(
                 context.storage_abi is not None
                 and context.storage_abi.has_clean_callable()
             ),
-            scan_descendants=scan_descendants,
         )
 
     def _collect_legacy_callable_storage_target_names_from_sequence(
         self: FunctionLoweringHost,
         elements: list[HirExpression],
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         *,
         element_expected: HirType | None,
         allow_clean_callable: bool,
-        scan_descendants: bool = True,
     ) -> None:
         """Recursively scan a list, set, or array literal using the same element ABI."""
 
         for element in elements:
             self._collect_legacy_callable_storage_target_names_from_expr(
                 element,
-                names,
+                collection,
                 expected_type=element_expected,
                 allow_clean_callable=allow_clean_callable,
-                scan_descendants=scan_descendants,
             )
 
     def _collect_legacy_callable_storage_target_names_from_call(
         self: FunctionLoweringHost,
         expr: HirCall,
-        names: set[str],
-        *,
-        scan_descendants: bool = True,
+        collection: LegacyCallableStorageTargetCollection,
     ) -> None:
         if self._collect_legacy_callable_storage_target_names_from_vref_call(
-            expr, names, scan_descendants=scan_descendants
+            expr, collection
         ):
             return
         targets = self._call_target_functions(expr)
@@ -195,20 +179,18 @@ class FunctionCallableExpressionScanMixin:
         for resolved, skip_self in target_skip_self:
             self._collect_legacy_callable_storage_target_names_from_call_target(
                 expr,
-                names,
+                collection,
                 resolved,
                 skip_self=skip_self,
-                scan_descendants=scan_descendants,
             )
 
     def _collect_legacy_callable_storage_target_names_from_call_target(
         self: FunctionLoweringHost,
         expr: HirCall,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         resolved: HirFunction,
         *,
         skip_self: bool = False,
-        scan_descendants: bool = True,
     ) -> None:
         allow_clean_callable = self._call_site_uses_clean_value_param_abi(resolved)
         params = [
@@ -237,10 +219,9 @@ class FunctionCallableExpressionScanMixin:
             )
             self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
-                names,
+                collection,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
-                scan_descendants=scan_descendants,
             )
         kwargs = expr.kwargs or {}
         for name, arg in kwargs.items():
@@ -254,10 +235,9 @@ class FunctionCallableExpressionScanMixin:
             )
             self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
-                names,
+                collection,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
-                scan_descendants=scan_descendants,
             )
         for param_index, param in enumerate(params):
             if param_index in supplied_param_indices or param.name in kwargs:
@@ -267,7 +247,7 @@ class FunctionCallableExpressionScanMixin:
             expected = param.type_annotation or (param).resolved_type
             self._collect_legacy_callable_storage_target_names_from_expr(
                 param.default,
-                names,
+                collection,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
             )
@@ -275,9 +255,7 @@ class FunctionCallableExpressionScanMixin:
     def _collect_legacy_callable_storage_target_names_from_vref_call(
         self: FunctionLoweringHost,
         expr: HirCall,
-        names: set[str],
-        *,
-        scan_descendants: bool = True,
+        collection: LegacyCallableStorageTargetCollection,
     ) -> bool:
         callee = (expr).callee
         if not isinstance(callee, HirAttr):
@@ -309,10 +287,9 @@ class FunctionCallableExpressionScanMixin:
             ) and self._vref_method_param_uses_clean_callable_abi(method, param_index)
             self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
-                names,
+                collection,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
-                scan_descendants=scan_descendants,
             )
         kwargs = expr.kwargs or {}
         for name, arg in kwargs.items():
@@ -332,10 +309,9 @@ class FunctionCallableExpressionScanMixin:
             )
             self._collect_legacy_callable_storage_target_names_from_expr(
                 arg,
-                names,
+                collection,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
-                scan_descendants=scan_descendants,
             )
         for param_index, param in enumerate(params):
             if param_index < receiver_offset:
@@ -350,7 +326,7 @@ class FunctionCallableExpressionScanMixin:
             ) and self._vref_method_param_uses_clean_callable_abi(method, param_index)
             self._collect_legacy_callable_storage_target_names_from_expr(
                 param.default,
-                names,
+                collection,
                 expected_type=expected,
                 allow_clean_callable=allow_clean_callable,
             )

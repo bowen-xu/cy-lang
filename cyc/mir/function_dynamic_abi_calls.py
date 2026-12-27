@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Container, Iterator
 
 __all__: list[str] = ["FunctionDynamicAbiCallAnalysisMixin"]
 
@@ -360,7 +360,17 @@ class FunctionDynamicAbiCallAnalysisMixin:
     def _walk_expressions(
         self: FunctionLoweringHost,
         expr: HirExpression,
+        *,
+        skipped_subtrees: Container[int] = (),
     ) -> Iterator[HirExpression]:
+        """Yield an expression and every expression below it, each object once.
+
+        Args:
+            expr: Expression to start at.
+            skipped_subtrees: Identities of the expressions that are neither yielded nor
+                entered, together with everything below them.
+        """
+
         stack = [expr]
         seen: set[int] = set()
         while stack:
@@ -368,6 +378,8 @@ class FunctionDynamicAbiCallAnalysisMixin:
             if id(node) in seen:
                 continue
             seen.add(id(node))
+            if skipped_subtrees and id(node) in skipped_subtrees:
+                continue
             yield node
             if isinstance(node, HirGenericClassConsExpr):
                 resolved_cons = node.call_metadata.fallback or node.resolved_call

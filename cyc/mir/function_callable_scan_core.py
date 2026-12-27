@@ -1,4 +1,12 @@
-"""Core callable storage scanning for functions."""
+"""Core callable storage scanning for functions.
+
+A collection scans an expression under the type it is expected to have. The rules for
+calls, constructors, and containers hand an expected type to their children. The
+descendants that no rule reaches are covered by a walk that scans them with no expected
+type and goes on below each of them, so an expression that a walk reaches does not walk
+again. Each (expression, expected type, allow clean callable ABI) combination is scanned
+once per collection, and a walk does not enter a subtree that an earlier walk reached.
+"""
 
 from __future__ import annotations
 
@@ -36,6 +44,7 @@ from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
 )
+from cyc.mir.function_contract import LegacyCallableStorageTargetCollection
 from cyc.mir.function_host import FunctionLoweringHost
 
 
@@ -46,23 +55,23 @@ class FunctionCallableScanCoreMixin:
         self: FunctionLoweringHost, hir_module: HirModule
     ) -> set[str]:
         """Collect runtime callable targets that still require legacy storage ABI."""
-        names: set[str] = set()
+        collection = LegacyCallableStorageTargetCollection()
         functions = self._all_runtime_callable_scan_functions(hir_module)
         for func in functions:
             runtime_callable_names = self._runtime_callable_local_names(func)
             for stmt in self._walk_statements(func.body):
                 self._collect_legacy_callable_storage_target_names_from_stmt(
                     stmt,
-                    names,
+                    collection,
                     current_func=func,
                     runtime_callable_names=runtime_callable_names,
                 )
         for decl in hir_module.declarations:
             if isinstance(decl, HirVarDecl):
                 self._collect_legacy_callable_storage_target_names_from_var_decl(
-                    decl, names
+                    decl, collection
                 )
-        return names
+        return collection.names
 
     def _all_runtime_callable_scan_functions(
         self: FunctionLoweringHost, hir_module: HirModule
@@ -115,7 +124,7 @@ class FunctionCallableScanCoreMixin:
     def _collect_legacy_callable_storage_target_names_from_stmt(
         self: FunctionLoweringHost,
         stmt: HirStatement,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         *,
         current_func: HirFunction | None = None,
         runtime_callable_names: set[str] | None = None,
@@ -123,16 +132,16 @@ class FunctionCallableScanCoreMixin:
         if isinstance(stmt, HirVarDecl):
             self._collect_legacy_callable_storage_target_names_from_var_decl(
                 stmt,
-                names,
+                collection,
                 runtime_callable_names=runtime_callable_names,
             )
         elif isinstance(stmt, HirAssign):
             self._collect_legacy_callable_storage_target_names_from_expr(
-                stmt.target, names
+                stmt.target, collection
             )
             self._collect_legacy_callable_storage_target_names_from_expr(
                 stmt.value,
-                names,
+                collection,
                 expected_type=self._runtime_callable_assignment_target_type(
                     stmt.target, current_func
                 ),
@@ -140,7 +149,7 @@ class FunctionCallableScanCoreMixin:
         elif isinstance(stmt, HirReturn) and stmt.value is not None:
             self._collect_legacy_callable_storage_target_names_from_expr(
                 stmt.value,
-                names,
+                collection,
                 expected_type=(
                     current_func.return_type if current_func is not None else None
                 ),
@@ -148,13 +157,13 @@ class FunctionCallableScanCoreMixin:
         else:
             for expr in self._stmt_expressions(stmt):
                 self._collect_legacy_callable_storage_target_names_from_expr(
-                    expr, names
+                    expr, collection
                 )
 
     def _collect_legacy_callable_storage_target_names_from_var_decl(
         self: FunctionLoweringHost,
         decl: HirVarDecl,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         *,
         runtime_callable_names: set[str] | None = None,
     ) -> None:
@@ -171,7 +180,7 @@ class FunctionCallableScanCoreMixin:
         target_type = self._canonical_type(decl.type_annotation or (decl).resolved_type)
         self._collect_legacy_callable_storage_target_names_from_expr(
             decl.initializer,
-            names,
+            collection,
             expected_type=target_type,
         )
 
@@ -229,28 +238,31 @@ class FunctionCallableScanCoreMixin:
     def _collect_legacy_callable_storage_target_names_from_expr(
         self: FunctionLoweringHost,
         expr: HirExpression,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         *,
         expected_type: HirType | None = None,
         allow_clean_callable: bool = True,
-        scan_descendants: bool = True,
     ) -> None:
         """Scan an expression for runtime callable targets that still require legacy storage.
 
+        The rule of the expression hands an expected type to its arguments and elements.
+        The other descendants are reached by a walk at the end, which scans them with no
+        expected type.
+
         Args:
             expr: Expression to scan.
-            names: Collects the lowered names of the targets that are found.
+            collection: Receives the targets that are found and remembers which
+                combinations were scanned and which subtrees were walked.
             expected_type: Type the expression is stored or passed as; a callable type
                 makes the expression a callable boundary.
             allow_clean_callable: Whether the storage at this position may use the clean
                 callable ABI.
-            scan_descendants: Whether to scan the descendants that no child rule hands an
-                expected type to. ``_walk_expressions`` yields all of them at once, so
-                each of them is scanned with ``False``. Such a scan hands ``False`` on to
-                everything it scans: the walk that reached it covers their descendants as
-                well, and scanning them here would scan a node once per ancestor.
         """
 
+        if not collection.start_scan(
+            expr, expected_type, allow_clean_callable=allow_clean_callable
+        ):
+            return
         context = self._legacy_callable_scan_context(
             expr,
             expected_type,
@@ -259,9 +271,9 @@ class FunctionCallableScanCoreMixin:
 
         # Step 1: Record static function targets at callable boundaries that cannot use clean ABI.
         if context.is_callable_boundary:
-            self._collect_legacy_callable_boundary_target(expr, names)
+            self._collect_legacy_callable_boundary_target(expr, collection.names)
 
-        # Step 2: Recurse on storage construction via child rules without re-traversing descendants.
+        # Step 2: Recurse on storage construction via child rules under their expected types.
         if isinstance(expr, HirListLiteral):
             list_args = std_container_type_args(
                 context.expected_type, self._classes, "list"
@@ -271,17 +283,16 @@ class FunctionCallableScanCoreMixin:
             )
             self._collect_legacy_callable_storage_target_names_from_sequence(
                 expr.elements,
-                names,
+                collection,
                 element_expected=element_expected,
                 allow_clean_callable=context.field_pointer_allows_clean_callable(
                     "__data"
                 ),
-                scan_descendants=scan_descendants,
             )
             return
         if isinstance(expr, HirTupleLiteral):
             self._collect_legacy_callable_storage_target_names_from_tuple(
-                expr, names, context, scan_descendants=scan_descendants
+                expr, collection, context
             )
             return
         if isinstance(expr, HirSetLiteral):
@@ -293,12 +304,11 @@ class FunctionCallableScanCoreMixin:
             )
             self._collect_legacy_callable_storage_target_names_from_sequence(
                 expr.elements,
-                names,
+                collection,
                 element_expected=element_expected,
                 allow_clean_callable=context.field_pointer_allows_clean_callable(
                     "__elems"
                 ),
-                scan_descendants=scan_descendants,
             )
             return
         if isinstance(expr, HirArrayConsExpr):
@@ -309,57 +319,61 @@ class FunctionCallableScanCoreMixin:
             )
             self._collect_legacy_callable_storage_target_names_from_sequence(
                 expr.elements,
-                names,
+                collection,
                 element_expected=element_expected,
                 allow_clean_callable=context.child_allows_clean_callable("array", 0),
-                scan_descendants=scan_descendants,
             )
             return
         if isinstance(expr, HirDictLiteral):
             self._collect_legacy_callable_storage_target_names_from_dict(
-                expr, names, context, scan_descendants=scan_descendants
+                expr, collection, context
             )
             return
         if isinstance(expr, HirVariantConsExpr):
             self._collect_legacy_callable_storage_target_names_from_variant(
-                expr, names, context, scan_descendants=scan_descendants
+                expr, collection, context
             )
             return
         if isinstance(expr, (HirRefExpr, HirCrefExpr)):
             self._collect_legacy_callable_storage_target_names_from_reference(
-                expr, names, context, scan_descendants=scan_descendants
+                expr, collection, context
             )
             return
         if isinstance(expr, HirCrefLoadExpr):
             self._collect_legacy_callable_storage_target_names_from_cref_load(
-                expr, names, context, scan_descendants=scan_descendants
+                expr, collection, context
             )
             return
 
-        # Step 3: call/new consumes resolved metadata; fall back to traversing descendants for non-callable values.
+        # Step 3: call/new consumes resolved metadata.
         if isinstance(expr, HirCall):
             self._collect_legacy_callable_storage_target_names_from_call(
-                expr, names, scan_descendants=scan_descendants
+                expr, collection
             )
         if isinstance(expr, HirNewExpr):
             self._collect_legacy_callable_storage_target_names_from_new(
-                expr, names, scan_descendants=scan_descendants
+                expr, collection
             )
-        if context.is_callable_boundary or not scan_descendants:
+        if context.is_callable_boundary or id(expr) in collection.walked_subtrees:
             return
-        # Every descendant is scanned here exactly once. Scanning the descendants of a
-        # descendant again would scan a node once per ancestor, which doubles with every
-        # level of an expression tree such as ``a + b + c + ...``.
-        for node in self._walk_expressions(expr):
+
+        # Step 4: Reach the descendants that no child rule hands an expected type to.
+        # Each is scanned with no expected type at most once per collection. The walk goes
+        # on below every expression it reaches, so that expression does not walk again, and
+        # it stays out of a subtree that an earlier walk reached. Walking the whole subtree
+        # on every nesting level instead scanned a node once per ancestor and the argument
+        # chain of every call it reached.
+        for node in self._walk_expressions(
+            expr, skipped_subtrees=collection.walked_subtrees
+        ):
+            # The walk starts at ``expr``, which this scan already covers.
             if node is expr:
                 continue
+            collection.cover_descendants(node)
             self._collect_legacy_callable_storage_target_names_from_expr(
-                node,
-                names,
-                expected_type=None,
-                allow_clean_callable=True,
-                scan_descendants=False,
+                node, collection
             )
+        collection.cover_descendants(expr)
 
     def _legacy_callable_scan_context(
         self: FunctionLoweringHost,
@@ -406,10 +420,8 @@ class FunctionCallableScanCoreMixin:
     def _collect_legacy_callable_storage_target_names_from_tuple(
         self: FunctionLoweringHost,
         expr: HirTupleLiteral,
-        names: set[str],
+        collection: LegacyCallableStorageTargetCollection,
         context: _LegacyCallableScanContext,
-        *,
-        scan_descendants: bool = True,
     ) -> None:
         """Propagate the expected type and corresponding child ABI by tuple index."""
 
@@ -421,12 +433,11 @@ class FunctionCallableScanCoreMixin:
         for index, element in enumerate(expr.elements):
             self._collect_legacy_callable_storage_target_names_from_expr(
                 element,
-                names,
+                collection,
                 expected_type=(
                     expected_elements[index] if index < len(expected_elements) else None
                 ),
                 allow_clean_callable=context.child_allows_clean_callable(
                     "tuple", index
                 ),
-                scan_descendants=scan_descendants,
             )

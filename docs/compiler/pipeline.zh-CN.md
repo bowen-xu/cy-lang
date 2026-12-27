@@ -240,6 +240,8 @@ primitive arithmetic / comparison 的 native body 不再由 C++ support header �
 
 HIR 运行时语法遍历须覆盖引用目标、删除目标、切片边界、反射的求值表达式、数组及泛型构造实参；不沿已解析定义、scope 或其它反向语义链接递归。函数默认值与 match 分支保留调用方现有的遍历契约，不可把未调用的默认表达式擅自加入运行时依赖。
 
+模块下降之前，MIR 先收集可能仍以 legacy ABI 存储的 callable 目标函数（`cyc/mir/function_callable_scan_core.py`）。收集在每个表达式被期望的类型下扫描它。call、构造与容器的规则把期望类型交给实参和元素；被期望为 callable 的表达式是边界，记录它的目标。其余后代（包括 call 的 callee）由通用遍历以无期望类型到达并扫描。收集到哪些函数只取决于被扫描的（表达式、期望类型、是否允许 clean callable ABI）组合的集合，所以每个组合每个模块只扫描一次；通用遍历不进入更早的遍历已到达过的子树，被遍历到达的表达式不再自己走一遍。开销因此随表达式数量线性增长。
+
 普通局部声明的固定大小栈槽在函数入口分配，以支配所有跨分支或循环的后续访问；初始化、构造和清理仍在原有控制流和作用域执行。match 右值主体物化到槽、从槽加载主体以及将 tuple 绑定值写入槽时，沿实际来源传播递归 `CallableStorageAbi` 元数据（`cyc/mir/callable_storage_abi.py` 中的 `callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的类 `fields`）；该 metadata 不包含所有权或 cleanup 状态，不能从不完整类型重新猜测 ABI。
 
 lowering 对每个 MIR 值请求一次类型的存储 ABI，codegen 再对每个 LLVM 类型请求一次。`CallableStorageAbiResolver`（`cyc/mir/callable_storage_abi.py`）针对一张 class 表对每个类型只解析一次，并按结构键与环检测路径记忆；lowering session 与 codegen session 各保留一个 resolver，并在 class 表被替换时重建它。`clean_callable_storage_abi_for_type()` 仍然每次调用都从空的记忆开始，供一次性的调用方使用。出于同样的原因，模块准备阶段只收集一次所有声明类型和表达式类型的运行期 vref 目标（`cyc/mir/runtime_vref_targets.py` 中的 `RuntimeVrefTargetResolver`），并由三个使用方共享这份集合，而不是每个使用方各遍历一遍模块。这两个阶段每条生成指令的成本必须与类型的嵌套深度无关：每遇到一个值就从根类型重新遍历一次，会使它随深度增长。

@@ -1,6 +1,6 @@
 """Declare host capabilities consumed by raise and zero-cost cleanup lowering."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Container, Iterator, Sequence
 from contextlib import AbstractContextManager
 from typing import Protocol, TypeGuard, override
 
@@ -342,6 +342,8 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     def _walk_expressions(
         self,
         expr: HirExpression,
+        *,
+        skipped_subtrees: Container[int] = ...,
     ) -> Iterator[HirExpression]: ...
     @override
     def _walk_statements(
