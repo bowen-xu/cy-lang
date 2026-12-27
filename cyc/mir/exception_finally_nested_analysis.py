@@ -15,7 +15,6 @@ from cyc.hir.nodes import (
     HirFunction,
     HirIf,
     HirMatch,
-    HirRaise,
     HirReturn,
     HirStatement,
     HirTry,
@@ -288,39 +287,6 @@ class ExceptionFinallyNestedAnalysisMixin:
             self._stmt_contains_call_expr(nested)
             for nested in self._walk_statements(body)
         )
-
-    def _finally_body_calls_are_in_zero_cost_exit_statements(
-        self: ExceptionFinallyHost,
-        body: list[HirStatement],
-        *,
-        current_func: HirFunction | None = None,
-    ) -> bool:
-        saw_call = False
-        clean_callable_names = self._clean_callable_param_names(current_func)
-        clean_callable_list_names = self._clean_callable_list_param_names(current_func)
-        clean_callable_dict_names = self._clean_callable_dict_param_names(current_func)
-        clean_callable_set_names = self._clean_callable_set_param_names(current_func)
-        clean_callable_tuple_names = self._clean_callable_tuple_param_names(
-            current_func
-        )
-        for nested in self._walk_statements(body):
-            contains_call = self._stmt_contains_call_expr(nested)
-            if not contains_call:
-                continue
-            saw_call = True
-            if not isinstance(nested, (HirReturn, HirRaise)):
-                return False
-            if not self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
-                nested,
-                current_func=current_func,
-                clean_callable_names=clean_callable_names,
-                clean_callable_list_names=clean_callable_list_names,
-                clean_callable_dict_names=clean_callable_dict_names,
-                clean_callable_set_names=clean_callable_set_names,
-                clean_callable_tuple_names=clean_callable_tuple_names,
-            ):
-                return False
-        return saw_call
 
     def _finally_body_calls_only_zero_cost_no_unwind_functions(
         self: ExceptionFinallyHost,

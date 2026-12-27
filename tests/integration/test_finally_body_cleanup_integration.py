@@ -214,6 +214,14 @@ _LOOP_TARGET_BODIES: Final[dict[str, tuple[str, int | None]]] = {
         None,
     ),
     "without_a_call": ("for x in [Item(1), Item(2)]:\n    total = total + 1", None),
+    "then_a_return": (
+        "for x in [Item(1), Item(2)]:\n    total = count([x], 0)\nreturn 5",
+        5,
+    ),
+    "then_a_raise": (
+        'for x in [Item(1), Item(2)]:\n    total = count([x], 0)\nraise TypeError("second")',
+        -2,
+    ),
 }
 
 
@@ -238,6 +246,75 @@ _INNER_LOOP_BODIES: Final[dict[str, tuple[str, int | None, int]]] = {
         None,
         0,
     ),
+    "break_then_raise": (
+        'for x in range(2):\n    break\nraise TypeError("second")',
+        -2,
+        0,
+    ),
+    "break_after_a_list_then_raise": (
+        'for x in range(2):\n    total = count([Item(3)], 0)\n    break\nraise TypeError("second")',
+        -2,
+        0,
+    ),
+    "break_then_return": ("for x in range(2):\n    break\nreturn 5", 5, 0),
+    "break_then_raises_a_user_exception": (
+        "for x in range(2):\n    break\nraise Failure(8)",
+        8,
+        1,
+    ),
+}
+
+
+# Bodies that make values of their own before a statement leaves the body: the statements,
+# what ``main`` sees when the leaving statement runs and how many payloads the body creates.
+# A call of the body that raises lets its exception go on before the statement runs.
+_LEAVING_BODIES: Final[dict[str, tuple[str, int, int]]] = {
+    "raise_after_a_list": (
+        'total = count([Item(3)], 0)\nraise TypeError("second")',
+        -2,
+        0,
+    ),
+    "raise_after_a_call": ("total = pick(1)\nraise Failure(8)", 8, 1),
+    "return_after_a_list": ("total = count([Item(3)], 0)\nreturn 5", 5, 0),
+    "return_after_a_call": ("total = first(Item(3), pick(2))\nreturn total", 2, 0),
+    "call_raises_over_a_raise": (
+        "total = first(Item(3), fail_type())\nraise Failure(8)",
+        -2,
+        0,
+    ),
+    "call_raises_a_user_exception": (
+        'total = first(Item(3), fail_with(7))\nraise TypeError("second")',
+        7,
+        1,
+    ),
+    "if_raises": (
+        'total = count([Item(3)], 0)\nif total == 1:\n    raise TypeError("a")\nelse:\n    raise Failure(8)',
+        -2,
+        0,
+    ),
+    "else_raises": (
+        'total = count([Item(3)], 0)\nif total == 2:\n    raise TypeError("a")\nelse:\n    raise Failure(8)',
+        8,
+        1,
+    ),
+    "if_returns": (
+        "total = count([Item(3)], 0)\nif total == 1:\n    return 6\nelse:\n    return 7",
+        6,
+        0,
+    ),
+    "else_returns": (
+        "total = count([Item(3)], 0)\nif total == 2:\n    return 6\nelse:\n    return 7",
+        7,
+        0,
+    ),
+}
+
+# Bodies that leave the loop around the try: the statements, what ``exercise`` returns and
+# how many times the body runs. ``count([Item(3)], 0)`` is 1.
+_LOOP_LEAVING_BODIES: Final[dict[str, tuple[str, int, int]]] = {
+    "break_after_a_list": ("total = count([Item(3)], 0)\nbreak", 1, 1),
+    "continue_after_a_list": ("total = count([Item(3)], 0)\ncontinue", 1, 3),
+    "break_after_a_call_raises": ("total = first(Item(3), fail_type())\nbreak", -2, 1),
 }
 
 
@@ -672,6 +749,58 @@ def main() -> int64:
                             ),
                         ),
                         f"finally_body_loop_target_{raises}_{owns}",
+                    )
+
+    def test_a_body_that_made_values_and_then_leaves_the_try(self) -> None:
+        # The body makes values of its own and then leaves the try with raise or return while
+        # it runs for an exception of the protected block. That exception has ended by then:
+        # its payload is destroyed once and the values of the body once, whether the leaving
+        # statement runs or a call of the body raised before it.
+        for placement, caught in _PLACEMENTS.items():
+            for case, (pending, owned) in enumerate(_PENDING_EXCEPTIONS.items()):
+                for owns, (body, expected, raised) in _LEAVING_BODIES.items():
+                    with self.subTest(placement=placement, pending=pending, body=owns):
+                        _assert_success(
+                            self,
+                            _program(
+                                _TRACKED_FAILURE,
+                                _exercise(
+                                    f"raise {pending}",
+                                    body,
+                                    caught=caught,
+                                    takes_item=False,
+                                ),
+                                _payload_main(expected, owned + raised),
+                            ),
+                            f"finally_body_leaves_try_{placement}_{case}_{owns}",
+                        )
+
+    def test_a_body_that_made_values_and_then_leaves_the_loop(self) -> None:
+        # The body leaves the loop around the try with break or continue, or a call of the
+        # body raises before. Every iteration raises the exception of the protected block
+        # again, so its payload is destroyed once per run of the body.
+        for case, (pending, owned) in enumerate(_PENDING_EXCEPTIONS.items()):
+            for owns, (body, expected, runs) in _LOOP_LEAVING_BODIES.items():
+                with self.subTest(pending=pending, body=owns):
+                    statements = "\n".join(_lines(body, " " * 12))
+                    exercise = f"""
+def exercise() -> int64:
+    total: int64 = 0
+    for i in range(3):
+        try:
+            raise {pending}
+        finally:
+{statements}
+    return total
+"""
+                    _assert_success(
+                        self,
+                        _program(
+                            _TRACKED_FAILURE,
+                            exercise,
+                            _payload_main(expected, owned * runs),
+                        ),
+                        f"finally_body_leaves_loop_{case}_{owns}",
                     )
 
 

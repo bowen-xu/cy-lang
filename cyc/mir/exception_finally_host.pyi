@@ -295,9 +295,6 @@ class ExceptionFinallyHost(
         self, stmt: HirFor, clean_callable_set_names: set[str] | None
     ) -> set[str]: ...
     def _desugar_try_except_finally(self, stmt: HirTry) -> HirTry: ...
-    def _finally_body_calls_are_in_zero_cost_exit_statements(
-        self, body: list[HirStatement], *, current_func: HirFunction | None = None
-    ) -> bool: ...
     def _finally_body_calls_only_zero_cost_no_unwind_functions(
         self, body: list[HirStatement], visiting: set[int] | None = None
     ) -> bool: ...
@@ -445,9 +442,6 @@ class ExceptionFinallyHost(
         requested_clean_context: dict[str, set[str] | None],
         legacy_callable_boundary_names: set[str] | None,
     ) -> TryCallableContext: ...
-    def _try_finally_body_can_throw_user_exception(
-        self, stmt: HirTry, current_func: HirFunction | None, visiting: set[int] | None
-    ) -> bool: ...
     def _try_finally_loop_exit_body_supports_zero_cost(
         self,
         body: list[HirStatement],
