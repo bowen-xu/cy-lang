@@ -224,6 +224,7 @@ class ExceptionTryCatchLoweringMixin:
                 else set()
             )
             self._zero_cost_catch_sequence_stack.append(layout.landing_sequence)
+            self._zero_cost_catch_loop_counts.append(len(self._loop_stack))
             catch_cleanup.region.cleanup_start = len(self._cleanup_vars)
             self._zero_cost_catch_cleanup_stack.append(catch_cleanup)
             # A handler consumes its own catch first. The try may be in the block of another
@@ -247,6 +248,7 @@ class ExceptionTryCatchLoweringMixin:
                 _ = self._except_record_view_alias_stack.pop()
                 _ = self._zero_cost_catch_sequence_stack.pop()
                 _ = self._zero_cost_catch_cleanup_stack.pop()
+                _ = self._zero_cost_catch_loop_counts.pop()
             if _block_is_open(self._current_block):
                 self._emit_zero_cost_catch_consumed_cleanup(
                     cleanup_class_name,

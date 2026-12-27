@@ -311,6 +311,14 @@ class MirLoweringSessionFacade:
         self._exception_state.zero_cost_catch_sequence_stack = value
 
     @property
+    def _zero_cost_catch_loop_counts(self) -> list[int]:
+        return self._exception_state.zero_cost_catch_loop_counts
+
+    @_zero_cost_catch_loop_counts.setter
+    def _zero_cost_catch_loop_counts(self, value: list[int]) -> None:
+        self._exception_state.zero_cost_catch_loop_counts = value
+
+    @property
     def _zero_cost_catch_cleanup_stack(self) -> list[MirCatchCleanupLayout]:
         return self._exception_state.zero_cost_catch_cleanup_stack
 

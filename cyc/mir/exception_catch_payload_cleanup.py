@@ -279,6 +279,29 @@ class ExceptionCatchPayloadCleanupMixin:
             self._zero_cost_catch_sequence_stack[-1],
         )
 
+    def _emit_zero_cost_end_catch_left_by_a_loop_exit(
+        self: ExceptionLoweringHost, loop_count: int
+    ) -> None:
+        """End the catch of the handler a ``break`` or ``continue`` leaves, if it leaves one.
+
+        A loop exit leaves a handler whose body started inside the loop. One that leaves
+        only a loop of the handler body itself leaves no handler: its exception stays
+        caught until the handler goes on, and ending it here would destroy its payload a
+        second time when the handler is left.
+
+        Args:
+            loop_count: Number of loops on the loop stack; the statement leaves the
+                innermost.
+        """
+
+        if (
+            self._current_block.terminator is not None
+            or not self._zero_cost_catch_loop_counts
+            or self._zero_cost_catch_loop_counts[-1] < loop_count
+        ):
+            return
+        self._emit_active_zero_cost_end_catch()
+
     def _emit_zero_cost_catch_consumed_cleanup(
         self: ExceptionLoweringHost,
         class_name: str | None,
