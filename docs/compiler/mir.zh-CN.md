@@ -51,6 +51,8 @@ class MirBasicBlock:
     predecessors: list[str]           # 前驱基本块标签 (分析用)
 ```
 
+标签在 `MirFunction` 内唯一。标签已被占用时，`MirFunction.new_block()` 追加 `_1`、`_2`……，并从该标签上次给出的后缀之后继续，所以无论函数里只有三个基本块，还是有嵌套表达式产生的数千个同名 cleanup 块，创建块的代价都相同。`MirFunction.local_by_name(name)` 返回第一个叫这个名字的 local（虚拟寄存器或入口块槽）；它的索引随 `locals` 增长而同步，使 cleanup lowering 的存储查找保持常数时间。
+
 ### 2.4 MirInstr (三地址码)
 
 ```python
@@ -244,6 +246,16 @@ MIR:  %tag = variant_tag %value
 ```
 
 variant 方法派发仍属于后续工作；当前已支持 `{tag, data}` 构造、tag 查询和 type id 查询。
+
+### 4.6 可能 unwind 的调用与 cleanup
+
+可能 unwind 的调用会变成带 normal 边和 unwind 边的 invoke（`MirInvokeTerminator`）。在控制流不需要运行时 cleanup 栈的函数里（`cyc/mir/dynamic_cleanup.py` 的 `function_needs_dynamic_cleanup`），异常 region 之外调用时仍有 owned 值存活的调用点会 unwind 到一个 landing pad，该 pad 按逆序销毁所有存活的 cleanup 条目，然后 resume 异常，或把它 rethrow 给外层 region；在 `main` 里这个 region 是未捕获异常的处理者。存活值相同、所有权状态也相同的调用点需要同样的销毁，所以它们共用一个 pad（`cyc/mir/cleanup_landing_pads.py`）：只要 pad 覆盖的条目没有变化、此后新增的条目在这里都不销毁任何东西，后来的调用就可以用这个 pad。只有 class 值参与描述，所以调用时还有 owned 的 tuple、array、variant 或 callable 存活的调用点会有自己的 pad，构造函数一旦初始化了字段也是如此。带 `finally` 子句的 `try` 块里，各调用共用这个块的 landing pad，它在块结束时生成；只有 `except` 子句的 `try` 块里，各调用点仍有自己的 pad，由它 rethrow 给处理者。
+
+容器字面量从 `__init__` 之后起就是 owned 的，早于其元素的 lowering，所以在它存活期间发出的每个可能 unwind 的调用都会释放它。对于 `total = g([g([… g([x]) …])])` 这样的嵌套调用，每一层的字面量在内层 lowering 期间都存活，最内层调用返回之后所有字面量也都存活。每个 pad 都必须释放它的调用点处存活的所有字面量，所以 cleanup 仍随嵌套深度的平方增长。共用之后每层只剩一个 pad：嵌套 50 层时 `main` 约有 7,500 条 MIR 指令，而每个调用点一个 pad 时约有 51,500 条。正常路径仍是线性的。每一处销毁都是可达的：外层各 list 已经分配，内层调用抛异常时必须释放。在只有 `except` 子句的 `try` 块里，以及在 `except` 体里，同样的嵌套调用占用的指令数相同。只有让存活值集合不同的 pad 之间也共享 cleanup 代码，或者在运行时保存 unwinding 记录，才能消除平方增长。
+
+按值传递的 class 实参会被求值到一个 snapshot 槽里，由调用方守卫，直到该调用取得所有权。调用之前生成的 landing pad 会检查这个守卫，因为后面的实参可能抛异常。从该调用起，cleanup 会跳过这个 snapshot，该调用本身也可以 unwind 到 snapshot 存在之前记录的 pad。只要调用的 pad 是随调用本身生成的，这一点就成立：在异常 region 之外、只有 `except` 子句的 `try` 块里、`except` 体里，在 `finally` region 之内也是如此。以后才填充的 pad（包括 `try` 块的 unmatched 路径和外层 `finally` 的 cleanup）只会在该调用的 pad 释放完调用方仍拥有的值之后运行。带 `finally` 子句时守卫要保留：块里的各调用共用这个块的 landing pad，它在块结束时才生成，同时服务于释放之前的调用。
+
+`finally` 子句的函数体在 `try` 块 lowering 完之后，还会为到达该子句的异常再 lowering 一遍。`try` 语句处在 `except` 体里时，`try` 块里的调用先 unwind 到 `finally`，而不是到 `except` 体的 cleanup pad 把它跳过（和带 `except` 子句的 `try` 一样）；之后离开 `try` 语句的异常仍然走到那个 pad。嵌套在该块里的 `try`，其 handler 照样先处理自己 catch 到的异常，所以它抛出的异常会先结束那个异常。此时 `try` 块在异常抛出时拥有的临时值仍然归它所有，所以这一份的 cleanup 列表以这些值开头。这一份还保留函数体里拥有资源的变量：它们是在函数体为正常路径 lowering 时注册的，而只有已注册的变量才会在被赋值时重新压入 cleanup 栈。函数体里可能 unwind 的调用有自己的 pad：先销毁函数体的临时值，再销毁 `try` 块的临时值，然后转到函数体的 landing pad。这个 pad 在函数体 lowering 之前生成，用来结束函数体为之运行的那个异常；如果那个异常本来要离开函数，它还负责销毁局部变量，然后让函数体抛出的异常继续传播。函数体里离开 `try` 语句的 `raise`、`return`、`break` 或 `continue` 先结束函数体为之运行的那个异常；仍然被拥有的值在该语句离开时销毁，该语句随后抛出的异常继续传给 `try` 语句外层的 region。只离开函数体自身循环的 `break` 或 `continue` 什么都不结束：函数体继续执行，它的异常保持 pending。`break` 或 `continue` 只有在离开外层 handler 时才结束那个 handler catch 到的异常，也就是它离开的循环套在 handler 外面的时候。没有调用直接 unwind 到函数体的 pad，函数体里的语句结束了那个异常之后也没有调用能到达它，所以函数体抛出的异常既不会让函数体再运行一遍，也不会把那个异常再结束一次。`try` 块里的裸 `raise` 仍然被拒绝；嵌套在该块里的 `try`，其 `except` 体里的裸 `raise` 交给那个 `try` 自己的检查。
 
 ---
 

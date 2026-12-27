@@ -224,8 +224,15 @@ class ExceptionTryCatchLoweringMixin:
                 else set()
             )
             self._zero_cost_catch_sequence_stack.append(layout.landing_sequence)
+            self._zero_cost_catch_loop_counts.append(len(self._loop_stack))
             catch_cleanup.region.cleanup_start = len(self._cleanup_vars)
             self._zero_cost_catch_cleanup_stack.append(catch_cleanup)
+            # A handler consumes its own catch first. The try may be in the block of another
+            # try that is lowered with the consumption of the catch body switched off (a try
+            # with a finally inside a handler); what the handler raises must still end the
+            # exception the handler caught, so the switch is not carried into its body.
+            consumption_suppressed = self._suppress_zero_cost_catch_body_consumption
+            self.set_catch_body_consumption_suppressed(False)
             try:
                 self._enter_scope()
                 for body_stmt in body:
@@ -234,12 +241,14 @@ class ExceptionTryCatchLoweringMixin:
                     self._lower_stmt(body_stmt)
                 self._leave_scope()
             finally:
+                self.set_catch_body_consumption_suppressed(consumption_suppressed)
                 _ = self._except_exception_type_stack.pop()
                 _ = self._except_exception_payload_class_stack.pop()
                 _ = self._except_exception_decl_stack.pop()
                 _ = self._except_record_view_alias_stack.pop()
                 _ = self._zero_cost_catch_sequence_stack.pop()
                 _ = self._zero_cost_catch_cleanup_stack.pop()
+                _ = self._zero_cost_catch_loop_counts.pop()
             if _block_is_open(self._current_block):
                 self._emit_zero_cost_catch_consumed_cleanup(
                     cleanup_class_name,

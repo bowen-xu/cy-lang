@@ -17,7 +17,8 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVarDecl,
 )
-from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.cleanup_contract import CleanupEntry, CleanupKind
+from cyc.mir.cleanup_landing_pads import ClassCleanupEntryState
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import (
     MirCatchClause,
@@ -38,6 +39,7 @@ from cyc.mir.exception_lowering_contract import (
     ExceptionLoweringStateSlots,
     ExceptionTryTransferFrame,
 )
+from cyc.mir.exception_lowering_state import PendingFinallyBody
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.function_contract import FunctionExecutionState
 from cyc.mir.function_host import FunctionLoweringHost
@@ -193,6 +195,12 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         self, value: list[MirCatchLandingSequence]
     ) -> None: ...
     @property
+    def _zero_cost_catch_loop_counts(self) -> list[int]: ...
+    def _emit_active_zero_cost_end_catch(self) -> None: ...
+    def _emit_zero_cost_end_catch_left_by_a_loop_exit(self, loop_count: int) -> None: ...
+    @_zero_cost_catch_loop_counts.setter
+    def _zero_cost_catch_loop_counts(self, value: list[int]) -> None: ...
+    @property
     @override
     def _zero_cost_eh_region_stack(self) -> list[MirEHRegion]: ...
     @_zero_cost_eh_region_stack.setter
@@ -204,6 +212,19 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
     @_zero_cost_finally_pending_exception_stack.setter
     def _zero_cost_finally_pending_exception_stack(
         self, value: list[MirCatchLandingSequence | None]
+    ) -> None: ...
+    @property
+    def _zero_cost_finally_body_stack(self) -> list[PendingFinallyBody]: ...
+    @_zero_cost_finally_body_stack.setter
+    def _zero_cost_finally_body_stack(
+        self, value: list[PendingFinallyBody]
+    ) -> None: ...
+    @property
+    def _zero_cost_finally_ended_exception(self) -> MirCatchLandingSequence | None: ...
+    def _active_zero_cost_eh_regions(self) -> list[MirEHRegion]: ...
+    def _loop_leaves_pending_finally_body(self, loop_count: int) -> bool: ...
+    def set_zero_cost_finally_ended_exception(
+        self, exception: MirCatchLandingSequence | None
     ) -> None: ...
     @property
     def _zero_cost_try_transferred_class_cleanup_stack(self) -> list[set[str]]: ...
@@ -431,13 +452,12 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         values: ExceptionObjectValues,
         name: str,
     ) -> ExceptionObjectSlots: ...
-    def _build_zero_cost_finally_call_override_region(
+    def _build_zero_cost_finally_body_unwind_region(
         self,
-        old_landing_pad: MirLandingPad,
         *,
-        region_name: str,
-        parent_unwind_label: str | None = None,
-        old_exception: MirCatchLandingSequence | None = None,
+        pending_landing_pad: MirLandingPad,
+        parent_unwind_label: str | None,
+        pending_exception: MirCatchLandingSequence | None,
     ) -> MirEHRegion: ...
     def _build_zero_cost_finally_cleanup_region(
         self,
@@ -597,13 +617,53 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         cleanup_start: int = 0,
         dynamic_mark: MirVar | None = None,
     ) -> None: ...
+    def _emit_zero_cost_finally_body_for_pending_exception(
+        self,
+        stmt: HirTry,
+        *,
+        region: MirEHRegion,
+        pending_exception: MirCatchLandingSequence | None,
+        parent_unwind_label: str | None,
+        outgoing_cleanup_vars: list[CleanupEntry],
+        cleanup_start: int,
+    ) -> None: ...
+    def _emit_zero_cost_finally_pending_exception_exit(
+        self,
+        landing_pad: MirLandingPad,
+        *,
+        pending_exception: MirCatchLandingSequence | None,
+        parent_unwind_label: str | None,
+        outgoing_cleanup_vars: list[CleanupEntry],
+        cleanup_start: int,
+    ) -> None: ...
     def _emit_zero_cost_finally_override_exception_cleanup(self) -> None: ...
     def _emit_zero_cost_finally_pending_exception_sequence(
         self, landing_pad: MirLandingPad
     ) -> MirCatchLandingSequence: ...
     def _enter_scope(self) -> None: ...
     def _cleanup_entry_has_effect(self, entry: CleanupEntry) -> bool: ...
+    def _cleanup_owner_moved(self, kind: CleanupKind, allocation: MirVar | None) -> bool: ...
+    def _cleanup_landing_pads_depend_on_the_cleanup_list(self, is_function_exit: bool) -> bool: ...
+    def _class_cleanup_entry_state(self, entry: CleanupEntry) -> ClassCleanupEntryState | None: ...
+    def _cleanup_entry_is_skipped_at_function_exit(self, entry: CleanupEntry) -> bool: ...
+    def _cleanup_entry_is_skipped_in_scope(self, entry: CleanupEntry) -> bool: ...
+    def _shared_cleanup_landing_pad_label(
+        self,
+        parent_unwind_label: str | None,
+        start: int,
+        *,
+        is_function_exit: bool,
+    ) -> str | None: ...
+    def _remember_cleanup_landing_pad(
+        self,
+        label: str,
+        parent_unwind_label: str | None,
+        start: int,
+        *,
+        is_function_exit: bool,
+    ) -> None: ...
     def _zero_cost_function_needs_cleanup(self) -> bool: ...
+    def _active_zero_cost_region_handles_scope_cleanup(self) -> bool: ...
     def _emit_temp_cleanup_entries(
         self,
         entries: list[CleanupEntry],

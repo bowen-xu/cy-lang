@@ -161,9 +161,12 @@ class ExceptionCatchPayloadCleanupMixin:
             )
             return match_var
 
+        # The comparisons end up in the program. The order of the set of builtin names depends
+        # on the hash seed of the compiler process, so it is walked in sorted order; the
+        # classes follow their declaration order.
         matching_ids = [
             self._exception_type_id(name)
-            for name in BUILTIN_EXCEPTIONS
+            for name in sorted(BUILTIN_EXCEPTIONS)
             if exception_matches(name, caught_name)
         ]
         matching_ids.extend(
@@ -275,6 +278,29 @@ class ExceptionCatchPayloadCleanupMixin:
             class_name,
             self._zero_cost_catch_sequence_stack[-1],
         )
+
+    def _emit_zero_cost_end_catch_left_by_a_loop_exit(
+        self: ExceptionLoweringHost, loop_count: int
+    ) -> None:
+        """End the catch of the handler a ``break`` or ``continue`` leaves, if it leaves one.
+
+        A loop exit leaves a handler whose body started inside the loop. One that leaves
+        only a loop of the handler body itself leaves no handler: its exception stays
+        caught until the handler goes on, and ending it here would destroy its payload a
+        second time when the handler is left.
+
+        Args:
+            loop_count: Number of loops on the loop stack; the statement leaves the
+                innermost.
+        """
+
+        if (
+            self._current_block.terminator is not None
+            or not self._zero_cost_catch_loop_counts
+            or self._zero_cost_catch_loop_counts[-1] < loop_count
+        ):
+            return
+        self._emit_active_zero_cost_end_catch()
 
     def _emit_zero_cost_catch_consumed_cleanup(
         self: ExceptionLoweringHost,

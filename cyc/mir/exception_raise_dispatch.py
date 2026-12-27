@@ -13,8 +13,17 @@ from cyc.hir.nodes import (
     HirRaise,
     HirUrefType,
 )
+from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.cleanup_landing_pads import (
+    ClassCleanupEntryState,
+    CleanupLandingPad,
+    cleanup_landing_pad_entry_states,
+    find_cleanup_landing_pad,
+)
+from cyc.mir.cleanup_models import mir_hir_type, required_class_cleanup_metadata
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
+    FINALLY_BODY_UNWIND_REGION_NAME,
     MirBeginCatchInstr,
     MirCatchClause,
     MirEHRegion,
@@ -186,17 +195,195 @@ class ExceptionRaiseDispatchMixin:
             for region in self._zero_cost_eh_region_stack
         )
 
+    def _active_zero_cost_eh_regions(
+        self: ExceptionLoweringHost,
+    ) -> list[MirEHRegion]:
+        """Return the exception regions an exception raised here reaches, innermost last.
+
+        A ``raise``, ``return``, ``break`` or ``continue`` of a ``finally`` body runs for an
+        exception ends it, and the rest of that statement is lowered as code after the
+        ``try`` statement: the region of the body, whose landing pad ends that exception,
+        is left until the statement ends. The lowerer moves to another block many times
+        while lowering a statement, so this is lowering state and not a property of a block.
+        """
+
+        stack = self._zero_cost_eh_region_stack
+        ended = self._zero_cost_finally_ended_exception
+        if not stack or ended is None:
+            return stack
+        pending = self._zero_cost_finally_pending_exception_stack
+        if not pending or pending[-1] is not ended:
+            return stack
+        left = self._zero_cost_finally_body_stack[-1].region
+        if left is None:
+            return stack
+        return [region for region in stack if region is not left]
+
+    def _loop_leaves_pending_finally_body(
+        self: ExceptionLoweringHost, loop_count: int
+    ) -> bool:
+        """Return whether a ``break`` or ``continue`` leaves the body of a pending ``finally``.
+
+        Args:
+            loop_count: Number of loops on the loop stack; the statement leaves the
+                innermost.
+
+        The loops around the ``try`` statement were on the stack when its body was lowered
+        for the exception, so leaving one of them leaves the body. A loop of the body itself
+        came later: leaving it the body goes on, and its exception stays pending.
+        """
+
+        bodies = self._zero_cost_finally_body_stack
+        return not bodies or loop_count <= bodies[-1].loop_count
+
     def _active_zero_cost_unwind_label(self: ExceptionLoweringHost) -> str | None:
         if not self._uses_zero_cost_exceptions():
             return None
-        stack = self._zero_cost_eh_region_stack
-        if not stack:
+        regions = self._active_zero_cost_eh_regions()
+        if not regions:
             return None
-        if self._current_block.zero_cost_finally_exception_consumed:
-            if len(stack) < 2:
-                return None
-            return self._zero_cost_region_unwind_label(stack[-2])
-        return self._zero_cost_region_unwind_label(stack[-1])
+        return self._zero_cost_region_unwind_label(regions[-1])
+
+    def _cleanup_landing_pads_are_emitted_at_the_call(
+        self: ExceptionLoweringHost,
+    ) -> bool:
+        """Report whether a call lowered here gets a landing pad emitted with the call itself.
+
+        Unless it shares the pad of a ``finally`` region, a call unwinds to a pad that is
+        created and filled while the call is lowered: the pad of the function exit outside
+        every exception region, or a pad of its own inside one. Cleanup emitted for a later
+        call therefore cannot run before lowering has reached that later point. A pad that is
+        filled in later, the unmatched path of a ``try`` block or the cleanup of an enclosing
+        ``finally``, is reached only after the pad of the call has run: an argument snapshot
+        is owned from its copy to the call that takes it, and every call in between has a pad
+        already.
+
+        In the region of a protected block the calls share the pad of the region, which is
+        filled in when the block ends and also serves the calls made before a release, so
+        values released by a call there have to stay in it. The calls of a ``finally`` body
+        lowered for a pending exception keep a pad of their own.
+        """
+
+        return (
+            self._uses_zero_cost_exceptions()
+            and not self._active_zero_cost_region_handles_scope_cleanup()
+        )
+
+    def _cleanup_landing_pads_depend_on_the_cleanup_list(
+        self: ExceptionLoweringHost, is_function_exit: bool
+    ) -> bool:
+        """Report whether what a landing pad destroys here is fixed by the cleanup list alone.
+
+        The runtime cleanup stack is read at run time, and a constructor also destroys the fields
+        initialized so far; the recorded entry states describe neither.
+        """
+
+        return self._dynamic_cleanup_stack is None and not (
+            is_function_exit and self._constructor_cleanup_has_initialized_fields()
+        )
+
+    def _class_cleanup_entry_state(
+        self: ExceptionLoweringHost, entry: CleanupEntry
+    ) -> ClassCleanupEntryState | None:
+        """Describe the destruction of a class cleanup entry; other kinds cannot share a pad."""
+
+        if entry.kind != "class":
+            return None
+        metadata = required_class_cleanup_metadata(entry)
+        flag = metadata.initialized_flag
+        allocation = self._alloc_for_name(entry.variable_name)
+        return ClassCleanupEntryState(
+            entry=entry,
+            class_name=metadata.class_name,
+            flag=flag,
+            flag_type=None if flag is None else mir_hir_type(flag),
+            allocation=allocation,
+            moved=self._cleanup_owner_moved("class", allocation),
+            field_guard=None
+            if allocation is None
+            else self._class_field_guard_state.get(allocation.name),
+        )
+
+    def _cleanup_entry_is_skipped_at_function_exit(
+        self: ExceptionLoweringHost, entry: CleanupEntry
+    ) -> bool:
+        """Report whether the cleanup of the whole list emits nothing for an entry.
+
+        The cleanup skips an entry whose owner was moved. Of the other entries only a class
+        entry without a class name is known to emit nothing.
+        """
+
+        if self._cleanup_owner_moved(entry.kind, self._alloc_for_name(entry.variable_name)):
+            return True
+        return entry.kind == "class" and required_class_cleanup_metadata(entry).class_name is None
+
+    def _cleanup_entry_is_skipped_in_scope(
+        self: ExceptionLoweringHost, entry: CleanupEntry
+    ) -> bool:
+        """Report whether the cleanup of compiler temporaries emits nothing for an entry."""
+
+        return not entry.variable_name.startswith("%") or not self._cleanup_entry_has_effect(entry)
+
+    def _shared_cleanup_landing_pad_label(
+        self: ExceptionLoweringHost,
+        parent_unwind_label: str | None,
+        start: int,
+        *,
+        is_function_exit: bool,
+    ) -> str | None:
+        """Return the label of a landing pad that already destroys what a pad here would.
+
+        The pad of a function exit destroys the whole list whatever scope it was lowered in, so
+        such pads are recorded from the first entry.
+        """
+
+        if not self._cleanup_landing_pads_depend_on_the_cleanup_list(is_function_exit):
+            return None
+        pads = self._reusable_cleanup_landing_pads
+        if not pads:
+            return None
+        if is_function_exit:
+            newer_entry_is_silent = self._cleanup_entry_is_skipped_at_function_exit
+        else:
+            newer_entry_is_silent = self._cleanup_entry_is_skipped_in_scope
+        function = self._current_func
+        if not function:
+            return None
+        return find_cleanup_landing_pad(
+            pads,
+            self._cleanup_vars,
+            function=function,
+            parent_unwind_label=parent_unwind_label,
+            start=0 if is_function_exit else start,
+            entry_state=self._class_cleanup_entry_state,
+            newer_entry_is_silent=newer_entry_is_silent,
+        )
+
+    def _remember_cleanup_landing_pad(
+        self: ExceptionLoweringHost,
+        label: str,
+        parent_unwind_label: str | None,
+        start: int,
+        *,
+        is_function_exit: bool,
+    ) -> None:
+        """Record a landing pad whose destruction depends on nothing but the cleanup list."""
+
+        function = self._current_func
+        if not function or not self._cleanup_landing_pads_depend_on_the_cleanup_list(
+            is_function_exit
+        ):
+            return
+        entries = self._cleanup_vars
+        first = 0 if is_function_exit else start
+        states = cleanup_landing_pad_entry_states(entries, first, self._class_cleanup_entry_state)
+        if states is None:
+            return
+        self._reusable_cleanup_landing_pads.append(
+            CleanupLandingPad(
+                label, parent_unwind_label, first, len(entries), states, function=function
+            )
+        )
 
     def _zero_cost_function_cleanup_unwind_label(
         self: ExceptionLoweringHost, *, force: bool = False
@@ -212,6 +399,9 @@ class ExceptionRaiseDispatchMixin:
             and not self._constructor_cleanup_has_initialized_fields()
         ):
             return None
+        shared = self._shared_cleanup_landing_pad_label(None, 0, is_function_exit=True)
+        if shared is not None:
+            return shared
         cleanup_block = self._current_func.new_block("function_cleanup_landing")
         landing_pad = MirLandingPad(label=cleanup_block.label, cleanup=True)
         landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
@@ -235,6 +425,7 @@ class ExceptionRaiseDispatchMixin:
             landing_pad=landing_pad.result
         )
         self.activate_mir_block(saved_block)
+        self._remember_cleanup_landing_pad(cleanup_block.label, None, 0, is_function_exit=True)
         return cleanup_block.label
 
     def _zero_cost_function_needs_cleanup(self: ExceptionLoweringHost) -> bool:
@@ -323,10 +514,7 @@ class ExceptionRaiseDispatchMixin:
                     fallback if region.cleanup_start is None else region.cleanup_start
                 )
 
-        regions = self._zero_cost_eh_region_stack
-        if self._current_block.zero_cost_finally_exception_consumed:
-            regions = regions[:-1]
-        for region in reversed(regions):
+        for region in reversed(self._active_zero_cost_eh_regions()):
             if region.cleanup_start is None or region.cleanup_start <= current_index:
                 return self._zero_cost_region_unwind_label(region), (
                     fallback if region.cleanup_start is None else region.cleanup_start
@@ -343,12 +531,7 @@ class ExceptionRaiseDispatchMixin:
         elif self._active_zero_cost_unwind_label() is None:
             return 0
         else:
-            region_index = (
-                -2 if self._current_block.zero_cost_finally_exception_consumed else -1
-            )
-            if len(self._zero_cost_eh_region_stack) < -region_index:
-                return fallback
-            region = self._zero_cost_eh_region_stack[region_index]
+            region = self._active_zero_cost_eh_regions()[-1]
         return (
             fallback
             if region.cleanup_start is None
@@ -386,6 +569,12 @@ class ExceptionRaiseDispatchMixin:
             has_cleanup = bool(temp_entries)
         if not has_cleanup:
             return parent_unwind_label
+
+        shared = self._shared_cleanup_landing_pad_label(
+            parent_unwind_label, start, is_function_exit=is_function_exit
+        )
+        if shared is not None:
+            return shared
 
         cleanup_block = self._current_func.new_block("call_exception_cleanup")
         landing_pad = MirLandingPad(
@@ -438,17 +627,31 @@ class ExceptionRaiseDispatchMixin:
             unwind_label=parent_unwind_label,
         )
         self.activate_mir_block(saved_block)
+        self._remember_cleanup_landing_pad(
+            cleanup_block.label, parent_unwind_label, start, is_function_exit=is_function_exit
+        )
         return cleanup_block.label
 
     def _active_zero_cost_region_handles_scope_cleanup(
         self: ExceptionLoweringHost,
     ) -> bool:
+        """Report whether a call lowered here unwinds to the landing pad of the innermost region.
+
+        Only the regions of a ``finally`` clause have such a pad. It is filled in when the
+        protected block ends, so it serves every call of the block, whatever is released in
+        between. The region that receives what the ``finally`` body raises is not one of them:
+        its pad ends the pending exception and destroys nothing of the body.
+        """
+
         if not self._uses_zero_cost_exceptions():
             return False
         stack = self._zero_cost_eh_region_stack
         if not stack:
             return False
-        return stack[-1].name.startswith("zero_finally")
+        name = stack[-1].name
+        return (
+            name.startswith("zero_finally") and name != FINALLY_BODY_UNWIND_REGION_NAME
+        )
 
     def _outer_zero_cost_unwind_label(self: ExceptionLoweringHost) -> str | None:
         if not self._uses_zero_cost_exceptions():

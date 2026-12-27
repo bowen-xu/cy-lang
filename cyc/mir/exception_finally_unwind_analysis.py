@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirWhile,
 )
 from cyc.mir.exception_contract import CleanCallableAnalysisContext
+from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 
 class ExceptionFinallyUnwindAnalysisMixin:
@@ -126,6 +127,7 @@ class ExceptionFinallyUnwindAnalysisMixin:
                 return False
         return True
 
+    @remembered_analysis
     def _try_finally_supports_zero_cost_unwind_cleanup(
         self: ExceptionFinallyHost,
         stmt: HirTry,
@@ -186,26 +188,23 @@ class ExceptionFinallyUnwindAnalysisMixin:
             ],
         ):
             return False
-        if (
-            self._finally_body_contains_call(stmt.finally_body)
-            and not self._finally_body_calls_are_in_zero_cost_exit_statements(
-                stmt.finally_body,
-                current_func=current_func,
-            )
-            and self._try_finally_body_can_throw_user_exception(
-                stmt, current_func, visiting
-            )
-            and self._finally_body_always_exits(stmt.finally_body)
-            and not self._finally_body_calls_only_zero_cost_no_unwind_functions(
-                stmt.finally_body, visiting
-            )
-        ):
-            return False
+        # A bare raise inside a nested ``try`` lets the exception go on that a handler of
+        # that ``try`` caught. The checks of the nested ``try`` cover it; the block itself
+        # may not hold one.
+        bare_raises_of_nested_tries = {
+            id(inside)
+            for nested_try in self._walk_statements(stmt.body)
+            if isinstance(nested_try, HirTry)
+            for inside in self._walk_statements([nested_try])
+            if isinstance(inside, HirRaise) and inside.expr is None
+        }
         saw_unwind_source = False
         for nested in self._walk_statements(stmt.body):
             if nested is stmt:
                 continue
             if isinstance(nested, HirRaise):
+                if id(nested) in bare_raises_of_nested_tries:
+                    continue
                 if not self._raise_supports_zero_cost_fast_path(
                     nested, visiting=visiting
                 ):
@@ -298,54 +297,3 @@ class ExceptionFinallyUnwindAnalysisMixin:
             if self._stmt_contains_call_expr(nested):
                 saw_unwind_source = True
         return saw_unwind_source
-
-    def _try_finally_body_can_throw_user_exception(
-        self: ExceptionFinallyHost,
-        stmt: HirTry,
-        current_func: HirFunction | None,
-        visiting: set[int] | None,
-    ) -> bool:
-        if current_func is None:
-            return True
-        if visiting is None:
-            visiting = set()
-        clean_context = self._clean_callable_context_before_try(stmt, current_func)
-        thrown_names = self._body_unwind_exception_names_in_zero_cost_context(
-            stmt.body,
-            current_func,
-            visiting,
-            clean_callable_names=clean_context["clean_callable_names"],
-            clean_callable_list_names=clean_context["clean_callable_list_names"],
-            clean_callable_dict_names=clean_context["clean_callable_dict_names"],
-            clean_callable_set_names=clean_context["clean_callable_set_names"],
-            clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
-            clean_callable_array_names=clean_context["clean_callable_array_names"],
-            clean_callable_list_iterator_names=clean_context[
-                "clean_callable_list_iterator_names"
-            ],
-            clean_callable_set_iterator_names=clean_context[
-                "clean_callable_set_iterator_names"
-            ],
-            clean_callable_tuple_iterator_names=clean_context[
-                "clean_callable_tuple_iterator_names"
-            ],
-            clean_callable_array_iterator_names=clean_context[
-                "clean_callable_array_iterator_names"
-            ],
-            clean_callable_dict_view_iterator_names=clean_context[
-                "clean_callable_dict_view_iterator_names"
-            ],
-            legacy_callable_boundary_names=clean_context[
-                "legacy_callable_boundary_names"
-            ],
-        )
-        if thrown_names is None:
-            return True
-        if any(exact_name in self._class_fields for exact_name in thrown_names):
-            return True
-        for nested in self._walk_statements(stmt.body):
-            if isinstance(nested, HirRaise):
-                exact_name = self._zero_cost_raise_exact_exception_name(nested)
-                if exact_name in self._class_fields:
-                    return True
-        return False

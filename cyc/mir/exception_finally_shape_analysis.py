@@ -10,11 +10,13 @@ from cyc.hir.nodes import (
     HirFunction,
     HirTry,
 )
+from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 
 class ExceptionFinallyShapeAnalysisMixin:
     """Encapsulate zero-cost EH behavior for finally_fast_path."""
 
+    @remembered_analysis
     def _try_finally_supports_zero_cost_return_cleanup(
         self: ExceptionFinallyHost,
         stmt: HirTry,
@@ -144,6 +146,7 @@ class ExceptionFinallyShapeAnalysisMixin:
             saw_return = saw_return or branch_saw
         return saw_return
 
+    @remembered_analysis
     def _try_finally_supports_zero_cost_loop_exit_cleanup(
         self: ExceptionFinallyHost,
         stmt: HirTry,

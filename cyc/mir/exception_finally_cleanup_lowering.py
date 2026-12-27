@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager, nullcontext
+
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
+from cyc.mir.exception_lowering_state import PendingFinallyBody
 
 __all__: list[str] = ["ExceptionFinallyCleanupLoweringMixin"]
 
@@ -12,6 +15,8 @@ from cyc.hir.nodes import (
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.eh import (
     MirCatchLandingSequence,
+    MirEHRegion,
+    MirLandingPad,
     MirResumeTerminator,
     MirRethrowTerminator,
 )
@@ -29,6 +34,50 @@ def _block_is_open(block: MirBasicBlock) -> bool:
     """Return whether the basic block still allows appending a terminator."""
 
     return block.terminator is None
+
+
+def _cleanup_list_of_the_body_run_for_an_exception(
+    protected_cleanup_vars: list[CleanupEntry],
+    current_cleanup_vars: list[CleanupEntry],
+) -> list[CleanupEntry]:
+    """Return the cleanup list the copy of a ``finally`` body starts with.
+
+    The protected block still owns what it owned when the exception was raised, so its
+    longest list is the base. A variable of the body that owns a resource is registered
+    where the body is lowered first, on the normal path: a ``for`` target and a variable a
+    ``match`` case binds are registered only where they are first bound. That registration
+    is what makes a store into the variable put it back on the cleanup stack, so the
+    variables of the body follow the entries of the protected block.
+    """
+
+    protected = {(entry.kind, entry.variable_name) for entry in protected_cleanup_vars}
+    return [
+        *protected_cleanup_vars,
+        *(
+            entry
+            for entry in current_cleanup_vars
+            if not entry.variable_name.startswith("%")
+            and (entry.kind, entry.variable_name) not in protected
+        ),
+    ]
+
+
+def _while_the_protected_block_is_lowered(
+    host: ExceptionLoweringHost,
+) -> AbstractContextManager[None]:
+    """Return the context the protected block of a ``try`` is lowered in.
+
+    Inside a catch body every call unwinds to the cleanup pad of the catch body by
+    default, which would skip the ``finally`` of the ``try`` being lowered. While the
+    protected block is lowered the region of the ``finally`` has to be the innermost
+    one, as it is for a ``try`` with ``except`` clauses. An exception that leaves the
+    ``try`` still goes to that pad: it is the parent of the region, which is found
+    before this context is entered.
+    """
+
+    if host._zero_cost_catch_cleanup_stack:
+        return host._without_zero_cost_catch_body_consumption()
+    return nullcontext()
 
 
 class ExceptionFinallyCleanupLoweringMixin:
@@ -100,7 +149,10 @@ class ExceptionFinallyCleanupLoweringMixin:
 
         frame = FinallyFrame(body=stmt.finally_body)
         self._finally_stack.append(frame)
-        with self._zero_cost_eh_region(region):
+        with (
+            self._zero_cost_eh_region(region),
+            _while_the_protected_block_is_lowered(self),
+        ):
             self._enter_scope()
             try:
                 for s in stmt.body:
@@ -147,40 +199,21 @@ class ExceptionFinallyCleanupLoweringMixin:
             if handles_override or parent_unwind_label is not None
             else None
         )
-        self._zero_cost_finally_pending_exception_stack.append(pending_exception)
-        if isinstance(
-            pending_exception, MirCatchLandingSequence
-        ) and self._finally_body_needs_active_eh_region_after_pending_exception(
-            stmt.finally_body
-        ):
-            with self._zero_cost_eh_region(region):
-                self._emit_finally_body(stmt.finally_body)
-        else:
-            self._emit_finally_body(stmt.finally_body)
-        popped_pending = self._zero_cost_finally_pending_exception_stack.pop()
-        if popped_pending is not pending_exception:
-            raise RuntimeError(
-                "zero-cost finally pending exception stack was unbalanced"
-            )
-        if _block_is_open(self._current_block):
-            self._emit_zero_cost_finally_outgoing_function_cleanup(
-                parent_unwind_label,
-                outgoing_cleanup_vars,
-                cleanup_start=len(initial_cleanup_vars),
-                dynamic_mark=None,
-            )
-            if isinstance(pending_exception, MirCatchLandingSequence):
-                self._current_block.terminator = MirRethrowTerminator(
-                    caught_exception=pending_exception.caught_exception,
-                    unwind_label=parent_unwind_label,
-                )
-            else:
-                landing_result = landing_pad.result
-                if landing_result is None:
-                    raise RuntimeError("zero-cost finally landing pad missing result")
-                self._current_block.terminator = MirResumeTerminator(
-                    landing_pad=landing_result
-                )
+        self._emit_zero_cost_finally_body_for_pending_exception(
+            stmt,
+            region=region,
+            pending_exception=pending_exception,
+            parent_unwind_label=parent_unwind_label,
+            outgoing_cleanup_vars=outgoing_cleanup_vars,
+            cleanup_start=len(initial_cleanup_vars),
+        )
+        self._emit_zero_cost_finally_pending_exception_exit(
+            landing_pad,
+            pending_exception=pending_exception,
+            parent_unwind_label=parent_unwind_label,
+            outgoing_cleanup_vars=outgoing_cleanup_vars,
+            cleanup_start=len(initial_cleanup_vars),
+        )
         self.activate_mir_block(after_block)
 
     def _lower_zero_cost_finally_control_flow_cleanup(
@@ -220,7 +253,10 @@ class ExceptionFinallyCleanupLoweringMixin:
         initial_cleanup_vars = list(self._cleanup_vars)
         outgoing_cleanup_vars = initial_cleanup_vars
 
-        with self._zero_cost_eh_region(region):
+        with (
+            self._zero_cost_eh_region(region),
+            _while_the_protected_block_is_lowered(self),
+        ):
             self._enter_scope()
             try:
                 for s in stmt.body:
@@ -262,63 +298,154 @@ class ExceptionFinallyCleanupLoweringMixin:
             if handles_override or parent_unwind_label is not None
             else None
         )
-        call_override_region = (
-            self._build_zero_cost_finally_call_override_region(
-                landing_pad,
-                region_name="zero_finally_call",
+        self._emit_zero_cost_finally_body_for_pending_exception(
+            stmt,
+            region=region,
+            pending_exception=pending_exception,
+            parent_unwind_label=parent_unwind_label,
+            outgoing_cleanup_vars=outgoing_cleanup_vars,
+            cleanup_start=len(initial_cleanup_vars),
+        )
+        self._emit_zero_cost_finally_pending_exception_exit(
+            landing_pad,
+            pending_exception=pending_exception,
+            parent_unwind_label=parent_unwind_label,
+            outgoing_cleanup_vars=outgoing_cleanup_vars,
+            cleanup_start=len(initial_cleanup_vars),
+        )
+        self.activate_mir_block(after_block)
+
+    def _emit_zero_cost_finally_body_for_pending_exception(
+        self: ExceptionLoweringHost,
+        stmt: HirTry,
+        *,
+        region: MirEHRegion,
+        pending_exception: MirCatchLandingSequence | None,
+        parent_unwind_label: str | None,
+        outgoing_cleanup_vars: list[CleanupEntry],
+        cleanup_start: int,
+    ) -> None:
+        """Lower the ``finally`` body for an exception that reached the clause.
+
+        The protected block still owns the temporaries it owned when the exception was
+        raised, so the cleanup list is the longest one seen in that block and the values from
+        ``cleanup_start`` on are cleaned up as the body leaves them: by a ``raise``, a
+        ``return``, ``break``, ``continue`` or a call that raises. The list also keeps the
+        variables of the body that were registered when it was lowered for the normal path,
+        because only a registered variable is put back on the cleanup stack when it is
+        stored into.
+
+        A call of the body that raises unwinds to a pad of its own, which destroys those
+        values before the exception reaches the landing pad of ``region``. That pad is
+        emitted before the body and ends the pending exception, so it must not be the
+        destination of a call: raised into again, it would run the body a second time.
+
+        Args:
+            stmt: The ``try`` statement whose ``finally`` body is lowered.
+            region: Region of the ``try`` statement; its landing pad starts the body.
+            pending_exception: The exception the body runs for, or ``None`` when the
+                function exit receives it and nothing in the body can override it.
+            parent_unwind_label: Landing pad the pending exception was going to.
+            outgoing_cleanup_vars: Cleanup list the protected block ended with.
+            cleanup_start: Index of the first value the protected block made.
+        """
+
+        body = stmt.finally_body
+        body_region = (
+            self._build_zero_cost_finally_body_unwind_region(
+                pending_landing_pad=region.landing_pad,
                 parent_unwind_label=parent_unwind_label,
-                old_exception=(
-                    pending_exception
-                    if isinstance(pending_exception, MirCatchLandingSequence)
-                    else None
-                ),
+                pending_exception=pending_exception,
             )
-            if (
-                self._finally_body_contains_call(stmt.finally_body)
-                and not self._finally_body_calls_only_zero_cost_no_unwind_functions(
-                    stmt.finally_body
-                )
-            )
+            if self._finally_body_contains_call(body)
+            and not self._finally_body_calls_only_zero_cost_no_unwind_functions(body)
             else None
         )
-        self._zero_cost_finally_pending_exception_stack.append(pending_exception)
-        if call_override_region is not None:
-            with self._zero_cost_eh_region(call_override_region):
-                self._emit_finally_body(stmt.finally_body)
-        elif isinstance(
-            pending_exception, MirCatchLandingSequence
-        ) and self._finally_body_needs_active_eh_region_after_pending_exception(
-            stmt.finally_body
-        ):
-            with self._zero_cost_eh_region(region):
-                self._emit_finally_body(stmt.finally_body)
+        # Without a region of its own the body runs in the region of the ``try`` statement
+        # while a statement of it can raise, so that its calls still reach a landing pad.
+        runs_in_the_try_region = (
+            body_region is None
+            and isinstance(pending_exception, MirCatchLandingSequence)
+            and self._finally_body_needs_active_eh_region_after_pending_exception(body)
+        )
+        if body_region is not None:
+            region_of_the_body: MirEHRegion | None = body_region
+        elif runs_in_the_try_region:
+            region_of_the_body = region
         else:
-            self._emit_finally_body(stmt.finally_body)
+            region_of_the_body = None
+        self._zero_cost_finally_pending_exception_stack.append(pending_exception)
+        # The landing pad of the region the body runs in ends the pending exception, so
+        # that region is the one a statement of the body leaves once it ended the exception.
+        self._zero_cost_finally_body_stack.append(
+            PendingFinallyBody(
+                region=region_of_the_body, loop_count=len(self._loop_stack)
+            )
+        )
+        saved_cleanup_vars = self._cleanup_vars
+        self.replace_cleanup_entries(
+            _cleanup_list_of_the_body_run_for_an_exception(
+                outgoing_cleanup_vars, saved_cleanup_vars
+            )
+        )
+        try:
+            if body_region is not None:
+                with self._zero_cost_eh_region(body_region):
+                    body_region.cleanup_start = cleanup_start
+                    self._emit_finally_body(body)
+            elif runs_in_the_try_region:
+                with self._zero_cost_eh_region(region):
+                    region.cleanup_start = cleanup_start
+                    self._emit_finally_body(body)
+            else:
+                self._emit_finally_body(body)
+        finally:
+            self.replace_cleanup_entries(saved_cleanup_vars)
         popped_pending = self._zero_cost_finally_pending_exception_stack.pop()
         if popped_pending is not pending_exception:
             raise RuntimeError(
                 "zero-cost finally pending exception stack was unbalanced"
             )
-        if _block_is_open(self._current_block):
-            self._emit_zero_cost_finally_outgoing_function_cleanup(
-                parent_unwind_label,
-                outgoing_cleanup_vars,
-                cleanup_start=len(initial_cleanup_vars),
-                dynamic_mark=None,
+        _ = self._zero_cost_finally_body_stack.pop()
+
+    def _emit_zero_cost_finally_pending_exception_exit(
+        self: ExceptionLoweringHost,
+        landing_pad: MirLandingPad,
+        *,
+        pending_exception: MirCatchLandingSequence | None,
+        parent_unwind_label: str | None,
+        outgoing_cleanup_vars: list[CleanupEntry],
+        cleanup_start: int,
+    ) -> None:
+        """Let the pending exception continue once the body has run to its end.
+
+        Args:
+            landing_pad: Landing pad the pending exception was caught by.
+            pending_exception: The exception the body ran for, or ``None`` when the function
+                exit receives it.
+            parent_unwind_label: Landing pad the pending exception was going to.
+            outgoing_cleanup_vars: Cleanup list the protected block ended with.
+            cleanup_start: Index of the first value the protected block made.
+        """
+
+        if not _block_is_open(self._current_block):
+            return
+        self._emit_zero_cost_finally_outgoing_function_cleanup(
+            parent_unwind_label,
+            outgoing_cleanup_vars,
+            cleanup_start=cleanup_start,
+            dynamic_mark=None,
+        )
+        if isinstance(pending_exception, MirCatchLandingSequence):
+            self._current_block.terminator = MirRethrowTerminator(
+                caught_exception=pending_exception.caught_exception,
+                unwind_label=parent_unwind_label,
             )
-            if isinstance(pending_exception, MirCatchLandingSequence):
-                self._current_block.terminator = MirRethrowTerminator(
-                    caught_exception=pending_exception.caught_exception,
-                    unwind_label=parent_unwind_label,
-                )
-            else:
-                landing_result = landing_pad.result
-                if landing_result is None:
-                    raise RuntimeError("zero-cost finally landing pad missing result")
-                self._current_block.terminator = MirResumeTerminator(
-                    landing_pad=landing_result
-                )
-        self.activate_mir_block(after_block)
+            return
+        landing_result = landing_pad.result
+        if landing_result is None:
+            raise RuntimeError("zero-cost finally landing pad missing result")
+        self._current_block.terminator = MirResumeTerminator(landing_pad=landing_result)
 
     def _emit_zero_cost_finally_outgoing_function_cleanup(
         self: ExceptionLoweringHost,

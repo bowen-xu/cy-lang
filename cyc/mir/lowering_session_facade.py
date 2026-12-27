@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbiResolver
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo, CleanupRangeContext
+from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.cleanup_state import MirCleanupLoweringState
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import MirCatchCleanupLayout, MirCatchLandingSequence, MirEHRegion
@@ -23,7 +24,10 @@ from cyc.mir.exception_lowering_contract import (
     ExceptionLoweringStateSlots,
     ExceptionTryTransferFrame,
 )
-from cyc.mir.exception_lowering_state import MirExceptionLoweringState
+from cyc.mir.exception_lowering_state import (
+    MirExceptionLoweringState,
+    PendingFinallyBody,
+)
 from cyc.mir.function_contract import (
     ClassCallableFieldStorageMetadata,
     FunctionCaptureParameterModes,
@@ -33,6 +37,7 @@ from cyc.mir.function_contract import (
     MirFunctionContextState,
     MirLoopState,
     MirLoweringAnalysisState,
+    ZeroCostAnalysisCache,
 )
 from cyc.mir.ir import (
     MirBasicBlock,
@@ -243,6 +248,25 @@ class MirLoweringSessionFacade:
         self._exception_state.zero_cost_finally_pending_exception_stack = value
 
     @property
+    def _zero_cost_finally_body_stack(self) -> list[PendingFinallyBody]:
+        return self._exception_state.zero_cost_finally_body_stack
+
+    @_zero_cost_finally_body_stack.setter
+    def _zero_cost_finally_body_stack(self, value: list[PendingFinallyBody]) -> None:
+        self._exception_state.zero_cost_finally_body_stack = value
+
+    @property
+    def _zero_cost_finally_ended_exception(self) -> MirCatchLandingSequence | None:
+        return self._exception_state.zero_cost_finally_ended_exception
+
+    def set_zero_cost_finally_ended_exception(
+        self, exception: MirCatchLandingSequence | None
+    ) -> None:
+        """Record the exception the statement being lowered ended, ``None`` for none."""
+
+        self._exception_state.zero_cost_finally_ended_exception = exception
+
+    @property
     def _finally_stack(self) -> list[FinallyFrame]:
         return self._exception_state.finally_stack
 
@@ -285,6 +309,14 @@ class MirLoweringSessionFacade:
         self, value: list[MirCatchLandingSequence]
     ) -> None:
         self._exception_state.zero_cost_catch_sequence_stack = value
+
+    @property
+    def _zero_cost_catch_loop_counts(self) -> list[int]:
+        return self._exception_state.zero_cost_catch_loop_counts
+
+    @_zero_cost_catch_loop_counts.setter
+    def _zero_cost_catch_loop_counts(self, value: list[int]) -> None:
+        self._exception_state.zero_cost_catch_loop_counts = value
 
     @property
     def _zero_cost_catch_cleanup_stack(self) -> list[MirCatchCleanupLayout]:
@@ -405,6 +437,10 @@ class MirLoweringSessionFacade:
         self, value: RuntimeVrefTargetResolver | None
     ) -> None:
         self._analysis_state.runtime_vref_target_resolver = value
+
+    @property
+    def _zero_cost_analysis_cache(self) -> ZeroCostAnalysisCache:
+        return self._analysis_state.zero_cost_analysis
 
     @property
     def _expected_clean_callable_type_stack(self) -> list[HirType | None]:
@@ -882,6 +918,14 @@ class MirLoweringSessionFacade:
     def _ref_expr_owners(self, value: dict[str, tuple[int, MirVar, MirVar]]) -> None:
         self._cleanup_state.ref_expr_owners = value
 
+    @property
+    def _reusable_cleanup_landing_pads(self) -> list[CleanupLandingPad]:
+        return self._cleanup_state.reusable_landing_pads
+
+    @_reusable_cleanup_landing_pads.setter
+    def _reusable_cleanup_landing_pads(self, value: list[CleanupLandingPad]) -> None:
+        self._cleanup_state.reusable_landing_pads = value
+
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """Switch the active block through the controlled session boundary."""
 
@@ -914,6 +958,7 @@ class MirLoweringSessionFacade:
             class_field_guard_state=self._class_field_guard_state,
             ref_owner_state=self._ref_owner_state,
             ref_expr_owners=self._ref_expr_owners,
+            cleanup_landing_pads=self._reusable_cleanup_landing_pads,
         )
 
     def apply_function_execution_state(self, state: FunctionExecutionState) -> None:
@@ -942,6 +987,7 @@ class MirLoweringSessionFacade:
         self._class_field_guard_state = state.class_field_guard_state
         self._ref_owner_state = state.ref_owner_state
         self._ref_expr_owners = state.ref_expr_owners
+        self._reusable_cleanup_landing_pads = state.cleanup_landing_pads
 
     def set_probe_function_state(
         self,

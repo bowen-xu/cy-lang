@@ -42,7 +42,6 @@ class _CallableStoragePrepareState(Protocol):
     vref_method_matching_resolved_type_fallback: bool
     exception_scanner_clean_context_omissions: Callable[[], list[dict[str, object]]]
     lower_try_source: str
-    try_finally_body_can_throw_source: str
     exception_finally_support_predicates_preserve_clean_iterator_context: bool
 
 
@@ -270,9 +269,6 @@ def run(state: _CallableStoragePrepareState) -> object:
 
     state.exception_scanner_clean_context_omissions = exception_scanner_clean_context_omissions
     state.lower_try_source = state.method_source(state.mir_exceptions_source, "_lower_try")
-    state.try_finally_body_can_throw_source = state.method_source(
-        state.mir_exceptions_source, "_try_finally_body_can_throw_user_exception"
-    )
     state.exception_finally_support_predicates_preserve_clean_iterator_context = all(
         name in state.mir_exceptions_source
         for name in (

@@ -29,8 +29,14 @@ from cyc.mir.ir import (
 
 DEFAULT_EH_PERSONALITY = EH_PERSONALITY_SYMBOL
 
+# Region a ``finally`` body is lowered in when it runs for an exception that reached the clause
+# and it contains calls that may unwind. Its landing pad ends the pending exception and
+# forwards what the body raised; it destroys nothing the body owns.
+FINALLY_BODY_UNWIND_REGION_NAME = "zero_finally_call"
+
 __all__: list[str] = [
     "DEFAULT_EH_PERSONALITY",
+    "FINALLY_BODY_UNWIND_REGION_NAME",
     "MirAggregateFreeInvokeTerminator",
     "MirBeginCatchInstr",
     "MirBuildStrValueInstr",

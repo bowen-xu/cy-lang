@@ -43,6 +43,30 @@ from cyc.mir.match_variant_subset import MatchVariantSubsetLoweringMixin
 __all__: list[str] = ["ControlFlowLoweringMixin", "ControlFlowLoweringOrchestrator"]
 
 
+def _end_what_a_loop_exit_leaves(host: MatchControlFlowHost) -> bool:
+    """End what a ``break`` or ``continue`` leaves beyond its own loop.
+
+    A loop exit that leaves a ``finally`` body running for an exception ends that exception
+    and runs the ``finally`` bodies around it. One that leaves a loop of the body itself
+    leaves nothing: the body goes on and its exception stays pending. Either leaves an
+    ``except`` handler only when that handler lies inside the loop, and its exception
+    ends too; a loop of the handler body itself leaves the handler caught. Returns
+    whether the block the statement is lowered in is still open.
+    """
+
+    if not host._loop_leaves_pending_finally_body(len(host._loop_stack)):
+        return True
+    host._emit_finally_override_exception_cleanup()
+    host._emit_zero_cost_finally_override_exception_cleanup()
+    if host._current_block.terminator is not None:
+        return False
+    host._emit_active_finally_bodies()
+    if host._current_block.terminator is not None:
+        return False
+    host._emit_zero_cost_end_catch_left_by_a_loop_exit(len(host._loop_stack))
+    return True
+
+
 @dataclass(slots=True)
 class ControlFlowLoweringOrchestrator:
     """Own structured control-flow entry points while keeping core logic in responsibility-specific fragments."""
@@ -1395,15 +1419,8 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
     def _lower_break(self: MatchControlFlowHost) -> None:
         if self._loop_stack:
             info = self._loop_stack[-1]
-            self._emit_finally_override_exception_cleanup()
-            self._emit_zero_cost_finally_override_exception_cleanup()
-            if self._current_block.terminator is not None:
+            if not _end_what_a_loop_exit_leaves(self):
                 return
-            self._emit_active_finally_bodies()
-            if self._current_block.terminator is not None:
-                return
-            # break may exit an except handler directly; consume the active exception before branching out of the loop.
-            self._emit_active_zero_cost_end_catch()
             self._emit_control_flow_cleanup(info)
             info["break_emitted"] = True
             self._current_block.terminator = MirInstr(
@@ -1414,15 +1431,8 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
     def _lower_continue(self: MatchControlFlowHost) -> None:
         if self._loop_stack:
             info = self._loop_stack[-1]
-            self._emit_finally_override_exception_cleanup()
-            self._emit_zero_cost_finally_override_exception_cleanup()
-            if self._current_block.terminator is not None:
+            if not _end_what_a_loop_exit_leaves(self):
                 return
-            self._emit_active_finally_bodies()
-            if self._current_block.terminator is not None:
-                return
-            # continue shares the same catch lifetime boundary as break.
-            self._emit_active_zero_cost_end_catch()
             self._emit_control_flow_cleanup(info)
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR, lhs=MirOperand(kind="const", value=info["continue"])

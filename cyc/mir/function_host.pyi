@@ -59,6 +59,7 @@ from cyc.mir.callable_storage_abi import (
     CallableStorageAbiResolver,
 )
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupKind, CleanupLoopInfo
+from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import MirCatchCleanupLayout, MirEHRegion
 from cyc.mir.exception_abi import ExceptionLoweringMode
@@ -72,6 +73,7 @@ from cyc.mir.function_contract import (
     FunctionExecutionState,
     FunctionModuleState,
     LegacyCallableStorageTargetCollection,
+    ZeroCostAnalysisCache,
 )
 from cyc.mir.function_contract import (
     LegacyCallableScanContext as _LegacyCallableScanContext,
@@ -119,6 +121,12 @@ class FunctionLoweringHost(Protocol):
     def _cleanup_vars(self) -> list[CleanupEntry]: ...
     @_cleanup_vars.setter
     def _cleanup_vars(self, value: list[CleanupEntry]) -> None: ...
+    @property
+    def _reusable_cleanup_landing_pads(self) -> list[CleanupLandingPad]: ...
+    @_reusable_cleanup_landing_pads.setter
+    def _reusable_cleanup_landing_pads(
+        self, value: list[CleanupLandingPad]
+    ) -> None: ...
     @property
     def _constructor_cleanup_context_stack(self) -> list[ConstructorCleanupContext]: ...
     @_constructor_cleanup_context_stack.setter
@@ -278,6 +286,8 @@ class FunctionLoweringHost(Protocol):
     def _zero_cost_support_stack(self) -> set[int]: ...
     @_zero_cost_support_stack.setter
     def _zero_cost_support_stack(self, value: set[int]) -> None: ...
+    @property
+    def _zero_cost_analysis_cache(self) -> ZeroCostAnalysisCache: ...
     @property
     def _capture_parameter_modes(self) -> FunctionCaptureParameterModes: ...
     @_capture_parameter_modes.setter

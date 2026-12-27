@@ -26,7 +26,23 @@ from cyc.mir.lower_contract import FinallyFrame
 __all__: list[str] = [
     "ExceptionLoweringStateMixin",
     "MirExceptionLoweringState",
+    "PendingFinallyBody",
 ]
+
+
+@dataclass(slots=True)
+class PendingFinallyBody:
+    """Record where a ``finally`` body that is lowered for a pending exception runs.
+
+    Attributes:
+        region: Region whose landing pad ends that exception, or ``None`` when the body runs
+            in no region of its own.
+        loop_count: Number of loops around the ``try`` statement. A loop the body has of its
+            own came onto the loop stack after that many.
+    """
+
+    region: MirEHRegion | None
+    loop_count: int
 
 
 @dataclass(slots=True)
@@ -53,6 +69,14 @@ class MirExceptionLoweringState:
     zero_cost_finally_pending_exception_stack: list[MirCatchLandingSequence | None] = (
         field(default_factory=list)
     )
+    # Where each body of that stack is lowered, in the same order.
+    zero_cost_finally_body_stack: list[PendingFinallyBody] = field(default_factory=list)
+    # The exception the statement being lowered ended by leaving its ``finally`` body.
+    zero_cost_finally_ended_exception: MirCatchLandingSequence | None = None
+    # For each handler whose body is being lowered, how many loops were around it when
+    # its body started. A ``break`` or ``continue`` leaves the handlers that started
+    # inside the loop it leaves; the handlers around that loop stay caught.
+    zero_cost_catch_loop_counts: list[int] = field(default_factory=list)
     finally_stack: list[FinallyFrame] = field(default_factory=list)
     constructor_initialized_fields_stack: list[set[str]] = field(default_factory=list)
     constructor_cleanup_context_stack: list[ConstructorCleanupContext] = field(
@@ -227,6 +251,25 @@ class ExceptionLoweringStateMixin:
         self._exception_state.zero_cost_finally_pending_exception_stack = value
 
     @property
+    def _zero_cost_finally_body_stack(self) -> list[PendingFinallyBody]:
+        return self._exception_state.zero_cost_finally_body_stack
+
+    @_zero_cost_finally_body_stack.setter
+    def _zero_cost_finally_body_stack(self, value: list[PendingFinallyBody]) -> None:
+        self._exception_state.zero_cost_finally_body_stack = value
+
+    @property
+    def _zero_cost_finally_ended_exception(self) -> MirCatchLandingSequence | None:
+        return self._exception_state.zero_cost_finally_ended_exception
+
+    def set_zero_cost_finally_ended_exception(
+        self, exception: MirCatchLandingSequence | None
+    ) -> None:
+        """Record the exception the statement being lowered ended, ``None`` for none."""
+
+        self._exception_state.zero_cost_finally_ended_exception = exception
+
+    @property
     def _finally_stack(self) -> list[FinallyFrame]:
         return self._exception_state.finally_stack
 
@@ -271,6 +314,14 @@ class ExceptionLoweringStateMixin:
         self, value: list[MirCatchLandingSequence]
     ) -> None:
         self._exception_state.zero_cost_catch_sequence_stack = value
+
+    @property
+    def _zero_cost_catch_loop_counts(self) -> list[int]:
+        return self._exception_state.zero_cost_catch_loop_counts
+
+    @_zero_cost_catch_loop_counts.setter
+    def _zero_cost_catch_loop_counts(self, value: list[int]) -> None:
+        self._exception_state.zero_cost_catch_loop_counts = value
 
     @property
     def _zero_cost_catch_cleanup_stack(self) -> list[MirCatchCleanupLayout]:

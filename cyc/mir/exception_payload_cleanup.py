@@ -167,6 +167,12 @@ class ExceptionPayloadCleanupMixin:
     def _emit_zero_cost_finally_override_exception_cleanup(
         self: ExceptionLoweringHost,
     ) -> None:
+        """End the exception a ``finally`` body runs for before a statement leaves the body.
+
+        From here to the end of the statement the exception no longer exists: what the
+        statement raises goes past the ``try`` statement, see
+        ``_active_zero_cost_eh_regions``. Ending the same exception again does nothing.
+        """
         if (
             not self._uses_zero_cost_exceptions()
             or not self._zero_cost_finally_pending_exception_stack
@@ -174,14 +180,17 @@ class ExceptionPayloadCleanupMixin:
         ):
             return
         pending_exception = self._zero_cost_finally_pending_exception_stack[-1]
-        if pending_exception is None:
+        if (
+            pending_exception is None
+            or pending_exception is self._zero_cost_finally_ended_exception
+        ):
             return
         self._emit_exception_payload_dynamic_value_cleanup(
             pending_exception.payload,
             pending_exception.type_id,
         )
         self._current_block.instructions.append(MirEndCatchInstr())
-        self._current_block.zero_cost_finally_exception_consumed = True
+        self.set_zero_cost_finally_ended_exception(pending_exception)
 
     def _raise_message_value(
         self: ExceptionLoweringHost, stmt: HirRaise
