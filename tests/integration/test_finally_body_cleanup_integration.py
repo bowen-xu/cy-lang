@@ -193,7 +193,6 @@ _EXIT_WITH_A_RAISING_CALL: Final[dict[str, str]] = {
 # owns one and a built-in one none.
 _PENDING_EXCEPTIONS: Final[dict[str, int]] = {"Failure(1)": 1, 'ValueError("first")': 0}
 
-
 # Protected blocks that raise from a call, so the ``try`` statement also has a normal path
 # and its body is lowered for that path before it is lowered for the exception: the block,
 # the exception it raises and how many payloads that exception owns.
@@ -223,7 +222,6 @@ _LOOP_TARGET_BODIES: Final[dict[str, tuple[str, int | None]]] = {
         -2,
     ),
 }
-
 
 # Bodies with a loop of their own that ``break`` or ``continue`` leaves, so the body goes on
 # with the exception it ran for until a later statement or the end of the body. The
@@ -263,7 +261,6 @@ _INNER_LOOP_BODIES: Final[dict[str, tuple[str, int | None, int]]] = {
         1,
     ),
 }
-
 
 # Bodies that make values of their own before a statement leaves the body: the statements,
 # what ``main`` sees when the leaving statement runs and how many payloads the body creates.
@@ -317,7 +314,6 @@ _LOOP_LEAVING_BODIES: Final[dict[str, tuple[str, int, int]]] = {
     "break_after_a_call_raises": ("total = first(Item(3), fail_type())\nbreak", -2, 1),
 }
 
-
 # A ``main`` for a program that is only compiled.
 _UNRUN_MAIN: Final[str] = "def main() -> int64:\n    return 0\n"
 
@@ -335,7 +331,6 @@ _BARE_RAISE_IN_A_BLOCK: Final[dict[str, tuple[str, str]]] = {
         "finally:\n    total = pick(1)",
     ),
 }
-
 
 # A handler that raises the exception it caught again, under a ``finally`` clause. The
 # protected block of the inner ``try``, its clause, what ``main`` sees when that exception
