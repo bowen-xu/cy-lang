@@ -69,6 +69,7 @@ from cyc.mir.exception_lowering_contract import ExceptionLoweringStateSlots
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.function_contract import (
     ClassCallableFieldStorageMetadata,
+    ClassTableMemo,
     FunctionCaptureParameterModes,
     FunctionExecutionState,
     FunctionModuleState,
@@ -288,6 +289,14 @@ class FunctionLoweringHost(Protocol):
     def _zero_cost_support_stack(self, value: set[int]) -> None: ...
     @property
     def _zero_cost_analysis_cache(self) -> ZeroCostAnalysisCache: ...
+    @property
+    def _module_exception_type_names(
+        self,
+    ) -> ClassTableMemo[tuple[tuple[int, str], ...]]: ...
+    @_module_exception_type_names.setter
+    def _module_exception_type_names(
+        self, value: ClassTableMemo[tuple[tuple[int, str], ...]]
+    ) -> None: ...
     @property
     def _capture_parameter_modes(self) -> FunctionCaptureParameterModes: ...
     @_capture_parameter_modes.setter

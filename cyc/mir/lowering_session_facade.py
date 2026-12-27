@@ -30,6 +30,7 @@ from cyc.mir.exception_lowering_state import (
 )
 from cyc.mir.function_contract import (
     ClassCallableFieldStorageMetadata,
+    ClassTableMemo,
     FunctionCaptureParameterModes,
     FunctionExecutionState,
     FunctionModuleState,
@@ -437,6 +438,18 @@ class MirLoweringSessionFacade:
         self, value: RuntimeVrefTargetResolver | None
     ) -> None:
         self._analysis_state.runtime_vref_target_resolver = value
+
+    @property
+    def _module_exception_type_names(
+        self,
+    ) -> ClassTableMemo[tuple[tuple[int, str], ...]]:
+        return self._analysis_state.module_exception_type_names
+
+    @_module_exception_type_names.setter
+    def _module_exception_type_names(
+        self, value: ClassTableMemo[tuple[tuple[int, str], ...]]
+    ) -> None:
+        self._analysis_state.module_exception_type_names = value
 
     @property
     def _zero_cost_analysis_cache(self) -> ZeroCostAnalysisCache:

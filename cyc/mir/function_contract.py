@@ -37,6 +37,7 @@ __all__: list[str] = [
     "MODULE_FINI_FUNCTION_NAME",
     "MODULE_INIT_FUNCTION_NAME",
     "ClassCallableFieldStorageMetadata",
+    "ClassTableMemo",
     "FunctionCaptureParameterModes",
     "FunctionExecutionState",
     "FunctionModuleState",
@@ -120,6 +121,60 @@ class ZeroCostAnalysisCache:
 
 
 @dataclass(slots=True)
+class ClassTableMemo[ValueT]:
+    """A value read from the class table and the class fields of a module lowering.
+
+    Both tables are replaced when another module is lowered and can grow while one is, so
+    the value is used again only while both are the same objects and have the sizes they
+    had when the value was read.
+
+    Attributes:
+        classes: Class table the value was read from; ``None`` before the first reading.
+        class_fields: Class fields the value was read from; ``None`` before then.
+        class_count: Size of the class table when the value was read.
+        field_count: Size of the class fields when the value was read.
+        value: The value; ``None`` before the first reading.
+    """
+
+    classes: dict[str, HirClass] | None = None
+    class_fields: dict[str, dict[str, int]] | None = None
+    class_count: int = 0
+    field_count: int = 0
+    value: ValueT | None = None
+
+    def value_for(
+        self,
+        classes: dict[str, HirClass],
+        class_fields: dict[str, dict[str, int]],
+    ) -> ValueT | None:
+        """Return the value when it was read from these tables and neither grew since."""
+
+        if (
+            self.value is None
+            or self.classes is not classes
+            or self.class_fields is not class_fields
+            or self.class_count != len(classes)
+            or self.field_count != len(class_fields)
+        ):
+            return None
+        return self.value
+
+    def read(
+        self,
+        classes: dict[str, HirClass],
+        class_fields: dict[str, dict[str, int]],
+        value: ValueT,
+    ) -> None:
+        """Keep ``value`` as read from these tables."""
+
+        self.classes = classes
+        self.class_fields = class_fields
+        self.class_count = len(classes)
+        self.field_count = len(class_fields)
+        self.value = value
+
+
+@dataclass(slots=True)
 class MirLoweringAnalysisState:
     """Own the cross-feature effect-analysis cache for MIR lowering."""
 
@@ -133,6 +188,9 @@ class MirLoweringAnalysisState:
     # because every entry was resolved against that table.
     callable_storage_abi_resolver: CallableStorageAbiResolver | None = None
     runtime_vref_target_resolver: RuntimeVrefTargetResolver | None = None
+    module_exception_type_names: ClassTableMemo[tuple[tuple[int, str], ...]] = field(
+        default_factory=ClassTableMemo
+    )
 
     @classmethod
     def create(cls) -> MirLoweringAnalysisState:
