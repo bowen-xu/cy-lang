@@ -141,12 +141,31 @@ class ExceptionRecordUseKindMixin:
             else 0
         )
         use_kind = ExceptBindingUseKind.UNUSED
+        if self.host._expr_references_names(expr.callee, record_view_names):
+            if not isinstance(expr.callee, HirAttr):
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            callee_use_kind = self.expr_exception_record_param_use_kind(
+                record_view_names, expr.callee.obj, visiting=visiting
+            )
+            if callee_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+            use_kind = self.queries.merge_except_binding_use_kinds(
+                use_kind, callee_use_kind
+            )
         for index, arg in enumerate(expr.args):
             param_index = index + receiver_offset
             if not self.host._expr_references_names(arg, record_view_names):
                 continue
             if not self.expr_is_exception_record_view_expr(arg, record_view_names):
-                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                arg_use_kind = self.expr_exception_record_param_use_kind(
+                    record_view_names, arg, visiting=visiting
+                )
+                if arg_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                    return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                use_kind = self.queries.merge_except_binding_use_kinds(
+                    use_kind, arg_use_kind
+                )
+                continue
             if param_index >= len(params):
                 return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             param_use_kind = self.exception_record_param_use_kind(
@@ -161,7 +180,15 @@ class ExceptionRecordUseKindMixin:
             if not self.host._expr_references_names(arg, record_view_names):
                 continue
             if not self.expr_is_exception_record_view_expr(arg, record_view_names):
-                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                arg_use_kind = self.expr_exception_record_param_use_kind(
+                    record_view_names, arg, visiting=visiting
+                )
+                if arg_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                    return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                use_kind = self.queries.merge_except_binding_use_kinds(
+                    use_kind, arg_use_kind
+                )
+                continue
             param = next((param for param in params if param.name == name), None)
             if param is None:
                 return ExceptBindingUseKind.DYNAMIC_PAYLOAD

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from cyc.hir.nodes import (
+    HirAttr,
     HirCall,
     HirExpression,
     HirFunction,
@@ -161,7 +162,26 @@ class ExceptionPayloadGuardCallAnalyzer:
             and (len(params) == len(expr.args) + 1)
             else 0
         )
-        saw_record_arg = False
+        saw_checked_arg = False
+        if self.host._expr_references_names(expr.callee, record_names) or (
+            container_names is not None
+            and self.host._expr_references_names(expr.callee, container_names)
+        ):
+            if not isinstance(expr.callee, HirAttr):
+                return False
+            if self.flow.expr_is_exception_record_view_expr(
+                expr.callee.obj, record_names, container_names
+            ):
+                return False
+            if not self.expr_payload_field_uses_match_type_guard(
+                expr.callee.obj,
+                record_names,
+                guarded_classes,
+                container_names=container_names,
+                visiting=visiting,
+            ):
+                return False
+            saw_checked_arg = True
         for index, arg in enumerate(expr.args):
             if not (
                 self.host._expr_references_names(arg, record_names)
@@ -174,7 +194,16 @@ class ExceptionPayloadGuardCallAnalyzer:
             if not self.flow.expr_is_exception_record_view_expr(
                 arg, record_names, container_names
             ):
-                return False
+                if not self.expr_payload_field_uses_match_type_guard(
+                    arg,
+                    record_names,
+                    guarded_classes,
+                    container_names=container_names,
+                    visiting=visiting,
+                ):
+                    return False
+                saw_checked_arg = True
+                continue
             param_index = index + receiver_offset
             if param_index >= len(params):
                 return False
@@ -182,7 +211,7 @@ class ExceptionPayloadGuardCallAnalyzer:
                 resolved, params[param_index], guarded_classes, visiting=visiting
             ):
                 return False
-            saw_record_arg = True
+            saw_checked_arg = True
         for name, arg in (expr.kwargs or {}).items():
             if not (
                 self.host._expr_references_names(arg, record_names)
@@ -195,7 +224,16 @@ class ExceptionPayloadGuardCallAnalyzer:
             if not self.flow.expr_is_exception_record_view_expr(
                 arg, record_names, container_names
             ):
-                return False
+                if not self.expr_payload_field_uses_match_type_guard(
+                    arg,
+                    record_names,
+                    guarded_classes,
+                    container_names=container_names,
+                    visiting=visiting,
+                ):
+                    return False
+                saw_checked_arg = True
+                continue
             param = next((param for param in params if param.name == name), None)
             if param is None:
                 return False
@@ -203,8 +241,8 @@ class ExceptionPayloadGuardCallAnalyzer:
                 resolved, param, guarded_classes, visiting=visiting
             ):
                 return False
-            saw_record_arg = True
-        return saw_record_arg
+            saw_checked_arg = True
+        return saw_checked_arg
 
     def exception_record_param_payload_uses_match_type_guard(
         self,

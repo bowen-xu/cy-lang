@@ -92,14 +92,40 @@ class ExceptionRecordContainerFlowAnalyzer:
         for index, arg in enumerate(expr.args):
             if not self.host._expr_references_names(arg, container_names):
                 continue
+            param_index = index + receiver_offset
+            if isinstance(arg, HirNameRef) and arg.name in container_names:
+                if param_index >= len(params):
+                    return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                if self.exception_record_container_param_is_safe(
+                    resolved, params[param_index], payload_field_allowed=False
+                ):
+                    use_kind = self.queries.merge_except_binding_use_kinds(
+                        use_kind, ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+                    )
+                    continue
+                if self.exception_record_container_param_is_safe(
+                    resolved, params[param_index], payload_field_allowed=True
+                ):
+                    use_kind = self.queries.merge_except_binding_use_kinds(
+                        use_kind, ExceptBindingUseKind.PAYLOAD_FIELD
+                    )
+                    continue
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             if not any(
                 self.queries.expr_is_exception_record_container_literal_index_path(
                     arg, container_name
                 )
                 for container_name in container_names
             ):
-                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
-            param_index = index + receiver_offset
+                arg_use_kind = self._non_record_container_arg_use_kind(
+                    arg, container_names
+                )
+                if arg_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                    return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                use_kind = self.queries.merge_except_binding_use_kinds(
+                    use_kind, arg_use_kind
+                )
+                continue
             if param_index >= len(params):
                 return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             param_use_kind = self.record_param_use_kind(
@@ -113,14 +139,40 @@ class ExceptionRecordContainerFlowAnalyzer:
         for name, arg in (expr.kwargs or {}).items():
             if not self.host._expr_references_names(arg, container_names):
                 continue
+            param = next((param for param in params if param.name == name), None)
+            if isinstance(arg, HirNameRef) and arg.name in container_names:
+                if param is None:
+                    return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                if self.exception_record_container_param_is_safe(
+                    resolved, param, payload_field_allowed=False
+                ):
+                    use_kind = self.queries.merge_except_binding_use_kinds(
+                        use_kind, ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+                    )
+                    continue
+                if self.exception_record_container_param_is_safe(
+                    resolved, param, payload_field_allowed=True
+                ):
+                    use_kind = self.queries.merge_except_binding_use_kinds(
+                        use_kind, ExceptBindingUseKind.PAYLOAD_FIELD
+                    )
+                    continue
+                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             if not any(
                 self.queries.expr_is_exception_record_container_literal_index_path(
                     arg, container_name
                 )
                 for container_name in container_names
             ):
-                return ExceptBindingUseKind.DYNAMIC_PAYLOAD
-            param = next((param for param in params if param.name == name), None)
+                arg_use_kind = self._non_record_container_arg_use_kind(
+                    arg, container_names
+                )
+                if arg_use_kind is ExceptBindingUseKind.DYNAMIC_PAYLOAD:
+                    return ExceptBindingUseKind.DYNAMIC_PAYLOAD
+                use_kind = self.queries.merge_except_binding_use_kinds(
+                    use_kind, arg_use_kind
+                )
+                continue
             if param is None:
                 return ExceptBindingUseKind.DYNAMIC_PAYLOAD
             param_use_kind = self.record_param_use_kind(resolved, param, visiting)
@@ -129,6 +181,32 @@ class ExceptionRecordContainerFlowAnalyzer:
             use_kind = self.queries.merge_except_binding_use_kinds(
                 use_kind, param_use_kind
             )
+        return use_kind
+
+    def _non_record_container_arg_use_kind(
+        self,
+        arg: HirExpression,
+        container_names: set[str],
+    ) -> ExceptBindingUseKind:
+        use_kind = ExceptBindingUseKind.UNUSED
+        for container_name in container_names:
+            if not self.host._expr_references_names(arg, {container_name}):
+                continue
+            if self.expr_references_exception_record_container_only_as_safe_view(
+                arg, container_name, payload_field_allowed=False
+            ):
+                use_kind = self.queries.merge_except_binding_use_kinds(
+                    use_kind, ExceptBindingUseKind.ZERO_COST_RECORD_VIEW
+                )
+                continue
+            if self.expr_references_exception_record_container_only_as_safe_view(
+                arg, container_name, payload_field_allowed=True
+            ):
+                use_kind = self.queries.merge_except_binding_use_kinds(
+                    use_kind, ExceptBindingUseKind.PAYLOAD_FIELD
+                )
+                continue
+            return ExceptBindingUseKind.DYNAMIC_PAYLOAD
         return use_kind
 
 
