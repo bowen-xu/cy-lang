@@ -5,8 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
-from cyc.hir.nodes import HirType, HirVarDecl
+from cyc.hir.nodes import HirClass, HirType, HirVarDecl
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupRangeContext
+from cyc.mir.cleanup_entry_index import CleanupEntryIndex, CleanupEntryList
+from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.cleanup_state import MirCleanupLoweringState
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import (
@@ -20,7 +22,7 @@ from cyc.mir.exception_lowering_contract import (
     ExceptionTryTransferFrame,
 )
 from cyc.mir.function_contract import MirFunctionContextState
-from cyc.mir.ir import MirBasicBlock
+from cyc.mir.ir import MirBasicBlock, MirVar
 from cyc.mir.lower_contract import FinallyFrame
 
 __all__: list[str] = [
@@ -139,6 +141,16 @@ class ExceptionLoweringStateMixin:
             _ = value
 
     @property
+    def _var_map(self) -> dict[str, MirVar]:
+        """Return the active variable map for standalone exception lowering probes."""
+
+        return self._function_context.variables
+
+    @_var_map.setter
+    def _var_map(self, value: dict[str, MirVar]) -> None:
+        self._function_context.variables = value
+
+    @property
     def _cleanup_vars(self) -> list[CleanupEntry]:
         """Return the shared cleanup ownership list for the current function."""
 
@@ -147,6 +159,37 @@ class ExceptionLoweringStateMixin:
     @_cleanup_vars.setter
     def _cleanup_vars(self, value: list[CleanupEntry]) -> None:
         self._cleanup_state.entries = value
+
+    @property
+    def _class_field_guard_state(self) -> dict[str, tuple[MirVar, MirVar, str]]:
+        """Return per-allocation field-guard descriptors owned by cleanup state."""
+
+        return self._cleanup_state.class_field_guard_state
+
+    @_class_field_guard_state.setter
+    def _class_field_guard_state(
+        self, value: dict[str, tuple[MirVar, MirVar, str]]
+    ) -> None:
+        self._cleanup_state.class_field_guard_state = value
+
+    @property
+    def _reusable_cleanup_landing_pads(self) -> list[CleanupLandingPad]:
+        """Return recorded landing pads available for reuse in the active function."""
+
+        return self._cleanup_state.reusable_landing_pads
+
+    @_reusable_cleanup_landing_pads.setter
+    def _reusable_cleanup_landing_pads(self, value: list[CleanupLandingPad]) -> None:
+        self._cleanup_state.reusable_landing_pads = value
+
+    @property
+    def _cached_cleanup_entry_index(self) -> CleanupEntryIndex | None:
+        """Return the cached cleanup entry index, if already constructed."""
+
+        return self._cleanup_state.cleanup_entry_index
+
+    def _set_cached_cleanup_entry_index(self, value: CleanupEntryIndex | None) -> None:
+        self._cleanup_state.cleanup_entry_index = value
 
     @property
     def _scope_stack(self) -> list[int]:
@@ -387,12 +430,15 @@ class ExceptionLoweringStateMixin:
     def _propagating_exception_cleanup(self, value: bool) -> None:
         self._cleanup_state.propagating_exception_cleanup = value
 
+    _classes: dict[str, HirClass]
+
     def __init__(self) -> None:
         # Composition root installs context before delegating MRO; standalone EH probes also require a minimal context.
         self._function_context = MirFunctionContextState.create()
         self._cleanup_state = MirCleanupLoweringState.create()
+        self._classes = {}
         self._current_block = cast(MirBasicBlock, cast(object, None))
-        self._cleanup_vars = []
+        self._cleanup_vars = CleanupEntryList()
         self._scope_stack = []
         self._zero_cost_eh_region_stack = []
         self._reset_exception_lowering_state()
@@ -408,9 +454,15 @@ class ExceptionLoweringStateMixin:
         self._current_block = block
 
     def replace_cleanup_entries(self, entries: list[CleanupEntry]) -> None:
-        """Atomically replace the cleanup ownership list of the current function."""
+        """Atomically replace the cleanup ownership list of the current function.
 
-        self._cleanup_vars = entries
+        A list made elsewhere is copied into one that counts the changes the cleanup entry
+        index needs to see (``CleanupEntryList``).
+        """
+
+        self._cleanup_vars = (
+            entries if isinstance(entries, CleanupEntryList) else CleanupEntryList(entries)
+        )
 
     def replace_zero_cost_catch_cleanup_stack(
         self,

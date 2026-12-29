@@ -15,6 +15,11 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbiResolver
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo, CleanupRangeContext
+from cyc.mir.cleanup_entry_index import (
+    CleanupEntryIndex,
+    CleanupEntryList,
+    WatchedVariableMap,
+)
 from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.cleanup_state import MirCleanupLoweringState
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
@@ -951,6 +956,13 @@ class MirLoweringSessionFacade:
     def _reusable_cleanup_landing_pads(self, value: list[CleanupLandingPad]) -> None:
         self._cleanup_state.reusable_landing_pads = value
 
+    @property
+    def _cached_cleanup_entry_index(self) -> CleanupEntryIndex | None:
+        return self._cleanup_state.cleanup_entry_index
+
+    def _set_cached_cleanup_entry_index(self, value: CleanupEntryIndex | None) -> None:
+        self._cleanup_state.cleanup_entry_index = value
+
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """Switch the active block through the controlled session boundary."""
 
@@ -987,12 +999,26 @@ class MirLoweringSessionFacade:
         )
 
     def apply_function_execution_state(self, state: FunctionExecutionState) -> None:
-        """Install one function execution state snapshot atomically."""
+        """Install one function execution state snapshot atomically.
 
+        The cleanup entry index follows the entries and the bindings of a function through
+        containers that report their changes (``CleanupEntryList``, ``WatchedVariableMap``). A
+        state that holds plain ones gets these here, in the state as well as in the lowerer.
+        """
+
+        variables = state.variables
+        if not isinstance(variables, WatchedVariableMap):
+            variables = WatchedVariableMap()
+            variables.update(state.variables)
+            state.variables = variables
+        entries = state.cleanup_entries
+        if not isinstance(entries, CleanupEntryList):
+            entries = CleanupEntryList(entries)
+            state.cleanup_entries = entries
         self._current_func = cast(MirFunction, state.current_function)
         self._current_block = cast(MirBasicBlock, state.current_block)
-        self._var_map = state.variables
-        self._cleanup_vars = state.cleanup_entries
+        self._var_map = variables
+        self._cleanup_vars = entries
         self._by_ref_capture_names = state.by_ref_capture_names
         self._capture_parameter_modes = state.capture_parameter_modes
         self._current_function_origin_module = state.current_origin_module

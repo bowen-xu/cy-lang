@@ -2,26 +2,25 @@
 
 from __future__ import annotations
 
-from cyc.mir.exception_lowering_host import ExceptionLoweringHost
-
-__all__: list[str] = ["ExceptionRaiseDispatchMixin"]
+from typing import final
 
 from cyc.hir.nodes import (
     HirCall,
+    HirClass,
     HirFunction,
     HirNameRef,
     HirRaise,
     HirUrefType,
 )
 from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.cleanup_entry_index import CleanupEntryIndex
 from cyc.mir.cleanup_landing_pads import (
     ClassCleanupEntryState,
     CleanupLandingPad,
-    cleanup_landing_pad_entry_states,
-    find_cleanup_landing_pad_to_continue,
+    class_cleanup_entry_state,
+    cleanup_entry_is_skipped_at_function_exit,
     separate_cleanup_landing_pad_body,
 )
-from cyc.mir.cleanup_models import mir_hir_type, required_class_cleanup_metadata
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     FINALLY_BODY_UNWIND_REGION_NAME,
@@ -35,6 +34,7 @@ from cyc.mir.eh import (
     MirThrowTerminator,
     store_exception_slot,
 )
+from cyc.mir.exception_lowering_host import ExceptionLoweringHost
 from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
@@ -43,6 +43,80 @@ from cyc.mir.ir import (
     MirVar,
     Opcode,
 )
+
+__all__: list[str] = ["ExceptionRaiseDispatchMixin"]
+
+
+@final
+class _LowererCleanupIndexHost:
+    """Adapt ``ExceptionLoweringHost`` to the public ``CleanupEntryIndexHost`` protocol."""
+
+    __slots__ = ("_host",)
+
+    def __init__(self, host: ExceptionLoweringHost) -> None:
+        self._host = host
+
+    @property
+    def cleanup_entries(self) -> list[CleanupEntry]:
+        """Return the active cleanup entry list."""
+
+        return self._host._cleanup_vars
+
+    @property
+    def variables(self) -> dict[str, MirVar]:
+        """Return the active variable binding map."""
+
+        return self._host._var_map
+
+    @property
+    def current_function(self) -> MirFunction:
+        """Return the MIR function currently being lowered."""
+
+        return self._host._current_func
+
+    @property
+    def classes(self) -> dict[str, HirClass]:
+        """Return the active class table."""
+
+        return self._host._classes
+
+    @property
+    def class_field_guards(self) -> dict[str, tuple[MirVar, MirVar, str]]:
+        """Return per-allocation field-guard descriptors for the active function."""
+
+        return self._host._class_field_guard_state
+
+    def allocation_for_name(self, name: str) -> MirVar | None:
+        """Resolve the storage allocation for ``name`` in the active function."""
+
+        return self._host._alloc_for_name(name)
+
+    def class_cleanup_entry_state(
+        self, entry: CleanupEntry
+    ) -> ClassCleanupEntryState | None:
+        """Return the pad-sharing state for a class cleanup entry, or ``None``."""
+
+        return self._host._class_cleanup_entry_state(entry)
+
+    def cleanup_entry_has_effect(self, entry: CleanupEntry) -> bool:
+        """Report whether emitting cleanup for ``entry`` produces instructions."""
+
+        return self._host._cleanup_entry_has_effect(entry)
+
+    def cleanup_entry_is_skipped_at_function_exit(self, entry: CleanupEntry) -> bool:
+        """Report whether full-list exit cleanup emits nothing for ``entry``."""
+
+        return self._host._cleanup_entry_is_skipped_at_function_exit(entry)
+
+    def cleanup_entry_is_skipped_in_scope(self, entry: CleanupEntry) -> bool:
+        """Report whether scope temporary cleanup emits nothing for ``entry``."""
+
+        return self._host._cleanup_entry_is_skipped_in_scope(entry)
+
+    def temp_cleanup_entries_with_effect(self, start: int) -> list[CleanupEntry]:
+        """Return compiler temporaries from ``start`` onward that emit cleanup."""
+
+        return self._host._temp_cleanup_entries_with_effect(start)
 
 
 class ExceptionRaiseDispatchMixin:
@@ -286,26 +360,24 @@ class ExceptionRaiseDispatchMixin:
             is_function_exit and self._constructor_cleanup_has_initialized_fields()
         )
 
+    def _cleanup_entry_index(self: ExceptionLoweringHost) -> CleanupEntryIndex:
+        """Return the cleanup entry index for the active lowering session."""
+
+        index = self._cached_cleanup_entry_index
+        if index is None:
+            index = CleanupEntryIndex(_LowererCleanupIndexHost(self))
+            self._set_cached_cleanup_entry_index(index)
+        return index
+
     def _class_cleanup_entry_state(
         self: ExceptionLoweringHost, entry: CleanupEntry
     ) -> ClassCleanupEntryState | None:
         """Describe the destruction of a class cleanup entry; other kinds cannot share a pad."""
 
-        if entry.kind != "class":
-            return None
-        metadata = required_class_cleanup_metadata(entry)
-        flag = metadata.initialized_flag
-        allocation = self._alloc_for_name(entry.variable_name)
-        return ClassCleanupEntryState(
-            entry=entry,
-            class_name=metadata.class_name,
-            flag=flag,
-            flag_type=None if flag is None else mir_hir_type(flag),
-            allocation=allocation,
-            moved=self._cleanup_owner_moved("class", allocation),
-            field_guard=None
-            if allocation is None
-            else self._class_field_guard_state.get(allocation.name),
+        return class_cleanup_entry_state(
+            entry,
+            allocation=self._alloc_for_name(entry.variable_name),
+            class_field_guards=self._class_field_guard_state,
         )
 
     def _cleanup_entry_is_skipped_at_function_exit(
@@ -317,16 +389,19 @@ class ExceptionRaiseDispatchMixin:
         entry without a class name is known to emit nothing.
         """
 
-        if self._cleanup_owner_moved(entry.kind, self._alloc_for_name(entry.variable_name)):
-            return True
-        return entry.kind == "class" and required_class_cleanup_metadata(entry).class_name is None
+        return cleanup_entry_is_skipped_at_function_exit(
+            entry,
+            allocation=self._alloc_for_name(entry.variable_name),
+        )
 
     def _cleanup_entry_is_skipped_in_scope(
         self: ExceptionLoweringHost, entry: CleanupEntry
     ) -> bool:
         """Report whether the cleanup of compiler temporaries emits nothing for an entry."""
 
-        return not entry.variable_name.startswith("%") or not self._cleanup_entry_has_effect(entry)
+        return not entry.variable_name.startswith(
+            "%"
+        ) or not self._cleanup_entry_has_effect(entry)
 
     def _temp_cleanup_entries_with_effect(
         self: ExceptionLoweringHost, start: int
@@ -361,13 +436,11 @@ class ExceptionRaiseDispatchMixin:
         function = self._current_func
         if not pads or not function:
             return None
-        return find_cleanup_landing_pad_to_continue(
+        return self._cleanup_entry_index().pad_to_continue(
             pads,
-            self._cleanup_vars,
             function=function,
             parent_unwind_label=parent_unwind_label,
             start=0 if is_function_exit else start,
-            entry_state=self._class_cleanup_entry_state,
         )
 
     def _cleanup_landing_pad_serves(
@@ -378,12 +451,8 @@ class ExceptionRaiseDispatchMixin:
     ) -> bool:
         """Report whether a recorded pad destroys everything a pad lowered here would."""
 
-        if is_function_exit:
-            newer_entry_is_silent = self._cleanup_entry_is_skipped_at_function_exit
-        else:
-            newer_entry_is_silent = self._cleanup_entry_is_skipped_in_scope
-        return all(
-            newer_entry_is_silent(entry) for entry in self._cleanup_vars[pad.covered :]
+        return self._cleanup_entry_index().newer_entries_are_silent(
+            pad.covered, is_function_exit=is_function_exit
         )
 
     def _continue_cleanup_landing_pad(
@@ -404,29 +473,27 @@ class ExceptionRaiseDispatchMixin:
         *,
         is_function_exit: bool,
         end_block: MirBasicBlock,
+        continued: CleanupLandingPad | None = None,
     ) -> None:
-        """Record a landing pad whose destruction depends on nothing but the cleanup list."""
+        """Record a landing pad whose destruction depends on nothing but the cleanup list.
+
+        Args:
+            continued: The recorded pad whose body the new one continues into, if any.
+        """
 
         function = self._current_func
         if not function or not self._cleanup_landing_pads_depend_on_the_cleanup_list(
             is_function_exit
         ):
             return
-        entries = self._cleanup_vars
-        first = 0 if is_function_exit else start
-        states = cleanup_landing_pad_entry_states(entries, first, self._class_cleanup_entry_state)
-        if states is None:
-            return
-        self._reusable_cleanup_landing_pads.append(
-            CleanupLandingPad(
-                label,
-                parent_unwind_label,
-                first,
-                len(entries),
-                states,
-                function=function,
-                end_block=end_block,
-            )
+        _ = self._cleanup_entry_index().record_pad(
+            self._reusable_cleanup_landing_pads,
+            label,
+            parent_unwind_label,
+            start,
+            is_function_exit=is_function_exit,
+            end_block=end_block,
+            continued=continued,
         )
 
     def _zero_cost_function_cleanup_unwind_label(
@@ -490,7 +557,12 @@ class ExceptionRaiseDispatchMixin:
         end_block = self._current_block
         self.activate_mir_block(saved_block)
         self._remember_cleanup_landing_pad(
-            cleanup_block.label, None, 0, is_function_exit=True, end_block=end_block
+            cleanup_block.label,
+            None,
+            0,
+            is_function_exit=True,
+            end_block=end_block,
+            continued=continued,
         )
         return cleanup_block.label
 
@@ -500,7 +572,9 @@ class ExceptionRaiseDispatchMixin:
         if self._dynamic_cleanup_stack is not None:
             return True
         cleanup_vars = self._cleanup_vars
-        has_cleanup = self._cleanup_range_has_effect(0, len(cleanup_vars))
+        has_cleanup = bool(cleanup_vars) and self._cleanup_entry_index().range_has_effect(
+            0, len(cleanup_vars)
+        )
         return has_cleanup or self._constructor_cleanup_has_initialized_fields()
 
     def _zero_cost_remaining_cleanup_unwind_label(
@@ -615,19 +689,26 @@ class ExceptionRaiseDispatchMixin:
         cleanup_vars = self._cleanup_vars
         start = self._active_zero_cost_cleanup_start(scope_stack[-1] if scope_stack else 0)
         is_function_exit = self._is_function_exit_unwind_label(parent_unwind_label)
-        temp_entries = (
-            [] if is_function_exit else self._temp_cleanup_entries_with_effect(start)
-        )
         if is_function_exit:
             has_cleanup = (
                 self._dynamic_cleanup_stack is not None
-                or self._cleanup_range_has_effect(0, len(cleanup_vars))
+                or (
+                    bool(cleanup_vars)
+                    and self._cleanup_entry_index().range_has_effect(
+                        0, len(cleanup_vars)
+                    )
+                )
                 or self._constructor_cleanup_has_initialized_fields()
             )
         else:
-            has_cleanup = bool(temp_entries)
+            has_cleanup = (
+                start < len(cleanup_vars)
+                and self._cleanup_entry_index().scope_has_effect(start)
+            )
         if not has_cleanup:
             return parent_unwind_label
+
+        index = self._cleanup_entry_index()
 
         continued = self._cleanup_landing_pad_to_continue(
             parent_unwind_label, start, is_function_exit=is_function_exit
@@ -678,7 +759,7 @@ class ExceptionRaiseDispatchMixin:
                     self._emit_cleanup_range(continued.covered, len(cleanup_vars))
                 else:
                     self._emit_temp_cleanup_entries(
-                        self._temp_cleanup_entries_with_effect(continued.covered),
+                        index.temp_entries_with_effect(continued.covered),
                         active_unwind=False,
                     )
             elif is_function_exit:
@@ -688,7 +769,9 @@ class ExceptionRaiseDispatchMixin:
                     self._emit_cleanup_range(0, len(cleanup_vars))
                 self._emit_constructor_initialized_fields_cleanup()
             else:
-                self._emit_temp_cleanup_entries(temp_entries, active_unwind=False)
+                self._emit_temp_cleanup_entries(
+                    index.temp_entries_with_effect(start), active_unwind=False
+                )
         finally:
             _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing_state)
         active_cleanup_block = self._current_block
@@ -711,6 +794,7 @@ class ExceptionRaiseDispatchMixin:
             start,
             is_function_exit=is_function_exit,
             end_block=active_cleanup_block,
+            continued=continued,
         )
         return cleanup_block.label
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Literal
+from typing import Literal, cast
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.grounding.grounding_space import GLOBAL_FUNCTIONS, primitive_methods
@@ -61,6 +61,7 @@ COMPILER_INTRINSICS = (
 __all__: list[str] = [
     "COMPILER_INTRINSICS",
     "GROUNDED_FUNCTIONS",
+    "OWNERSHIP_CHANGES",
     "PRIMITIVE_METHODS",
     "CallClassSnapshotGuard",
     "CleanupOwnershipKind",
@@ -78,6 +79,7 @@ __all__: list[str] = [
     "MirTypeObjectStaticWitnessTable",
     "MirVar",
     "Opcode",
+    "OwnershipChanges",
 ]
 
 
@@ -203,6 +205,44 @@ class CallClassSnapshotGuard:
     released: bool = False
 
 
+class OwnershipChanges:
+    """The MIR variables whose ownership flags changed, oldest first.
+
+    A ``MirVar`` puts itself here whenever it changes an ownership flag. The cleanup lowering
+    keeps what it read off those flags and follows this record instead of reading every variable
+    again at every call site (``cyc.mir.cleanup_entry_index``). A reader remembers how far it
+    has read. The record keeps a bounded part of the history: a reader that fell behind its
+    front looks at every variable of its own again.
+    """
+
+    __slots__: tuple[str, ...] = ("capacity", "first", "variables")
+
+    capacity: int
+    first: int
+    variables: list[MirVar]
+
+    def __init__(self, capacity: int) -> None:
+        self.capacity = capacity
+        # Index of ``variables[0]`` in the whole history.
+        self.first = 0
+        self.variables = []
+
+    def record(self, variable: MirVar) -> None:
+        """Append ``variable`` to the bounded ownership-change history."""
+
+        variables = self.variables
+        if len(variables) >= self.capacity:
+            dropped = self.capacity // 2
+            del variables[:dropped]
+            self.first += dropped
+        variables.append(variable)
+
+
+# The variables do not know who reads their ownership flags: MIR lowering and codegen change
+# them on the same variables, so the record belongs to the module.
+OWNERSHIP_CHANGES: OwnershipChanges = OwnershipChanges(capacity=4096)
+
+
 @dataclass
 class MirVar:
     """Represents a MIR virtual register or stack slot and holds value ownership state."""
@@ -269,6 +309,7 @@ class MirVar:
 
         self._callable_env_owned = owned
         self._callable_env_moved = False
+        OWNERSHIP_CHANGES.record(self)
 
     @property
     def callable_environment_was_moved(self) -> bool:
@@ -286,6 +327,7 @@ class MirVar:
         if not self._callable_env_owned or self._callable_env_moved:
             return False
         self._callable_env_moved = True
+        OWNERSHIP_CHANGES.record(self)
         return True
 
     @property
@@ -299,6 +341,7 @@ class MirVar:
 
         self._tuple_env_owned = owned
         self._tuple_env_moved = False
+        OWNERSHIP_CHANGES.record(self)
 
     @property
     def tuple_environment_was_moved(self) -> bool:
@@ -316,6 +359,7 @@ class MirVar:
         if not self._tuple_env_owned or self._tuple_env_moved:
             return False
         self._tuple_env_moved = True
+        OWNERSHIP_CHANGES.record(self)
         return True
 
     def reset_environment_ownership_transfers(self) -> None:
@@ -323,6 +367,7 @@ class MirVar:
 
         self._callable_env_moved = False
         self._tuple_env_moved = False
+        OWNERSHIP_CHANGES.record(self)
 
     def cleanup_ownership_was_moved(self, kind: CleanupOwnershipKind) -> bool:
         """Reports whether the specified aggregate cleanup ownership has been transferred."""
@@ -331,7 +376,7 @@ class MirVar:
             return self._array_moved
         if kind == "class":
             return self._class_moved
-        if kind == "variant":
+        if cast(object, kind) == "variant":
             return self._variant_moved
         return False
 
@@ -342,7 +387,7 @@ class MirVar:
             return self._array_owned
         if kind == "class":
             return self._class_owned
-        if kind == "variant":
+        if cast(object, kind) == "variant":
             return self._variant_owned
         return False
 
@@ -373,6 +418,7 @@ class MirVar:
             self._class_moved = moved
         elif kind == "variant":
             self._variant_moved = moved
+        OWNERSHIP_CHANGES.record(self)
 
     def reset_cleanup_ownership_transfers(self) -> None:
         """Resets all cleanup ownership states after storage reinitialization."""
