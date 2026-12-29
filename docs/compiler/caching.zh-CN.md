@@ -48,7 +48,7 @@ Cy 的缓存分三层，归属不同：
 ### 1.4 命令行行为
 
 - `cy build` 始终输出 `Built: <产物>`；目标最新时另在 stderr 输出一行 `Up to date: <产物>`，并在 `CY_PROGRESS=1` 流中报告 `build.up_to_date` 阶段，而不是各编译阶段。
-- `--force-build` 在目标最新时也强制重建；`CY_BUILD_CACHE=0` 对整个 shell 会话关闭目标级缓存与 §2 的前端产物，是排查构建问题时排除缓存因素最快的办法。`--profile` 记录的是实际执行的路径，要剖析未变更目标的完整构建，需加上 `--force-build`。
+- `--force-build` 在目标最新时也强制重建；重建的结果与其他构建一样记录，因此下一次不带它的构建会得到最新状态。`CY_BUILD_CACHE=0` 对整个 shell 会话关闭目标级缓存与 §2 的前端产物，是排查构建问题时排除缓存因素最快的办法。`--profile` 记录的是实际执行的路径，要剖析未变更目标的完整构建，需加上 `--force-build`。
 - `--explain` 让 `build` 与 `run` 说出这样做的原因。目标被保留时，在 `Up to date:` 之后输出 `Inputs, options, toolchain, and artifacts are what the build stamp recorded.`；目标被重建时输出 `Rebuilding <目标>: <原因>`。原因指出 §1.3 中第一个未通过的检查，例如 `input changed: <文件>` 或 `build options changed: opt_level`；也可能是缓存已关闭、强制重建，或尚无构建戳。
 - `--verify-cache` 对缓存本会保留的目标，按缓存关闭的方式重建一次，并把结果与缓存记录的内容比较：每个产物（`cy run` 则是镜像）都相同时输出 `Verified:`，有一个不同则输出 `Cache mismatch:` 并以状态 1 退出。重建会就地写入产物，但不动构建戳，因此验证通过的构建戳仍然有效，不一致的构建戳会让下一次构建重建。修改编译器或缓存之后，在真实项目上运行一次：它就是 §1.3 的检验。它不能与 `--force-build` 同用，不接受已关闭的缓存，也不接受 `--emit static-archive`，因为两次相同的静态归档字节并不相同。
 - `cy cache status` 显示缓存根目录及各目录占用；`cy cache prune [--days N]` 清理目标或依赖源已不存在的构建戳及其产物，以及超过 `N` 天（默认 30）未使用的按内容命名的缓存条目（`cylib-templates`、`cylib-objects`、`cyd`、`dependency-objects`）。使用条目会刷新它的记录时间，至多每天一次。没有任何构建戳引用的已存储 run 镜像或依赖目标文件，也在超过同样天数后删除：构建在写出它之后、记录构建戳之前中止，就会留下这种文件。`cy cache clear` 移除全部缓存目录。同样的修剪还会在写戳之后至多每天自动执行一次，避免临时目录里的构建不断累积。

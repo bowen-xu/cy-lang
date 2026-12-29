@@ -251,6 +251,73 @@ class BuildCacheIntegrationTests(_CachedCliProject):
         self._assert_rebuilt(forced)
         self.assertEqual(artifact.read_bytes(), digest)
 
+    def test_forced_build_records_what_it_built(self) -> None:
+        project, source, artifact = self._hello_project()
+
+        _ = self._build(project, str(source), "-o", str(artifact), "--force-build")
+
+        self.assertIn(
+            UP_TO_DATE, self._build(project, str(source), "-o", str(artifact)).stderr
+        )
+        self.assertEqual(_artifact_output(artifact), "Hello, Cy!\n")
+
+    def test_forced_build_records_the_options_it_was_given(self) -> None:
+        project, source, artifact = self._hello_project()
+        _ = self._build(project, str(source), "-o", str(artifact))
+
+        _ = self._build(
+            project, "-O2", str(source), "-o", str(artifact), "--force-build"
+        )
+        stamp = decode_stamp(self._stamp_for(artifact).read_bytes())
+
+        self.assertEqual(stamp.key_factors["opt_level"], "2")
+        self.assertIn(
+            UP_TO_DATE,
+            self._build(project, "-O2", str(source), "-o", str(artifact)).stderr,
+        )
+        self._assert_rebuilt(self._build(project, str(source), "-o", str(artifact)))
+
+    def test_failed_forced_build_leaves_the_previous_stamp(self) -> None:
+        project, source, artifact = self._hello_project()
+        _ = self._build(project, str(source), "-o", str(artifact))
+        stamp = self._stamp_for(artifact).read_bytes()
+
+        _ = source.write_text(BROKEN_SOURCE, encoding="utf-8")
+        failed = self._cy(
+            "build", str(source), "-o", str(artifact), "--force-build", cwd=project
+        )
+        self.assertEqual(failed.returncode, 1)
+
+        _ = source.write_text(HELLO_SOURCE, encoding="utf-8")
+        self.assertEqual(self._stamp_for(artifact).read_bytes(), stamp)
+        self.assertIn(
+            UP_TO_DATE, self._build(project, str(source), "-o", str(artifact)).stderr
+        )
+
+    def test_forced_build_records_the_dependency_sources(self) -> None:
+        project = self._new_project()
+        source = self._write(project, "main.cy", HELLO_SOURCE)
+        dependency = self._write(project, "dep.cy", DEPENDENCY_SOURCE)
+        artifact = project / "with-dep"
+        command = (
+            "--dependency-source",
+            str(dependency),
+            str(source),
+            "-o",
+            str(artifact),
+        )
+
+        _ = self._build(project, *command, "--force-build")
+        self.assertIn(UP_TO_DATE, self._build(project, *command).stderr)
+
+        _ = dependency.write_text(
+            DEPENDENCY_SOURCE.replace("99", "77"), encoding="utf-8"
+        )
+        rebuilt = self._build(project, *command)
+
+        self._assert_rebuilt(rebuilt)
+        self.assertEqual(_artifact_output(artifact), "77\nHello, Cy!\n")
+
     def test_deleted_or_modified_artifact_rebuilds(self) -> None:
         project, source, artifact = self._hello_project()
         _ = self._build(project, str(source), "-o", str(artifact))
@@ -495,6 +562,21 @@ class RunCacheIntegrationTests(_CachedCliProject):
         self.assertEqual(second.stdout, "Goodbye, Cy!\n")
         self.assertIn(COMPILING, second.stderr)
 
+    def test_forced_run_records_its_image(self) -> None:
+        project = self._new_project()
+        source = self._write(project, "main.cy", HELLO_SOURCE)
+
+        first = self._cy("run", str(source), "--force-build", cwd=project)
+        second = self._cy("run", str(source), cwd=project)
+
+        for result in (first, second):
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "Hello, Cy!\n")
+        self.assertIn(COMPILING, first.stderr)
+        self.assertNotIn(UP_TO_DATE, first.stderr)
+        self.assertIn(UP_TO_DATE, second.stderr)
+        self.assertNotIn(COMPILING, second.stderr)
+
     def test_run_reports_program_failures_unchanged(self) -> None:
         project = self._new_project()
         source = self._write(project, "main.cy", BROKEN_SOURCE)
@@ -560,6 +642,19 @@ class CacheExplainAndVerifyIntegrationTests(_CachedCliProject):
             f"Rebuilding {artifact}: the build cache is off (CY_BUILD_CACHE=0)",
             explained.stderr,
         )
+
+    def test_build_explains_a_forced_rebuild_and_records_it(self) -> None:
+        project, source, artifact = self._hello_project()
+        _ = self._build(project, str(source), "-o", str(artifact))
+
+        forced = self._build(
+            project, "--explain", "--force-build", str(source), "-o", str(artifact)
+        )
+        kept = self._build(project, "--explain", str(source), "-o", str(artifact))
+
+        self.assertIn(f"Rebuilding {artifact}: a rebuild was forced", forced.stderr)
+        self.assertNotIn(UP_TO_DATE, forced.stderr)
+        self.assertIn(f"{UP_TO_DATE} {artifact}", kept.stderr)
 
     def test_build_verification_rebuilds_in_place_and_keeps_the_stamp(self) -> None:
         project, source, artifact = self._hello_project()
