@@ -310,9 +310,9 @@ class ExceptionFinallyBodyAnalysisMixin:
                     nested, HirDel
                 ) and not self._del_stmt_supports_zero_cost_fast_path(nested):
                     return False
-                if self._stmt_contains_call_expr(nested):
-                    if check_statement_calls(nested):
-                        continue
+                if self._stmt_contains_call_expr(nested) and not check_statement_calls(
+                    nested
+                ):
                     return False
                 self._update_clean_callable_context_from_stmt(
                     nested,
