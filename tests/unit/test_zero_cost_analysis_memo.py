@@ -24,6 +24,14 @@ type _Question = tuple[
     HirFunction | None, set[int] | ExceptionUnwindAnalysisState | None
 ]
 
+
+class _HiddenStateSet(set[int]):
+    """Represent an unmodeled ``set`` subclass whose extra state is unknown to the memo."""
+
+
+class _HiddenStateUnwindSubclass(ExceptionUnwindAnalysisState):
+    """Represent a future ``ExceptionUnwindAnalysisState`` subclass with unmodeled fields."""
+
 _NESTED_CALLS: Final[str] = (
     "def g(xs: list[int64]) -> int64:\n"
     "    return xs[0]\n"
@@ -212,13 +220,91 @@ class ZeroCostAnalysisMemoTests(unittest.TestCase):
         host = _Host()
         statement = HirTry(body=[], except_clauses=[])
         host.questions = [
-            (None, ExceptionUnwindAnalysisState({1})),
-            (None, ExceptionUnwindAnalysisState({1})),
+            (None, _HiddenStateSet({1})),
+            (None, _HiddenStateSet({1})),
+            (None, _HiddenStateUnwindSubclass({1})),
+            (None, _HiddenStateUnwindSubclass({1})),
         ]
 
         self.assertTrue(host.ask(statement))
 
-        # The first question carries no state; it is the only one answered from the cache.
+        # Neither unmodeled set subclasses nor subclasses of ExceptionUnwindAnalysisState
+        # may silently reuse a parent description that omits subclass fields.
+        self.assertEqual(host.computed, 5)
+
+    def test_equal_unwind_analysis_states_hit_the_cache_and_keep_targets_alive(
+        self,
+    ) -> None:
+        host = _Host()
+        statement = HirTry(body=[], except_clauses=[])
+        target = HirFunction(name="target")
+        first_state = ExceptionUnwindAnalysisState({1, 2})
+        first_state.clean_static_target_stack.append({"cb": target})
+        second_state = ExceptionUnwindAnalysisState({2, 1})
+        second_state.clean_static_target_stack.append({"cb": target})
+        host.questions = [
+            (None, first_state),
+            (None, second_state),
+        ]
+
+        self.assertTrue(host.ask(statement))
+
+        # Initial no-state question + one unique ExceptionUnwindAnalysisState question.
+        self.assertEqual(host.computed, 2)
+        # First call keeps ``statement`` (1); first unwind-state call keeps ``statement`` + ``target`` (+2 = 3).
+        self.assertGreaterEqual(host.kept, 3)
+
+    def test_unwind_analysis_states_with_different_static_target_stacks_do_not_collide(
+        self,
+    ) -> None:
+        host = _Host()
+        statement = HirTry(body=[], except_clauses=[])
+        first_target = HirFunction(name="first_target")
+        second_target = HirFunction(name="second_target")
+
+        empty_stack = ExceptionUnwindAnalysisState({1})
+        bound_first = ExceptionUnwindAnalysisState({1})
+        bound_first.clean_static_target_stack.append({"cb": first_target})
+        bound_second = ExceptionUnwindAnalysisState({1})
+        bound_second.clean_static_target_stack.append({"cb": second_target})
+        bound_other_param = ExceptionUnwindAnalysisState({1})
+        bound_other_param.clean_static_target_stack.append({"other": first_target})
+        shadowed_empty_inner = ExceptionUnwindAnalysisState({1})
+        shadowed_empty_inner.clean_static_target_stack.extend(
+            [{"cb": first_target}, {}]
+        )
+
+        host.questions = [
+            (None, empty_stack),
+            (None, bound_first),
+            (None, bound_second),
+            (None, bound_other_param),
+            (None, shadowed_empty_inner),
+        ]
+
+        self.assertTrue(host.ask(statement))
+
+        # Initial None question + 5 distinct static-target-stack states with identical visiting={1}.
+        self.assertEqual(host.computed, 6)
+
+    def test_unwind_analysis_state_computed_under_an_assumption_is_not_kept(
+        self,
+    ) -> None:
+        host = _Host()
+        statement = HirTry(body=[], except_clauses=[])
+        target = HirFunction(name="target")
+        first_state = ExceptionUnwindAnalysisState({1})
+        first_state.clean_static_target_stack.append({"cb": target})
+        second_state = ExceptionUnwindAnalysisState({1})
+        second_state.clean_static_target_stack.append({"cb": target})
+        host.assumes = True
+        host.questions = [
+            (None, first_state),
+            (None, second_state),
+        ]
+
+        self.assertTrue(host.ask(statement))
+
         self.assertEqual(host.computed, 3)
 
 
@@ -241,4 +327,4 @@ class ZeroCostEligibilityMemoTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    _ = unittest.main()

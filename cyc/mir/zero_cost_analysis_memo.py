@@ -8,6 +8,7 @@ from inspect import signature
 from typing import TYPE_CHECKING, ParamSpec, TypeVar, cast
 
 from cyc.hir.nodes import HirFunction, HirNode
+from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
 
 if TYPE_CHECKING:
     from cyc.mir.function_host import FunctionLoweringHost
@@ -45,12 +46,24 @@ def _description(value: object, nodes: list[HirNode]) -> object:
     if isinstance(value, HirNode):
         nodes.append(value)
         return id(value)
-    # A plain set or frozenset is its content. A subclass, such as the unwind analysis state,
-    # may carry more.
+    # A plain set or frozenset is its content. ExceptionUnwindAnalysisState also carries
+    # scoped static callable-target bindings; any other subclass may carry more.
     kind = type(value)
     if kind is set or kind is frozenset:
         items = cast("Iterable[object]", value)
         return frozenset(_description(item, nodes) for item in items)
+    if kind is ExceptionUnwindAnalysisState:
+        state = cast("ExceptionUnwindAnalysisState", value)
+        return (
+            ExceptionUnwindAnalysisState,
+            frozenset(_description(item, nodes) for item in state),
+            tuple(
+                tuple(
+                    (name, _description(frame[name], nodes)) for name in sorted(frame)
+                )
+                for frame in state.clean_static_target_stack
+            ),
+        )
     if isinstance(value, (list, tuple)):
         items = cast("Iterable[object]", value)
         return tuple(_description(item, nodes) for item in items)
