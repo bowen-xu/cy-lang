@@ -541,7 +541,7 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
                         function.name,
                     )
         self.assertEqual(
-            sorted(_cleanup_pads(_named_function(module, "inner")).values()), [3, 7]
+            sorted(_cleanup_pads(_named_function(module, "inner")).values()), [2, 7]
         )
         self.assertEqual(
             sorted(_cleanup_pads(_named_function(module, "main")).values()), [4]

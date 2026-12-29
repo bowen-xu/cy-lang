@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Final
+
 from cyc.hir.exception_effect_analysis import HirExceptionEffectAnalyzer
 from cyc.hir.exception_effects import (
     CleanupEffect,
@@ -21,6 +23,31 @@ from cyc.hir.nodes import (
 from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
 
 __all__: list[str] = ["ExceptionEffectSummaryMixin"]
+
+_PURE_NOTHROW_PTR_INTRINSIC_KINDS: Final[frozenset[str]] = frozenset(
+    {
+        "alignof",
+        "as_uref",
+        "eh_is_active_unwind",
+        "from_cref",
+        "from_uref",
+        "is_null",
+        "null",
+        "ptr_memcpy",
+        "ptr_memmove",
+        "sizeof",
+        "type_desc",
+    }
+)
+
+
+def _call_is_provably_nothrow_ptr_intrinsic(call: HirCall) -> bool:
+    """Report whether a pointer/layout intrinsic cannot throw, trap, allocate, or run user hooks."""
+
+    return (
+        call.ptr_intrinsic_kind in _PURE_NOTHROW_PTR_INTRINSIC_KINDS
+        and call.class_assign_function is None
+    )
 
 
 def _is_destructor_method(function: HirFunction) -> bool:
@@ -157,7 +184,9 @@ class ExceptionEffectSummaryMixin:
                             continue
                         if node.runtime_kw_unpack_dicts:
                             return ExceptionEffectSummary.throwing("TypeError")
-                        if self._call_is_known_no_unwind_builtin_name(node):
+                        if self._call_is_known_no_unwind_builtin_name(
+                            node
+                        ) and not _call_is_provably_nothrow_ptr_intrinsic(node):
                             return self._conservative_unwind_boundary_summary()
                         for target in self._call_target_functions(node):
                             if target is current_function or id(target) in visiting:

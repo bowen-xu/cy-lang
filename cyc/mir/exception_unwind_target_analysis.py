@@ -55,6 +55,23 @@ def _name_is_proven(name: str, names: set[str] | None) -> bool:
     return names is not None and name in names
 
 
+def _resolve_default_container_init_method(cls: HirClass) -> HirFunction | None:
+    """Return the 0-argument ``__init__(self)`` overload on a stdlib container class."""
+
+    if cls.scope is not None:
+        overload_set = cls.scope.overloads.get("__init__")
+        if overload_set is not None:
+            for candidate in overload_set.funcs:
+                if len(candidate.params) == 1:
+                    return candidate
+    init_fn = cls.method_definitions.get("__init__")
+    return (
+        init_fn
+        if isinstance(init_fn, HirFunction) and len(init_fn.params) == 1
+        else None
+    )
+
+
 class ExceptionUnwindTargetAnalysisMixin:
     """Collect resolved call targets and identify stable non-unwinding call forms."""
 
@@ -102,17 +119,34 @@ class ExceptionUnwindTargetAnalysisMixin:
                 cls = self._classes.get(resolved_type.name)
                 if cls is not None and cls.is_generic_class_instance:
                     template_name = std_class_template_name(cls)
-                    method_names: tuple[str, ...] = ()
-                    if isinstance(expression, HirListLiteral) and template_name == "list":
-                        method_names = ("__init__", "__reserve__", "append")
-                    elif isinstance(expression, HirDictLiteral) and template_name == "dict":
-                        method_names = ("__init__", "__setitem__")
-                    elif isinstance(expression, HirSetLiteral) and template_name == "set":
-                        method_names = ("__init__", "add")
-                    for method_name in method_names:
-                        method = cls.method_definitions.get(method_name)
-                        if isinstance(method, HirFunction):
-                            targets.append(method)
+                    if (
+                        (
+                            isinstance(expression, HirListLiteral)
+                            and template_name == "list"
+                        )
+                        or (
+                            isinstance(expression, HirDictLiteral)
+                            and template_name == "dict"
+                        )
+                        or (
+                            isinstance(expression, HirSetLiteral)
+                            and template_name == "set"
+                        )
+                    ):
+                        init_fn = _resolve_default_container_init_method(cls)
+                        if init_fn is not None:
+                            targets.append(init_fn)
+                        method_names: tuple[str, ...] = ()
+                        if isinstance(expression, HirListLiteral) and expression.elements:
+                            method_names = ("__reserve__", "append")
+                        elif isinstance(expression, HirDictLiteral) and expression.entries:
+                            method_names = ("__setitem__",)
+                        elif isinstance(expression, HirSetLiteral) and expression.elements:
+                            method_names = ("add",)
+                        for method_name in method_names:
+                            method = cls.method_definitions.get(method_name)
+                            if isinstance(method, HirFunction):
+                                targets.append(method)
         return _unique_metadata_targets(targets)
 
     def _metadata_stmt_target_functions(
