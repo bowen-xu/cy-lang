@@ -92,6 +92,7 @@ parse(source)
 - `cyc/hir/location_pickle.py`
 - `cyc/hir/module_imports.py`
 - `cyc/hir/module_dependencies.py`
+- `cyc/recursion_limit.py`
 - `cyc/cylib/loader.py`
 - `builtins/print.cy`
 - `builtins/range.cy`
@@ -103,6 +104,7 @@ parse(source)
 - 看清一个进程从哪里得到 prelude 与 builtins 的声明：一个编译器的第一个进程用自带的文件推导它们并存到缓存根目录下，之后的进程直接载入。每个 prelude 声明各存一份字节，每个模块从这些字节载入自己的副本，因为名称绑定与类型推导会就地标注节点；副本之间共享源码位置。
 - 看清 `.cylib` 导入如何先验证完整性再从归档内 `template` 分段物化（绝不读取 `.cyi`），同时由 `remap_hir_provenance_to_cyi()` 把 HIR 的 `SourceSpan` 重映射指向同级 `.cyi` 以支持 LSP 跳转。
 - 看 import 递归如何用 shared `compiled` cache 避免循环加载。
+- 看清模块加载在哪里申请解释器递归余量：构建 HIR、加载模块和编译文件都会抬高整个进程的递归上限，因为这些遍历按程序的结构递归。这是余量而不是修复（见 [`architecture.zh-CN.md`](architecture.zh-CN.md) 的“进程级状态：递归余量”）。
 - 区分入口模块和被 import 模块：入口注入 `__name__ = "__main__"`，import 模块不执行自己的 `main`。
 - 理解 import dependency metadata 为什么会在后续 MIR/codegen 阶段继续被消费。
 
