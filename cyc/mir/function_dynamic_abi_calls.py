@@ -354,7 +354,7 @@ class FunctionDynamicAbiCallAnalysisMixin:
         return [
             child
             for child in direct_hir_children(stmt)
-            if isinstance(child, HirExpression)
+            if isinstance(child, HirExpression) and not isinstance(child, HirStatement)
         ]
 
     def _walk_expressions(

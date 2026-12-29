@@ -4,20 +4,39 @@ from __future__ import annotations
 
 __all__: list[str] = ["FunctionIteratorStorageFlowMixin"]
 
+from collections.abc import Mapping
+
 from cyc.hir.nodes import (
     HirAssign,
     HirAttr,
     HirCall,
+    HirClass,
     HirExpression,
     HirFor,
     HirFuncType,
     HirNameRef,
     HirStatement,
     HirTupleType,
+    HirType,
     HirVarDecl,
     HirVrefType,
 )
+from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.function_host import FunctionLoweringHost
+
+
+def _is_dict_values_iterator_type(
+    typ: HirType | None,
+    classes: Mapping[str, HirClass],
+) -> bool:
+    return std_container_type_args(typ, classes, "dict_value_iterator") is not None
+
+
+def _is_dict_items_iterator_type(
+    typ: HirType | None,
+    classes: Mapping[str, HirClass],
+) -> bool:
+    return std_container_type_args(typ, classes, "dict_item_iterator") is not None
 
 
 class FunctionIteratorStorageFlowMixin:
@@ -245,12 +264,12 @@ class FunctionIteratorStorageFlowMixin:
         if not self._is_dict_view_iterator_type(typ):
             return False
         value_type = self._canonical_type(self._dict_view_iterator_value_type(typ))
-        if typ.name == "dict.values.iterator":
+        if _is_dict_values_iterator_type(typ, self._classes):
             if not isinstance(value_type, HirVrefType) and not self._type_is_vref_tuple(
                 value_type
             ):
                 return False
-        elif typ.name == "dict.items.iterator":
+        elif _is_dict_items_iterator_type(typ, self._classes):
             if (
                 not isinstance(value_type, HirTupleType)
                 or len(value_type.elements) < 2
@@ -298,14 +317,12 @@ class FunctionIteratorStorageFlowMixin:
         ):
             return False
         source_type = self._canonical_type((expr).resolved_type)
-        if source.callee.name == "values" and not (
-            self._is_dict_view_iterator_type(source_type)
-            and source_type.name == "dict.values.iterator"
+        if source.callee.name == "values" and not _is_dict_values_iterator_type(
+            source_type, self._classes
         ):
             return False
-        if source.callee.name == "items" and not (
-            self._is_dict_view_iterator_type(source_type)
-            and source_type.name == "dict.items.iterator"
+        if source.callee.name == "items" and not _is_dict_items_iterator_type(
+            source_type, self._classes
         ):
             return False
         return self._type_is_top_level_vref_dict_value(

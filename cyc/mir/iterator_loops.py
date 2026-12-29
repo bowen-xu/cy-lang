@@ -33,6 +33,7 @@ from cyc.mir.eh import (
     build_iterator_next_eh_layout,
 )
 from cyc.mir.exception_context import CleanVrefInvokeMixin
+from cyc.mir.expression_helper_contract import callable_storage_metadata_for_abi
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 if TYPE_CHECKING:
@@ -414,14 +415,18 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
-            if next_opt_method is not None and source != "index":
+            if source != "index":
                 self._apply_iterator_next_opt_callable_abi(alloc, target_type)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
-                if _type_acquires_ownership_on_ptr_init(self, target_type):
-                    rearm_owned_target_names.add(target_name)
-                    if old_binding is None:
-                        self._register_uninitialized_owned_local(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
-                            target_name, target_type
-                        )
+            if (
+                next_opt_method is not None
+                and source != "index"
+                and _type_acquires_ownership_on_ptr_init(self, target_type)
+            ):
+                rearm_owned_target_names.add(target_name)
+                if old_binding is None:
+                    self._register_uninitialized_owned_local(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+                        target_name, target_type
+                    )
 
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         idx_alloc = None
@@ -469,8 +474,8 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         self._current_block = loop_block  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         value_var = self._current_func.new_var("iter_next")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         value_var.type = value_type
+        self._apply_iterator_next_opt_callable_abi(value_var, value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         if next_opt_method is not None and out_slot is not None:
-            self._apply_iterator_next_opt_callable_abi(value_var, value_type)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             out_ptr_type = HirPtrType(inner=value_type)
             out_ptr = mf.new_var("iter_opt_out_ptr")
             out_ptr.type = out_ptr_type
@@ -824,12 +829,10 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         var.callable_storage_abi = abi
         if abi is None:
             return
-        if abi.kind == "ref":
-            var.ref_inner_callable_storage_abi = abi.child("ref")
         self._apply_projected_callable_storage_metadata(
             var,
             value_type,
-            {"callable_storage_abi": abi},
+            callable_storage_metadata_for_abi(abi),
         )
 
     def _is_vref_type(self: _IteratorLoopHost, typ: HirType | None) -> bool:

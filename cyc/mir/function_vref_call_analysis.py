@@ -4,6 +4,8 @@ from __future__ import annotations
 
 __all__: list[str] = ["FunctionVrefCallAnalysisMixin"]
 
+from collections.abc import Mapping
+
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
@@ -15,12 +17,28 @@ from cyc.hir.nodes import (
     HirGenericClassTypeObjectExpr,
     HirNameRef,
     HirTupleType,
+    HirType,
     HirUnresolvedType,
     HirVarDecl,
     HirVrefExpr,
     HirVrefType,
 )
+from cyc.hir.type_identity import std_container_type_args
 from cyc.mir.function_host import FunctionLoweringHost
+
+
+def _is_dict_values_iterator_type(
+    typ: HirType | None,
+    classes: Mapping[str, HirClass],
+) -> bool:
+    return std_container_type_args(typ, classes, "dict_value_iterator") is not None
+
+
+def _is_dict_items_iterator_type(
+    typ: HirType | None,
+    classes: Mapping[str, HirClass],
+) -> bool:
+    return std_container_type_args(typ, classes, "dict_item_iterator") is not None
 
 
 class FunctionVrefCallAnalysisMixin:
@@ -38,8 +56,7 @@ class FunctionVrefCallAnalysisMixin:
         if (
             isinstance(iterable, HirNameRef)
             and iterable.name in (clean_callable_dict_view_iterator_names or set())
-            and self._is_dict_view_iterator_type(iterable_type)
-            and iterable_type.name == "dict.values.iterator"
+            and _is_dict_values_iterator_type(iterable_type, self._classes)
             and len(stmt.targets) == 1
         ) or (
             self._expr_is_clean_callable_dict_view_iterator_value(
@@ -47,8 +64,7 @@ class FunctionVrefCallAnalysisMixin:
                 clean_dict_names=clean_callable_dict_names,
                 clean_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
-            and self._is_dict_view_iterator_type(iterable_type)
-            and iterable_type.name == "dict.values.iterator"
+            and _is_dict_values_iterator_type(iterable_type, self._classes)
             and len(stmt.targets) == 1
         ):
             target_index = 0
@@ -74,8 +90,7 @@ class FunctionVrefCallAnalysisMixin:
         if (
             isinstance(iterable, HirNameRef)
             and iterable.name in (clean_callable_dict_view_iterator_names or set())
-            and self._is_dict_view_iterator_type(iterable_type)
-            and iterable_type.name == "dict.values.iterator"
+            and _is_dict_values_iterator_type(iterable_type, self._classes)
             and len(stmt.targets) == 1
         ) or (
             self._expr_is_clean_callable_dict_view_iterator_value(
@@ -83,16 +98,14 @@ class FunctionVrefCallAnalysisMixin:
                 clean_dict_names=clean_callable_dict_names,
                 clean_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
-            and self._is_dict_view_iterator_type(iterable_type)
-            and iterable_type.name == "dict.values.iterator"
+            and _is_dict_values_iterator_type(iterable_type, self._classes)
             and len(stmt.targets) == 1
         ):
             target_index = 0
         elif (
             isinstance(iterable, HirNameRef)
             and iterable.name in (clean_callable_dict_view_iterator_names or set())
-            and self._is_dict_view_iterator_type(iterable_type)
-            and iterable_type.name == "dict.items.iterator"
+            and _is_dict_items_iterator_type(iterable_type, self._classes)
             and len(stmt.targets) == 2
         ) or (
             self._expr_is_clean_callable_dict_view_iterator_value(
@@ -100,8 +113,7 @@ class FunctionVrefCallAnalysisMixin:
                 clean_dict_names=clean_callable_dict_names,
                 clean_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
-            and self._is_dict_view_iterator_type(iterable_type)
-            and iterable_type.name == "dict.items.iterator"
+            and _is_dict_items_iterator_type(iterable_type, self._classes)
             and len(stmt.targets) == 2
         ):
             target_index = 1
@@ -127,8 +139,7 @@ class FunctionVrefCallAnalysisMixin:
         if (
             isinstance(iterable, HirNameRef)
             and iterable.name in (clean_callable_dict_view_iterator_names or set())
-            and self._is_dict_view_iterator_type(iterable_type)
-            and iterable_type.name == "dict.items.iterator"
+            and _is_dict_items_iterator_type(iterable_type, self._classes)
             and len(stmt.targets) == 1
         ) or (
             self._expr_is_clean_callable_dict_view_iterator_value(
@@ -136,8 +147,7 @@ class FunctionVrefCallAnalysisMixin:
                 clean_dict_names=clean_callable_dict_names,
                 clean_dict_view_iterator_names=clean_callable_dict_view_iterator_names,
             )
-            and self._is_dict_view_iterator_type(iterable_type)
-            and iterable_type.name == "dict.items.iterator"
+            and _is_dict_items_iterator_type(iterable_type, self._classes)
             and len(stmt.targets) == 1
         ):
             target_index = 0
@@ -154,10 +164,7 @@ class FunctionVrefCallAnalysisMixin:
             and len(stmt.targets) == 2
         ):
             source_type = self._canonical_type((iterable.args[0]).resolved_type)
-            if (
-                self._is_dict_view_iterator_type(source_type)
-                and source_type.name == "dict.items.iterator"
-            ):
+            if _is_dict_items_iterator_type(source_type, self._classes):
                 target_index = 1
         if target_index is None:
             return set()
