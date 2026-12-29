@@ -345,6 +345,212 @@ def main() -> int64:
         )
         self._assert_all_backends(source, 42)
 
+    def test_throwing_try_staged_return_and_nested_finally_run_once_without_leaks(
+        self,
+    ) -> None:
+        source = (
+            _TRACKED_HEADER
+            + """
+finally_runs: int64 = 0
+inner_runs: int64 = 0
+outer_runs: int64 = 0
+
+def maybe_throw(should_throw: bool, code: int64) -> int64:
+    if should_throw:
+        raise FlowErr(code)
+    return 0
+
+def make_item(tag: int64) -> Item:
+    return Item(tag)
+
+def return_call_item_overridden_by_raise() -> Item:
+    global finally_runs
+    try:
+        return make_item(6)
+    finally:
+        finally_runs = finally_runs + 1
+        raise FlowErr(7)
+
+def return_tuple_overridden_by_raise() -> tuple[Item, int64]:
+    global finally_runs
+    try:
+        return (Item(1), 10)
+    finally:
+        finally_runs = finally_runs + 1
+        raise FlowErr(8)
+
+def return_list_after_throwing_call_overridden_by_raise() -> list[Item]:
+    global finally_runs
+    xs = [Item(3), Item(4)]
+    try:
+        _ok = maybe_throw(False, 1)
+        return xs
+    finally:
+        finally_runs = finally_runs + 1
+        raise FlowErr(11)
+
+def return_list_after_throwing_call_overridden_by_call() -> list[Item]:
+    global finally_runs
+    xs = [Item(5), Item(6)]
+    try:
+        _ok = maybe_throw(False, 1)
+        return xs
+    finally:
+        finally_runs = finally_runs + 1
+        _boom = maybe_throw(True, 12)
+
+def return_local_item_after_throwing_call_overridden_by_raise() -> Item:
+    global finally_runs
+    x = Item(4)
+    try:
+        _ok = maybe_throw(False, 1)
+        return x
+    finally:
+        finally_runs = finally_runs + 1
+        raise FlowErr(5)
+
+def return_direct_rvalue_item_after_throwing_call_overridden_by_raise() -> Item:
+    global finally_runs
+    try:
+        _ok = maybe_throw(False, 1)
+        return Item(9)
+    finally:
+        finally_runs = finally_runs + 1
+        raise FlowErr(13)
+
+def nested_finally_outer_return_overrides_inner_return() -> list[Item]:
+    global inner_runs
+    global outer_runs
+    xs = [Item(21), Item(22)]
+    try:
+        try:
+            _ok = maybe_throw(False, 1)
+            return xs
+        finally:
+            inner_runs = inner_runs + 1
+            t = [Item(23)]
+            if len(t) == 0:
+                inner_runs = inner_runs + 100
+    finally:
+        outer_runs = outer_runs + 1
+        return [Item(24)]
+
+def nested_finally_inner_raise_propagates_to_outer_finally() -> list[Item]:
+    global inner_runs
+    global outer_runs
+    xs = [Item(31), Item(32)]
+    try:
+        try:
+            _ok = maybe_throw(False, 1)
+            return xs
+        finally:
+            inner_runs = inner_runs + 1
+            raise FlowErr(14)
+    finally:
+        outer_runs = outer_runs + 1
+
+def nested_finally_non_throwing_outer_return() -> list[Item]:
+    global inner_runs
+    global outer_runs
+    xs = [Item(41), Item(42)]
+    try:
+        try:
+            return xs
+        finally:
+            inner_runs = inner_runs + 1
+            t = [Item(43)]
+            if len(t) == 0:
+                inner_runs = inner_runs + 100
+    finally:
+        outer_runs = outer_runs + 1
+        return [Item(44)]
+
+def outer_try_except_catches_inner_finally_raise() -> list[Item]:
+    global inner_runs
+    xs = [Item(51), Item(52)]
+    try:
+        try:
+            _ok = maybe_throw(False, 1)
+            return xs
+        finally:
+            inner_runs = inner_runs + 1
+            raise FlowErr(19)
+    except FlowErr as e:
+        code = e().code
+        return [Item(code)]
+
+def exercise_all() -> int64:
+    total: int64 = 0
+    try:
+        _a = return_call_item_overridden_by_raise()
+    except FlowErr as e1:
+        total = total + e1().code
+
+    try:
+        _b = return_tuple_overridden_by_raise()
+    except FlowErr as e2:
+        total = total + e2().code
+
+    try:
+        _c = return_list_after_throwing_call_overridden_by_raise()
+    except FlowErr as e3:
+        total = total + e3().code
+
+    try:
+        _d = return_list_after_throwing_call_overridden_by_call()
+    except FlowErr as e4:
+        total = total + e4().code
+
+    try:
+        _e = return_local_item_after_throwing_call_overridden_by_raise()
+    except FlowErr as e5:
+        total = total + e5().code
+
+    try:
+        _f = return_direct_rvalue_item_after_throwing_call_overridden_by_raise()
+    except FlowErr as e6:
+        total = total + e6().code
+
+    r_nested = nested_finally_outer_return_overrides_inner_return()
+    if len(r_nested) != 1 or r_nested[0].tag != 24:
+        return -1
+    total = total + r_nested[0].tag
+
+    try:
+        _g = nested_finally_inner_raise_propagates_to_outer_finally()
+    except FlowErr as e7:
+        total = total + e7().code
+
+    r_non_throw = nested_finally_non_throwing_outer_return()
+    if len(r_non_throw) != 1 or r_non_throw[0].tag != 44:
+        return -2
+    total = total + r_non_throw[0].tag
+
+    r_caught = outer_try_except_catches_inner_finally_raise()
+    if len(r_caught) != 1 or r_caught[0].tag != 19:
+        return -3
+    total = total + r_caught[0].tag
+
+    return total
+
+def main() -> int64:
+    total = exercise_all()
+    check = verify_counts()
+    if check != 0:
+        return check
+    if finally_runs != 6:
+        return 81
+    if inner_runs != 4:
+        return 82
+    if outer_runs != 3:
+        return 83
+    if total != 157:
+        return 84
+    return 42
+"""
+        )
+        self._assert_all_backends(source, 42)
+
 
 if __name__ == "__main__":
     _ = unittest.main()

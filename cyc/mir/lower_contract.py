@@ -8,6 +8,7 @@ from typing import cast
 
 from cyc.hir.nodes import HirStatement, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.eh import MirEHRegion
 from cyc.mir.ir import MirFunction
 
 __all__: list[str] = [
@@ -26,9 +27,10 @@ FinallyBody = Sequence[HirStatement]
 
 @dataclass(frozen=True, slots=True)
 class FinallyFrame:
-    """Record an active finally body."""
+    """Record an active finally body and its optional zero-cost unwind region."""
 
     body: FinallyBody
+    eh_region: MirEHRegion | None = None
 
 
 @dataclass(frozen=True, slots=True)

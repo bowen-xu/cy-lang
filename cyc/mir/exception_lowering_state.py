@@ -38,6 +38,7 @@ from cyc.mir.lower_contract import FinallyFrame
 __all__: list[str] = [
     "ExceptionLoweringStateMixin",
     "FinallyProtectedScopeHost",
+    "FinallyRegionControlHost",
     "MirExceptionLoweringState",
     "NestedFunctionBoundaryHost",
     "NestedFunctionLoweringBoundarySnapshot",
@@ -154,6 +155,16 @@ class FinallyProtectedScopeHost(Protocol):
 
     def active_finally_protected_scope_depth(self, region: MirEHRegion) -> int | None:
         """Return the direct lexical scope depth of an active protected finally region."""
+        ...
+
+
+class FinallyRegionControlHost(Protocol):
+    """Narrow session contract for suspending exited finally unwind regions."""
+
+    def suspend_finally_eh_region(
+        self, region: MirEHRegion
+    ) -> AbstractContextManager[None]:
+        """Temporarily remove an exited finally unwind region from active stacks."""
         ...
 
 
@@ -657,6 +668,28 @@ class ExceptionLoweringStateMixin:
             if candidate is region:
                 return depth
         return None
+
+    @contextmanager
+    def suspend_finally_eh_region(self, region: MirEHRegion) -> Generator[None]:
+        """Temporarily remove an exited finally unwind region from active stacks."""
+
+        saved_regions = list(self._zero_cost_eh_region_stack)
+        saved_depths = list(
+            self._exception_state.zero_cost_finally_protected_scope_depths
+        )
+        self._zero_cost_eh_region_stack[:] = [
+            candidate for candidate in saved_regions if candidate is not region
+        ]
+        self._exception_state.zero_cost_finally_protected_scope_depths[:] = [
+            entry for entry in saved_depths if entry[0] is not region
+        ]
+        try:
+            yield
+        finally:
+            self._zero_cost_eh_region_stack[:] = saved_regions
+            self._exception_state.zero_cost_finally_protected_scope_depths[:] = (
+                saved_depths
+            )
 
     def reusable_return_cleanup_landing_pads(self) -> list[CleanupLandingPad]:
         """Return reusable call exception cleanup pads for the active function."""

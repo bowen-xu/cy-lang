@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, ExitStack, nullcontext
 from dataclasses import dataclass
 from typing import cast
 
@@ -27,6 +27,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirWhile,
 )
+from cyc.mir.exception_lowering_state import FinallyRegionControlHost
 from cyc.mir.ir import MirFunction
 from cyc.mir.lower_contract import FinallyBody, FinallyFrame
 from cyc.mir.lower_host import LoweringHost
@@ -117,13 +118,29 @@ class StatementFinallyLoweringOrchestrator:
         host = self.host
         if not host._finally_stack or host._current_block.terminator is not None:
             return
-        # FinallyFrame currently holds only body; keep parameters for exception transfer call-boundary compatibility.
+        # Keep parameter for exception transfer call-boundary compatibility.
         _ = target_check_label
         frames = list(host._finally_stack)
-        for frame in reversed(frames):
-            self.emit_finally_body(frame)
-            if host._current_block.terminator is not None:
-                break
+        saved_stack = list(host._finally_stack)
+        region_host = cast(FinallyRegionControlHost, cast(object, host))
+        try:
+            with ExitStack() as exit_stack:
+                for frame in reversed(frames):
+                    if host._finally_stack and host._finally_stack[-1] is frame:
+                        _ = host._finally_stack.pop()
+                    else:
+                        host._finally_stack[:] = [
+                            item for item in host._finally_stack if item is not frame
+                        ]
+                    if frame.eh_region is not None:
+                        exit_stack.enter_context(
+                            region_host.suspend_finally_eh_region(frame.eh_region)
+                        )
+                    self._lower_finally_body_statements(frame.body)
+                    if host._current_block.terminator is not None:
+                        break
+        finally:
+            host._finally_stack[:] = saved_stack
 
     def emit_finally_body(
         self,
@@ -150,15 +167,31 @@ class StatementFinallyLoweringOrchestrator:
             host._finally_stack[:] = [
                 item for item in saved_stack if item.body is not body
             ]
+        region_ctx: AbstractContextManager[None] = (
+            cast(
+                FinallyRegionControlHost, cast(object, host)
+            ).suspend_finally_eh_region(frame.eh_region)
+            if frame is not None and frame.eh_region is not None
+            else nullcontext()
+        )
         try:
-            host._enter_scope()
+            with region_ctx:
+                self._lower_finally_body_statements(body)
+        finally:
+            host._finally_stack[:] = saved_stack
+
+    def _lower_finally_body_statements(self, body: FinallyBody) -> None:
+        host = self.host
+        if not body or host._current_block.terminator is not None:
+            return
+        host._enter_scope()
+        try:
             for stmt in body:
                 if host._current_block.terminator is not None:
                     break
                 self.lower_stmt(stmt)
-            host._leave_scope()
         finally:
-            host._finally_stack[:] = saved_stack
+            host._leave_scope()
 
 
 class StatementFinallyLoweringMixin:

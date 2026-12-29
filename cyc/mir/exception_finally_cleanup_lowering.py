@@ -151,7 +151,7 @@ class ExceptionFinallyCleanupLoweringMixin:
         initial_cleanup_vars = list(self._cleanup_vars)
         outgoing_cleanup_vars = initial_cleanup_vars
 
-        frame = FinallyFrame(body=stmt.finally_body)
+        frame = FinallyFrame(body=stmt.finally_body, eh_region=region)
         self._finally_stack.append(frame)
         scope_host = cast(FinallyProtectedScopeHost, cast(object, self))
         with (
