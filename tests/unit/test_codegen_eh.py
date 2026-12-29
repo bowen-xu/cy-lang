@@ -18986,7 +18986,10 @@ class CodegenEHTests(unittest.TestCase):
                     if name == "assign":
                         self.assertIn('define void @"Box____assign__"({i64}* %"self", {i64}* %"other") personality', callee_ir)
                     else:
-                        self.assertIn('define void @"Box____init__"({i64}* %"self", i8* %"values") personality', callee_ir)
+                        self.assertIn(
+                            'define void @"Box____init__"({i64}* %"self", {i64*, {{i64*, {{{{i64 (i8*, i64)*, i8*}}}}*, i8*, i64, i64}}*, i8*, i64, i64}* %"values") personality',
+                            callee_ir,
+                        )
                     self.assertIn('invoke i64 %"invoke_callable_code"', callee_ir)
                     self.assertIn('zero_finally_cleanup:', callee_ir)
                     self.assertIn('resume {i8*, i32}', callee_ir)
