@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from typing import cast
 
@@ -18,14 +19,16 @@ from cyc.hir.nodes import (
     HirMatch,
     HirMatchCase,
     HirNewExpr,
+    HirNode,
     HirPrimitiveType,
+    HirStatement,
     HirTry,
     HirUnresolvedType,
     HirVarDecl,
     PrimitiveKind,
 )
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
-from cyc.hir.traversal import walk_hir
+from cyc.hir.traversal import direct_hir_children
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.dynamic_cleanup import (
     field_assigned_local_names,
@@ -768,6 +771,20 @@ def _collect_match_pattern_bindings(case: HirMatchCase, out: set[str]) -> None:
         _collect_match_pattern_bindings(child, out)
 
 
+def _walk_function_local_hir(body: Sequence[HirStatement]) -> Iterator[HirNode]:
+    """Traverse HIR nodes belonging to one function body without entering nested functions."""
+
+    pending: list[HirNode] = list(reversed(body))
+    while pending:
+        node = pending.pop()
+        if isinstance(node, HirFunction):
+            continue
+        yield node
+        children = direct_hir_children(node)
+        if children:
+            pending.extend(reversed(children))
+
+
 def _collect_user_debug_variable_names(
     func: HirFunction,
 ) -> tuple[tuple[str, ...], frozenset[str]]:
@@ -779,7 +796,7 @@ def _collect_user_debug_variable_names(
         if not (p.span is not None and p.span.is_synthetic)
     )
     names: set[str] = set(user_params)
-    for node in walk_hir(func.body):
+    for node in _walk_function_local_hir(func.body):
         if isinstance(node, HirVarDecl):
             if (
                 not node.is_implicit_assignment_helper
