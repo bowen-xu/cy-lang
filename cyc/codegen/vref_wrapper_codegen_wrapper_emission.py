@@ -257,7 +257,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         """Convert the concrete method return value to the witness slot return ABI."""
 
         del name
-        if ir_value_type(result) == target_type:
+        if self._llvm_types_equivalent(ir_value_type(result), target_type):
             return result
         if self._is_legacy_callable_layout_to_clean_vref_boundary(
             ir_value_type(result),
@@ -280,7 +280,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
     ) -> VrefIRValueLike:
         """Convert a witness slot argument to the concrete method parameter ABI."""
 
-        if ir_value_type(argument) == target_type:
+        if self._llvm_types_equivalent(ir_value_type(argument), target_type):
             return argument
         if (
             isinstance(hir_type, HirUnresolvedType)
@@ -290,7 +290,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
             value_type = ir_pointer_pointee_type(target_type)
             value = (
                 argument
-                if ir_value_type(argument) == value_type
+                if self._llvm_types_equivalent(ir_value_type(argument), value_type)
                 else self._coerce_value_to_type(argument, value_type)
             )
             slot = self._alloca(value_type, name=f"{name}_slot")
@@ -366,13 +366,15 @@ class VrefWrapperCodegenWrapperEmissionMixin:
                 )
                 if nested is not None:
                     converted = nested
-            if ir_value_type(converted) != target_element_type:
+            if not self._llvm_types_equivalent(
+                ir_value_type(converted), target_element_type
+            ):
                 converted = self._coerce_value_to_type(
                     converted,
                     target_element_type,
                 )
-            if converted is not element_value or (
-                ir_value_type(converted) != ir_value_type(element_value)
+            if converted is not element_value or not self._llvm_types_equivalent(
+                ir_value_type(converted), ir_value_type(element_value)
             ):
                 changed = True
             value = self._insert_value(
@@ -392,6 +394,8 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         """Determine whether a conversion crosses a forbidden legacy-to-clean callable boundary."""
 
         if not isinstance(hir_type, HirFuncType):
+            return False
+        if self._llvm_types_equivalent(value_type, target_type):
             return False
         legacy_type = self._legacy_callable_type_for_clean_vref_rejection(hir_type)
         clean_type = self._llvm_clean_callable_type(hir_type)

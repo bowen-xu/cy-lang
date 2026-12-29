@@ -314,6 +314,12 @@ class VrefTableCodegenHost(VrefWrapperCodegenHost, Protocol):
     def _llvm_type_object_constructor_result_type(
         self, hir_type: HirType | None
     ) -> object: ...
+    def _llvm_type_object_static_witness_param_type(
+        self,
+        hir_type: HirType | None,
+        callable_abi: str | None,
+        callable_storage_abi: CallableStorageAbi | None = ...,
+    ) -> object: ...
     def _llvm_type_object_static_param_type(
         self,
         hir_type: HirType | None,
@@ -335,6 +341,14 @@ class VrefTableCodegenHost(VrefWrapperCodegenHost, Protocol):
         hir_type: HirType,
         source_var: MirVar,
         *,
+        callable_storage_abi: CallableStorageAbi | None,
+        clean_callable: bool,
+    ) -> VrefTableIRValueLike: ...
+    def _type_object_static_witness_arg_value(
+        self,
+        argument: MirOperand | MirVar,
+        *,
+        expected_param_type: HirType | None,
         callable_storage_abi: CallableStorageAbi | None,
         clean_callable: bool,
     ) -> VrefTableIRValueLike: ...

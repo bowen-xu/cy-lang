@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirRefType,
     HirType,
+    HirUnresolvedType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr, MirOperand, MirVar
@@ -146,7 +147,7 @@ class VrefTableCodegenStaticDispatchMixin:
         fn_type = self._fn_type(
             self._void if self._is_void_type(ret_type) else ret_type,
             [
-                self._llvm_type_object_static_param_type(
+                self._llvm_type_object_static_witness_param_type(
                     param,
                     callable_param_abis[index]
                     if index < len(callable_param_abis)
@@ -274,7 +275,7 @@ class VrefTableCodegenStaticDispatchMixin:
                 if arg_index < len(callable_param_abis)
                 else None
             )
-            value = self._type_object_dispatch_arg_value(
+            value = self._type_object_static_witness_arg_value(
                 arg,
                 expected_param_type=(
                     hir_func_type.params[arg_index]
@@ -329,6 +330,29 @@ class VrefTableCodegenStaticDispatchMixin:
             result = self._load(result_slot, name=destination.name.strip("%"))
             _ = self._bind_mir_var(destination, result)
 
+    def _type_object_static_witness_arg_value(
+        self: VrefTableCodegenHost,
+        argument: MirOperand | MirVar,
+        *,
+        expected_param_type: HirType | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+        clean_callable: bool = False,
+    ) -> VrefTableIRValueLike:
+        """Convert a MIR argument to the ABI expected by a concrete static witness method."""
+
+        if (
+            isinstance(argument, MirVar)
+            and isinstance(expected_param_type, HirUnresolvedType)
+            and expected_param_type.name in self._class_types
+        ):
+            return self._get_operand(MirOperand(kind="var", value=argument))
+        return self._type_object_dispatch_arg_value(
+            argument,
+            expected_param_type=expected_param_type,
+            callable_storage_abi=callable_storage_abi,
+            clean_callable=clean_callable,
+        )
+
     def _type_object_dispatch_arg_value(
         self: VrefTableCodegenHost,
         argument: MirOperand | MirVar,
@@ -351,6 +375,25 @@ class VrefTableCodegenStaticDispatchMixin:
                 clean_callable=clean_callable,
             )
         return self._get_operand(argument)
+
+    def _llvm_type_object_static_witness_param_type(
+        self: VrefTableCodegenHost,
+        hir_type: HirType | None,
+        callable_abi: str | None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> object:
+        """Return the LLVM ABI parameter type of a concrete static witness method."""
+
+        if (
+            isinstance(hir_type, HirUnresolvedType)
+            and hir_type.name in self._class_types
+        ):
+            return self._ptr_to(self._class_types[hir_type.name])
+        return self._llvm_type_object_static_param_type(
+            hir_type,
+            callable_abi,
+            callable_storage_abi,
+        )
 
     def _llvm_type_object_static_param_type(
         self: VrefTableCodegenHost,

@@ -95,6 +95,20 @@ class ProtocolClassMethodMixin(ProtocolInferenceMixinBase):
         if isinstance(existing, HirFunction):
             return existing
         source_name = method.source_name or method.name
+        substituted_return = (
+            self._substitute_associated_types(method.return_type, bindings)
+            if (
+                method.return_type is not None
+                and self._type_associated_type_ref_names(method.return_type)
+                <= set(bindings)
+            )
+            else method.return_type
+        )
+        if (
+            substituted_return is not None
+            and not self._type_associated_type_ref_names(substituted_return)
+        ):
+            substituted_return = self._resolve_type(substituted_return)
         func = HirFunction(
             name=f"{interface_key}__{method.name}",
             generic_params=list(method.generic_params),
@@ -102,15 +116,7 @@ class ProtocolClassMethodMixin(ProtocolInferenceMixinBase):
                 self._protocol_runtime_interface_param(param, bindings)
                 for param in method.params
             ],
-            return_type=(
-                self._substitute_associated_types(method.return_type, bindings)
-                if (
-                    method.return_type is not None
-                    and self._type_associated_type_ref_names(method.return_type)
-                    <= set(bindings)
-                )
-                else method.return_type
-            ),
+            return_type=substituted_return,
             body=[],
         )
         set_function_source_name(func, source_name)

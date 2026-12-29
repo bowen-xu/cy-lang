@@ -33,9 +33,17 @@ class ProtocolRuntimeDefaultMixin(ProtocolInferenceMixinBase):
         if cloned.type_annotation is not None and self._type_associated_type_ref_names(
             cloned.type_annotation
         ) <= set(bindings):
-            cloned.type_annotation = self._substitute_associated_types(
+            substituted = self._substitute_associated_types(
                 cloned.type_annotation, bindings
             )
+            if not self._type_associated_type_ref_names(substituted):
+                substituted = self._resolve_type(substituted)
+            cloned.type_annotation = substituted
+            cloned.surface_type_annotation = substituted
+            if cloned.declaration is not None:
+                cloned.declaration = copy.copy(cloned.declaration)
+                cloned.declaration.type_annotation = substituted
+                cloned.declaration.resolved_type = substituted
         return cloned
 
     @override

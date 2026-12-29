@@ -10,15 +10,30 @@ from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import decorators_mark_const_method
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
+    HirArrayType,
+    HirAssociatedTypeDecl,
+    HirAssociatedTypeRef,
     HirClass,
+    HirConstrainedProtocolType,
+    HirConstType,
     HirCrefType,
     HirFunction,
+    HirFuncType,
+    HirGenericClassType,
+    HirGenericParam,
     HirImport,
     HirModule,
     HirProtocol,
+    HirPtrType,
+    HirRefType,
+    HirTupleType,
     HirType,
     HirTypeAlias,
+    HirTypeObjectType,
+    HirUnionType,
     HirUnresolvedType,
+    HirVariantType,
+    HirVrefType,
 )
 from cyc.hir.symbol_identity import FunctionCapability
 
@@ -145,6 +160,101 @@ def origin_module_type_bindings_scope(
         module_session.classes = prev_classes
         module_session.protocols = prev_protocols
         module_session.type_aliases = prev_type_aliases
+
+
+def _open_ellipsis_type_names(
+    func: HirFunction,
+    current_class: HirClass | None,
+    current_generic_params: list[HirGenericParam],
+    classes: dict[str, HirClass],
+) -> set[str]:
+    """Collect open generic and unbound associated type names active on an ellipsis signature."""
+
+    names = {param.name for param in func.generic_params}
+    names.update(param.name for param in current_generic_params)
+    if current_class is None:
+        return names
+    if not current_class.is_generic_class_instance:
+        names.update(param.name for param in current_class.generic_params)
+    bound_associated = set(current_class.associated_type_bindings)
+    pending = [current_class]
+    visited: set[str] = set()
+    while pending:
+        cls = pending.pop()
+        if cls.name in visited:
+            continue
+        visited.add(cls.name)
+        for member in cls.members:
+            if (
+                isinstance(member, HirAssociatedTypeDecl)
+                and member.name not in bound_associated
+            ):
+                names.add(member.name)
+        base_candidates = (
+            [cls.base_type, *cls.base_types]
+            if cls.base_type is not None
+            else list(cls.base_types)
+        )
+        for base_type in base_candidates:
+            if (
+                isinstance(base_type, (HirUnresolvedType, HirGenericClassType))
+                and base_type.name in classes
+            ):
+                pending.append(classes[base_type.name])
+    return names
+
+
+def _type_has_open_ellipsis_placeholder(
+    typ: HirType | None,
+    open_names: set[str],
+) -> bool:
+    """Return whether ``typ`` mentions an open generic, associated, or placeholder type."""
+
+    if typ is None:
+        return False
+    if isinstance(typ, HirAssociatedTypeRef):
+        return True
+    if isinstance(typ, HirUnresolvedType):
+        return typ.name in {"?", "Self"} or typ.name in open_names
+    if isinstance(typ, HirGenericClassType):
+        return typ.name in open_names or any(
+            _type_has_open_ellipsis_placeholder(arg, open_names)
+            for arg in typ.type_args
+        )
+    if isinstance(typ, HirConstrainedProtocolType):
+        return typ.name in open_names or any(
+            _type_has_open_ellipsis_placeholder(bound, open_names)
+            for bound in typ.associated_types.values()
+        )
+    if isinstance(typ, HirTupleType):
+        return any(
+            _type_has_open_ellipsis_placeholder(elem, open_names)
+            for elem in typ.elements
+        )
+    if isinstance(typ, (HirVariantType, HirUnionType)):
+        return any(
+            _type_has_open_ellipsis_placeholder(member, open_names)
+            for member in typ.members
+        )
+    if isinstance(typ, HirFuncType):
+        return any(
+            _type_has_open_ellipsis_placeholder(param, open_names)
+            for param in typ.params
+        ) or _type_has_open_ellipsis_placeholder(typ.return_type, open_names)
+    if isinstance(
+        typ,
+        (
+            HirArrayType,
+            HirPtrType,
+            HirRefType,
+            HirCrefType,
+            HirVrefType,
+            HirConstType,
+            HirTypeObjectType,
+        ),
+    ):
+        return _type_has_open_ellipsis_placeholder(typ.inner, open_names)
+    return False
 
 
 class FunctionInferenceMixin(_FunctionInferenceHostBase):
@@ -292,8 +402,28 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
     def _defer_template_function_body(self, func: HirFunction) -> bool:
         """Identify functions requiring instantiation before inference and record their template kind."""
 
-        # 1. Signature declarations lack a body, but their return type still enters the current storage type context.
+        # 1. Signature declarations lack a body, but closed parameter/return types still resolve into concrete ABI types.
         if func.is_ellipsis_body:
+            state = self._state
+            open_names = _open_ellipsis_type_names(
+                func,
+                state.current_class,
+                state.current_generic_params,
+                self._module_session.classes,
+            )
+            for param in func.params:
+                if (
+                    param.type_annotation is not None
+                    and not _type_has_open_ellipsis_placeholder(
+                        param.type_annotation, open_names
+                    )
+                ):
+                    resolved_param = self._resolve_type(param.type_annotation)
+                    param.surface_type_annotation = resolved_param
+                    param.type_annotation = resolved_param
+                    if param.declaration is not None:
+                        param.declaration.type_annotation = resolved_param
+                        param.declaration.resolved_type = resolved_param
             if func.return_type:
                 func.return_type = self._storage_type_context(func.return_type)
                 func.return_type = self._resolve_type(func.return_type)
