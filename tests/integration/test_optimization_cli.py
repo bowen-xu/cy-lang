@@ -3474,7 +3474,9 @@ class OptimizationCliTests(unittest.TestCase):
                 externalize_imported_dependencies=True,
             )
 
-        self.assertEqual(run_result.returncode, 164, run_result.stderr)
+        # Phase 4B rvalue move eliminates the redundant dict-literal argument copy/dtor
+        # (3 * 41 = 123 instead of 4 * 41 = 164; inits + copies == released with 0 leaks).
+        self.assertEqual(run_result.returncode, 123, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
         self.assertRegex(scope_ir, r'(?:call|invoke) void @"list__[^"]+____del__"')
         self.assertRegex(main_ir, r'(?:call|invoke) void @"dict__[^"]+____del__"')

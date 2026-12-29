@@ -305,6 +305,7 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                         raise ValueError("bad")
 
             def main() -> int64:
+                global should_raise
                 p: ref[array[Box, 1]] = new array[Box, 1]()
                 should_raise = True
                 try:
