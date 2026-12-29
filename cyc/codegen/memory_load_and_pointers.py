@@ -21,6 +21,7 @@ from cyc.codegen.memory_contracts import (
 )
 from cyc.codegen.memory_host import MemoryCodegenMixinBase
 from cyc.codegen.target_layout import target_storage_size
+from cyc.codegen.value_codegen_contracts import constant_payload
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
@@ -362,29 +363,34 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
             left_variable,
         )
         is_base_nonnull = self._is_known_nonnull_address(pointer)
-        is_inbounds_gep = False
+        static_index: int | None = None
         if instruction.rhs is not None and instruction.rhs.kind == "var":
             index = self._get_operand(instruction.rhs)
+            if is_base_nonnull and self._is_constant_value(index):
+                payload = constant_payload(index)
+                if isinstance(payload, int) and not isinstance(payload, bool):
+                    static_index = payload
             index_type = ir_value_type(index)
             if self._is_int_type(index_type) and ir_integer_width(
                 index_type
             ) != ir_integer_width(self._int32):
                 index = self._coerce_value_to_type(index, self._int32)
-            if is_base_nonnull:
-                is_inbounds_gep = _is_nonempty_fixed_array_variable(left_variable)
         else:
             raw_index = constant_index(instruction.rhs)
             index = self._const_i32(raw_index)
             if is_base_nonnull:
-                pointee = optional_ir_pointer_pointee(ir_value_type(pointer))
-                is_inbounds_gep = _is_inbounds_gep_constant_index(
-                    left_variable,
-                    pointee,
-                    raw_index,
-                    is_literal_struct=(
-                        pointee is not None and self._is_literal_struct_type(pointee)
-                    ),
-                )
+                static_index = raw_index
+        is_inbounds_gep = False
+        if is_base_nonnull and static_index is not None:
+            pointee = optional_ir_pointer_pointee(ir_value_type(pointer))
+            is_inbounds_gep = _is_inbounds_gep_constant_index(
+                left_variable,
+                pointee,
+                static_index,
+                is_literal_struct=(
+                    pointee is not None and self._is_literal_struct_type(pointee)
+                ),
+            )
         result = self._gep(
             pointer,
             [self._const_i32(0), index],
@@ -434,16 +440,6 @@ def _unwrapped_aggregate_hir_type(variable: MirVar | None) -> HirType | None:
     return hir_type
 
 
-def _is_nonempty_fixed_array_variable(base_variable: MirVar | None) -> bool:
-    """Return whether ``base_variable`` denotes a non-empty fixed-size array layout."""
-
-    hir_type = _unwrapped_aggregate_hir_type(base_variable)
-    if not isinstance(hir_type, HirArrayType):
-        return False
-    length = _static_fixed_array_length(hir_type)
-    return length is not None and length > 0
-
-
 def _is_inbounds_gep_constant_index(
     base_variable: MirVar | None,
     pointee_type: object | None,
@@ -453,7 +449,8 @@ def _is_inbounds_gep_constant_index(
 ) -> bool:
     """Return whether a ``[0, index]`` GEP stays within an allocated aggregate."""
 
-    if index < 0:
+    # GEP indices are coerced to signed 32-bit integers before emission.
+    if index < 0 or index >= (1 << 31):
         return False
     hir_type = _unwrapped_aggregate_hir_type(base_variable)
     if isinstance(hir_type, HirArrayType):

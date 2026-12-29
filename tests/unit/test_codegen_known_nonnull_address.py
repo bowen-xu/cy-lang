@@ -241,6 +241,86 @@ class KnownNonnullAddressCodegenTests(unittest.TestCase):
                     1,
                 )
 
+    def test_dynamic_and_oob_var_fixed_array_gep_keep_null_traps(self) -> None:
+        """Verify dynamic runtime array indices and OOB constant var GEPs retain null traps."""
+
+        dynamic_source = """
+        def read_dyn(i: int64) -> int64:
+            arr = array[int64, 4]([10, 20, 30, 40])
+            return arr[i]
+
+        def main() -> int64:
+            return read_dyn(2)
+        """
+        for label, ir_text in _compile_both_providers(dynamic_source):
+            with self.subTest(provider=label):
+                read_dyn_ir = extract_ir_function(ir_text, "read_dyn")
+                self.assertEqual(_count_null_traps(read_dyn_ir), 1, read_dyn_ir)
+
+        _, native_ir = compile_source(dynamic_source)
+        self.assertEqual(
+            run_linked_main_value(native_ir, module_name="dynamic_array_gep_value"),
+            30,
+        )
+
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        array_type: HirType = HirArrayType(inner=int64_type, size=4)
+        verifier = cast(_LLJITVerifier, cast(object, load_lljit()))
+        for case_name, const_val, expected_traps in (
+            ("inbounds_const_var_index", 2, 0),
+            ("negative_const_var_index", -1, 1),
+            ("past_end_const_var_index", 4, 1),
+        ):
+            with self.subTest(case=case_name):
+                func = MirFunction(name="probe_var_gep", return_type=int64_type)
+                slot = MirVar(name="%slot", type=array_type)
+                idx_var = MirVar(name="%idx", type=int64_type)
+                elem_ptr = MirVar(name="%elem_ptr", type=int64_type)
+                loaded = MirVar(name="%loaded", type=int64_type)
+                entry = func.new_block("entry")
+                entry.instructions.extend(
+                    [
+                        MirInstr(opcode=Opcode.ALLOCA, dest=slot),
+                        MirInstr(
+                            opcode=Opcode.ADD,
+                            dest=idx_var,
+                            lhs=MirOperand(kind="const", value=const_val),
+                            rhs=MirOperand(kind="const", value=0),
+                        ),
+                        MirInstr(
+                            opcode=Opcode.GEP,
+                            dest=elem_ptr,
+                            lhs=MirOperand(kind="var", value=slot),
+                            rhs=MirOperand(kind="var", value=idx_var),
+                        ),
+                        MirInstr(
+                            opcode=Opcode.LOAD,
+                            dest=loaded,
+                            lhs=MirOperand(kind="var", value=elem_ptr),
+                        ),
+                    ]
+                )
+                entry.terminator = MirInstr(
+                    opcode=Opcode.RET,
+                    lhs=MirOperand(kind="var", value=loaded),
+                )
+
+                codegen = LLVMCodeGen("var_gep_probe")
+                backend = codegen.ir_backend()
+                try:
+                    _ = codegen.generate(
+                        MirModule(name="var_gep_probe", functions=[func])
+                    )
+                    ir_text = backend.module_ir(codegen.module)
+                finally:
+                    if isinstance(backend, _ClosableProvider):
+                        backend.close()
+                verifier.verify_ir(ir_text, module_name="var_gep_probe")
+                self.assertEqual(
+                    _count_null_traps(extract_ir_function(ir_text, "probe_var_gep")),
+                    expected_traps,
+                )
+
     def test_null_ptr_dereference_emits_check_and_traps_at_runtime(self) -> None:
         """Verify null ``ptr[T]`` reads and writes still emit and trigger ``cy_panic_null_ref``."""
 
