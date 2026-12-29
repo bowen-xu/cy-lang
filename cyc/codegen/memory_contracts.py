@@ -12,6 +12,7 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar
 __all__: list[str] = [
     "ClassBaseAddressLayout",
     "IRIntegerTypeLike",
+    "IRLiteralStructTypeLike",
     "IRPointerTypeLike",
     "IRValueLike",
     "SliceConstructorMetadata",
@@ -20,6 +21,7 @@ __all__: list[str] = [
     "constant_index",
     "ir_integer_width",
     "ir_pointer_pointee",
+    "ir_struct_element_count",
     "ir_value_type",
     "mir_var_from_operand",
     "optional_ir_pointer_pointee",
@@ -51,6 +53,12 @@ class IRPointerTypeLike(Protocol):
         """Return the pointee type propagated by the Cy producer."""
 
         ...
+
+
+class IRLiteralStructTypeLike(Protocol):
+    """Declare the literal struct interface exposing field types."""
+
+    elements: tuple[object, ...]
 
 
 class SliceConstructorMetadata(TypedDict, total=False):
@@ -102,6 +110,12 @@ def ir_pointer_pointee(typ: object) -> object:
     """Return the pointee type of a pointer that must carry Cy pointee metadata."""
 
     return cast(IRPointerTypeLike, typ).pointee
+
+
+def ir_struct_element_count(typ: object) -> int:
+    """Return the field count of a type already verified as a literal struct."""
+
+    return len(cast(IRLiteralStructTypeLike, typ).elements)
 
 
 def optional_ir_pointer_pointee(typ: object) -> object | None:

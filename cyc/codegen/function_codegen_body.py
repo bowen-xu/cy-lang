@@ -44,6 +44,12 @@ class FunctionCodegenBodyMixin:
         def _unsigned_values(self, _value: set[str]) -> None: ...
 
         @property
+        def _known_nonnull_values(self) -> set[object]: ...
+
+        @_known_nonnull_values.setter
+        def _known_nonnull_values(self, _value: set[object]) -> None: ...
+
+        @property
         def _block_cache(self) -> dict[str, object]: ...
 
         @_block_cache.setter
@@ -84,6 +90,7 @@ class FunctionCodegenBodyMixin:
         self._var_cache = {}
         self._mir_var_cache = {}
         self._unsigned_values = set()
+        self._known_nonnull_values = set()
         self._current_landing_blocks = (
             function_landing_blocks(function)
         )

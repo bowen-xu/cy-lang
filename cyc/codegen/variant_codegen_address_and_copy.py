@@ -74,6 +74,8 @@ class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstra
             self._ptr_to(llvm_member_type),
             name="variant_member_addr",
         )
+        if self._is_known_nonnull_address(variant_ptr):
+            self._mark_known_nonnull_address(typed_data_ptr)
         _ = self._bind_mir_var(destination, typed_data_ptr)
         bind_variant_storage_metadata(destination, member_type, metadata)
 

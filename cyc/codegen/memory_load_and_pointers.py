@@ -11,6 +11,7 @@ from cyc.codegen.memory_contracts import (
     constant_index,
     ir_integer_width,
     ir_pointer_pointee,
+    ir_struct_element_count,
     ir_value_type,
     mir_var_from_operand,
     optional_ir_pointer_pointee,
@@ -23,6 +24,7 @@ from cyc.codegen.target_layout import target_storage_size
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
+    HirLiteral,
     HirPtrType,
     HirRefType,
     HirTupleType,
@@ -183,11 +185,14 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         ):
             return value
         pointer_name = variable.name.strip("%") if variable is not None else "ptr"
-        return self._bitcast(
+        annotated = self._bitcast(
             value,
             self._ptr_to(target_pointee),
             name=f"{pointer_name}_typed",
         )
+        if self._is_known_nonnull_address(value):
+            self._mark_known_nonnull_address(annotated)
+        return annotated
 
     @override
     def _emit_ptr_add(
@@ -350,11 +355,14 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
     ) -> None:
         destination = required_dest(instruction)
         left_operand = required_lhs(instruction)
+        left_variable = mir_var_from_operand(left_operand)
         pointer = self._get_operand(left_operand)
         pointer = self._annotate_pointer_from_hir_type(
             pointer,
-            mir_var_from_operand(left_operand),
+            left_variable,
         )
+        is_base_nonnull = self._is_known_nonnull_address(pointer)
+        is_inbounds_gep = False
         if instruction.rhs is not None and instruction.rhs.kind == "var":
             index = self._get_operand(instruction.rhs)
             index_type = ir_value_type(index)
@@ -362,13 +370,28 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
                 index_type
             ) != ir_integer_width(self._int32):
                 index = self._coerce_value_to_type(index, self._int32)
+            if is_base_nonnull:
+                is_inbounds_gep = _is_nonempty_fixed_array_variable(left_variable)
         else:
-            index = self._const_i32(constant_index(instruction.rhs))
+            raw_index = constant_index(instruction.rhs)
+            index = self._const_i32(raw_index)
+            if is_base_nonnull:
+                pointee = optional_ir_pointer_pointee(ir_value_type(pointer))
+                is_inbounds_gep = _is_inbounds_gep_constant_index(
+                    left_variable,
+                    pointee,
+                    raw_index,
+                    is_literal_struct=(
+                        pointee is not None and self._is_literal_struct_type(pointee)
+                    ),
+                )
         result = self._gep(
             pointer,
             [self._const_i32(0), index],
             name=destination.name.strip("%"),
         )
+        if is_inbounds_gep:
+            self._mark_known_nonnull_address(result)
         _ = self._bind_mir_var(destination, result)
 
     @override
@@ -389,3 +412,53 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
             target_type = self._ptr_to(target_type)
         adjusted = self._coerce_value_to_type(adjusted, target_type)
         _ = self._bind_mir_var(destination, adjusted)
+
+
+def _static_fixed_array_length(array_type: HirArrayType) -> int | None:
+    """Return the static element count of a fixed-size array HIR type when known."""
+
+    size = array_type.size
+    if isinstance(size, HirLiteral):
+        size = size.value
+    if isinstance(size, int) and not isinstance(size, bool) and size >= 0:
+        return size
+    return None
+
+
+def _unwrapped_aggregate_hir_type(variable: MirVar | None) -> HirType | None:
+    """Return the underlying aggregate HIR type for a direct or reference-typed MIR variable."""
+
+    hir_type = cast(HirType | None, variable.type) if variable is not None else None
+    while isinstance(hir_type, (HirRefType, HirCrefType)):
+        hir_type = hir_type.inner
+    return hir_type
+
+
+def _is_nonempty_fixed_array_variable(base_variable: MirVar | None) -> bool:
+    """Return whether ``base_variable`` denotes a non-empty fixed-size array layout."""
+
+    hir_type = _unwrapped_aggregate_hir_type(base_variable)
+    if not isinstance(hir_type, HirArrayType):
+        return False
+    length = _static_fixed_array_length(hir_type)
+    return length is not None and length > 0
+
+
+def _is_inbounds_gep_constant_index(
+    base_variable: MirVar | None,
+    pointee_type: object | None,
+    index: int,
+    *,
+    is_literal_struct: bool,
+) -> bool:
+    """Return whether a ``[0, index]`` GEP stays within an allocated aggregate."""
+
+    if index < 0:
+        return False
+    hir_type = _unwrapped_aggregate_hir_type(base_variable)
+    if isinstance(hir_type, HirArrayType):
+        length = _static_fixed_array_length(hir_type)
+        return length is not None and index < length
+    if pointee_type is not None and is_literal_struct:
+        return index < ir_struct_element_count(pointee_type)
+    return False

@@ -32,11 +32,13 @@ class NativeIRProviderMemoryAndAggregatesMixin(NativeIRProviderHost):
     ) -> NativeIRHandle:
         """Emit a stack allocation."""
 
-        return self._named_instruction(
+        return self.native_call_handle(
             "lljit_cy_ir_builder_alloca",
-            builder,
+            native_ir_pointer(builder),
             native_ir_pointer(typ),
-            name=name,
+            name.encode("utf-8"),
+            kind="value",
+            class_names=("AllocaInstr", "Instruction", "Value"),
         )
 
     def builder_load(

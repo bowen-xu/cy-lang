@@ -224,7 +224,10 @@ class LLVMValueCodegenMixin(_ValueCodegenHostBase):
             return primitive_conversion
         target_pointee = optional_pointer_pointee(target_type)
         if value_pointee is not None and target_pointee is not None:
-            return self._bitcast(value, target_type)
+            casted = self._bitcast(value, target_type)
+            if self._is_known_nonnull_address(value):
+                self._mark_known_nonnull_address(casted)
+            return casted
         if self._is_int_type(value_type) and target_pointee is not None:
             return self._inttoptr(value, target_type)
         if value_pointee is not None and self._is_int_type(target_type):
@@ -237,12 +240,31 @@ class LLVMValueCodegenMixin(_ValueCodegenHostBase):
             return self._null(self._vref_type)
         return cast(ContainerIRValueLike, value)
 
+    def _is_known_nonnull_address(self: ValueCodegenHost, value: object) -> bool:
+        """Return whether an IR pointer value is statically guaranteed non-null.
+
+        Direct stack allocas, module global variable symbols, and inbounds
+        aggregate projections or pointer casts derived exclusively from
+        known-nonnull bases without intermediate memory loads cannot be null.
+        """
+        return (
+            self._is_alloca_value(value)
+            or self._is_global_variable_value(value)
+            or value in self._known_nonnull_values
+        )
+
+    def _mark_known_nonnull_address(self: ValueCodegenHost, value: object) -> None:
+        """Record a derived IR pointer proven non-null within the active function."""
+        value_type = optional_ir_value_type(value)
+        if value_type is not None and optional_pointer_pointee(value_type) is not None:
+            self._known_nonnull_values.add(value)
+
     def _is_nullable_ref_value(self: ValueCodegenHost, value: object) -> bool:
         value_type = optional_ir_value_type(value)
         return (
             value_type is not None
             and optional_pointer_pointee(value_type) is not None
-            and not self._is_alloca_value(value)
+            and not self._is_known_nonnull_address(value)
         )
 
     def _adjust_class_pointer(
@@ -270,11 +292,14 @@ class LLVMValueCodegenMixin(_ValueCodegenHostBase):
             if field_index < field_count
             else [self._const_i32(1)]
         )
-        return self._gep(
+        adjusted = self._gep(
             actual_ptr,
             indices,
             name=f"{target_name}_base_ptr",
         )
+        if self._is_known_nonnull_address(pointer):
+            self._mark_known_nonnull_address(adjusted)
+        return adjusted
 
     def _class_pointer_adjustment_field_index(
         self: ValueCodegenHost,
@@ -296,7 +321,11 @@ class LLVMValueCodegenMixin(_ValueCodegenHostBase):
         return field_offset
 
     def _trap_if_null(self: ValueCodegenHost, value: object, label: str) -> None:
-        if self._builder is None or self._block_is_terminated():
+        if (
+            self._builder is None
+            or self._block_is_terminated()
+            or self._is_known_nonnull_address(value)
+        ):
             return
         ptr_value = value
         i8_ptr_type = self._ptr_to(self._int8)

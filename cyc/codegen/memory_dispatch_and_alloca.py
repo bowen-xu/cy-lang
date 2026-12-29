@@ -114,6 +114,7 @@ class MemoryCodegenDispatchAndAllocaMixin:
             if self._is_void_type(allocation_type):
                 allocation_type = self._llvm_param_type(destination_hir_type)
         result = self._alloca(allocation_type, name=variable_name)
+        self._mark_known_nonnull_address(result)
         _ = self._bind_mir_var(destination, result)
         self._mark_unsigned(
             result,

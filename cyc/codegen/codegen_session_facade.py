@@ -214,6 +214,14 @@ class CodegenSessionFacade:
         self._module_state.unsigned_values = value
 
     @property
+    def _known_nonnull_values(self) -> set[object]:
+        return self._module_state.known_nonnull_values
+
+    @_known_nonnull_values.setter
+    def _known_nonnull_values(self, value: set[object]) -> None:
+        self._module_state.known_nonnull_values = value
+
+    @property
     def _callable_storage_abi_resolver(self) -> CallableStorageAbiResolver | None:
         return self._module_state.callable_storage_abi_resolver
 
