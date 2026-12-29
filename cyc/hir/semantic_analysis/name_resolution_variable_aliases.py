@@ -31,6 +31,12 @@ class VariableAliasNameResolutionMixin(BodyNameResolutionMixinBase):
         )
         resolved_initializer = False
         if (
+            isinstance(existing_in_function, HirVarDecl)
+            and existing_in_function is not declaration
+        ):
+            declaration.is_redefinition = True
+            declaration.redefined_target = existing_in_function
+        elif (
             existing is not None
             and existing is not declaration
             and not isinstance(existing, HirVarDecl)
@@ -38,16 +44,22 @@ class VariableAliasNameResolutionMixin(BodyNameResolutionMixinBase):
             if existing_in_function is None:
                 self._check_implicit_local_write_after_outer_read(declaration.name)
             if declaration.initializer is not None:
-                # The initializer expression can still read the original binding before the new variable shadows the old declaration.
+                # The initializer expression can still read the original binding
+                # before the new variable shadows the old declaration.
                 self._resolve_expr(declaration.initializer)
                 resolved_initializer = True
+            declaration.is_redefinition = False
+            declaration.redefined_target = None
             binding_scope.define(declaration.name, declaration)
-        elif isinstance(existing, HirVarDecl) and existing is not declaration:
-            if existing_in_function is None:
-                self._check_implicit_local_write_after_outer_read(declaration.name)
-            declaration.is_redefinition = True
-            declaration.redefined_target = existing
         else:
+            if (
+                existing_in_function is None
+                and existing is not None
+                and existing is not declaration
+            ):
+                self._check_implicit_local_write_after_outer_read(declaration.name)
+            declaration.is_redefinition = False
+            declaration.redefined_target = None
             binding_scope.define(declaration.name, declaration)
         if declaration.initializer is not None:
             if not resolved_initializer:
