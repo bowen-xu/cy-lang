@@ -47,6 +47,7 @@ __all__: list[str] = [
     "MirFunctionContextState",
     "MirLoopState",
     "MirLoweringAnalysisState",
+    "ModuleZeroCostEligibilityMemo",
     "ZeroCostAnalysisCache",
 ]
 
@@ -95,29 +96,318 @@ class MirFunctionContextState:
         )
 
 
+class ModuleZeroCostEligibilityMemo:
+    """Remember unconditional function zero-cost eligibility across queries in one module.
+
+    A function's zero-cost eligibility answer that was computed without any open
+    co-inductive cycle assumption depends only on the function header/body and the
+    module-level ABI tables prepared for lowering. Keeping those proven answers across
+    top-level queries avoids re-walking transitive call chains ``O(d^2)`` times when
+    lowering deeply nested local functions, while any change to the underlying module
+    tables or per-function lowered signature automatically invalidates stale entries.
+    """
+
+    __slots__: tuple[str, ...] = (
+        "_class_callable_storage",
+        "_class_callable_storage_len",
+        "_class_fields",
+        "_class_fields_len",
+        "_classes",
+        "_classes_len",
+        "_entries",
+        "_external_names_len",
+        "_external_origins_len",
+        "_external_value_type_names",
+        "_external_value_type_origins",
+        "_externalize_imported",
+        "_initialized",
+        "_legacy_callable_targets",
+        "_legacy_targets_snapshot",
+        "_lifecycle_zero_cost_enabled",
+        "_module_global_declarations",
+        "_module_globals_len",
+        "_module_name",
+        "_nested_function_names",
+        "_nested_names_len",
+        "_protocols",
+        "_protocols_len",
+        "_runtime_vref_methods",
+        "_runtime_vref_reachable_methods",
+        "_vref_clean_param_indices",
+        "_vref_clean_params_len",
+        "_vref_methods_snapshot",
+        "_vref_reachable_len",
+    )
+
+    def __init__(self) -> None:
+        self._entries: dict[
+            tuple[int, str, int, str | None], tuple[HirFunction, bool]
+        ] = {}
+        self._initialized: bool = False
+        self._module_name: str | None = None
+        self._externalize_imported: bool = False
+        self._lifecycle_zero_cost_enabled: bool = False
+        self._classes: dict[str, HirClass] | None = None
+        self._classes_len: int = 0
+        self._class_fields: dict[str, dict[str, int]] | None = None
+        self._class_fields_len: int = 0
+        self._protocols: dict[str, HirProtocol] | None = None
+        self._protocols_len: int = 0
+        self._external_value_type_origins: dict[str, str] | None = None
+        self._external_origins_len: int = 0
+        self._external_value_type_names: set[str] | None = None
+        self._external_names_len: int = 0
+        self._module_global_declarations: list[HirVarDecl] | None = None
+        self._module_globals_len: int = 0
+        self._legacy_callable_targets: set[str] | None = None
+        self._legacy_targets_snapshot: frozenset[str] = frozenset()
+        self._vref_clean_param_indices: dict[int, frozenset[int]] | None = None
+        self._vref_clean_params_len: int = 0
+        self._runtime_vref_methods: set[str] | None = None
+        self._vref_methods_snapshot: frozenset[str] = frozenset()
+        self._runtime_vref_reachable_methods: set[str] | None = None
+        self._vref_reachable_len: int = 0
+        self._class_callable_storage: (
+            dict[str, ClassCallableFieldStorageMetadata] | None
+        ) = None
+        self._class_callable_storage_len: int = 0
+        self._nested_function_names: dict[int, str] | None = None
+        self._nested_names_len: int = 0
+
+    def clear(self) -> None:
+        """Drop all cached eligibility entries and release held module references."""
+
+        self._entries.clear()
+        self._initialized = False
+        self._classes = None
+        self._class_fields = None
+        self._protocols = None
+        self._external_value_type_origins = None
+        self._external_value_type_names = None
+        self._module_global_declarations = None
+        self._legacy_callable_targets = None
+        self._legacy_targets_snapshot = frozenset()
+        self._vref_clean_param_indices = None
+        self._runtime_vref_methods = None
+        self._vref_methods_snapshot = frozenset()
+        self._runtime_vref_reachable_methods = None
+        self._class_callable_storage = None
+        self._nested_function_names = None
+
+    def _matches_state(
+        self,
+        module_state: FunctionModuleState,
+        class_fields: dict[str, dict[str, int]],
+        *,
+        externalize_imported: bool,
+    ) -> bool:
+        if not self._initialized:
+            return False
+        legacy_targets = module_state.legacy_callable_storage_target_names
+        vref_methods = module_state.runtime_vref_method_names
+        if (
+            self._module_name != module_state.module_name
+            or self._externalize_imported != externalize_imported
+            or self._lifecycle_zero_cost_enabled
+            != module_state.lifecycle_zero_cost_enabled
+            or self._classes is not module_state.classes
+            or self._classes_len != len(module_state.classes)
+            or self._class_fields is not class_fields
+            or self._class_fields_len != len(class_fields)
+            or self._protocols is not module_state.protocols
+            or self._protocols_len != len(module_state.protocols)
+            or self._external_value_type_origins
+            is not module_state.external_value_type_origins
+            or self._external_origins_len != len(module_state.external_value_type_origins)
+            or self._external_value_type_names
+            is not module_state.external_value_type_names
+            or self._external_names_len != len(module_state.external_value_type_names)
+            or self._module_global_declarations
+            is not module_state.module_global_declarations
+            or self._module_globals_len != len(module_state.module_global_declarations)
+            or self._vref_clean_param_indices
+            is not module_state.vref_clean_callable_param_indices
+            or self._vref_clean_params_len
+            != len(module_state.vref_clean_callable_param_indices)
+            or self._runtime_vref_reachable_methods
+            is not module_state.runtime_vref_reachable_method_names
+            or self._vref_reachable_len
+            != len(module_state.runtime_vref_reachable_method_names)
+            or self._class_callable_storage is not module_state.class_callable_storage
+            or self._class_callable_storage_len
+            != len(module_state.class_callable_storage)
+        ):
+            return False
+        if (
+            self._legacy_callable_targets is not legacy_targets
+            or len(self._legacy_targets_snapshot) != len(legacy_targets)
+            or (
+                bool(legacy_targets)
+                and not legacy_targets.issubset(self._legacy_targets_snapshot)
+            )
+        ):
+            return False
+        if (
+            self._runtime_vref_methods is not vref_methods
+            or len(self._vref_methods_snapshot) != len(vref_methods)
+            or (
+                bool(vref_methods)
+                and not vref_methods.issubset(self._vref_methods_snapshot)
+            )
+        ):
+            return False
+        return not (
+            bool(legacy_targets or vref_methods)
+            and (
+                self._nested_function_names is not module_state.nested_function_names
+                or self._nested_names_len != len(module_state.nested_function_names)
+            )
+        )
+
+    def _install_state(
+        self,
+        module_state: FunctionModuleState,
+        class_fields: dict[str, dict[str, int]],
+        *,
+        externalize_imported: bool,
+    ) -> None:
+        self._entries.clear()
+        self._initialized = True
+        self._module_name = module_state.module_name
+        self._externalize_imported = externalize_imported
+        self._lifecycle_zero_cost_enabled = module_state.lifecycle_zero_cost_enabled
+        self._classes = module_state.classes
+        self._classes_len = len(module_state.classes)
+        self._class_fields = class_fields
+        self._class_fields_len = len(class_fields)
+        self._protocols = module_state.protocols
+        self._protocols_len = len(module_state.protocols)
+        self._external_value_type_origins = module_state.external_value_type_origins
+        self._external_origins_len = len(module_state.external_value_type_origins)
+        self._external_value_type_names = module_state.external_value_type_names
+        self._external_names_len = len(module_state.external_value_type_names)
+        self._module_global_declarations = module_state.module_global_declarations
+        self._module_globals_len = len(module_state.module_global_declarations)
+        legacy_targets = module_state.legacy_callable_storage_target_names
+        self._legacy_callable_targets = legacy_targets
+        self._legacy_targets_snapshot = (
+            frozenset(legacy_targets) if legacy_targets else frozenset()
+        )
+        self._vref_clean_param_indices = module_state.vref_clean_callable_param_indices
+        self._vref_clean_params_len = len(module_state.vref_clean_callable_param_indices)
+        vref_methods = module_state.runtime_vref_method_names
+        self._runtime_vref_methods = vref_methods
+        self._vref_methods_snapshot = (
+            frozenset(vref_methods) if vref_methods else frozenset()
+        )
+        self._runtime_vref_reachable_methods = (
+            module_state.runtime_vref_reachable_method_names
+        )
+        self._vref_reachable_len = len(module_state.runtime_vref_reachable_method_names)
+        self._class_callable_storage = module_state.class_callable_storage
+        self._class_callable_storage_len = len(module_state.class_callable_storage)
+        if legacy_targets or vref_methods:
+            self._nested_function_names = module_state.nested_function_names
+            self._nested_names_len = len(module_state.nested_function_names)
+        else:
+            self._nested_function_names = None
+            self._nested_names_len = 0
+
+    def get(
+        self,
+        func: HirFunction,
+        *,
+        lowered_name: str,
+        module_state: FunctionModuleState,
+        class_fields: dict[str, dict[str, int]],
+        externalize_imported: bool,
+    ) -> bool | None:
+        """Return the cached unconditional eligibility answer when module state matches."""
+
+        if not self._matches_state(
+            module_state,
+            class_fields,
+            externalize_imported=externalize_imported,
+        ):
+            if self._initialized:
+                self.clear()
+            return None
+        key = (
+            id(func),
+            lowered_name,
+            len(func.params),
+            func.symbol_identity.owner_name,
+        )
+        entry = self._entries.get(key)
+        if entry is None or entry[0] is not func:
+            return None
+        return entry[1]
+
+    def put(
+        self,
+        func: HirFunction,
+        eligible: bool,
+        *,
+        lowered_name: str,
+        module_state: FunctionModuleState,
+        class_fields: dict[str, dict[str, int]],
+        externalize_imported: bool,
+    ) -> None:
+        """Store an unconditional eligibility answer and retain ``func`` while cached."""
+
+        if not self._matches_state(
+            module_state,
+            class_fields,
+            externalize_imported=externalize_imported,
+        ):
+            self._install_state(
+                module_state,
+                class_fields,
+                externalize_imported=externalize_imported,
+            )
+        key = (
+            id(func),
+            lowered_name,
+            len(func.params),
+            func.symbol_identity.owner_name,
+        )
+        self._entries[key] = (func, eligible)
+
+
 @dataclass(slots=True)
 class ZeroCostAnalysisCache:
     """Remember the results of the zero-cost exception analyses of the query in progress.
 
     A result is kept only when no function was assumed to support zero-cost exception
     lowering while it was computed, because such a result depends on the functions that
-    were being checked. Everything is forgotten when the outermost analysis returns.
+    were being checked. Per-query statement analyses are forgotten when the outermost
+    analysis returns, while unconditional function eligibility answers remain valid across
+    queries until module-level lowering tables change or module lowering finishes.
     """
 
     eligibility: dict[int, bool] = field(default_factory=dict)
     analyses: dict[tuple[object, ...], object] = field(default_factory=dict)
     assumptions: int = 0
     depth: int = 0
+    function_depth: int = 0
     # The keys name HIR nodes by identity. These nodes have to outlive the results, because
     # a node that is freed may hand its identity to the next one created.
     nodes: list[HirNode] = field(default_factory=list)
+    module_eligibility: ModuleZeroCostEligibilityMemo = field(
+        default_factory=ModuleZeroCostEligibilityMemo
+    )
 
     def clear(self) -> None:
-        """Forget every result of the query that ended."""
+        """Forget every transient result of the query that ended."""
 
         self.eligibility.clear()
         self.analyses.clear()
         self.nodes.clear()
+
+    def clear_module_eligibility(self) -> None:
+        """Forget module-scoped function eligibility results and release held HIR nodes."""
+
+        self.module_eligibility.clear()
 
 
 @dataclass(slots=True)

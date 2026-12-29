@@ -484,8 +484,21 @@ class FunctionZeroCostEligibilityMixin:
             cached = cache.eligibility.get(id(func))
             if cached is not None:
                 return cached
+            lowered_name = self._lowered_function_name(func)
+            externalize_imported = bool(self._externalize_imported_dependencies)
+            module_cached = cache.module_eligibility.get(
+                func,
+                lowered_name=lowered_name,
+                module_state=module_state,
+                class_fields=self._class_fields,
+                externalize_imported=externalize_imported,
+            )
+            if module_cached is not None:
+                return module_cached
             is_root_query = not support_stack
+            only_functions_on_stack = len(support_stack) == cache.function_depth
             assumptions = cache.assumptions
+            cache.function_depth += 1
             self.apply_function_module_state(
                 replace(
                     module_state,
@@ -495,10 +508,20 @@ class FunctionZeroCostEligibilityMixin:
             try:
                 result = self._function_supports_zero_cost_fast_path_uncached(func)
             finally:
+                cache.function_depth -= 1
                 self.apply_function_module_state(module_state)
             if is_root_query or cache.assumptions == assumptions:
                 cache.eligibility[id(func)] = result
                 cache.nodes.append(func)
+            if only_functions_on_stack and cache.assumptions == assumptions:
+                cache.module_eligibility.put(
+                    func,
+                    result,
+                    lowered_name=lowered_name,
+                    module_state=module_state,
+                    class_fields=self._class_fields,
+                    externalize_imported=externalize_imported,
+                )
             return result
         finally:
             cache.depth -= 1

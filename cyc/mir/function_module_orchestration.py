@@ -46,29 +46,33 @@ class MirModuleLoweringOrchestrator:
     def run(self, hir_module: HirModule) -> MirModule:
         """Generate MIR in order of preparation, declarations, function-value completion, and finalization."""
 
-        self.host._prepare_module_lowering(hir_module)
-        mir = MirModule(
-            name=hir_module.name,
-            callable_abi_metadata=MirCallableAbiMetadata(
-                class_callable_field_storage=dict(
-                    self.host.function_class_callable_storage
+        self.host._zero_cost_analysis_cache.clear_module_eligibility()
+        try:
+            self.host._prepare_module_lowering(hir_module)
+            mir = MirModule(
+                name=hir_module.name,
+                callable_abi_metadata=MirCallableAbiMetadata(
+                    class_callable_field_storage=dict(
+                        self.host.function_class_callable_storage
+                    ),
+                    vref_clean_callable_param_indices=dict(
+                        self.host._vref_clean_callable_param_indices
+                    ),
                 ),
-                vref_clean_callable_param_indices=dict(
-                    self.host._vref_clean_callable_param_indices
+                legacy_callable_storage_target_names=tuple(
+                    sorted(self.host._legacy_callable_storage_target_names)
                 ),
-            ),
-            legacy_callable_storage_target_names=tuple(
-                sorted(self.host._legacy_callable_storage_target_names)
-            ),
-            external_dependency_value_type_origins=tuple(
-                sorted(self.host._external_dependency_value_type_origins.items())
-            ),
-        )
-        mir.global_vars.extend(self.host._collect_module_globals(hir_module))
-        self.host._lower_module_declarations(hir_module, mir)
-        self.host._lower_module_function_values(hir_module, mir)
-        self.host._finalize_module_lowering(mir)
-        return mir
+                external_dependency_value_type_origins=tuple(
+                    sorted(self.host._external_dependency_value_type_origins.items())
+                ),
+            )
+            mir.global_vars.extend(self.host._collect_module_globals(hir_module))
+            self.host._lower_module_declarations(hir_module, mir)
+            self.host._lower_module_function_values(hir_module, mir)
+            self.host._finalize_module_lowering(mir)
+            return mir
+        finally:
+            self.host._zero_cost_analysis_cache.clear_module_eligibility()
 
 
 class FunctionModuleOrchestrationMixin:
@@ -195,6 +199,7 @@ class FunctionModuleOrchestrationMixin:
             )
         )
 
+        self._zero_cost_analysis_cache.clear_module_eligibility()
     def lower_module(self: FunctionLoweringHost, hir_module: HirModule) -> MirModule:
         """Lower a semantically analyzed HIR module to MIR.
 
