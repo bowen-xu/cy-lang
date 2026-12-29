@@ -275,9 +275,7 @@ def _dependency_modules_by_name(hir_module: HirModule) -> DependencyModules:
         if not isinstance(decl, HirImport):
             continue
         for namespace in decl.import_metadata.resolved_modules:
-            if namespace.name:
-                # Prefer the live namespace module attached to ``hir_module`` over an earlier
-                # cached import snapshot so post-inference specializations stay visible.
+            if namespace.name and namespace.name not in modules:
                 modules[namespace.name] = namespace
         for import_info in decl.import_metadata.resolved_imports:
             register(import_info.imported_module)
