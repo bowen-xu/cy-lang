@@ -390,6 +390,49 @@ class NameResolutionCapturesTests(unittest.TestCase):
         self.assertEqual(scan_40 - scan_20, 20 * 4)
         self.assertEqual(scan_80 - scan_40, 40 * 4)
 
+    def test_nested_def_lexical_subscope_bindings_are_not_falsely_captured(
+        self,
+    ) -> None:
+        module = _resolve_source("""
+            def outer(flag: bool, outer_v: variant[int64, str]) -> int64:
+                outer_x: int64 = 10
+
+                def inner() -> int64:
+                    result: int64 = 0
+                    try:
+                        if flag:
+                            raise ValueError("oops")
+                    except ValueError as err:
+                        def leaf_from_except() -> int64:
+                            return len(err.message)
+                        result = len(err.message) + outer_x + leaf_from_except()
+                    match outer_v:
+                        case int64 as matched:
+                            def leaf_from_match() -> int64:
+                                return matched
+                            return matched + result + leaf_from_match()
+                        case str as matched:
+                            return len(matched) + result
+                    return result
+
+                return inner()
+        """)
+
+        outer = _top_level_function(module, "outer")
+        inner = _local_function(outer.body, "inner")
+        self.assertEqual(_capture_names(inner), ["flag", "outer_x", "outer_v"])
+        self.assertEqual(_ref_capture_names(inner), [])
+
+        try_stmt = next(stmt for stmt in inner.body if isinstance(stmt, HirTry))
+        leaf_from_except = _local_function(
+            try_stmt.except_clauses[0][2], "leaf_from_except"
+        )
+        self.assertEqual(_capture_names(leaf_from_except), ["err"])
+
+        match_stmt = next(stmt for stmt in inner.body if isinstance(stmt, HirMatch))
+        leaf_from_match = _local_function(match_stmt.cases[0].body, "leaf_from_match")
+        self.assertEqual(_capture_names(leaf_from_match), ["matched"])
+
 
 if __name__ == "__main__":
     _ = unittest.main()

@@ -25,6 +25,7 @@ from cyc.hir.nodes import (
     HirRaise,
     HirRefExpr,
     HirReturn,
+    HirScope,
     HirSetLiteral,
     HirSlice,
     HirStatement,
@@ -39,8 +40,37 @@ from cyc.hir.nodes import (
     HirVrefExpr,
     HirWhile,
 )
+from cyc.hir.scope_contract import SemanticScopeView
 
 __all__: list[str] = ["CaptureNameResolutionMixin"]
+
+
+def _is_declared_in_function_lexical_chain(
+    node_scope: SemanticScopeView[HirNode, HirNode] | None,
+    function_scope: SemanticScopeView[HirNode, HirFunction] | None,
+    definition: HirVarDecl,
+) -> bool:
+    """Return whether ``definition`` is local to ``function_scope`` or its lexical subscopes."""
+    if function_scope is None:
+        return False
+    if (
+        definition.name in function_scope.symbols
+        and function_scope.symbols[definition.name] is definition
+    ):
+        return True
+    if node_scope is None:
+        return False
+    found_in_subscope = False
+    current: object = node_scope
+    while current is not None:
+        if current is function_scope:
+            return found_in_subscope
+        if not isinstance(current, HirScope) or not current.is_lexical_subscope:
+            return False
+        if current.symbols.get(definition.name) is definition:
+            found_in_subscope = True
+        current = current.parent
+    return False
 
 
 class CaptureNameResolutionMixin:
@@ -220,9 +250,9 @@ class CaptureNameResolutionMixin:
         if not isinstance(definition, HirVarDecl):
             return
 
-        is_local = False
-        if nested_func.scope and definition.name in nested_func.scope.symbols:
-            is_local = nested_func.scope.symbols[definition.name] is definition
+        is_local = _is_declared_in_function_lexical_chain(
+            node.scope, nested_func.scope, definition
+        )
         if definition in nested_func.captured_by_ref:
             is_local = False
         if not is_local and definition not in nested_func.captured_vars:
