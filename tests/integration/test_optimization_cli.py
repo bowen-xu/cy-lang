@@ -3565,7 +3565,7 @@ class OptimizationCliTests(unittest.TestCase):
                 "fail()\nreturn 0",
                 "try:\n    consume(make_list(41))\nexcept RuntimeError:\n    return released\nreturn 0",
                 True,
-                164,
+                123,
             ),
         ]
         dependency_source = textwrap.dedent("""
@@ -3905,7 +3905,7 @@ class OptimizationCliTests(unittest.TestCase):
 
     def test_externalized_import_nested_set_class_return_runs_dependency_element_destructor_cleanup(self):
         cases = [
-            ("list_set", "list[set[Box]]", "[{Box(value)}]", 164),
+            ("list_set", "list[set[Box]]", "[{Box(value)}]", 123),
             ("dict_set", "dict[int64, set[Box]]", "{1: {Box(value)}}", 123),
             ("tuple_set", "tuple[set[Box]]", "({Box(value)},)", 123),
         ]
@@ -4248,13 +4248,7 @@ class OptimizationCliTests(unittest.TestCase):
                             externalize_imported_dependencies=True,
                         )
 
-                    effective_expected = (
-                        82
-                        if expect_cleanup_landing
-                        and case_name in {"list_variant", "dict_variant", "set_variant"}
-                        else expected_exit_code
-                    )
-                    self.assertEqual(run_result.returncode, effective_expected, run_result.stderr)
+                    self.assertEqual(run_result.returncode, expected_exit_code, run_result.stderr)
                     consume_ir = ir_function(main_ir, "consume")
                     if expect_cleanup_landing:
                         self.assertIn("function_cleanup_landing", consume_ir)
