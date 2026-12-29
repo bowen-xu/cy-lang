@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.type_identity import reference_indirection_depth
 from cyc.mir.call_class_snapshots import (
     CallClassSnapshotHost,
     release_call_class_arg_snapshots,
@@ -479,50 +480,54 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             )
             canonical_expected = self._canonical_type(expected_type)
             canonical_actual = self._canonical_type(cast(HirType | None, arg_var.type))
-            if (
-                isinstance(canonical_expected, HirCrefType)
-                and not isinstance(canonical_actual, (HirRefType, HirCrefType))
-                and not arg_var.type_hint
-            ):
-                cref_slot = self._current_func.new_var("seq_cref_arg")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
-                cref_slot.type = canonical_expected.inner
+            if isinstance(canonical_expected, HirCrefType):
                 inner_canonical = self._canonical_type(canonical_expected.inner)
-                if (
+                already_class_slot = (
                     isinstance(inner_canonical, HirUnresolvedType)
-                    and inner_canonical.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment checks class fields via host contract
-                ):
-                    cref_slot.type_hint = inner_canonical.name
-                if arg_var.callable_abi == "clean":
-                    cref_slot.callable_abi = "clean"
-                    cref_slot.ref_inner_callable_abi = "clean"
-                self._copy_callable_storage_abi_preserving_existing(cref_slot, arg_var)
-                if arg_var.callable_storage_abi is not None:
-                    cref_slot.ref_inner_callable_storage_abi = arg_var.callable_storage_abi
-                entry = self._current_func.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
-                insert_at = 0
-                while insert_at < len(entry.instructions):
-                    inst = entry.instructions[insert_at]
-                    if not isinstance(inst, MirInstr) or inst.opcode != Opcode.ALLOCA:
-                        break
-                    insert_at += 1
-                entry.instructions.insert(
-                    insert_at, MirInstr(opcode=Opcode.ALLOCA, dest=cref_slot)
+                    and bool(arg_var.type_hint)
                 )
-                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
-                    MirInstr(
-                        opcode=Opcode.STORE,
-                        lhs=MirOperand(kind="var", value=arg_var),
-                        rhs=MirOperand(kind="var", value=cref_slot),
-                    )
-                )
-                if (
-                    isinstance(inner_canonical, HirUnresolvedType)
-                    and self._class_has_cleanup_effect(inner_canonical.name)
+                if not already_class_slot and (
+                    reference_indirection_depth(canonical_actual)
+                    <= reference_indirection_depth(inner_canonical)
                 ):
-                    self._register_initialized_class_cleanup(
-                        cref_slot.name, inner_canonical.name
+                    cref_slot = self._current_func.new_var("seq_cref_arg")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+                    cref_slot.type = canonical_expected.inner
+                    if (
+                        isinstance(inner_canonical, HirUnresolvedType)
+                        and inner_canonical.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment checks class fields via host contract
+                    ):
+                        cref_slot.type_hint = inner_canonical.name
+                    if arg_var.callable_abi == "clean":
+                        cref_slot.callable_abi = "clean"
+                        cref_slot.ref_inner_callable_abi = "clean"
+                    self._copy_callable_storage_abi_preserving_existing(cref_slot, arg_var)
+                    if arg_var.callable_storage_abi is not None:
+                        cref_slot.ref_inner_callable_storage_abi = arg_var.callable_storage_abi
+                    entry = self._current_func.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+                    insert_at = 0
+                    while insert_at < len(entry.instructions):
+                        inst = entry.instructions[insert_at]
+                        if not isinstance(inst, MirInstr) or inst.opcode != Opcode.ALLOCA:
+                            break
+                        insert_at += 1
+                    entry.instructions.insert(
+                        insert_at, MirInstr(opcode=Opcode.ALLOCA, dest=cref_slot)
                     )
-                arg_var = cref_slot
+                    self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+                        MirInstr(
+                            opcode=Opcode.STORE,
+                            lhs=MirOperand(kind="var", value=arg_var),
+                            rhs=MirOperand(kind="var", value=cref_slot),
+                        )
+                    )
+                    if (
+                        isinstance(inner_canonical, HirUnresolvedType)
+                        and self._class_has_cleanup_effect(inner_canonical.name)
+                    ):
+                        self._register_initialized_class_cleanup(
+                            cref_slot.name, inner_canonical.name
+                        )
+                    arg_var = cref_slot
             snapped = snapshot_by_value_class_arg(
                 snapshot_host,
                 arg_var,

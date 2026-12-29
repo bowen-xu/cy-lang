@@ -21,7 +21,7 @@ from cyc.hir.nodes import (
     HirVariantConsExpr,
     PrimitiveKind,
 )
-from cyc.hir.type_identity import std_class_template_name
+from cyc.hir.type_identity import reference_indirection_depth, std_class_template_name
 from cyc.mir.call_class_snapshots import (
     CallClassSnapshotHost,
     snapshot_by_value_class_arg,
@@ -294,10 +294,17 @@ def _coerce_std_literal_method_arg(
     )
     if isinstance(param_type, HirCrefType):
         actual_type = host._canonical_type(cast("HirType | None", arg_var.type))
-        if not isinstance(actual_type, (HirRefType, HirCrefType)) and not arg_var.type_hint:
+        inner_canonical = host._canonical_type(param_type.inner)
+        already_class_slot = (
+            isinstance(inner_canonical, HirUnresolvedType)
+            and bool(arg_var.type_hint)
+        )
+        if not already_class_slot and (
+            reference_indirection_depth(actual_type)
+            <= reference_indirection_depth(inner_canonical)
+        ):
             cref_slot = host._current_func.new_var("lit_cref_arg")
             cref_slot.type = param_type.inner
-            inner_canonical = host._canonical_type(param_type.inner)
             if (
                 isinstance(inner_canonical, HirUnresolvedType)
                 and inner_canonical.name in host._class_fields

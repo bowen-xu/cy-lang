@@ -24,7 +24,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
     PrimitiveKind,
 )
-from cyc.hir.type_identity import std_class_template_name
+from cyc.hir.type_identity import reference_indirection_depth, std_class_template_name
 from cyc.mir.call_class_snapshots import (
     CallClassSnapshotHost,
     activate_class_snapshot_guard,
@@ -206,41 +206,45 @@ def _lower_single_arg(
     full_host = cast(FunctionLoweringHost, cast(object, host))
     canonical_expected = full_host._canonical_type(expected_type)
     canonical_actual = full_host._canonical_type(cast("HirType | None", arg_var.type))
-    if (
-        isinstance(canonical_expected, HirCrefType)
-        and not isinstance(canonical_actual, (HirRefType, HirCrefType))
-        and not arg_var.type_hint
-    ):
-        cref_slot = host._current_func.new_var("call_cref_arg")
-        cref_slot.type = canonical_expected.inner
+    if isinstance(canonical_expected, HirCrefType):
         inner_canonical = full_host._canonical_type(canonical_expected.inner)
-        if (
+        already_class_slot = (
             isinstance(inner_canonical, HirUnresolvedType)
-            and inner_canonical.name in full_host._class_fields
-        ):
-            cref_slot.type_hint = inner_canonical.name
-        if arg_var.callable_abi == "clean":
-            cref_slot.callable_abi = "clean"
-            cref_slot.ref_inner_callable_abi = "clean"
-        full_host._copy_callable_storage_abi_preserving_existing(cref_slot, arg_var)
-        if arg_var.callable_storage_abi is not None:
-            cref_slot.ref_inner_callable_storage_abi = arg_var.callable_storage_abi
-        _insert_entry_alloca(host, cref_slot)
-        host._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=arg_var),
-                rhs=MirOperand(kind="var", value=cref_slot),
-            )
+            and bool(arg_var.type_hint)
         )
-        if (
-            isinstance(inner_canonical, HirUnresolvedType)
-            and full_host._class_has_cleanup_effect(inner_canonical.name)
+        if not already_class_slot and (
+            reference_indirection_depth(canonical_actual)
+            <= reference_indirection_depth(inner_canonical)
         ):
-            full_host._register_initialized_class_cleanup(
-                cref_slot.name, inner_canonical.name
+            cref_slot = host._current_func.new_var("call_cref_arg")
+            cref_slot.type = canonical_expected.inner
+            if (
+                isinstance(inner_canonical, HirUnresolvedType)
+                and inner_canonical.name in full_host._class_fields
+            ):
+                cref_slot.type_hint = inner_canonical.name
+            if arg_var.callable_abi == "clean":
+                cref_slot.callable_abi = "clean"
+                cref_slot.ref_inner_callable_abi = "clean"
+            full_host._copy_callable_storage_abi_preserving_existing(cref_slot, arg_var)
+            if arg_var.callable_storage_abi is not None:
+                cref_slot.ref_inner_callable_storage_abi = arg_var.callable_storage_abi
+            _insert_entry_alloca(host, cref_slot)
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=arg_var),
+                    rhs=MirOperand(kind="var", value=cref_slot),
+                )
             )
-        arg_var = cref_slot
+            if (
+                isinstance(inner_canonical, HirUnresolvedType)
+                and full_host._class_has_cleanup_effect(inner_canonical.name)
+            ):
+                full_host._register_initialized_class_cleanup(
+                    cref_slot.name, inner_canonical.name
+                )
+            arg_var = cref_slot
     if snapshot_class_arg:
         is_captured_param = (
             param_node is not None and param_index >= non_captured_param_limit

@@ -45,7 +45,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     HirWhile,
 )
-from cyc.hir.type_identity import std_container_type_args
+from cyc.hir.type_identity import reference_indirection_depth, std_container_type_args
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.statement_host import StatementInferenceHost
@@ -552,9 +552,10 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                 if (
                     allow_rvalue_cref
                     and isinstance(expected_idx_type, HirCrefType)
-                    and not isinstance(
-                        self._resolve_type(target.index.resolved_type), HirCrefType
+                    and reference_indirection_depth(
+                        self._resolve_type(target.index.resolved_type)
                     )
+                    < reference_indirection_depth(expected_idx_type)
                     and not idx_is_lvalue
                 ):
                     target.index = self._coerce_storage_value(
@@ -570,12 +571,18 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                     else expected_idx_type
                 )
                 actual_idx_type = self._resolve_type(target.index.resolved_type)
-                if isinstance(actual_idx_type, HirCrefType):
+                if (
+                    isinstance(expected_idx_type, HirCrefType)
+                    and isinstance(actual_idx_type, HirCrefType)
+                    and reference_indirection_depth(actual_idx_type)
+                    >= reference_indirection_depth(expected_idx_type)
+                ):
                     actual_idx_type = self._resolve_type(actual_idx_type.inner)
                 self._check_assignable(
                     idx_check_type,
                     cast(HirType, actual_idx_type),
                 )
+            resolved_elem_type = self._resolve_type(value.resolved_type)
             if len(setitem.params) >= 3 and setitem.params[2].type_annotation is not None:
                 expected_val_type = self._resolve_type(setitem.params[2].type_annotation)
                 norm_val = self._normalize_lvalue_candidate(value)
@@ -596,9 +603,10 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                 if (
                     allow_rvalue_cref
                     and isinstance(expected_val_type, HirCrefType)
-                    and not isinstance(
-                        self._resolve_type(value.resolved_type), HirCrefType
+                    and reference_indirection_depth(
+                        self._resolve_type(value.resolved_type)
                     )
+                    < reference_indirection_depth(expected_val_type)
                     and not val_is_lvalue
                 ):
                     value = self._coerce_storage_value(value, expected_val_type.inner)
@@ -610,14 +618,20 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                     else expected_val_type
                 )
                 actual_val_type = self._resolve_type(value.resolved_type)
-                if isinstance(actual_val_type, HirCrefType):
+                if (
+                    isinstance(expected_val_type, HirCrefType)
+                    and isinstance(actual_val_type, HirCrefType)
+                    and reference_indirection_depth(actual_val_type)
+                    >= reference_indirection_depth(expected_val_type)
+                ):
                     actual_val_type = self._resolve_type(actual_val_type.inner)
                 self._check_assignable(
                     val_check_type,
                     cast(HirType, actual_val_type),
                 )
+                resolved_elem_type = actual_val_type
             target.resolved_setitem = setitem
-            target.resolved_type = value.resolved_type
+            target.resolved_type = resolved_elem_type
             return value
         self._infer_expr(target)
         if isinstance(obj_type, HirArrayType):

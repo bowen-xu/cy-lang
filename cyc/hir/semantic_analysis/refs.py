@@ -26,6 +26,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 from cyc.hir.semantic_analysis.cref_host import CrefTypeSupportHost
+from cyc.hir.type_identity import reference_indirection_depth
 
 __all__: list[str] = ["CrefTypeSupportMixin"]
 
@@ -54,8 +55,12 @@ class CrefTypeSupportMixin(CrefTypeSupportHost):
         expr_type = self._resolve_type(expr.resolved_type)
         if not isinstance(expr_type, HirCrefType):
             return expr
-        if expected_type is not None and isinstance(
-            self._resolve_type(expected_type), HirCrefType
+        resolved_expected = (
+            self._resolve_type(expected_type) if expected_type is not None else None
+        )
+        if isinstance(resolved_expected, HirCrefType) and (
+            reference_indirection_depth(expr_type)
+            <= reference_indirection_depth(resolved_expected)
         ):
             return expr
         loaded = HirCrefLoadExpr(source=expr)
@@ -68,7 +73,15 @@ class CrefTypeSupportMixin(CrefTypeSupportHost):
     ) -> HirExpression:
         expr = self._normalize_lvalue_candidate(expr)
         expr_type = self._resolve_type(expr.resolved_type)
-        if isinstance(expr_type, HirCrefType):
+        resolved_expected = self._resolve_type(expected_type)
+        expected_depth = (
+            reference_indirection_depth(resolved_expected)
+            if resolved_expected is not None
+            else reference_indirection_depth(expected_type)
+        )
+        if isinstance(expr_type, HirCrefType) and (
+            reference_indirection_depth(expr_type) >= expected_depth
+        ):
             return expr
         if expr_type is not None and self._is_none_type(expr_type):
             raise self._type_error_cls("Cannot bind None to cref")

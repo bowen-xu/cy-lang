@@ -42,6 +42,7 @@ __all__: list[str] = [
     "format_cy_source_type_with_classes",
     "is_std_prelude_class",
     "is_str_hir_type",
+    "reference_indirection_depth",
     "semantic_type_key",
     "semantic_type_spelling",
     "semantic_types_equal",
@@ -51,6 +52,30 @@ __all__: list[str] = [
     "storage_abi_types_equal",
     "structural_type_key",
 ]
+
+
+def reference_indirection_depth(typ: HirType | None) -> int:
+    """Count outer ``ref`` and ``cref`` wrapper layers, unwrapping ``const`` modifiers.
+
+    Args:
+        typ: HIR type to inspect.
+
+    Returns:
+        Number of outer ``HirRefType`` or ``HirCrefType`` layers wrapping the referent.
+    """
+
+    depth = 0
+    current = typ
+    while current is not None:
+        if isinstance(current, HirConstType):
+            current = current.inner
+            continue
+        if isinstance(current, (HirRefType, HirCrefType)):
+            depth += 1
+            current = current.inner
+            continue
+        break
+    return depth
 
 
 def is_str_hir_type(typ: object) -> bool:
