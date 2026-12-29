@@ -6,14 +6,86 @@ from cyc.hir.nodes import (
     HirCall,
     HirExpression,
     HirFunction,
+    HirGenericClassConsExpr,
     HirNewExpr,
     HirStatement,
     HirTry,
 )
+from cyc.hir.traversal import direct_hir_children
 from cyc.mir.exception_finally_host import ExceptionFinallyHost
+from cyc.mir.lowering_session_facade import MirLoweringSessionFacade
 from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 __all__: list[str] = ["ExceptionTryFinallyShapeAnalysisMixin"]
+
+
+def _direct_expression_children(expression: HirExpression) -> list[HirExpression]:
+    """Return the immediate child expressions visited by MIR expression walks."""
+
+    children: list[HirExpression] = []
+    if isinstance(expression, HirGenericClassConsExpr):
+        resolved_cons = (
+            expression.call_metadata.fallback or expression.resolved_call
+        )
+        if isinstance(resolved_cons, HirExpression):
+            children.append(resolved_cons)
+    children.extend(
+        child
+        for child in direct_hir_children(expression)
+        if isinstance(child, HirExpression)
+    )
+    return children
+
+
+def _node_directly_creates_cleanup_temporary(
+    host: ExceptionFinallyHost,
+    node: HirExpression,
+) -> bool:
+    """Report whether ``node`` itself materializes an owned temporary requiring cleanup."""
+
+    if isinstance(node, HirNewExpr):
+        return True
+    return isinstance(node, HirCall) and host._type_needs_cleanup(
+        node.resolved_type
+    )
+
+
+def _subexpr_creates_cleanup_temporary(
+    host: ExceptionFinallyHost,
+    root: HirExpression,
+    memo: dict[int, bool],
+) -> bool:
+    """Evaluate and memoize cleanup-temporary creation bottom-up across an expression DAG."""
+
+    cached = memo.get(id(root))
+    if cached is not None:
+        return cached
+    stack: list[tuple[HirExpression, bool]] = [(root, False)]
+    active: set[int] = set()
+    while stack:
+        node, children_evaluated = stack.pop()
+        node_id = id(node)
+        if node_id in memo:
+            continue
+        if not children_evaluated:
+            if _node_directly_creates_cleanup_temporary(host, node):
+                memo[node_id] = True
+                continue
+            if node_id in active:
+                continue
+            active.add(node_id)
+            stack.append((node, True))
+            for child in _direct_expression_children(node):
+                child_id = id(child)
+                if child_id not in memo and child_id not in active:
+                    stack.append((child, False))
+            continue
+        active.discard(node_id)
+        memo[node_id] = any(
+            memo.get(id(child), False)
+            for child in _direct_expression_children(node)
+        )
+    return memo.get(id(root), False)
 
 
 class ExceptionTryFinallyShapeAnalysisMixin:
@@ -82,6 +154,9 @@ class ExceptionTryFinallyShapeAnalysisMixin:
         current_func: HirFunction | None,
         visiting: set[int],
     ) -> bool:
+        memo: dict[int, bool] = {}
+        owner: object = self
+        uses_default_probe = isinstance(owner, MirLoweringSessionFacade)
         for expr in self._stmt_expressions(stmt):
             for node in self._walk_expressions(expr):
                 if not isinstance(node, HirCall):
@@ -100,10 +175,22 @@ class ExceptionTryFinallyShapeAnalysisMixin:
                     args = list(node.args)
                     kwargs = node.kwargs or {}
                     args.extend(kwargs.values())
-                    if any(
-                        self._expr_creates_cleanup_temporary(arg) for arg in args
-                    ) and not self._unwind_call_with_cleanup_temporary_is_supported(
-                        node, resolved, current_func
+                    has_cleanup_arg = (
+                        any(
+                            _subexpr_creates_cleanup_temporary(self, arg, memo)
+                            for arg in args
+                        )
+                        if uses_default_probe
+                        else any(
+                            self._expr_creates_cleanup_temporary(arg)
+                            for arg in args
+                        )
+                    )
+                    if (
+                        has_cleanup_arg
+                        and not self._unwind_call_with_cleanup_temporary_is_supported(
+                            node, resolved, current_func
+                        )
                     ):
                         return True
         return False

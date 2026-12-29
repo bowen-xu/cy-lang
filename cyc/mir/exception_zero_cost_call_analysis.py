@@ -29,6 +29,7 @@ class ExceptionZeroCostCallAnalysisMixin:
             if not self._metadata_targets_are_zero_cost(metadata_targets):
                 return False
         for expr in self._stmt_expressions(stmt):
+            checked_dynamic_calls = False
             for node in self._walk_expressions(expr):
                 metadata_targets = self._metadata_expr_target_functions(node)
                 if metadata_targets:
@@ -46,8 +47,10 @@ class ExceptionZeroCostCallAnalysisMixin:
                     continue
                 if self._call_is_known_no_unwind_default_class_construction(node):
                     continue
-                if self._expr_uses_dynamic_exception_abi_call(node):
-                    return False
+                if not checked_dynamic_calls:
+                    checked_dynamic_calls = True
+                    if self._expr_uses_dynamic_exception_abi_call(expr):
+                        return False
                 targets = self._call_target_functions(node)
                 if not targets:
                     return False
@@ -99,6 +102,7 @@ class ExceptionZeroCostCallAnalysisMixin:
             if not self._metadata_targets_are_zero_cost_or_bridgeable(metadata_targets):
                 return False
         for expr in self._stmt_expressions(stmt):
+            checked_vref_dynamic_calls = False
             for node in self._walk_expressions(expr):
                 metadata_targets = self._metadata_expr_target_functions(node)
                 if metadata_targets:
@@ -118,15 +122,17 @@ class ExceptionZeroCostCallAnalysisMixin:
                     continue
                 if self._call_is_known_no_unwind_default_class_construction(node):
                     continue
-                if self._expr_uses_vref_dynamic_method_call(
-                    node, allow_clean_dispatch=True
-                ):
-                    return False
                 callee = node.callee
                 if isinstance(
                     callee, HirAttr
                 ) and self._vref_dynamic_call_can_use_clean_abi(node):
                     continue
+                if not checked_vref_dynamic_calls:
+                    checked_vref_dynamic_calls = True
+                    if self._expr_uses_vref_dynamic_method_call(
+                        expr, allow_clean_dispatch=True
+                    ):
+                        return False
                 targets = self._call_target_functions(node)
                 if targets:
                     all_supported = True
@@ -177,6 +183,7 @@ class ExceptionZeroCostCallAnalysisMixin:
             ):
                 return False
         for expr in self._stmt_expressions(stmt):
+            checked_dynamic_calls = False
             for node in self._walk_expressions(expr):
                 metadata_targets = self._metadata_expr_target_functions(node)
                 if metadata_targets:
@@ -196,8 +203,10 @@ class ExceptionZeroCostCallAnalysisMixin:
                     continue
                 if self._call_is_known_no_unwind_default_class_construction(node):
                     continue
-                if self._expr_uses_dynamic_exception_abi_call(node):
-                    return False
+                if not checked_dynamic_calls:
+                    checked_dynamic_calls = True
+                    if self._expr_uses_dynamic_exception_abi_call(expr):
+                        return False
                 targets = self._call_target_functions(node)
                 if not targets:
                     return False

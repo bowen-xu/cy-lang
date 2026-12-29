@@ -14,9 +14,176 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
 from cyc.mir.exception_unwind_host import ExceptionUnwindHost
+from cyc.mir.lowering_session_facade import MirLoweringSessionFacade
 from cyc.mir.variant_contract import resolved_type_object_constructor_cases
+from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 __all__: list[str] = ["ExceptionUnwindCallAnalysisMixin"]
+
+
+def _compute_stmt_call_unwind_exception_names(
+    host: ExceptionUnwindHost,
+    statement: HirStatement,
+    visiting: ExceptionUnwindAnalysisState | set[int],
+    *,
+    current_func: HirFunction | None = None,
+    clean_callable_names: set[str] | None = None,
+    clean_callable_list_names: set[str] | None = None,
+    clean_callable_dict_names: set[str] | None = None,
+    clean_callable_set_names: set[str] | None = None,
+    clean_callable_tuple_names: set[str] | None = None,
+    clean_callable_array_names: set[str] | None = None,
+    clean_callable_list_iterator_names: set[str] | None = None,
+    clean_callable_set_iterator_names: set[str] | None = None,
+    clean_callable_tuple_iterator_names: set[str] | None = None,
+    clean_callable_array_iterator_names: set[str] | None = None,
+    clean_callable_dict_view_iterator_names: set[str] | None = None,
+    legacy_callable_boundary_names: set[str] | None = None,
+) -> frozenset[str] | None:
+    """Compute exception names propagated by calls within ``statement``."""
+
+    state = ExceptionUnwindAnalysisState.for_query(visiting)
+    names: set[str] = set()
+    metadata_names = host._metadata_stmt_unwind_exception_names(
+        statement,
+        state,
+        current_func=current_func,
+    )
+    if metadata_names is None:
+        return None
+    names.update(metadata_names)
+    for expression in host._stmt_expressions(statement):
+        for node in host._walk_expressions(expression):
+            metadata_expr_names = host._metadata_expr_unwind_exception_names(
+                node,
+                state,
+                current_func=current_func,
+            )
+            if metadata_expr_names is None:
+                return None
+            names.update(metadata_expr_names)
+            if not isinstance(node, HirCall):
+                continue
+            if host._call_is_known_no_unwind_builtin_name(node):
+                continue
+            if host._call_is_known_no_unwind_runtime_method(node):
+                continue
+            if host._call_is_known_no_unwind_ref_deref(node):
+                continue
+            if host._call_is_known_no_unwind_clean_callable_iter(
+                node,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_set_names=clean_callable_set_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_list_iterator_names=(
+                    clean_callable_list_iterator_names
+                ),
+                clean_callable_set_iterator_names=(
+                    clean_callable_set_iterator_names
+                ),
+                clean_callable_tuple_iterator_names=(
+                    clean_callable_tuple_iterator_names
+                ),
+                clean_callable_dict_view_iterator_names=(
+                    clean_callable_dict_view_iterator_names
+                ),
+            ):
+                continue
+            if host._vref_dynamic_call_can_use_clean_abi(node):
+                vref_names = host._vref_call_unwind_exception_names(node, state)
+                if vref_names is None:
+                    callee = node.callee
+                    receiver = (
+                        host._effective_vref_receiver_expr(callee.obj)
+                        if isinstance(callee, HirAttr)
+                        else None
+                    )
+                    if not (
+                        receiver is not None
+                        and host._vref_receiver_is_type_object_owned_result_view(
+                            receiver
+                        )
+                    ):
+                        return None
+                else:
+                    names.update(vref_names)
+                    continue
+            thrown_names = host._call_unwind_exception_names_in_zero_cost_context(
+                node,
+                state,
+                current_func=current_func,
+                clean_callable_names=clean_callable_names,
+                clean_callable_list_names=clean_callable_list_names,
+                clean_callable_dict_names=clean_callable_dict_names,
+                clean_callable_set_names=clean_callable_set_names,
+                clean_callable_tuple_names=clean_callable_tuple_names,
+                clean_callable_array_names=clean_callable_array_names,
+                clean_callable_list_iterator_names=(
+                    clean_callable_list_iterator_names
+                ),
+                clean_callable_set_iterator_names=(
+                    clean_callable_set_iterator_names
+                ),
+                clean_callable_tuple_iterator_names=(
+                    clean_callable_tuple_iterator_names
+                ),
+                clean_callable_array_iterator_names=(
+                    clean_callable_array_iterator_names
+                ),
+                clean_callable_dict_view_iterator_names=(
+                    clean_callable_dict_view_iterator_names
+                ),
+                legacy_callable_boundary_names=legacy_callable_boundary_names,
+            )
+            if thrown_names is None:
+                return None
+            names.update(thrown_names)
+    return frozenset(names)
+
+
+@remembered_analysis
+def _cached_stmt_call_unwind_exception_names(
+    host: ExceptionUnwindHost,
+    statement: HirStatement,
+    visiting: ExceptionUnwindAnalysisState | set[int],
+    *,
+    current_func: HirFunction | None = None,
+    clean_callable_names: set[str] | None = None,
+    clean_callable_list_names: set[str] | None = None,
+    clean_callable_dict_names: set[str] | None = None,
+    clean_callable_set_names: set[str] | None = None,
+    clean_callable_tuple_names: set[str] | None = None,
+    clean_callable_array_names: set[str] | None = None,
+    clean_callable_list_iterator_names: set[str] | None = None,
+    clean_callable_set_iterator_names: set[str] | None = None,
+    clean_callable_tuple_iterator_names: set[str] | None = None,
+    clean_callable_array_iterator_names: set[str] | None = None,
+    clean_callable_dict_view_iterator_names: set[str] | None = None,
+    legacy_callable_boundary_names: set[str] | None = None,
+) -> frozenset[str] | None:
+    """Memoize exception names propagated by calls within ``statement``."""
+
+    return _compute_stmt_call_unwind_exception_names(
+        host,
+        statement,
+        visiting,
+        current_func=current_func,
+        clean_callable_names=clean_callable_names,
+        clean_callable_list_names=clean_callable_list_names,
+        clean_callable_dict_names=clean_callable_dict_names,
+        clean_callable_set_names=clean_callable_set_names,
+        clean_callable_tuple_names=clean_callable_tuple_names,
+        clean_callable_array_names=clean_callable_array_names,
+        clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+        clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+        clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+        clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+        clean_callable_dict_view_iterator_names=(
+            clean_callable_dict_view_iterator_names
+        ),
+        legacy_callable_boundary_names=legacy_callable_boundary_names,
+    )
 
 
 class ExceptionUnwindCallAnalysisMixin:
@@ -43,104 +210,33 @@ class ExceptionUnwindCallAnalysisMixin:
     ) -> set[str] | None:
         """Return exception names that all calls within a statement may propagate."""
 
-        state = ExceptionUnwindAnalysisState.for_query(visiting)
-        names: set[str] = set()
-        metadata_names = self._metadata_stmt_unwind_exception_names(
-            statement,
-            state,
-            current_func=current_func,
+        owner: object = self
+        runner = (
+            _cached_stmt_call_unwind_exception_names
+            if isinstance(owner, MirLoweringSessionFacade)
+            else _compute_stmt_call_unwind_exception_names
         )
-        if metadata_names is None:
-            return None
-        names.update(metadata_names)
-        for expression in self._stmt_expressions(statement):
-            for node in self._walk_expressions(expression):
-                metadata_expr_names = self._metadata_expr_unwind_exception_names(
-                    node,
-                    state,
-                    current_func=current_func,
-                )
-                if metadata_expr_names is None:
-                    return None
-                names.update(metadata_expr_names)
-                if not isinstance(node, HirCall):
-                    continue
-                if self._call_is_known_no_unwind_builtin_name(node):
-                    continue
-                if self._call_is_known_no_unwind_runtime_method(node):
-                    continue
-                if self._call_is_known_no_unwind_ref_deref(node):
-                    continue
-                if self._call_is_known_no_unwind_clean_callable_iter(
-                    node,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_list_iterator_names=(
-                        clean_callable_list_iterator_names
-                    ),
-                    clean_callable_set_iterator_names=(
-                        clean_callable_set_iterator_names
-                    ),
-                    clean_callable_tuple_iterator_names=(
-                        clean_callable_tuple_iterator_names
-                    ),
-                    clean_callable_dict_view_iterator_names=(
-                        clean_callable_dict_view_iterator_names
-                    ),
-                ):
-                    continue
-                if self._vref_dynamic_call_can_use_clean_abi(node):
-                    vref_names = self._vref_call_unwind_exception_names(node, state)
-                    if vref_names is None:
-                        callee = node.callee
-                        receiver = (
-                            self._effective_vref_receiver_expr(callee.obj)
-                            if isinstance(callee, HirAttr)
-                            else None
-                        )
-                        if not (
-                            receiver is not None
-                            and self._vref_receiver_is_type_object_owned_result_view(
-                                receiver
-                            )
-                        ):
-                            return None
-                    else:
-                        names.update(vref_names)
-                        continue
-                thrown_names = self._call_unwind_exception_names_in_zero_cost_context(
-                    node,
-                    state,
-                    current_func=current_func,
-                    clean_callable_names=clean_callable_names,
-                    clean_callable_list_names=clean_callable_list_names,
-                    clean_callable_dict_names=clean_callable_dict_names,
-                    clean_callable_set_names=clean_callable_set_names,
-                    clean_callable_tuple_names=clean_callable_tuple_names,
-                    clean_callable_array_names=clean_callable_array_names,
-                    clean_callable_list_iterator_names=(
-                        clean_callable_list_iterator_names
-                    ),
-                    clean_callable_set_iterator_names=(
-                        clean_callable_set_iterator_names
-                    ),
-                    clean_callable_tuple_iterator_names=(
-                        clean_callable_tuple_iterator_names
-                    ),
-                    clean_callable_array_iterator_names=(
-                        clean_callable_array_iterator_names
-                    ),
-                    clean_callable_dict_view_iterator_names=(
-                        clean_callable_dict_view_iterator_names
-                    ),
-                    legacy_callable_boundary_names=legacy_callable_boundary_names,
-                )
-                if thrown_names is None:
-                    return None
-                names.update(thrown_names)
-        return names
+        cached = runner(
+            self,
+            statement,
+            visiting,
+            current_func=current_func,
+            clean_callable_names=clean_callable_names,
+            clean_callable_list_names=clean_callable_list_names,
+            clean_callable_dict_names=clean_callable_dict_names,
+            clean_callable_set_names=clean_callable_set_names,
+            clean_callable_tuple_names=clean_callable_tuple_names,
+            clean_callable_array_names=clean_callable_array_names,
+            clean_callable_list_iterator_names=clean_callable_list_iterator_names,
+            clean_callable_set_iterator_names=clean_callable_set_iterator_names,
+            clean_callable_tuple_iterator_names=clean_callable_tuple_iterator_names,
+            clean_callable_array_iterator_names=clean_callable_array_iterator_names,
+            clean_callable_dict_view_iterator_names=(
+                clean_callable_dict_view_iterator_names
+            ),
+            legacy_callable_boundary_names=legacy_callable_boundary_names,
+        )
+        return None if cached is None else set(cached)
 
     def _metadata_stmt_unwind_exception_names(
         self: ExceptionUnwindHost,
