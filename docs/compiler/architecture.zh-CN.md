@@ -254,6 +254,18 @@ linked LLVM IR
 - `--emit executable`（默认）、`--emit object`、`--emit static-archive`、`--emit shared-library`：通过 `lljit` 输出原生目标文件（`emit_object`），并由 `lljit` 内嵌链接器**在进程内**直接完成链接（`link_executable_in_process`、`create_static_archive_in_process`、`link_shared_library_in_process`），无需拉起外部 `clang++` 或系统 `ld` 子进程。静态 `.cylib` 目标文件与收敛后的 `.cyd` 对象直接参与链接，动态 `.cylib` 镜像则以动态库形式链接。
 - `--emit cylib`（`--cylib-linkage static|dynamic`）：调用 `CylibBuilder` 打包统一 `.cylib` 归档（同时自动导出只读 `.cyi` 存根），并收敛所有 `--cylib-dynamic` 依赖，确保对外分发的库不依赖本地 `.cyd` 缓存。详见 [`cylib-and-stdlib.zh-CN.md`](cylib-and-stdlib.zh-CN.md)。
 
+### 进程级状态：递归余量
+
+编译器的各项遍历按程序的结构递归，递归深度取决于程序。在 CPython 默认的 1,000 帧上限下：
+
+- 同一个表达式里嵌套约 14 层调用，构建 HIR 就会溢出：每层嵌套约占 70 个解释器栈帧。
+- 类型推导顺着调用图走，因为推导一次调用会先把被调用函数的函数体推导完：函数标注了返回类型时每个函数约占 34 帧，没有标注时约 25 帧，调用链分别在约 29 个、约 40 个函数处溢出。
+- MIR lowering 每层嵌套调用约占 8 帧，约 130 层嵌套调用处溢出。
+
+这些都是合法程序，所以有三个入口各自申请递归余量：`cyc/hir/modules.py` 的 `build_hir()` 与 `load_semantic_hir()`，以及 `cyc/compiler.py` 的 `compile_file()` 和它的两个变体。它们都调用 `cyc/recursion_limit.py` 的 `ensure_recursion_headroom()`，把整个进程的递归上限抬到 100,000；已经更高的上限保持不变。程序用不到时，抬高的上限不花任何代价。之后不会再降回去：嵌入编译器的进程从它第一次加载或编译模块起沿用抬高的上限。语言服务器就是这样一个进程；调试适配器在子进程里运行 `cy build`，抬高只留在那个子进程里。
+
+这是余量，不是修复。它把溢出点从约 29 个函数的调用链推到约 2,900 个，递归本身还在。更深的程序仍会以 CPython 的 `maximum recursion depth exceeded` 失败，这条消息不指向程序里的任何位置。要让编译器有自己定义的上限并给出诊断，需要把从 HIR 构建到类型推导的这些递归遍历改成显式的工作栈。
+
 ## 3. Grounding Architecture
 
 Grounding 分为两侧：
@@ -354,6 +366,7 @@ LLVM Codegen
 - 没有完整 escape analysis pass，也没有 LLVM O0–O3 之外的自定义中端优化流水线。
 - 跨 object `@interface` type-object 构造在调用方未知具体返回布局时仍保留受控边界（见 [`interface-abi.zh-CN.md`](interface-abi.zh-CN.md)）。
 - `support/` 当前作为内嵌于 `lljit` 的最小原生支持/grounding 层，而高层标准类型（`slice`、`str`、`list`、`dict`、`set`、视图与迭代器）统一位于 `stdlib/std.cylib`。
+- 没有编译器自己的递归深度上限：各递归遍历依赖入口为整个进程抬高的解释器递归余量（见第 2 节的“进程级状态：递归余量”）。
 
 ## 8. 2026-10-03 模块化重构边界快照
 

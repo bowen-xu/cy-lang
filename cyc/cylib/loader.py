@@ -15,8 +15,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Final
 
+from cyc.atomic_file import write_bytes_atomically
 from cyc.cache_root import cy_cache_root, mark_cache_entry_used
-from cyc.cylib.archive import CylibArchive, write_bytes_atomically
+from cyc.cylib.archive import CylibArchive
 from cyc.cylib.cyi_exporter import cyi_path_for
 from cyc.cylib.errors import CylibFormatError
 from cyc.cylib.json_codec import load_json_object

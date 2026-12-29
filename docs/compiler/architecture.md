@@ -249,6 +249,18 @@ linked LLVM IR
 - `--emit executable` (default), `--emit object`, `--emit static-archive`, `--emit shared-library`: emits native object files via `lljit` (`emit_object`) and links final executables, archives, and shared libraries **in-process** through `lljit`'s embedded linker (`link_executable_in_process`, `create_static_archive_in_process`, `link_shared_library_in_process`) without spawning external `clang++` / system `ld` subprocesses. Static `.cylib` objects and converged `.cyd` objects are linked directly, while dynamic `.cylib` images are linked dynamically.
 - `--emit cylib` (`--cylib-linkage static|dynamic`): invokes `CylibBuilder` to package a unified `.cylib` archive (plus read-only `.cyi` stub), converging any `--cylib-dynamic` dependencies so distributed libraries never depend on local `.cyd` caches. See [`cylib-and-stdlib.md`](cylib-and-stdlib.md).
 
+### Process-Wide State: Recursion Headroom
+
+The compiler's traversals recurse with the shape of the program, so their depth follows the program. At CPython's default limit of 1,000 frames:
+
+- Building HIR overflows at about 14 nested calls in one expression, at about 70 interpreter frames per level of nesting.
+- Type inference follows the call graph, because inferring a call infers the callee's body first: about 34 interpreter frames per function when the functions annotate their return types and about 25 when they do not, so a chain overflows at about 29 or about 40 functions.
+- MIR lowering takes about 8 frames per nested call and overflows at about 130 of them.
+
+These are valid programs, so three entry points ask for headroom themselves: `build_hir()` and `load_semantic_hir()` in `cyc/hir/modules.py`, and `compile_file()` together with its two variants in `cyc/compiler.py`. Each one calls `ensure_recursion_headroom()` from `cyc/recursion_limit.py`, which raises the recursion limit of the whole process to 100,000 and leaves a limit that is already higher alone. Raising the limit costs nothing until a program needs it. Nothing lowers it again: a process that embeds the compiler inherits the raised limit from the first module it loads or compiles. The language server is such a process; the debug adapter runs `cy build` in a subprocess, where the raise stays.
+
+This is headroom, not a fix. It moves the overflow from a chain of about 29 functions to about 2,900 and keeps the recursion. A deeper program still fails with CPython's `maximum recursion depth exceeded`, which names no place in the program. A limit of the compiler's own, reported as a diagnostic, needs the recursive traversals from the HIR builder to type inference to keep explicit work stacks.
+
 ## 3. Grounding Architecture
 
 Grounding is split across two sides:
@@ -349,6 +361,7 @@ Several items described in earlier design documents are not yet implemented in t
 - No full escape analysis pass or custom mid-level optimizer pipeline beyond LLVM O0–O3.
 - Cross-object `@interface` type-object constructor results whose concrete layout is unknown to the calling module remain a bounded follow-up (see [`interface-abi.md`](interface-abi.md)).
 - `support/` functions primarily as a minimal native support / grounding layer embedded in `lljit`, while high-level types (`slice`, `str`, `list`, `dict`, `set`, views, iterators) live in `stdlib/std.cylib`.
+- No recursion depth limit of the compiler's own: the recursive passes rely on the interpreter headroom that the entry points raise for the whole process (see *Process-Wide State: Recursion Headroom* in section 2).
 
 ## 8. 2026-10-03 Modular Refactoring Boundary Snapshot
 

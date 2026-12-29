@@ -295,6 +295,9 @@ def load_semantic_hir(
     subsequent post-inference passes and MIR lowering; this function does not
     perform general monomorphization, MIR lowering, or LLVM codegen.
 
+    Loading also raises the recursion limit of the whole process when it is below what the
+    recursive passes need, and nothing lowers it again (see ``cyc.recursion_limit``).
+
     Args:
         filepath: Path to the Cy source file to load; its absolute path participates
             in the HIR cache key.

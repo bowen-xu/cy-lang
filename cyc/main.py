@@ -194,6 +194,7 @@ def run_file(
     no_std: bool = False,
     diagnostics_json_path: str | None = None,
     target_cache: bool = True,
+    force_build: bool = False,
     explain: bool = False,
     verify_cache: bool = False,
 ) -> None:
@@ -201,11 +202,13 @@ def run_file(
 
     An unchanged target executes its previously linked image instead of recompiling;
     programs with an active `.cylib` plan always take the full path because their JIT
-    images depend on dynamic provider loading. With ``explain`` the reason a cached
-    image was used or rebuilt is printed to stderr. With ``verify_cache`` a target
-    whose image would be used is rebuilt instead, the new image is compared with
-    the kept one, and a difference ends the command with status 1; the stamp is
-    left as it is.
+    images depend on dynamic provider loading. With ``force_build`` the image is linked
+    again even when it is current, and what comes out is recorded like that of any
+    other run. With ``target_cache`` off the target cache is neither read nor written
+    for this call. With ``explain`` the reason a cached image was used or rebuilt is
+    printed to stderr. With ``verify_cache`` a target whose image would be used is
+    rebuilt instead, the new image is compared with the kept one, and a difference
+    ends the command with status 1; the stamp is left as it is.
     """
 
     from cyc.compiler import CompileError
@@ -258,7 +261,8 @@ def run_file(
         )
         if target is None and not uncached:
             uncached = _TOOLCHAIN_UNAVAILABLE
-        stamp = target.current_stamp() if target is not None else None
+        # A forced run has a target to record into, but its stamp is not consulted.
+        stamp = None if force_build or target is None else target.current_stamp()
         kept_ir = (
             None if target is None or stamp is None else target.stored_run_image(stamp)
         )
@@ -284,7 +288,9 @@ def run_file(
                     + (
                         uncached
                         if target is None
-                        else _reason(target, stamp, verifying=verifying)
+                        else _reason(
+                            target, stamp, verifying=verifying, forced=force_build
+                        )
                     ),
                     file=sys.stderr,
                 )
@@ -455,17 +461,21 @@ def build_file(
     no_std: bool = False,
     diagnostics_json_path: str | None = None,
     target_cache: bool = True,
+    force_build: bool = False,
     explain: bool = False,
     verify_cache: bool = False,
 ) -> None:
     """Compile a Cy source file into an executable, object, archive, shared library, or `.cylib`.
 
     An unchanged target keeps its previous artifacts instead of being rebuilt; the
-    ``Built:`` line is printed either way. With ``explain`` the reason the artifacts
-    were kept or rebuilt is printed to stderr. With ``verify_cache`` a target whose
-    artifacts would be kept is rebuilt in place instead, each rebuilt artifact is
-    compared with the content the stamp recorded, and a difference ends the command
-    with status 1; the stamp is left as it is.
+    ``Built:`` line is printed either way. With ``force_build`` the target is built
+    again even when it is current, and what comes out is recorded like that of any
+    other build, so that the next build finds it up to date. With ``target_cache`` off
+    the target cache is neither read nor written for this call. With ``explain`` the
+    reason the artifacts were kept or rebuilt is printed to stderr. With
+    ``verify_cache`` a target whose artifacts would be kept is rebuilt in place
+    instead, each rebuilt artifact is compared with the content the stamp recorded,
+    and a difference ends the command with status 1; the stamp is left as it is.
     """
 
     from cyc.main_cache import (
@@ -507,7 +517,8 @@ def build_file(
         )
         if target is None:
             uncached = _TOOLCHAIN_UNAVAILABLE
-    stamp = target.current_stamp() if target is not None else None
+    # A forced build has a target to record into, but its stamp is not consulted.
+    stamp = None if force_build or target is None else target.current_stamp()
     # Verifying stands in for the cache hit: the target is rebuilt as the cache
     # were off, and what comes out is compared with what the stamp recorded.
     verifying = verify_cache and stamp is not None
@@ -526,7 +537,7 @@ def build_file(
             + (
                 uncached
                 if target is None
-                else _reason(target, stamp, verifying=verifying)
+                else _reason(target, stamp, verifying=verifying, forced=force_build)
             ),
             file=sys.stderr,
         )
@@ -816,6 +827,7 @@ _BUILD_EMIT_USAGE = (
 _MATCHES_STAMP = (
     "Inputs, options, toolchain, and artifacts are what the build stamp recorded."
 )
+_FORCED_REBUILD = "a rebuild was forced"
 _TOOLCHAIN_UNAVAILABLE = "the native toolchain is unavailable"
 _UNREADABLE_IMAGE = "the cached image cannot be read"
 
@@ -883,7 +895,7 @@ def _uncached_build_reason(
     if emit not in _CACHED_BUILD_EMIT_KINDS:
         return f"--emit {emit} is not cached"
     if not target_cache:
-        return "a rebuild was forced"
+        return _FORCED_REBUILD
     return ""
 
 
@@ -897,13 +909,21 @@ def _uncached_run_reason(
     if cylib_active:
         return "a program that links a `.cylib` is not cached"
     if not target_cache:
-        return "a rebuild was forced"
+        return _FORCED_REBUILD
     return ""
 
 
-def _reason(target: BuildTarget, stamp: BuildStamp | None, *, verifying: bool) -> str:
+def _reason(
+    target: BuildTarget,
+    stamp: BuildStamp | None,
+    *,
+    verifying: bool,
+    forced: bool = False,
+) -> str:
     """Return why ``target`` is rebuilt although the cache holds something for it."""
 
+    if forced:
+        return _FORCED_REBUILD
     if verifying:
         return "the cached build is being verified"
     if stamp is not None:
@@ -995,7 +1015,7 @@ def main() -> None:
                 typeflow_return_gate=options.typeflow_return_gate,
                 no_std=True,
                 diagnostics_json_path=options.diagnostics_json_path,
-                target_cache=not options.force_build,
+                force_build=options.force_build,
                 explain=options.explain,
                 verify_cache=options.verify_cache,
             )
@@ -1008,7 +1028,7 @@ def main() -> None:
                 link_inputs=options.link_inputs,
                 typeflow_return_gate=options.typeflow_return_gate,
                 diagnostics_json_path=options.diagnostics_json_path,
-                target_cache=not options.force_build,
+                force_build=options.force_build,
                 explain=options.explain,
                 verify_cache=options.verify_cache,
             )
@@ -1090,7 +1110,7 @@ def main() -> None:
                 cylib_linkage=cylib_linkage,
                 no_std=True,
                 diagnostics_json_path=options.diagnostics_json_path,
-                target_cache=not options.force_build,
+                force_build=options.force_build,
                 explain=options.explain,
                 verify_cache=options.verify_cache,
             )
@@ -1106,7 +1126,7 @@ def main() -> None:
                 typeflow_return_gate=options.typeflow_return_gate,
                 cylib_linkage=cylib_linkage,
                 diagnostics_json_path=options.diagnostics_json_path,
-                target_cache=not options.force_build,
+                force_build=options.force_build,
                 explain=options.explain,
                 verify_cache=options.verify_cache,
             )

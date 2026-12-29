@@ -56,8 +56,11 @@ class _Target:
     inputs: CompilationInputs = field(default_factory=CompilationInputs)
     recorded: list[tuple[str, ...]] = field(default_factory=list)
     images: list[str] = field(default_factory=list)
+    # How many times a command asked for the stamp, which a forced build never does.
+    consulted: int = 0
 
     def current_stamp(self) -> BuildStamp | None:
+        self.consulted += 1
         return self.stamp
 
     def check(self) -> Freshness:
@@ -311,6 +314,30 @@ class CacheOptionTests(unittest.TestCase):
                 CommonCompilerOptions(force_build=True), emit="static-archive"
             )
 
+    def test_the_command_line_forces_a_rebuild_through_force_build(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = Path(tmpdir, "main.cy")
+            _ = source.write_text(
+                "def main() -> int64:\n    return 0\n", encoding="utf-8"
+            )
+            for command, function in (("build", "build_file"), ("run", "run_file")):
+                for forced in (False, True):
+                    with self.subTest(command=command, forced=forced):
+                        option = ("--force-build",) if forced else ()
+                        with (
+                            mock.patch.object(
+                                sys,
+                                "argv",
+                                ["cyc.main", command, *option, str(source)],
+                            ),
+                            mock.patch(f"cyc.main.{function}") as called,
+                        ):
+                            cli.main()
+
+                        self.assertEqual(called.call_count, 1)
+                        self.assertEqual(called.call_args.kwargs["force_build"], forced)
+                        self.assertNotIn("target_cache", called.call_args.kwargs)
+
 
 class _DecisionTests(unittest.TestCase):
     """One source file, one artifact, and a compile that is mocked away."""
@@ -452,6 +479,45 @@ class BuildDecisionTests(_DecisionTests):
         self.assertEqual(forced_lines, [forced])
         self.assertEqual(off_lines, [f"Rebuilding {self.artifact}: {_CACHE_OFF}"])
 
+    def test_a_forced_build_skips_the_check_and_records_what_it_built(self) -> None:
+        target = self._kept(BUILD_KIND)
+        with ExitStack() as stack:
+            compile_file = self._build(stack, target)
+            streams = _capture(stack)
+            cli.build_file(
+                str(self.source), str(self.artifact), force_build=True, explain=True
+            )
+
+        self.assertEqual(
+            streams.err.getvalue().splitlines(),
+            [f"Rebuilding {self.artifact}: a rebuild was forced"],
+        )
+        self.assertEqual(streams.out.getvalue(), f"Built: {self.artifact}\n")
+        self.assertEqual(compile_file.call_count, 1)
+        self.assertEqual(target.consulted, 0)
+        self.assertEqual(target.recorded, [(str(self.artifact),)])
+
+    def test_a_forced_build_with_the_target_cache_off_records_nothing(self) -> None:
+        target = self._kept(BUILD_KIND)
+        with ExitStack() as stack:
+            compile_file = self._build(stack, target)
+            streams = _capture(stack)
+            cli.build_file(
+                str(self.source),
+                str(self.artifact),
+                target_cache=False,
+                force_build=True,
+                explain=True,
+            )
+
+        self.assertEqual(
+            streams.err.getvalue().splitlines(),
+            [f"Rebuilding {self.artifact}: a rebuild was forced"],
+        )
+        self.assertEqual(compile_file.call_count, 1)
+        self.assertEqual(target.consulted, 0)
+        self.assertEqual(target.recorded, [])
+
     def test_verifying_rebuilds_a_kept_target_and_leaves_its_stamp_alone(self) -> None:
         target = self._kept(BUILD_KIND)
         with ExitStack() as stack:
@@ -568,6 +634,25 @@ class RunDecisionTests(_DecisionTests):
                 "exit code: 0",
             ],
         )
+
+    def test_a_forced_run_skips_the_check_and_records_its_image(self) -> None:
+        target = self._kept(RUN_KIND, image="linked-ir")
+        with ExitStack() as stack:
+            _execute = self._run(stack, target)
+            streams = _capture(stack)
+            cli.run_file(str(self.source), force_build=True, explain=True)
+
+        self.assertEqual(
+            streams.err.getvalue().splitlines(),
+            [
+                f"Compiling {self.source}...",
+                f"Rebuilding {self.source}: a rebuild was forced",
+                "exit code: 0",
+            ],
+        )
+        self.assertEqual(target.consulted, 0)
+        self.assertEqual(target.images, ["linked-ir"])
+        self.assertEqual(len(target.recorded), 1)
 
     def test_verifying_rebuilds_the_image_compares_it_and_keeps_the_stamp(self) -> None:
         target = self._kept(RUN_KIND, image="linked-ir")

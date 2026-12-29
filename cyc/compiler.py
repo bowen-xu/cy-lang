@@ -46,6 +46,7 @@ from cyc.optimization import (
     parse_optimization_level,
 )
 from cyc.profiler import NULL_COMPILER_PROFILER
+from cyc.recursion_limit import ensure_recursion_headroom
 from cyc.typeflow_return_gate import (
     CyTypeFlowBridgeError,
     normalize_cy_typeflow_return_gate_mode,
@@ -205,6 +206,9 @@ def compile_file(
     language feature vertically, start from HIR nodes and their resolved metadata,
     verify how MIR consumes that information, and finally inspect the corresponding LLVM codegen mixin.
 
+    Compiling also raises the recursion limit of the whole process when it is below what
+    the recursive passes need, and nothing lowers it again (see ``cyc.recursion_limit``).
+
     Args:
         filepath: Path to the Cy source file to compile.
         search_paths: Import module search paths; defaults to the source file directory
@@ -263,6 +267,9 @@ def compile_file_with_debug_manifest(
     input_sink: CompilationInputs | None = None,
 ) -> tuple[str, CyDebugManifest]:
     """Compile a source file in ``-g`` debug mode, returning both LLVM IR and ``CyDebugManifest``.
+
+    Compiling also raises the recursion limit of the whole process when it is below what
+    the recursive passes need, and nothing lowers it again (see ``cyc.recursion_limit``).
 
     Args:
         filepath: Path to the Cy source file to compile.
@@ -323,6 +330,9 @@ def compile_prepared_dependency_ir(
     input_sink: CompilationInputs | None = None,
 ) -> str:
     """Prepare dependency ABI in an isolated compilation graph before running target-level optimization.
+
+    Compiling also raises the recursion limit of the whole process when it is below what
+    the recursive passes need, and nothing lowers it again (see ``cyc.recursion_limit``).
 
     Args:
         filepath: Path to the dependency source file to compile.
@@ -406,6 +416,12 @@ def _compile_file_impl(
     Raises:
         CompileError: If HIR loading, semantic analysis, MIR lowering, or the TypeFlow gate fails.
     """
+    # Every stage below recurses with the depth of the program, and CPython's default
+    # limit of 1,000 frames overflows well inside the range of valid programs. The entry
+    # asks for the headroom itself, so that no stage depends on an earlier one having
+    # raised the limit.
+    ensure_recursion_headroom()
+
     # Step 1: Fill in default collaborators required for a compilation,
     # and normalize compilation options that affect build artifacts.
     profiler = profiler or NULL_COMPILER_PROFILER

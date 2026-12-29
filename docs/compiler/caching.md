@@ -60,10 +60,12 @@ restoring the source to its earlier content is a cache hit.
 - `cy build` always prints `Built: <artifact>`; when the target is current it additionally prints
   `Up to date: <artifact>` to stderr and reports the `build.up_to_date` stage to a
   `CY_PROGRESS=1` stream instead of the compile stages.
-- `--force-build` rebuilds even when the target is current; `CY_BUILD_CACHE=0` turns off
-  the target-level cache and the front-end artifacts of §2 for a whole shell session, which
-  is the quickest way to rule them out when diagnosing a build problem. `--profile` records
-  what actually ran, so add `--force-build` to profile a full build of an unchanged target.
+- `--force-build` rebuilds even when the target is current. What the rebuild produces
+  is recorded like that of any other build, so the next build without it finds the
+  target up to date. `CY_BUILD_CACHE=0` turns off the target-level cache and the
+  front-end artifacts of §2 for a whole shell session, which is the quickest way to
+  rule them out when diagnosing a build problem. `--profile` records what actually
+  ran, so add `--force-build` to profile a full build of an unchanged target.
 - `--explain` makes `build` and `run` say why they did what they did. A kept target
   prints `Inputs, options, toolchain, and artifacts are what the build stamp recorded.`
   after its `Up to date:` line; a rebuilt one prints `Rebuilding <target>: <reason>`.

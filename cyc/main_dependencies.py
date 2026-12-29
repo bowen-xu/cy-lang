@@ -11,6 +11,7 @@ from contextlib import AbstractContextManager
 from functools import partial
 from typing import TYPE_CHECKING, Protocol
 
+from cyc.atomic_file import write_bytes_atomically
 from cyc.compilation_inputs import CompilationInputs
 from cyc.main_models import DependencySourceArtifacts, LinkInputPaths
 
@@ -181,9 +182,6 @@ def _emit_dependency_source(
         if profiler is not None:
             profiler.event("dependency.object_reused", path=abs_path)
         return reused.object_path, reused.interface_abi_ir
-    # The `.cylib` package is loaded here rather than with this module: it is large, and
-    # every command imports this module, including a build that finds its target up to date.
-    from cyc.cylib.archive import write_bytes_atomically
     from cyc.support import emit_object
 
     dependency_ir = _prepared_dependency_source_ir(
@@ -473,7 +471,9 @@ def _dependency_source_import_abi_irs(
 def _discover_import_source_paths(
     filepath: str, *, exclude: tuple[str, ...] = ()
 ) -> tuple[str, ...]:
-    # The `.cylib` package is loaded here for the reason given in ``_emit_dependency_source``.
+    # Local import: this walks the import closure and parses every module it reaches, which
+    # takes the front end and the `.cylib` loader. Only a command that compiles with
+    # discovered dependency sources gets here, never one that finds its target up to date.
     from cyc.cylib.loader import template_origin_archive
     from cyc.hir.modules import BUILTINS_DIR, ModuleLoadError, build_hir, find_module
 
@@ -512,7 +512,7 @@ def _discover_import_source_paths(
 def _discover_direct_import_source_paths(
     filepath: str, *, exclude: tuple[str, ...] = ()
 ) -> tuple[str, ...]:
-    # The `.cylib` package is loaded here for the reason given in ``_emit_dependency_source``.
+    # Local import, for the reason given in ``_discover_import_source_paths``.
     from cyc.cylib.loader import template_origin_archive
     from cyc.hir.modules import BUILTINS_DIR, ModuleLoadError, build_hir, find_module
 

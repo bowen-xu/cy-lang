@@ -35,6 +35,8 @@ cy-lang/ (主仓库)
    - `cyc/profiler.py`：`CY_PROGRESS=1` 选用 `StreamProgressCompilerProfiler`，在每个顶层流水线阶段开始时向 stderr 输出一行 `##cy-progress##{"stage": ...}`。该流按需开启，由调试适配器消费。
 5. **输入消费报告**：
    - `cyc/compilation_inputs.py` 与 `cyc/hir/modules.py`：`compile_file(..., input_sink=...)` 在真正读取的位置记录一次编译消费的每个源文件、`.cylib` 归档与导入解析结果。`cyc/cache/` 中的构建驱动把这份报告与文件系统现状比对，判断 `cy build`/`cy run` 目标是否仍然最新（见 `docs/compiler/caching.md`）。
+6. **进程级递归余量**：
+   - `cyc/recursion_limit.py`：前端按程序的结构递归，所以 `load_semantic_hir()` 在第一次被调用时把整个进程的解释器递归上限抬到 100,000，之后不再降回。语言服务器在自己的进程里调用这个加载器，因此运行在抬高的上限下；调试适配器在子进程里运行 `cy build`，抬高只留在那个子进程里。这是余量而不是修复（见 `docs/compiler/architecture.md` 的“进程级状态：递归余量”）。
 
 ---
 

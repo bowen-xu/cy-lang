@@ -28,8 +28,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Final
 
+from cyc.atomic_file import write_bytes_atomically
 from cyc.cache_root import mark_cache_entry_used
-from cyc.cylib.archive import CylibArchive, write_bytes_atomically
+from cyc.cylib.archive import CylibArchive
 from cyc.cylib.builder import SolidifiedInterfaces
 from cyc.cylib.cyd_cache import CydCache, DynamicEntryRequest
 from cyc.cylib.errors import CylibError

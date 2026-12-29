@@ -35,6 +35,8 @@ The `cyc` compiler core **does not host any editor or debugging UI reverse-index
    - `cyc/profiler.py`: `CY_PROGRESS=1` selects `StreamProgressCompilerProfiler`, which prints one `##cy-progress##{"stage": ...}` line to stderr when each top-level pipeline stage starts. The stream is opt-in and is consumed by the debug adapter.
 5. **Consumed-input report**:
    - `cyc/compilation_inputs.py` & `cyc/hir/modules.py`: `compile_file(..., input_sink=...)` records every source file, `.cylib` archive, and import resolution a compilation consumes, at the places that read them. The build driver in `cyc/cache/` compares that report with the filesystem to decide whether a `cy build`/`cy run` target is still current (`docs/compiler/caching.md`).
+6. **Process-wide recursion headroom**:
+   - `cyc/recursion_limit.py`: `load_semantic_hir()` raises the interpreter's recursion limit to 100,000 for the whole process on its first call, because the frontend recurses with the shape of the program, and nothing lowers it again. The language server calls the loader in its own process and therefore runs with the raised limit; the debug adapter runs `cy build` in a subprocess, where the raise stays. This is headroom rather than a fix (`docs/compiler/architecture.md`, *Process-Wide State: Recursion Headroom*).
 
 ---
 
