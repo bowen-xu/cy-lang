@@ -139,6 +139,16 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
     existing_class_names = {
         decl.name for decl in hir_module.declarations if isinstance(decl, HirClass)
     }
+    existing_namespace_class_keys: set[tuple[str | None, str]] = set()
+    for decl in hir_module.declarations:
+        if not isinstance(decl, HirModule):
+            continue
+        for nested in decl.declarations:
+            if isinstance(nested, HirClass):
+                existing.add(id(nested))
+                existing_namespace_class_keys.add(
+                    (nested.provenance.origin_module_name, nested.name)
+                )
     existing_declarations: list[HirFunction] = []
     for decl in hir_module.declarations:
         if isinstance(decl, HirFunction):
@@ -177,6 +187,14 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
             ):
                 continue
             if resolved.name in existing_class_names:
+                continue
+            # Namespace modules inside ``hir_module.declarations`` are already part of the
+            # module's class surface; appending a second copy would shadow their specialized
+            # methods during MIR class lowering.
+            if (
+                resolved.provenance.origin_module_name,
+                resolved.name,
+            ) in existing_namespace_class_keys:
                 continue
             if not resolved.provenance.imported_dependency:
                 resolved = copy.deepcopy(resolved)
@@ -257,7 +275,9 @@ def _dependency_modules_by_name(hir_module: HirModule) -> DependencyModules:
         if not isinstance(decl, HirImport):
             continue
         for namespace in decl.import_metadata.resolved_modules:
-            if namespace.name and namespace.name not in modules:
+            if namespace.name:
+                # Prefer the live namespace module attached to ``hir_module`` over an earlier
+                # cached import snapshot so post-inference specializations stay visible.
                 modules[namespace.name] = namespace
         for import_info in decl.import_metadata.resolved_imports:
             register(import_info.imported_module)
