@@ -37,9 +37,9 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import Final, cast
 
+from cyc.atomic_file import write_bytes_atomically
 from cyc.cache_root import build_cache_enabled, cy_cache_root
 from cyc.compiler_identity import distribution_fingerprint
-from cyc.cylib.archive import write_bytes_atomically
 
 __all__: list[str] = [
     "UNUSABLE_ARTIFACT_ERRORS",

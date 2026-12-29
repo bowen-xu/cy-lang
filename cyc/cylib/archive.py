@@ -8,11 +8,13 @@ accepts both, so importers never need to know which linkage they received.
 from __future__ import annotations
 
 import os
-import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
+# The writer lives in ``cyc.atomic_file``. It stays importable from here because it was
+# part of this module's interface before the compiler's caches needed it too.
+from cyc.atomic_file import write_bytes_atomically
 from cyc.cylib.container import (
     CYLIB_ABI_VERSION,
     ContainerKind,
@@ -213,19 +215,3 @@ class CylibArchive:
         except OSError as error:
             raise CylibFormatError(f"cannot read .cylib {absolute}: {error}") from error
         return cls.from_bytes(data, path=absolute)
-
-
-def write_bytes_atomically(path: str, payload: bytes) -> None:
-    """Write bytes through a sibling temporary file and atomic rename."""
-
-    directory = os.path.dirname(path) or "."
-    os.makedirs(directory, exist_ok=True)
-    handle, temporary = tempfile.mkstemp(prefix=".cylib-", dir=directory)
-    try:
-        with os.fdopen(handle, "wb") as stream:
-            _ = stream.write(payload)
-        os.replace(temporary, path)
-    except BaseException:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
-        raise

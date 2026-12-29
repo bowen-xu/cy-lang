@@ -245,6 +245,7 @@ Read:
 - `cyc/jit_backend.py`
 - `cyc/build_backend.py`
 - `cyc/cache/` (`compiler_identity.py`, `linked_libraries.py`, `target_stamp.py`, `target_store.py`, `build_target.py`, `dependency_target.py`), `cyc/compiler_identity.py` & `cyc/cache_root.py`
+- `cyc/atomic_file.py` (the one writer that publishes a cache entry, a library archive, or a generated source file by replacing the file in a single step)
 - `cyc/cylib/` (`container.py`, `archive.py`, `builder.py`, `cyi_exporter.py`, `cyd_cache.py`, `forced_truncation.py`, `link_plan.py`)
 - `tools/build_stdlib.py`
 - `tools/audit_exception_abi_residuals.py`

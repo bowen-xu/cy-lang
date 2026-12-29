@@ -23,6 +23,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from cyc.atomic_file import write_bytes_atomically
 from cyc.cache.target_stamp import (
     BUILD_KIND,
     DEPENDENCY_KIND,
@@ -222,7 +223,7 @@ class TargetStore:
     def write_stamp(self, stamp: BuildStamp) -> None:
         """Write a stamp atomically; readers see either the previous stamp or this one."""
 
-        _write_atomically(self._stamp_path(stamp.identity), encode_stamp(stamp))
+        write_bytes_atomically(self._stamp_path(stamp.identity), encode_stamp(stamp))
 
     def run_image_path(self, identity: TargetIdentity) -> str:
         """Return where a ``cy run`` target's linked IR image is stored."""
@@ -235,7 +236,7 @@ class TargetStore:
         """Store a ``cy run`` target's linked IR and return its path."""
 
         image_path = self.run_image_path(identity)
-        _write_atomically(image_path, image.encode("utf-8"))
+        write_bytes_atomically(image_path, image.encode("utf-8"))
         return image_path
 
     def dependency_artifact_paths(self, identity: TargetIdentity) -> tuple[str, str]:
@@ -354,7 +355,7 @@ class TargetStore:
         if time.time() - last_trim < _TRIM_INTERVAL_SECONDS:
             return None
         report = self.prune(days=days)
-        _write_atomically(os.path.join(self._root, _TRIM_MARKER), b"")
+        write_bytes_atomically(os.path.join(self._root, _TRIM_MARKER), b"")
         return report
 
     def clear(self) -> tuple[str, ...]:
@@ -380,14 +381,6 @@ class TargetStore:
 
     def _kind_dir(self, kind: str) -> str:
         return os.path.join(self._root, kind)
-
-
-def _write_atomically(path: str, payload: bytes) -> None:
-    # Local import: the atomic writer lives in the `.cylib` package, whose import chain
-    # is far heavier than reading a stamp and is not needed on freshness checks.
-    from cyc.cylib.archive import write_bytes_atomically
-
-    write_bytes_atomically(path, payload)
 
 
 def _first_changed_file(inputs: CompilationInputs) -> str | None:

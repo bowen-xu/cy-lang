@@ -12,7 +12,8 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field, replace
 from typing import Final, Protocol
 
-from cyc.cylib.archive import CylibArchive, write_bytes_atomically
+from cyc.atomic_file import write_bytes_atomically
+from cyc.cylib.archive import CylibArchive
 from cyc.cylib.cyi_exporter import cyi_path_for, layout_cyi_spans, render_cyi
 from cyc.cylib.errors import CylibBuildError
 from cyc.cylib.forced_truncation import ForcedTruncationSession, forced_dynamic_session
