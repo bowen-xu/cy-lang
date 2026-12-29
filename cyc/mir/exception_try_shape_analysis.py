@@ -5,13 +5,17 @@ from __future__ import annotations
 from cyc.hir.nodes import HirFunction, HirTry
 from cyc.mir.exception_contract import TryCallableContext
 from cyc.mir.exception_finally_host import ExceptionFinallyHost
+from cyc.mir.exception_flow_contract import ZeroCostPersistentMemoOwner
 from cyc.mir.exception_try_body_catch_analysis import ExceptionTryBodyCatchAnalysisMixin
 from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 __all__: list[str] = ["ExceptionTryShapeAnalysisMixin"]
 
 
-class ExceptionTryShapeAnalysisMixin(ExceptionTryBodyCatchAnalysisMixin):
+class ExceptionTryShapeAnalysisMixin(
+    ExceptionTryBodyCatchAnalysisMixin,
+    ZeroCostPersistentMemoOwner,
+):
     """Orchestrate shape and effect checks for the try/except fast path."""
 
     @remembered_analysis
@@ -103,37 +107,42 @@ class ExceptionTryShapeAnalysisMixin(ExceptionTryBodyCatchAnalysisMixin):
     ) -> bool:
         """Determine whether the dedicated finally/return lowering already covers the current try."""
 
-        if self._try_except_finally_supports_zero_cost_fast_path(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            **requested_context,
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_normal_only(
-            stmt, current_func=current_func, visiting=visiting
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_return_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            **requested_context,
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_loop_exit_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            **requested_context,
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_unwind_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-        ):
-            return True
+        if stmt.finally_body:
+            if (
+                stmt.except_clauses
+                and self._try_except_finally_supports_zero_cost_fast_path(
+                    stmt,
+                    current_func=current_func,
+                    visiting=visiting,
+                    **requested_context,
+                )
+            ):
+                return True
+            if not stmt.except_clauses:
+                if self._try_finally_supports_zero_cost_normal_only(
+                    stmt, current_func=current_func, visiting=visiting
+                ):
+                    return True
+                if self._try_finally_supports_zero_cost_return_cleanup(
+                    stmt,
+                    current_func=current_func,
+                    visiting=visiting,
+                    **requested_context,
+                ):
+                    return True
+                if self._try_finally_supports_zero_cost_loop_exit_cleanup(
+                    stmt,
+                    current_func=current_func,
+                    visiting=visiting,
+                    **requested_context,
+                ):
+                    return True
+                if self._try_finally_supports_zero_cost_unwind_cleanup(
+                    stmt,
+                    current_func=current_func,
+                    visiting=visiting,
+                ):
+                    return True
         if current_func is not None and not self._uses_zero_cost_exceptions(
             current_func
         ):

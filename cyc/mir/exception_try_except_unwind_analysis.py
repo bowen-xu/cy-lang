@@ -357,10 +357,10 @@ class ExceptionTryExceptUnwindAnalysisMixin:
         current_func: HirFunction,
         visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> bool:
-        if stmt.finally_body:
+        if stmt.finally_body or not stmt.except_clauses:
             return True
         clean_context = self._clean_callable_context_before_try(stmt, current_func)
-        if not stmt.except_clauses or not self._try_supports_zero_cost_fast_path(
+        if not self._try_supports_zero_cost_fast_path(
             stmt,
             current_func=current_func,
             visiting=visiting,

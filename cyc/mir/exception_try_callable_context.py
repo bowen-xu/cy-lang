@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import cast
 
 from cyc.hir.nodes import (
@@ -16,15 +17,160 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.exception_contract import CleanCallableAnalysisContext, TryCallableContext
 from cyc.mir.exception_flow_host import ExceptionFlowHost
-from cyc.mir.exception_try_callable_path import find_try_callable_context_in_body
+from cyc.mir.exception_try_callable_path import (
+    FunctionTryCallableContextIndex,
+    find_try_callable_context_in_body,
+    index_try_callable_contexts_in_body,
+)
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirFunction
+from cyc.mir.lowering_session_facade import MirLoweringSessionFacade
 
 __all__: list[str] = ["ExceptionTryCallableContextMixin"]
 
 
+@dataclass(frozen=True, slots=True)
+class _HostCallableEnvStamp:
+    """Capture module, class, and callable tables read by pre-try callable analysis."""
+
+    signature: tuple[object, ...]
+
+    @classmethod
+    def from_host(cls, host: FunctionLoweringHost) -> _HostCallableEnvStamp:
+        """Read the current callable-analysis environment stamp from ``host``."""
+
+        classes = host._classes
+        class_fields = host._class_fields
+        class_methods = host._class_methods
+        protocols = host._protocols
+        lowered_class_ids = host._lowered_class_ids
+        external_types = host._external_dependency_value_type_names
+        external_origins = host._external_dependency_value_type_origins
+        external_funcs = host._external_function_declaration_names
+        nested_names = host._nested_function_names
+        protocol_defaults = host._lowered_protocol_default_names
+        module_globals = host._module_global_decls
+        legacy_targets = host._legacy_callable_storage_target_names
+        vref_methods = host.function_runtime_vref_method_names
+        vref_reachable = host.function_runtime_vref_reachable_method_names
+        vref_clean_params = host._vref_clean_callable_param_indices
+        class_callable_storage = host.function_class_callable_storage
+        return cls(
+            signature=(
+                host._module_name,
+                host._current_function_origin_module,
+                host._module_lifecycle_zero_cost_enabled,
+                id(classes),
+                len(classes),
+                id(class_fields),
+                len(class_fields),
+                id(class_methods),
+                len(class_methods),
+                id(protocols),
+                len(protocols),
+                id(lowered_class_ids),
+                len(lowered_class_ids),
+                id(external_types),
+                len(external_types),
+                id(external_origins),
+                len(external_origins),
+                id(external_funcs),
+                len(external_funcs),
+                id(nested_names),
+                len(nested_names),
+                id(protocol_defaults),
+                len(protocol_defaults),
+                id(module_globals),
+                len(module_globals),
+                id(legacy_targets),
+                len(legacy_targets),
+                id(vref_methods),
+                len(vref_methods),
+                id(vref_reachable),
+                len(vref_reachable),
+                id(vref_clean_params),
+                len(vref_clean_params),
+                id(class_callable_storage),
+                len(class_callable_storage),
+                tuple(host._force_legacy_callable_value_stack),
+                frozenset(host._by_ref_capture_names),
+                host._capture_parameter_modes,
+            )
+        )
+
+
+def _initial_try_callable_context(
+    host: FunctionLoweringHost,
+    hir_function: HirFunction | None,
+) -> TryCallableContext:
+    """Build the entry callable storage proof context from function parameters."""
+
+    return TryCallableContext(
+        clean_callable_names=host._clean_callable_param_names(hir_function),
+        clean_callable_list_names=host._clean_callable_list_param_names(hir_function),
+        clean_callable_dict_names=host._clean_callable_dict_param_names(hir_function),
+        clean_callable_set_names=host._clean_callable_set_param_names(hir_function),
+        clean_callable_tuple_names=host._clean_callable_tuple_param_names(hir_function),
+        clean_callable_array_names=host._clean_callable_array_param_names(hir_function),
+        clean_callable_list_iterator_names=set(),
+        clean_callable_set_iterator_names=set(),
+        clean_callable_tuple_iterator_names=set(),
+        clean_callable_array_iterator_names=set(),
+        clean_callable_dict_view_iterator_names=set(),
+        legacy_callable_boundary_names=(
+            host._legacy_callable_boundary_param_names(hir_function)
+        ),
+    )
+
+
+class _PreTryCallableContextMemo:
+    """Memoize single-pass pre-try callable context indices per HIR function."""
+
+    __slots__: tuple[str, ...] = ("_indices", "_stamp")
+
+    def __init__(self) -> None:
+        self._stamp: _HostCallableEnvStamp | None = None
+        self._indices: dict[int, FunctionTryCallableContextIndex] = {}
+
+    def context_before_try(
+        self,
+        host: FunctionLoweringHost,
+        target: HirTry,
+        hir_function: HirFunction,
+    ) -> CleanCallableAnalysisContext:
+        """Return a fresh mutable pre-try callable context for ``target``."""
+
+        stamp = _HostCallableEnvStamp.from_host(host)
+        if self._stamp != stamp:
+            self._indices.clear()
+            self._stamp = stamp
+        function_key = id(hir_function)
+        index = self._indices.get(function_key)
+        if index is None or not index.matches_function(hir_function):
+            flow_host = cast(ExceptionFlowHost, cast(object, host))
+            initial_context = _initial_try_callable_context(host, hir_function)
+            index = index_try_callable_contexts_in_body(
+                flow_host,
+                hir_function,
+                initial_context,
+            )
+            self._indices[function_key] = index
+        return index.context_before(target)
+
+
 class ExceptionTryCallableContextMixin:
     """Maintain the set of callable storage proven safe before entering the target try."""
+
+    _pre_try_callable_context_memo: _PreTryCallableContextMemo | None = None
+
+    def _ensure_pre_try_callable_context_memo(self) -> _PreTryCallableContextMemo:
+        """Return the instance-owned pre-try context memo, initializing it on first use."""
+
+        memo = self._pre_try_callable_context_memo
+        if memo is None:
+            memo = _PreTryCallableContextMemo()
+            self._pre_try_callable_context_memo = memo
+        return memo
 
     def _update_try_callable_context_for_stmt(
         self: ExceptionFlowHost,
@@ -427,7 +573,7 @@ class ExceptionTryCallableContextMixin:
         context: TryCallableContext,
         current_function: HirFunction | None,
     ) -> TryCallableContext | None:
-        """Locate the target try along control-flow constructs and return the path state before entering it."""
+        """Locate ``target`` along control flow and return the path state before entering it."""
         return find_try_callable_context_in_body(
             self,
             body,
@@ -446,32 +592,18 @@ class ExceptionTryCallableContextMixin:
         hir_function = (
             current_function if isinstance(current_function, HirFunction) else None
         )
-        context = TryCallableContext(
-            clean_callable_names=self._clean_callable_param_names(hir_function),
-            clean_callable_list_names=self._clean_callable_list_param_names(
-                hir_function
-            ),
-            clean_callable_dict_names=self._clean_callable_dict_param_names(
-                hir_function
-            ),
-            clean_callable_set_names=self._clean_callable_set_param_names(hir_function),
-            clean_callable_tuple_names=self._clean_callable_tuple_param_names(
-                hir_function
-            ),
-            clean_callable_array_names=self._clean_callable_array_param_names(
-                hir_function
-            ),
-            clean_callable_list_iterator_names=set(),
-            clean_callable_set_iterator_names=set(),
-            clean_callable_tuple_iterator_names=set(),
-            clean_callable_array_iterator_names=set(),
-            clean_callable_dict_view_iterator_names=set(),
-            legacy_callable_boundary_names=(
-                self._legacy_callable_boundary_param_names(hir_function)
-            ),
-        )
         if hir_function is None:
-            return context.as_support_kwargs()
+            return _initial_try_callable_context(self, None).as_support_kwargs()
+        owner: object = self
+        if isinstance(owner, ExceptionTryCallableContextMixin) and isinstance(
+            owner, MirLoweringSessionFacade
+        ):
+            return owner._ensure_pre_try_callable_context_memo().context_before_try(
+                self,
+                target,
+                hir_function,
+            )
+        context = _initial_try_callable_context(self, hir_function)
         found = find_try_callable_context_in_body(
             cast(ExceptionFlowHost, cast(object, self)),
             hir_function.body,
