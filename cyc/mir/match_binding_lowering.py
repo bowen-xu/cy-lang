@@ -206,8 +206,10 @@ def _allocate_entry_match_binding_slot(
     host: _MatchBindingHost,
     bind_name: str,
     bind_type: HirType,
+    *,
+    is_case_local: bool = False,
 ) -> MirVar:
-    """Allocate a function-scoped match binding slot in the entry block."""
+    """Allocate a match binding slot in the entry block."""
 
     canonical_type = host._canonical_type(bind_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
     struct_hint = host._class_name_from_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
@@ -232,7 +234,8 @@ def _allocate_entry_match_binding_slot(
     host._mark_clean_callable_storage_abi(alloc, canonical_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
     host._mark_match_binding_clean_callable_value(alloc, canonical_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
     host._var_map[bind_name] = alloc  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-    host._register_uninitialized_owned_local(bind_name, canonical_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+    cleanup_name = alloc.name if is_case_local else bind_name
+    host._register_uninitialized_owned_local(cleanup_name, canonical_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
     return alloc
 
 
@@ -250,7 +253,11 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         for case in stmt.cases:
             _collect_match_binding_decls(case, decls)
         for decl in decls:
-            if decl.is_redefinition or decl.name in self._var_map:  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            if (
+                decl.is_redefinition
+                or decl.is_case_local_match_binding
+                or decl.name in self._var_map  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            ):
                 continue
             decl_type = decl.resolved_type or decl.type_annotation
             if decl_type is None:
@@ -268,13 +275,21 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
     ) -> None:
         """Store a match pattern value into its function-scoped slot with full ownership semantics."""
 
+        is_case_local = bool(
+            bind_decl is not None and bind_decl.is_case_local_match_binding
+        )
         alloc = self._var_map.get(bind_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
         if alloc is None and bind_decl is not None and bind_decl.is_redefinition:
             target = bind_decl.redefined_target
             if isinstance(target, HirVarDecl) and target.is_global:
                 alloc = self._module_global_for_decl(target)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
         if alloc is None:
-            alloc = _allocate_entry_match_binding_slot(self, bind_name, bind_type)
+            alloc = _allocate_entry_match_binding_slot(
+                self,
+                bind_name,
+                bind_type,
+                is_case_local=is_case_local,
+            )
 
         raw_alloc_type = mir_hir_type(alloc)
         alloc_type = (
@@ -315,7 +330,8 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
 
         self._mark_clean_callable_storage_abi(store_value, alloc_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
         self._mark_match_binding_clean_callable_value(store_value, alloc_type)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
-        has_cleanup = self._has_registered_cleanup_owner(bind_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+        cleanup_name = alloc.name if is_case_local else bind_name
+        has_cleanup = self._has_registered_cleanup_owner(cleanup_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
         uses_dynamic_slot = (
             self._dynamic_cleanup_stack is not None  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
             and alloc.name in self._dynamic_slot_vars  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
@@ -332,14 +348,14 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
             if has_cleanup:
                 if uses_dynamic_slot:
                     dynamic_retired = replace_dynamic_slot_throwing_owned_value(
-                        dynamic_host, bind_name, alloc, staged_value, staged_type
+                        dynamic_host, cleanup_name, alloc, staged_value, staged_type
                     )
                 else:
                     retired = replace_throwing_owned_value(
                         staging_host, alloc, staged_value, staged_type
                     )
             if dynamic_retired is None and retired is None:
-                initialized_flag = self._emit_registered_cleanup_before_store(bind_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+                initialized_flag = self._emit_registered_cleanup_before_store(cleanup_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
             if dynamic_retired is None:
                 self._sync_assignment_callable_storage_metadata(alloc, staged_value)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
             if dynamic_retired is None and retired is None:
@@ -351,7 +367,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
                     )
                 )
         if dynamic_retired is None:
-            self._mark_cleanup_owner_reinitialized(bind_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
+            self._mark_cleanup_owner_reinitialized(cleanup_name)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
         self._store_class_cleanup_initialized_flag(initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # narrow match-binding host contract
         if dynamic_retired is not None:
             retired_slot, was_active = dynamic_retired

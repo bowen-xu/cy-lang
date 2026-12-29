@@ -111,6 +111,12 @@ class HirVarDecl(HirStatement, HirExpression):
         repr=False,
         compare=False,
     )
+    is_case_local_match_binding: bool = field(
+        default=False,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     exception_type_name: str | None = field(
         default=None,
         init=False,

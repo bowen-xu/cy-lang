@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirPrimitiveType,
     HirTupleType,
     HirType,
+    HirVarDecl,
     PrimitiveKind,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -155,6 +156,11 @@ class MatchLoweringMixin(
     ) -> None:
         """Bind function-scoped pattern values if needed, apply case-local narrowing, and lower the body."""
 
+        case_local_names: set[str] = set()
+        _collect_case_local_binding_names(case, case_local_names)
+        saved_case_locals = {
+            name: self._var_map.pop(name, None) for name in case_local_names
+        }
         self._enter_scope()
         narrowed_name = self._match_case_narrowed_subject_name(case)
         old_narrowed = self._var_map.get(narrowed_name) if narrowed_name else None
@@ -178,6 +184,11 @@ class MatchLoweringMixin(
                 else:
                     self._var_map[narrowed_name] = old_narrowed
             self._leave_scope()
+            for name, previous_var in saved_case_locals.items():
+                if previous_var is None:
+                    _ = self._var_map.pop(name, None)
+                else:
+                    self._var_map[name] = previous_var
 
     @override
     def _match_case_is_statically_unreachable(
@@ -326,3 +337,15 @@ class MatchLoweringMixin(
             pattern_expr,
             subject_expr=subject_expr,
         )
+
+
+def _collect_case_local_binding_names(case: HirMatchCase, out: set[str]) -> None:
+    """Collect names of case-local match bindings declared by ``case``."""
+
+    if (
+        isinstance(case.bind_decl, HirVarDecl)
+        and case.bind_decl.is_case_local_match_binding
+    ):
+        out.add(case.bind_decl.name)
+    for child in (*case.pattern_elements, *case.pattern_fields):
+        _collect_case_local_binding_names(child, out)

@@ -37,18 +37,45 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
             self._resolve_match_case_pattern(case)
         self._prepare_match_variant_union_bindings(stmt)
         self._prepare_match_joined_local_bindings(stmt)
+        candidate_names: set[str] = set()
+        for case in stmt.cases:
+            _collect_pattern_binding_names(case, candidate_names)
+        pre_match_function_vars = {
+            name
+            for name in candidate_names
+            if isinstance(
+                self._current_scope.lookup_in_function_scope(name),
+                HirVarDecl,
+            )
+        }
         for case in stmt.cases:
             previous_scope = self._current_scope
             binding_scope = previous_scope.binding_scope()
-            self._define_function_scoped_match_binding(case, binding_scope)
-            self._define_match_pattern_bindings(case, binding_scope)
-            if case.guard is not None:
-                self._resolve_expr(case.guard)
-            # Keep implicit subject narrowing case-local; pattern bindings belong to function scope.
             case_scope = HirScope(parent=previous_scope, is_lexical_subscope=True)
+            case_is_isolated = (
+                case.guard is None or match_case_guard_value(case) is True
+            ) and not self._name_resolution_block_can_fallthrough(case.body)
             # Temporarily hold the case-local scope during match case resolution.
             self._current_scope = case_scope  # pyright: ignore[reportUnannotatedClassAttribute]
             self._define_match_case_subject_narrowing(stmt, case)
+            self._define_match_case_binding(
+                case,
+                previous_scope=previous_scope,
+                binding_scope=binding_scope,
+                case_scope=case_scope,
+                pre_match_function_vars=pre_match_function_vars,
+                case_is_isolated=case_is_isolated,
+            )
+            self._define_match_pattern_bindings(
+                case,
+                previous_scope=previous_scope,
+                binding_scope=binding_scope,
+                case_scope=case_scope,
+                pre_match_function_vars=pre_match_function_vars,
+                case_is_isolated=case_is_isolated,
+            )
+            if case.guard is not None:
+                self._resolve_expr(case.guard)
             for index, child in enumerate(case.body):
                 case.body[index] = self._resolve_stmt(child)
             self._current_scope = previous_scope
@@ -237,15 +264,39 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
         for field in case.pattern_fields:
             self._resolve_match_case_pattern(field)
 
-    def _define_function_scoped_match_binding(
+    def _define_match_case_binding(
         self,
         case: HirMatchCase,
+        *,
+        previous_scope: HirScope,
         binding_scope: HirScope,
+        case_scope: HirScope,
+        pre_match_function_vars: set[str],
+        case_is_isolated: bool,
     ) -> None:
         name = case.bind_name
         if not name:
             return
-        existing_in_function = self._current_scope.lookup_in_function_scope(name)
+        if case_is_isolated and name not in pre_match_function_vars:
+            existing_in_case = case_scope.lookup_local(name)
+            decl = HirVarDecl(name=name)
+            decl.is_case_local_match_binding = True
+            if (
+                isinstance(existing_in_case, HirVarDecl)
+                and existing_in_case.is_case_local_match_binding
+            ):
+                decl.is_redefinition = True
+                decl.redefined_target = existing_in_case
+            else:
+                if (
+                    previous_scope.lookup_in_function_scope(name) is None
+                    and previous_scope.lookup(name) is not None
+                ):
+                    self._check_implicit_local_write_after_outer_read(name)
+                case_scope.define(name, decl)
+            case.bind_decl = decl
+            return
+        existing_in_function = previous_scope.lookup_in_function_scope(name)
         decl = HirVarDecl(name=name)
         if isinstance(existing_in_function, HirVarDecl):
             decl.is_redefinition = True
@@ -253,7 +304,7 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
         else:
             if (
                 existing_in_function is None
-                and self._current_scope.lookup(name) is not None
+                and previous_scope.lookup(name) is not None
             ):
                 self._check_implicit_local_write_after_outer_read(name)
             binding_scope.define(name, decl)
@@ -262,14 +313,47 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
     def _define_match_pattern_bindings(
         self,
         case: HirMatchCase,
+        *,
+        previous_scope: HirScope,
         binding_scope: HirScope,
+        case_scope: HirScope,
+        pre_match_function_vars: set[str],
+        case_is_isolated: bool,
     ) -> None:
         for element in case.pattern_elements:
-            self._define_function_scoped_match_binding(element, binding_scope)
-            self._define_match_pattern_bindings(element, binding_scope)
+            self._define_match_case_binding(
+                element,
+                previous_scope=previous_scope,
+                binding_scope=binding_scope,
+                case_scope=case_scope,
+                pre_match_function_vars=pre_match_function_vars,
+                case_is_isolated=case_is_isolated,
+            )
+            self._define_match_pattern_bindings(
+                element,
+                previous_scope=previous_scope,
+                binding_scope=binding_scope,
+                case_scope=case_scope,
+                pre_match_function_vars=pre_match_function_vars,
+                case_is_isolated=case_is_isolated,
+            )
         for field in case.pattern_fields:
-            self._define_function_scoped_match_binding(field, binding_scope)
-            self._define_match_pattern_bindings(field, binding_scope)
+            self._define_match_case_binding(
+                field,
+                previous_scope=previous_scope,
+                binding_scope=binding_scope,
+                case_scope=case_scope,
+                pre_match_function_vars=pre_match_function_vars,
+                case_is_isolated=case_is_isolated,
+            )
+            self._define_match_pattern_bindings(
+                field,
+                previous_scope=previous_scope,
+                binding_scope=binding_scope,
+                case_scope=case_scope,
+                pre_match_function_vars=pre_match_function_vars,
+                case_is_isolated=case_is_isolated,
+            )
 
     def _define_match_case_subject_narrowing(
         self,
@@ -286,3 +370,11 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
         narrowed = HirVarDecl(name=stmt.subject.name, type_annotation=case.pattern_type)
         case.narrowed_subject_decl = narrowed
         self._current_scope.define(stmt.subject.name, narrowed)
+
+
+def _collect_pattern_binding_names(case: HirMatchCase, out: set[str]) -> None:
+    """Collect all ``as`` binding names declared in ``case`` and its subpatterns."""
+    if case.bind_name:
+        out.add(case.bind_name)
+    for child in (*case.pattern_elements, *case.pattern_fields):
+        _collect_pattern_binding_names(child, out)

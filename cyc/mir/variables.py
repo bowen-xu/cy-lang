@@ -396,11 +396,17 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 alloc = self._module_global_for_decl(target)
         if alloc is None:
             return True
+        cleanup_name = (
+            alloc.name
+            if isinstance(decl.redefined_target, HirVarDecl)
+            and decl.redefined_target.is_case_local_match_binding
+            else decl.name
+        )
         if self._emit_class_assign_for_decl(decl, alloc):
             self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
             return True
         if self._direct_constructor_call(decl.initializer) is not None and (
-            self._has_registered_cleanup_owner(decl.name)
+            self._has_registered_cleanup_owner(cleanup_name)
             or self._class_name_from_type(mir_hir_type(alloc)) is not None
         ):
             target = HirNameRef(name=decl.name, resolved_def=decl.redefined_target)
@@ -425,7 +431,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
             alloc,
             val,
             decl.initializer,
-            force_legacy_slot=self._has_registered_cleanup_owner(decl.name),
+            force_legacy_slot=self._has_registered_cleanup_owner(cleanup_name),
         )
         uses_dynamic_slot = (
             self._dynamic_cleanup_stack is not None
@@ -440,7 +446,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
         dynamic_retired: tuple[MirVar, MirVar] | None = None
         target_initialized_flag = None
         prior_class_initialized = None
-        class_initialized_flag = self._guard_class_cleanup_for_name(decl.name)
+        class_initialized_flag = self._guard_class_cleanup_for_name(cleanup_name)
         if class_initialized_flag is not None:
             prior_class_initialized = self._current_func.new_var("class_before_store")
             prior_class_initialized.type = class_initialized_flag.type
@@ -452,11 +458,11 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 )
             )
         with staged_owned_assignment(self, val, staged_type) as val:
-            if self._has_registered_cleanup_owner(decl.name):
+            if self._has_registered_cleanup_owner(cleanup_name):
                 if uses_dynamic_slot:
                     dynamic_retired = replace_dynamic_slot_throwing_owned_value(
                         cast(DynamicSlotOwnedReplacementHost, cast(object, self)),
-                        decl.name,
+                        cleanup_name,
                         alloc,
                         val,
                         staged_type,
@@ -469,7 +475,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 and (uses_dynamic_slot or not decl.is_variant_union_initial_write)
             ):
                 target_initialized_flag = self._emit_registered_cleanup_before_store(
-                    decl.name
+                    cleanup_name
                 )
             if dynamic_retired is None:
                 self._sync_assignment_callable_storage_metadata(alloc, val)
@@ -482,7 +488,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
                     )
                 )
         if dynamic_retired is None:
-            self._mark_cleanup_owner_reinitialized(decl.name)
+            self._mark_cleanup_owner_reinitialized(cleanup_name)
         redefined_class_name = self._class_name_from_type(alloc_type)
         has_owned_class_fields = (
             redefined_class_name is not None
