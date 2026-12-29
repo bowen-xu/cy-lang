@@ -189,6 +189,9 @@ HirNameRef / HirCall / HirMethodCall
 - `cyc/mir/control_flow.py`
 - `cyc/mir/lifetimes.py`
 - `cyc/mir/cleanup.py`
+- `cyc/mir/function_module_orchestration.py`
+- `cyc/mir/prelude_definition_demand.py`
+- `cyc/mir/mir_references.py`
 
 阅读目标：
 
@@ -196,6 +199,7 @@ HirNameRef / HirCall / HirMethodCall
 - 再看 `MirLowerer` 的 mixin 组合：`lower.py` 是调度中心，具体语义分散在专题 mixin。
 - 追踪一个函数：参数 lowering、局部变量 slot、表达式临时值、return cleanup。
 - 理解 HIR 已解析信息如何被消费，MIR 阶段不应重新猜测 overload 或类型规则。
+- 看一个模块最终有哪些定义：`MirModuleLoweringOrchestrator.run()` 依次 lowering 声明、函数值和生命周期函数，再由 `PreludeDefinitionDemand.resolve()` 补上 MIR 引用到的 prelude 定义。一个已 lowering 的函数引用了什么，只由 `MirReferenceScanner` 判定；codegen 按类型解析的方法和 `vref` 见证表可能调到的方法，是 `PreludeDefinitionDemand` 必须知道的例外。
 
 ## 8. 按语言特性读 MIR 专题
 

@@ -30,6 +30,7 @@ from cyc.mir.ir import (
     MirTypeObjectStaticWitnessEntry,
     MirTypeObjectStaticWitnessTable,
 )
+from cyc.mir.prelude_definition_demand import PreludeDefinitionDemand
 from cyc.mir.variant_contract import TypeObjectConstructorCase, TypeObjectStaticCase
 from cyc.vref_abi import (
     type_object_constructor_argument_key,
@@ -136,7 +137,10 @@ class FunctionModuleTableMixin:
                 yield nested
 
     def _lower_class_once(
-        self: FunctionLoweringHost, cls: HirClass, mir: MirModule
+        self: FunctionLoweringHost,
+        cls: HirClass,
+        mir: MirModule,
+        demand: PreludeDefinitionDemand,
     ) -> None:
         class_id = id(cls)
         class_key = (cls.provenance.origin_module_name, cls.name)
@@ -144,7 +148,7 @@ class FunctionModuleTableMixin:
             return
         self._lowered_class_ids.add(class_id)
         self._lowered_class_keys.add(class_key)
-        self._lower_class(cls, mir)
+        self._lower_class(cls, mir, demand)
 
     def _register_type_object_static_witness_table(
         self: FunctionLoweringHost,

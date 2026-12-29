@@ -250,6 +250,14 @@ lowering 对每个 MIR 值请求一次类型的存储 ABI，codegen 再对每个
 
 这两个阶段每条生成指令的成本必须与类型的嵌套深度无关：每遇到一个值就从根类型重新遍历一次，会使它随深度增长；上面每多一层就把该层的 class 再进入一次，也是一样。
 
+模块 lowering 按需处理标准库 prelude 的定义。prelude 会复制进每个模块，其函数和方法以 internal linkage 输出，模块之外无法到达它们，而其中绝大多数从未被调用。`MirModuleLoweringOrchestrator.run()` 在模块准备之后创建 `PreludeDefinitionDemand`（`cyc/mir/prelude_definition_demand.py`），并把它交给各个声明处的 lowering。不属于 prelude 的定义照常就地 lowering，linkage 不变。prelude 定义先被留下不 lowering，除非它的符号会在任何函数体之前被读取：存入 legacy callable storage 的目标，以及运行期 `vref` 调用可以分派到的方法。函数值和模块生命周期函数 lowering 完成后，`resolve()` 用 `MirReferenceScanner`（`cyc/mir/mir_references.py`）读取 MIR，并 lowering 它引用到的定义。满足以下任一条件的定义会被 lowering：
+
+- 它的符号或 `HirFunction` 被写在某个函数、全局量或分派表里。
+- 它是 MIR 用到的某个 class 的 `__del__`、`__hash__`、`__eq__` 或 `__assign__` 方法。codegen 按值的类型解析这四个方法，没有任何指令写出它们的名字，所以 class 会带入它的基类、字段类型和类型实参，codegen 沿同样的路径到达它们。
+- 它是某个 `vref` 目标的接口方法，而 `VREF_CONSTRUCT` 或 `TYPE_OBJECT_OWNED_RESULT_VREF` 指令指名了该目标；它是对应槽位生成的特化版本；或者它是任意 class 里与这种接口方法同名的方法。codegen 从构造背后的 HIR class 而不是从 MIR 填充 `vref` 的见证表，而按值的类型在运行期查表时会把模块里的每个 class 都当作实际 class 尝试一遍，所以这条规则不区分 class。
+
+被延迟 lowering 的定义可能引用另一个定义，因此这一过程持续到没有新的请求为止；随后 `mir.functions` 恢复为声明遍历的顺序。签名照常解析，类型推导和调用方的零成本异常资格判定不依赖于函数体是否被 lowering。被跳过的只是没有到达的函数体的 lowering 和 codegen，以及该函数体本来会生成的东西：析构函数体、throw 辅助函数，以及只有它调用的 inline builtin。`MirReferenceScanner` 没有报告的引用会表现为 `Unknown function during LLVM codegen` 或链接时缺符号；没有被请求的 `__hash__` 或 `__eq__` 会表现为 descriptor 回调为空；运行期查表的见证表缺了方法则表现为 trap，而 codegen 不会报告它。所以 MIR 新增一种指名函数的方式，或 codegen 新增一种按类型解析函数的方式时，都必须在那里补上。
+
 函数形参若已分配局部存储，名称读取必须从当前绑定的存储加载，而不能直接复用函数入口 SSA 值；对形参的重新赋值应在后续读取中可见。只有名称仍直接绑定入口变量、没有物化存储时才读取入口值。cleanup 因 match 等收窄绑定回退查找原 owner 时，也必须优先使用物化存储槽，而不能选择仍保存在 locals 中的旧参数 SSA 值。引用、聚合和方法接收者继续遵循各自的存储与 ABI 规则。
 
 跨模块 class 布局依赖闭包须包含已解析 class 的基类和字段类型，保证独立编译的使用方和定义方得到相同的继承字段顺序。多重继承的 base-view 调整以派生类完整 LLVM struct 的目标字段 GEP 计算地址，避免手工累加字段大小而漏掉对齐；末尾无字段基类使用 struct 末端地址。

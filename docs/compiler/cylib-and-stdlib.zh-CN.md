@@ -76,6 +76,7 @@ Cy 使用一套对**官方标准库**和**用户自定义库**完全通用的机
 - **动态 `.cylib`**：文件本身就是标准的 Mach-O 64 位或 ELF64 原生共享库（系统加载器 `dyld` / `ld.so` / `dlopen` 识别的是文件头魔数而非后缀名）。`cymeta` 容器通过 `cymeta_section_ir()`（`cyc/cylib/native_image.py`）写入只读数据段：
   - Mach-O：`__CY` 段、`__cymeta` 节（`__CY,__cymeta`）
   - ELF：`.cymeta` 节
+  - 携带该节的目标文件还定义了一个只有一条指令的私有函数（`__cymeta_code_anchor`）。Mach-O 链接器会在每个目标文件 `__text` 的起点记录一条 unwind 表项；不含代码的目标文件 `__text` 为空，这条表项会落到 Cy 支持运行时的第一个函数上，穿过该函数抛出的异常就可能无法展开。
   - `CylibArchive.from_bytes()` 透明识别裸容器与 Mach-O/ELF 镜像，并校验 `manifest.linkage` 与物理形态一致。
   - `cy run` 时，`CylibLinkPlan.load_dynamic_images()` 以 `ctypes.CDLL(..., mode=ctypes.RTLD_GLOBAL)` 动态加载；`cy build` 时直接作为动态库输入传递给链接器。
 

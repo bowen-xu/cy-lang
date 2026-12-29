@@ -113,13 +113,19 @@ def cymeta_section_ir(payload: bytes, *, symbol: str, target_triple: str) -> str
     The global is external so it survives shared-library linking without
     relying on ``@llvm.used`` in the (possibly already annotated) code module.
 
+    The module also defines a one-instruction private function. The linker records an unwind
+    entry at the start of the ``__text`` of every object it links. The ``__text`` of a data-only
+    object is empty, so its entry lands on the function that follows it in the image: the first
+    function of the Cy support runtime, which can be one that unwinds. With a function of its
+    own, the entry belongs to that function, which never unwinds.
+
     Args:
         payload: Encoded container bytes.
         symbol: Unique global symbol name for the embedded payload.
         target_triple: LLVM target triple; selects the Mach-O or ELF section name.
 
     Returns:
-        LLVM IR text defining exactly one constant global.
+        LLVM IR text defining one constant global and one private function.
     """
 
     section = (
@@ -132,6 +138,11 @@ def cymeta_section_ir(payload: bytes, *, symbol: str, target_triple: str) -> str
         f'target triple = "{target_triple}"\n\n'
         f'@"{symbol}" = constant [{len(payload)} x i8] c"{escaped}", '
         f'section "{section}", align 16\n'
+        f"\n"
+        f"define private void @__cymeta_code_anchor() nounwind noinline {{\n"
+        f"entry:\n"
+        f"  ret void\n"
+        "}\n"
     )
 
 
