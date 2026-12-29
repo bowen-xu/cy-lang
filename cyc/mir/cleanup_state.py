@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupRangeContext
+from cyc.mir.cleanup_entry_index import CleanupEntryList
 from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.ir import MirVar
+
+if TYPE_CHECKING:
+    from cyc.mir.cleanup_entry_index import CleanupEntryIndex
 
 __all__: list[str] = ["MirCleanupLoweringState"]
 
@@ -22,7 +27,7 @@ class MirCleanupLoweringState:
     only the current HIR/MIR execution position.
     """
 
-    entries: list[CleanupEntry] = field(default_factory=list)
+    entries: list[CleanupEntry] = field(default_factory=CleanupEntryList)
     scope_stack: list[int] = field(default_factory=list)
     active_range_context: CleanupRangeContext | None = None
     emitting_zero_cost_landing: bool = False
@@ -51,6 +56,8 @@ class MirCleanupLoweringState:
     # Landing pads that destroy the class values owned at call sites of the function being
     # lowered and may serve its later call sites. Another function starts a new list.
     reusable_landing_pads: list[CleanupLandingPad] = field(default_factory=list)
+    # Made by the lowerer at its first use; one index follows every function.
+    cleanup_entry_index: CleanupEntryIndex | None = None
 
     @classmethod
     def create(cls) -> MirCleanupLoweringState:

@@ -16,12 +16,17 @@ the function it was lowered in only.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import cast
+from typing import cast, overload, override
 
 from cyc.hir.nodes import HirUrefType
-from cyc.mir.cleanup_models import CleanupEntry
+from cyc.mir.cleanup_models import (
+    CleanupEntry,
+    CleanupKind,
+    mir_hir_type,
+    required_class_cleanup_metadata,
+)
 from cyc.mir.eh import (
     MirBeginCatchInstr,
     MirExceptionSlot,
@@ -45,7 +50,13 @@ from cyc.mir.ir import (
 __all__: list[str] = [
     "ClassCleanupEntryState",
     "CleanupLandingPad",
+    "ContinuedEntryStates",
+    "EntryStates",
+    "class_cleanup_entry_state",
+    "cleanup_entry_has_effect",
+    "cleanup_entry_is_skipped_at_function_exit",
     "cleanup_landing_pad_entry_states",
+    "cleanup_owner_moved",
     "find_cleanup_landing_pad",
     "find_cleanup_landing_pad_to_continue",
     "same_class_cleanup_entry_state",
@@ -72,6 +83,89 @@ class ClassCleanupEntryState:
     field_guard: tuple[MirVar, MirVar, str] | None
 
 
+class ContinuedEntryStates(Sequence[ClassCleanupEntryState]):
+    """The entry states a pad covers when it continues into another pad.
+
+    The states of the entries the other pad covers are that pad's ``entry_states``, not a copy
+    of them: a pad holds the states of the entries it destroys itself only, so recording a
+    chain of pads takes time that does not grow with the length of the chain. The sequence
+    reads like the tuple it stands for and compares equal to it.
+    """
+
+    __slots__: tuple[str, ...] = ("_continued", "_own")
+
+    _continued: EntryStates
+    _own: tuple[ClassCleanupEntryState, ...]
+
+    def __init__(
+        self, continued: EntryStates, own: tuple[ClassCleanupEntryState, ...]
+    ) -> None:
+        self._continued = continued
+        self._own = own
+
+    def _chunks(self) -> list[tuple[ClassCleanupEntryState, ...]]:
+        """Return the tuples of states, from the pad that ends the chain up to this one."""
+
+        chunks = [self._own]
+        continued = self._continued
+        while isinstance(continued, ContinuedEntryStates):
+            chunks.append(continued._own)
+            continued = continued._continued
+        chunks.append(continued)
+        chunks.reverse()
+        return chunks
+
+    @override
+    def __len__(self) -> int:
+        return len(self._continued) + len(self._own)
+
+    @override
+    def __iter__(self) -> Iterator[ClassCleanupEntryState]:
+        for chunk in self._chunks():
+            yield from chunk
+
+    @overload
+    def __getitem__(self, index: int) -> ClassCleanupEntryState: ...
+
+    @overload
+    def __getitem__(
+        self, index: slice
+    ) -> tuple[ClassCleanupEntryState, ...]: ...
+
+    @override
+    def __getitem__(
+        self, index: int | slice
+    ) -> ClassCleanupEntryState | tuple[ClassCleanupEntryState, ...]:
+        if isinstance(index, slice):
+            return tuple(self)[index]
+        length = len(self)
+        if index < 0:
+            index += length
+        if not 0 <= index < length:
+            raise IndexError("entry state index out of range")
+        for chunk in self._chunks():
+            if index < len(chunk):
+                return chunk[index]
+            index -= len(chunk)
+        raise IndexError("entry state index out of range")
+
+    @override
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, ContinuedEntryStates):
+            other = tuple(other)
+        if isinstance(other, tuple):
+            return tuple(self) == other
+        return NotImplemented
+
+    @override
+    def __repr__(self) -> str:
+        return repr(tuple(self))
+
+
+# The states a pad covers: one tuple, or the states of another pad followed by its own.
+EntryStates = tuple[ClassCleanupEntryState, ...] | ContinuedEntryStates
+
+
 @dataclass(slots=True)
 class CleanupLandingPad:
     """A cleanup landing pad of ``function`` that later call sites may use.
@@ -91,11 +185,85 @@ class CleanupLandingPad:
     parent_unwind_label: str | None
     start: int
     covered: int
-    entry_states: tuple[ClassCleanupEntryState, ...]
+    entry_states: EntryStates
     # Left out of equality and of the repr: a function is compared block by block.
     function: MirFunction = field(compare=False, repr=False)
     end_block: MirBasicBlock = field(compare=False, repr=False)
     body_label: str | None = None
+
+
+def cleanup_owner_moved(kind: CleanupKind, allocation: MirVar | None) -> bool:
+    """Report whether cleanup ownership for ``kind`` has already been transferred."""
+
+    if allocation is None:
+        return False
+    if kind == "array":
+        return allocation.cleanup_ownership_was_moved("array")
+    if kind == "variant":
+        return allocation.cleanup_ownership_was_moved("variant")
+    if kind == "class":
+        return allocation.cleanup_ownership_was_moved("class")
+    if kind == "callable":
+        return allocation.callable_environment_was_moved
+    if kind == "tuple":
+        return allocation.tuple_environment_was_moved
+    return False
+
+
+def class_cleanup_entry_state(
+    entry: CleanupEntry,
+    *,
+    allocation: MirVar | None,
+    class_field_guards: Mapping[str, tuple[MirVar, MirVar, str]],
+) -> ClassCleanupEntryState | None:
+    """Describe the destruction of a class cleanup entry, or ``None`` for other kinds."""
+
+    if entry.kind != "class":
+        return None
+    metadata = required_class_cleanup_metadata(entry)
+    flag = metadata.initialized_flag
+    return ClassCleanupEntryState(
+        entry=entry,
+        class_name=metadata.class_name,
+        flag=flag,
+        flag_type=None if flag is None else mir_hir_type(flag),
+        allocation=allocation,
+        moved=cleanup_owner_moved("class", allocation),
+        field_guard=(
+            None if allocation is None else class_field_guards.get(allocation.name)
+        ),
+    )
+
+
+def cleanup_entry_has_effect(
+    entry: CleanupEntry,
+    *,
+    allocation: MirVar | None,
+    class_has_cleanup_effect: Callable[[str], bool],
+) -> bool:
+    """Report whether emitting cleanup for ``entry`` produces instructions."""
+
+    if cleanup_owner_moved(entry.kind, allocation):
+        return False
+    if entry.kind == "class":
+        class_name = required_class_cleanup_metadata(entry).class_name
+        return class_name is not None and class_has_cleanup_effect(class_name)
+    return True
+
+
+def cleanup_entry_is_skipped_at_function_exit(
+    entry: CleanupEntry,
+    *,
+    allocation: MirVar | None,
+) -> bool:
+    """Report whether full-list exit cleanup emits nothing for ``entry``."""
+
+    if cleanup_owner_moved(entry.kind, allocation):
+        return True
+    return (
+        entry.kind == "class"
+        and required_class_cleanup_metadata(entry).class_name is None
+    )
 
 
 def same_class_cleanup_entry_state(
