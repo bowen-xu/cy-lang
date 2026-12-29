@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 __all__: list[str] = ["ExpressionTernaryAndSubscriptLoweringMixin"]
 
@@ -27,11 +27,13 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import (
     MirInstr,
     MirOperand,
     Opcode,
 )
+from cyc.mir.std_container_literals import stage_rvalue_class_receiver
 
 
 class ExpressionTernaryAndSubscriptLoweringMixin(
@@ -130,6 +132,16 @@ class ExpressionTernaryAndSubscriptLoweringMixin(
         resolved_getitem = expr.resolved_getitem_function
         if isinstance(resolved_getitem, HirFunction):
             obj_var, _ = self._lower_expr(expr.obj)
+            if self._current_block.terminator is None:
+                receiver_cls_name = self._class_hint_for_expr(expr.obj)
+                if receiver_cls_name is not None:
+                    full_host = cast(FunctionLoweringHost, cast(object, self))
+                    obj_var, _ = stage_rvalue_class_receiver(
+                        full_host,
+                        expr.obj,
+                        obj_var,
+                        receiver_cls_name,
+                    )
             idx_var, _ = self._lower_expr(expr.index)
             return self._emit_sequence_protocol_getitem(
                 obj_var,

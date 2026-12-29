@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass
+from typing import cast
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -29,8 +30,10 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lvalue_host import LvalueLoweringHost
+from cyc.mir.std_container_literals import stage_rvalue_class_receiver
 
 __all__: list[str] = ["LvalueLoweringMixin", "LvalueLoweringOrchestrator"]
 
@@ -282,6 +285,16 @@ class LvalueLoweringMixin:
                 obj_var = self._lower_lvalue_addr(expr.obj)
             else:
                 obj_var, _ = self._lower_expr(expr.obj)
+                if self._current_block.terminator is None:
+                    receiver_cls_name = self._class_hint_for_expr(expr.obj)
+                    if receiver_cls_name is not None:
+                        full_host = cast(FunctionLoweringHost, cast(object, self))
+                        obj_var, _ = stage_rvalue_class_receiver(
+                            full_host,
+                            expr.obj,
+                            obj_var,
+                            receiver_cls_name,
+                        )
             idx_var, _ = self._lower_expr(expr.index)
             ref_var = self._emit_sequence_protocol_getitem_addr(
                 obj_var, idx_var, resolved_getitem
