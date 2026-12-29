@@ -10,6 +10,7 @@ __all__: list[str] = ["ExceptionFinallyUnwindAnalysisMixin"]
 
 from cyc.hir.nodes import (
     HirBreak,
+    HirClass,
     HirContinue,
     HirDel,
     HirFor,
@@ -25,6 +26,63 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.exception_contract import CleanCallableAnalysisContext
 from cyc.mir.zero_cost_analysis_memo import remembered_analysis
+
+
+def _statements_have_outer_loop_exit(
+    statements: Sequence[HirStatement],
+    *,
+    loop_depth: int = 0,
+) -> bool:
+    for statement in statements:
+        if isinstance(statement, (HirFunction, HirClass)):
+            continue
+        if isinstance(statement, (HirBreak, HirContinue)):
+            if loop_depth == 0:
+                return True
+            continue
+        if isinstance(statement, (HirFor, HirWhile)):
+            if _statements_have_outer_loop_exit(
+                statement.body, loop_depth=loop_depth + 1
+            ):
+                return True
+            continue
+        if isinstance(statement, HirIf):
+            if _statements_have_outer_loop_exit(
+                statement.then_body, loop_depth=loop_depth
+            ):
+                return True
+            if any(
+                _statements_have_outer_loop_exit(elif_body, loop_depth=loop_depth)
+                for _, elif_body in statement.elif_clauses
+            ):
+                return True
+            if statement.else_body and _statements_have_outer_loop_exit(
+                statement.else_body, loop_depth=loop_depth
+            ):
+                return True
+            continue
+        if isinstance(statement, HirMatch):
+            if any(
+                _statements_have_outer_loop_exit(case.body, loop_depth=loop_depth)
+                for case in statement.cases
+            ):
+                return True
+            continue
+        if isinstance(statement, HirTry):
+            if _statements_have_outer_loop_exit(
+                statement.body, loop_depth=loop_depth
+            ):
+                return True
+            if any(
+                _statements_have_outer_loop_exit(except_body, loop_depth=loop_depth)
+                for _, _, except_body in statement.except_clauses
+            ):
+                return True
+            if _statements_have_outer_loop_exit(
+                statement.finally_body, loop_depth=loop_depth
+            ):
+                return True
+    return False
 
 
 def _walk_statements_stopping_at_try(
@@ -173,10 +231,7 @@ class ExceptionFinallyUnwindAnalysisMixin:
             isinstance(nested, HirReturn)
             for nested in self._walk_statements(stmt.finally_body)
         )
-        finally_body_loop_exits = any(
-            isinstance(nested, (HirBreak, HirContinue))
-            for nested in self._walk_statements(stmt.finally_body)
-        )
+        finally_body_loop_exits = _statements_have_outer_loop_exit(stmt.finally_body)
         if not self._finally_body_supports_zero_cost_cleanup(
             stmt.finally_body,
             allow_return=finally_body_returns,

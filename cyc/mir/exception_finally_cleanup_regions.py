@@ -2,19 +2,28 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
 
 __all__: list[str] = ["ExceptionFinallyCleanupRegionsMixin"]
 
 from cyc.hir.nodes import (
     HirBreak,
+    HirClass,
     HirContinue,
+    HirFor,
+    HirFunction,
     HirIf,
+    HirMatch,
     HirPrimitiveType,
     HirRaise,
     HirReturn,
+    HirStatement,
+    HirTry,
     HirUnresolvedType,
     HirUrefType,
+    HirWhile,
     PrimitiveKind,
 )
 from cyc.mir.eh import (
@@ -37,6 +46,59 @@ from cyc.mir.eh import (
 from cyc.mir.exception_abi import exception_object_values
 from cyc.mir.ir import MirBasicBlock, MirVar
 from cyc.mir.lower_contract import FinallyBody
+
+
+def _statements_may_override_finally(
+    statements: Sequence[HirStatement],
+    *,
+    loop_depth: int = 0,
+) -> bool:
+    for stmt in statements:
+        if isinstance(stmt, (HirFunction, HirClass)):
+            continue
+        if isinstance(stmt, (HirReturn, HirRaise)):
+            return True
+        if isinstance(stmt, (HirBreak, HirContinue)):
+            if loop_depth == 0:
+                return True
+            continue
+        if isinstance(stmt, (HirFor, HirWhile)):
+            if _statements_may_override_finally(stmt.body, loop_depth=loop_depth + 1):
+                return True
+            continue
+        if isinstance(stmt, HirIf):
+            if _statements_may_override_finally(stmt.then_body, loop_depth=loop_depth):
+                return True
+            if any(
+                _statements_may_override_finally(elif_body, loop_depth=loop_depth)
+                for _, elif_body in stmt.elif_clauses
+            ):
+                return True
+            if stmt.else_body and _statements_may_override_finally(
+                stmt.else_body, loop_depth=loop_depth
+            ):
+                return True
+            continue
+        if isinstance(stmt, HirMatch):
+            if any(
+                _statements_may_override_finally(case.body, loop_depth=loop_depth)
+                for case in stmt.cases
+            ):
+                return True
+            continue
+        if isinstance(stmt, HirTry):
+            if _statements_may_override_finally(stmt.body, loop_depth=loop_depth):
+                return True
+            if any(
+                _statements_may_override_finally(except_body, loop_depth=loop_depth)
+                for _, _, except_body in stmt.except_clauses
+            ):
+                return True
+            if _statements_may_override_finally(
+                stmt.finally_body, loop_depth=loop_depth
+            ):
+                return True
+    return False
 
 
 class ExceptionFinallyCleanupRegionsMixin:
@@ -186,10 +248,8 @@ class ExceptionFinallyCleanupRegionsMixin:
         self: ExceptionLoweringHost,
         body: FinallyBody,
     ) -> bool:
-        return any(
-            isinstance(nested, (HirRaise, HirReturn, HirBreak, HirContinue))
-            for nested in self._walk_statements(body)
-        )
+        _ = self
+        return _statements_may_override_finally(body)
 
     def _finally_body_always_raises(
         self: ExceptionLoweringHost,
