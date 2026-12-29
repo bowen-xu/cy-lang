@@ -442,15 +442,13 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
         # alive need the same destruction and share one pad. Of nested calls ``depth`` levels
         # deep that leaves one pad per level. The pad of level ``k`` releases only the literal
         # of that level and continues into the pad of the level below it, which releases the
-        # rest, so cleanup tests add up to ``2 * depth``: one per literal here and one per
-        # literal at function exit. A pad per level that released every literal around it
-        # needed ``depth * (depth + 3) // 2`` of them, and a pad per call site about
-        # ``4 * depth ** 2``.
+        # rest, and each pure-rvalue literal transfers ownership directly to ``g`` so function
+        # exit emits no second cleanup test: cleanup tests add up to ``depth``.
         for depth in (1, 2, 4, 8):
             with self.subTest(depth=depth), tempfile.TemporaryDirectory() as tmpdir:
                 main = _lower_main(_nested_program(depth), tmpdir)
                 self.assertEqual(len(_cleanup_pads(main)), depth)
-                self.assertEqual(_flag_loads(main, "list_lit"), 2 * depth)
+                self.assertEqual(_flag_loads(main, "list_lit"), depth)
 
     def test_the_pads_of_nested_calls_form_one_chain(self) -> None:
         # The pad of each level continues into the pad of the level inside it, down to the
@@ -479,14 +477,13 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
 
     def test_function_size_grows_linearly_with_the_nesting_depth(self) -> None:
         # The normal path grows linearly, and so does the cleanup: every pad releases the one
-        # literal of its level, a test of five instructions, and branches into the pad below.
-        # A pad per level that released every literal around it took ``depth * (depth + 1) // 2``
-        # such tests, 2.5 instructions per level squared.
+        # literal of its level, a test of five instructions, and branches into the pad below,
+        # while pure-rvalue move elision avoids extra snapshot copies and exit cleanups.
         for depth in (4, 8, 16):
             with self.subTest(depth=depth), tempfile.TemporaryDirectory() as tmpdir:
                 size = _instructions(_lower_main(_nested_program(depth), tmpdir))
-                self.assertLessEqual(size, 32 * depth + 40)
-                self.assertGreaterEqual(size, 30 * depth)
+                self.assertLessEqual(size, 22 * depth + 40)
+                self.assertGreaterEqual(size, 15 * depth)
 
     def test_a_pad_serves_the_calls_that_find_the_same_values_alive(self) -> None:
         # ``make(2)`` finds ``a`` alive. The first ``first`` call finds ``a`` and ``b`` alive,
@@ -558,7 +555,7 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
                 main = _lower_main(_nested_in_try_program(depth), tmpdir)
                 pads = _cleanup_pads(main)
                 self.assertEqual(len(pads), depth)
-                self.assertGreaterEqual(sum(pads.values()), 4 * depth)
+                self.assertGreaterEqual(sum(pads.values()), 2 * depth)
 
     def test_calls_with_a_pad_of_their_own_skip_released_snapshots(self) -> None:
         # A snapshot released by a call is owned by the callee, and the cleanup of every call
@@ -576,7 +573,7 @@ class NestedCallCleanupStructureTests(unittest.TestCase):
                     main = _lower_main(_nested_body(depth, statement), tmpdir)
                     self.assertEqual(len(_cleanup_pads(main)), depth)
                     self.assertEqual(_flag_loads(main, "_arg_snap"), 0)
-                    self.assertEqual(_flag_loads(main, "list_lit"), 2 * depth)
+                    self.assertEqual(_flag_loads(main, "list_lit"), depth)
                     # Each pad releases the literal of its level and continues into an earlier
                     # one, whatever exception region encloses the calls.
                     self.assertEqual(len(_continued_pads(main)), depth - 1)

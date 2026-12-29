@@ -536,7 +536,11 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
                 is_captured_param=False,
                 is_lvalue_arg=False,
             )
-            if is_vref_receiver and snapped is not arg_var:
+            if (
+                is_vref_receiver
+                and isinstance(canonical_expected, HirUnresolvedType)
+                and snapped.type_hint == canonical_expected.name
+            ):
                 loaded = self._current_func.new_var("seq_class_arg")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                 loaded.type = expected_type
                 loaded.mark_cleanup_resource_owned("class")

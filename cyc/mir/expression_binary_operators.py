@@ -39,9 +39,11 @@ from cyc.mir.ir import (
     MirVar,
     Opcode,
 )
+from cyc.mir.std_container_literals import stage_rvalue_class_receiver
 
 if TYPE_CHECKING:
     from cyc.mir.expression_host import ExpressionLoweringContext
+    from cyc.mir.function_host import FunctionLoweringHost
 
     _ExpressionBinaryAndOperatorCallHost = ExpressionLoweringContext
 else:
@@ -337,6 +339,10 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
         return any(self._type_requires_inline_primitive_operator(typ) for typ in types)
 
     def _lower_operator_call_expr(self, expr: HirBinOp) -> ExpressionLoweringResult:
+        resolved_func = expr.resolved_operator_function
+        if not isinstance(resolved_func, HirFunction):
+            raise TypeError("resolved operator target must be a HirFunction")
+        params = resolved_func.params
         receiver_is_lvalue = self._is_lowerable_lvalue_expr(expr.left)
         receiver = (
             self._lower_lvalue_addr(expr.left)
@@ -344,20 +350,61 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
             else self._lower_expr(expr.left)[0]
         )
         if not receiver_is_lvalue:
-            receiver = snapshot_by_value_class_arg(
-                cast(CallClassSnapshotHost, cast(object, self)),
-                receiver,
-                expr.left.resolved_type,
-                param=None,
-                is_captured_param=False,
-                is_lvalue_arg=False,
-            )
-        resolved_func = expr.resolved_operator_function
-        if not isinstance(resolved_func, HirFunction):
-            raise TypeError("resolved operator target must be a HirFunction")
+            canonical_left = self._canonical_type(expr.left.resolved_type)
+            if (
+                params
+                and params[0].name == "self"
+                and isinstance(canonical_left, HirUnresolvedType)
+                and canonical_left.name in self._class_fields
+            ):
+                full_host = cast("FunctionLoweringHost", cast(object, self))
+                receiver, _ = stage_rvalue_class_receiver(
+                    full_host,
+                    expr.left,
+                    receiver,
+                    canonical_left.name,
+                )
+                if not receiver.type_hint:
+                    self_slot = self._current_func.new_var("op_self_arg")
+                    self_slot.type = canonical_left
+                    self_slot.type_hint = canonical_left.name
+                    entry = self._current_func.entry_block or self._current_block
+                    insert_at = 0
+                    while insert_at < len(entry.instructions):
+                        inst = entry.instructions[insert_at]
+                        if not isinstance(inst, MirInstr) or inst.opcode != Opcode.ALLOCA:
+                            break
+                        insert_at += 1
+                    entry.instructions.insert(
+                        insert_at, MirInstr(opcode=Opcode.ALLOCA, dest=self_slot)
+                    )
+                    self._current_block.instructions.append(
+                        MirInstr(
+                            opcode=Opcode.STORE,
+                            lhs=MirOperand(kind="var", value=receiver),
+                            rhs=MirOperand(kind="var", value=self_slot),
+                        )
+                    )
+                    if self._class_has_cleanup_effect(canonical_left.name):
+                        self._register_initialized_class_cleanup(
+                            self_slot.name, canonical_left.name
+                        )
+                    receiver = self_slot
+            else:
+                receiver = snapshot_by_value_class_arg(
+                    cast(CallClassSnapshotHost, cast(object, self)),
+                    receiver,
+                    (
+                        params[0].type_annotation or params[0].resolved_type
+                        if params
+                        else expr.left.resolved_type
+                    ),
+                    param=params[0] if params else None,
+                    is_captured_param=False,
+                    is_lvalue_arg=False,
+                )
         operator_arguments = expr.operator_arguments or [expr.right]
         completed_args: list[MirVar | HirExpression] = [receiver, *operator_arguments]
-        params = resolved_func.params
         allow_clean_callable_arg = self._call_site_uses_clean_value_param_abi(
             resolved_func
         )
@@ -456,6 +503,11 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
 
         v = self._current_func.new_var("opcall")
         v.type = expr.resolved_type
+        self._mark_callable_result_storage_abi_from_functions(
+            v,
+            expr.resolved_type,
+            [resolved_func],
+        )
         operator_may_unwind = self._operator_call_may_unwind_in_zero_cost_context(
             resolved_func
         )
