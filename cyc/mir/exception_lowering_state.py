@@ -37,10 +37,12 @@ from cyc.mir.lower_contract import FinallyFrame
 
 __all__: list[str] = [
     "ExceptionLoweringStateMixin",
+    "FinallyProtectedScopeHost",
     "MirExceptionLoweringState",
     "NestedFunctionBoundaryHost",
     "NestedFunctionLoweringBoundarySnapshot",
     "PendingFinallyBody",
+    "ReturnStagingCleanupHost",
 ]
 
 
@@ -105,6 +107,9 @@ class MirExceptionLoweringState:
     zero_cost_try_transferred_class_cleanup_stack: list[set[str]] = field(
         default_factory=list
     )
+    zero_cost_finally_protected_scope_depths: list[tuple[MirEHRegion, int]] = field(
+        default_factory=list
+    )
     suppress_zero_cost_catch_body_consumption: bool = False
     zero_cost_builtin_throw_helpers: dict[
         tuple[str, tuple[str, str | None]],
@@ -131,6 +136,50 @@ class NestedFunctionBoundaryHost(Protocol):
 
     def isolated_nested_function_boundary(self) -> AbstractContextManager[None]:
         """Return a context manager isolating outer per-function lowering stacks."""
+        ...
+
+
+class FinallyProtectedScopeHost(Protocol):
+    """Narrow session contract for tracking finally protected-block scope depths."""
+
+    def push_finally_protected_scope_depth(
+        self, region: MirEHRegion, scope_depth: int
+    ) -> None:
+        """Record the direct lexical scope depth of a protected finally block."""
+        ...
+
+    def pop_finally_protected_scope_depth(self, region: MirEHRegion) -> None:
+        """Pop and validate the protected finally block's lexical scope depth."""
+        ...
+
+    def active_finally_protected_scope_depth(self, region: MirEHRegion) -> int | None:
+        """Return the direct lexical scope depth of an active protected finally region."""
+        ...
+
+
+class ReturnStagingCleanupHost(Protocol):
+    """Narrow cleanup registration contract for staging owned return values across finally."""
+
+    def reusable_return_cleanup_landing_pads(self) -> list[CleanupLandingPad]:
+        """Return reusable call exception cleanup pads for the active function."""
+        ...
+
+    def return_type_needs_cleanup(self, value_type: HirType | None) -> bool:
+        """Report whether a value of ``value_type`` owns runtime resources."""
+        ...
+
+    def return_tuple_needs_cleanup(self, value_type: HirType | None) -> bool:
+        """Report whether a tuple type carries elements requiring cleanup."""
+        ...
+
+    def return_variant_needs_cleanup(self, value_type: HirType | None) -> bool:
+        """Report whether a variant type carries members requiring cleanup."""
+        ...
+
+    def register_return_staging_temp_slot(
+        self, name: str, value_type: HirType | None
+    ) -> None:
+        """Register an initialized temporary storage slot for scope cleanup."""
         ...
 
 
@@ -178,6 +227,16 @@ class ExceptionLoweringStateMixin:
             self, value: list[dict[str, HirVarDecl]] | None
         ) -> None:
             _ = value
+
+        def _type_needs_cleanup(self, _value_type: HirType | None) -> bool: ...
+
+        def _tuple_needs_cleanup(self, _value_type: HirType | None) -> bool: ...
+
+        def _variant_needs_cleanup(self, _value_type: HirType | None) -> bool: ...
+
+        def _register_owned_temp_slot(
+            self, _name: str, _value_type: HirType | None
+        ) -> None: ...
 
         @property
         def _function_context(self) -> MirFunctionContextState: ...
@@ -569,6 +628,62 @@ class ExceptionLoweringStateMixin:
         self._exception_state = MirExceptionLoweringState()
         self._zero_cost_eh_region_stack = []
         self._scope_stack = []
+
+    def push_finally_protected_scope_depth(
+        self, region: MirEHRegion, scope_depth: int
+    ) -> None:
+        """Record the direct lexical scope depth of a protected finally block."""
+
+        self._exception_state.zero_cost_finally_protected_scope_depths.append(
+            (region, scope_depth)
+        )
+
+    def pop_finally_protected_scope_depth(self, region: MirEHRegion) -> None:
+        """Pop and validate the protected finally block's lexical scope depth."""
+
+        depths = self._exception_state.zero_cost_finally_protected_scope_depths
+        if not depths or depths[-1][0] is not region:
+            raise RuntimeError(
+                "zero-cost finally protected scope depth stack was unbalanced"
+            )
+        _ = depths.pop()
+
+    def active_finally_protected_scope_depth(self, region: MirEHRegion) -> int | None:
+        """Return the direct lexical scope depth of an active protected finally region."""
+
+        for candidate, depth in reversed(
+            self._exception_state.zero_cost_finally_protected_scope_depths
+        ):
+            if candidate is region:
+                return depth
+        return None
+
+    def reusable_return_cleanup_landing_pads(self) -> list[CleanupLandingPad]:
+        """Return reusable call exception cleanup pads for the active function."""
+
+        return self._reusable_cleanup_landing_pads
+
+    def return_type_needs_cleanup(self, value_type: HirType | None) -> bool:
+        """Report whether a value of ``value_type`` owns runtime resources."""
+
+        return self._type_needs_cleanup(value_type)
+
+    def return_tuple_needs_cleanup(self, value_type: HirType | None) -> bool:
+        """Report whether a tuple type carries elements requiring cleanup."""
+
+        return self._tuple_needs_cleanup(value_type)
+
+    def return_variant_needs_cleanup(self, value_type: HirType | None) -> bool:
+        """Report whether a variant type carries members requiring cleanup."""
+
+        return self._variant_needs_cleanup(value_type)
+
+    def register_return_staging_temp_slot(
+        self, name: str, value_type: HirType | None
+    ) -> None:
+        """Register an initialized temporary storage slot for scope cleanup."""
+
+        self._register_owned_temp_slot(name, value_type)
 
     @contextmanager
     def isolated_nested_function_boundary(self) -> Generator[None]:

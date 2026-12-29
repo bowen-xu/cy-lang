@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import final
+from typing import cast, final
 
 from cyc.hir.nodes import (
     HirCall,
@@ -35,6 +35,7 @@ from cyc.mir.eh import (
     store_exception_slot,
 )
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
+from cyc.mir.exception_lowering_state import FinallyProtectedScopeHost
 from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
@@ -45,6 +46,23 @@ from cyc.mir.ir import (
 )
 
 __all__: list[str] = ["ExceptionRaiseDispatchMixin"]
+
+
+def _effective_zero_cost_region_cleanup_start(
+    host: ExceptionLoweringHost,
+    region: MirEHRegion,
+    scope_stack: list[int],
+    fallback: int,
+) -> int:
+    if (
+        region.name.startswith("zero_finally")
+        and region.name != FINALLY_BODY_UNWIND_REGION_NAME
+    ):
+        scope_host = cast(FinallyProtectedScopeHost, cast(object, host))
+        protected_depth = scope_host.active_finally_protected_scope_depth(region)
+        if protected_depth is not None and len(scope_stack) > protected_depth:
+            return scope_stack[protected_depth]
+    return fallback if region.cleanup_start is None else region.cleanup_start
 
 
 @final
@@ -655,11 +673,13 @@ class ExceptionRaiseDispatchMixin:
                     fallback if region.cleanup_start is None else region.cleanup_start
                 )
 
+        scope_stack = self._scope_stack
         for region in reversed(self._active_zero_cost_eh_regions()):
-            if region.cleanup_start is None or region.cleanup_start <= current_index:
-                return self._zero_cost_region_unwind_label(region), (
-                    fallback if region.cleanup_start is None else region.cleanup_start
-                )
+            effective_start = _effective_zero_cost_region_cleanup_start(
+                self, region, scope_stack, fallback
+            )
+            if region.cleanup_start is None or effective_start <= current_index:
+                return self._zero_cost_region_unwind_label(region), effective_start
         return None, 0
 
     def _active_zero_cost_cleanup_start(
@@ -673,10 +693,8 @@ class ExceptionRaiseDispatchMixin:
             return 0
         else:
             region = self._active_zero_cost_eh_regions()[-1]
-        return (
-            fallback
-            if region.cleanup_start is None
-            else region.cleanup_start
+        return _effective_zero_cost_region_cleanup_start(
+            self, region, self._scope_stack, fallback
         )
 
     def _zero_cost_scope_cleanup_rethrow_unwind_label(
@@ -815,9 +833,16 @@ class ExceptionRaiseDispatchMixin:
         stack = self._zero_cost_eh_region_stack
         if not stack:
             return False
-        name = stack[-1].name
-        return (
+        region = stack[-1]
+        name = region.name
+        if not (
             name.startswith("zero_finally") and name != FINALLY_BODY_UNWIND_REGION_NAME
+        ):
+            return False
+        scope_host = cast(FinallyProtectedScopeHost, cast(object, self))
+        protected_depth = scope_host.active_finally_protected_scope_depth(region)
+        return not (
+            protected_depth is not None and len(self._scope_stack) > protected_depth
         )
 
     def _outer_zero_cost_unwind_label(self: ExceptionLoweringHost) -> str | None:

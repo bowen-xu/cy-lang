@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import cast
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -14,9 +15,11 @@ from cyc.hir.nodes import (
     HirTupleLiteral,
     HirTupleType,
     HirType,
+    HirUrefType,
     HirVrefType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.exception_lowering_state import ReturnStagingCleanupHost
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lower_contract import (
     ReturnCopyPayload,
@@ -77,6 +80,22 @@ class ReturnDispatchLoweringOrchestrator:
                     value_type=value_type,
                     mir_function=mir_function,
                 )
+                if host._finally_stack and self._needs_finally_return_staging(
+                    value=value,
+                    return_type=return_type,
+                ):
+                    staged_value = self._run_finally_with_staged_return_value(
+                        value=value,
+                        return_type=return_type,
+                        mir_function=mir_function,
+                    )
+                    if staged_value is None:
+                        return
+                    host._current_block.terminator = MirInstr(
+                        opcode=Opcode.RET,
+                        lhs=MirOperand(kind="var", value=staged_value),
+                    )
+                    return
             if not host._emit_return_exit_cleanups(
                 moved_class_temp=moved_class_temp
             ):
@@ -334,6 +353,131 @@ class ReturnDispatchLoweringOrchestrator:
             )
         )
         return copied_value
+
+    def _needs_finally_return_staging(
+        self,
+        *,
+        value: MirVar,
+        return_type: HirType | None,
+    ) -> bool:
+        host = self.host
+        canonical = host._canonical_type(return_type)
+        if canonical is None or isinstance(
+            canonical, (HirRefType, HirCrefType, HirUrefType, HirVrefType)
+        ):
+            return False
+        staging_host = cast(ReturnStagingCleanupHost, cast(object, host))
+        if isinstance(canonical, HirArrayType):
+            return staging_host.return_type_needs_cleanup(canonical)
+        if isinstance(canonical, HirFuncType):
+            return True
+        if isinstance(canonical, HirTupleType):
+            return staging_host.return_tuple_needs_cleanup(canonical)
+        if is_variant_family_type(canonical):
+            return staging_host.return_variant_needs_cleanup(canonical)
+        return_class_name = host._class_name_from_type(canonical)
+        return (
+            return_class_name is not None
+            and host._class_has_cleanup_effect(return_class_name)
+            and value.owns_cleanup_resource("class")
+        )
+
+    def _run_finally_with_staged_return_value(
+        self,
+        *,
+        value: MirVar,
+        return_type: HirType | None,
+        mir_function: MirFunction,
+    ) -> MirVar | None:
+        host = self.host
+        canonical = host._canonical_type(return_type)
+        assert canonical is not None
+        staging_host = cast(ReturnStagingCleanupHost, cast(object, host))
+
+        staging_slot = mir_function.new_var("finally_return_staging")
+        staging_slot.type = canonical
+        host._copy_callable_storage_abi_preserving_existing(staging_slot, value)
+        if value.callable_abi is not None:
+            staging_slot.callable_abi = value.callable_abi
+        elif mir_function.return_callable_abi is not None:
+            staging_slot.callable_abi = mir_function.return_callable_abi
+            value.callable_abi = mir_function.return_callable_abi
+        return_class_name = host._class_name_from_type(canonical)
+        if return_class_name is not None:
+            staging_slot.type_hint = return_class_name
+
+        entry_block = mir_function.entry_block or host._current_block
+        insert_idx = 0
+        while insert_idx < len(entry_block.instructions):
+            instr = entry_block.instructions[insert_idx]
+            if not isinstance(instr, MirInstr) or instr.opcode != Opcode.ALLOCA:
+                break
+            insert_idx += 1
+        entry_block.instructions.insert(
+            insert_idx, MirInstr(opcode=Opcode.ALLOCA, dest=staging_slot)
+        )
+        mir_function.locals.append(staging_slot)
+
+        if isinstance(canonical, HirArrayType):
+            value.mark_cleanup_resource_owned("array")
+        elif isinstance(canonical, HirFuncType):
+            value.mark_callable_environment_owned(True)
+        elif isinstance(canonical, HirTupleType):
+            value.mark_tuple_environment_owned(True)
+        elif is_variant_family_type(canonical):
+            value.mark_cleanup_resource_owned("variant")
+
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(kind="var", value=staging_slot),
+            )
+        )
+
+        reusable_pads = staging_host.reusable_return_cleanup_landing_pads()
+        saved_pads_len = len(reusable_pads)
+        staging_host.register_return_staging_temp_slot(staging_slot.name, canonical)
+        try:
+            host._emit_active_finally_bodies()
+            if host._current_block.terminator is not None:
+                return None
+            host._emit_dynamic_cleanup_deactivate_for_alloc(staging_slot)
+            self._remove_staging_cleanup_entries(staging_slot.name)
+            del reusable_pads[saved_pads_len:]
+        finally:
+            self._remove_staging_cleanup_entries(staging_slot.name)
+            del reusable_pads[saved_pads_len:]
+
+        loaded_value = mir_function.new_var("staged_retval")
+        loaded_value.type = return_type
+        host._copy_callable_storage_abi_preserving_existing(loaded_value, staging_slot)
+        if staging_slot.callable_abi is not None:
+            loaded_value.callable_abi = staging_slot.callable_abi
+        if return_class_name is not None:
+            loaded_value.mark_cleanup_resource_owned("class")
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=loaded_value,
+                lhs=MirOperand(kind="var", value=staging_slot),
+            )
+        )
+
+        saved_finally_stack = list(host._finally_stack)
+        host._finally_stack.clear()
+        try:
+            if not host._emit_return_exit_cleanups():
+                return None
+        finally:
+            host._finally_stack[:] = saved_finally_stack
+        return loaded_value
+
+    def _remove_staging_cleanup_entries(self, slot_name: str) -> None:
+        cleanup_vars = self.host._cleanup_vars
+        for index in range(len(cleanup_vars) - 1, -1, -1):
+            if cleanup_vars[index].variable_name == slot_name:
+                del cleanup_vars[index]
 
 
 class ReturnDispatchLoweringMixin:

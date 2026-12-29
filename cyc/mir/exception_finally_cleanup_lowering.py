@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from contextlib import AbstractContextManager, nullcontext
+from typing import cast
 
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
-from cyc.mir.exception_lowering_state import PendingFinallyBody
+from cyc.mir.exception_lowering_state import (
+    FinallyProtectedScopeHost,
+    PendingFinallyBody,
+)
 
 __all__: list[str] = ["ExceptionFinallyCleanupLoweringMixin"]
 
@@ -149,11 +153,15 @@ class ExceptionFinallyCleanupLoweringMixin:
 
         frame = FinallyFrame(body=stmt.finally_body)
         self._finally_stack.append(frame)
+        scope_host = cast(FinallyProtectedScopeHost, cast(object, self))
         with (
             self._zero_cost_eh_region(region),
             _while_the_protected_block_is_lowered(self),
         ):
             self._enter_scope()
+            scope_host.push_finally_protected_scope_depth(
+                region, len(self._scope_stack)
+            )
             try:
                 for s in stmt.body:
                     if self._current_block.terminator is not None:
@@ -178,6 +186,7 @@ class ExceptionFinallyCleanupLoweringMixin:
                     if len(current_cleanup_vars) > len(outgoing_cleanup_vars)
                     else outgoing_cleanup_vars
                 )
+                scope_host.pop_finally_protected_scope_depth(region)
                 self._leave_scope()
                 popped = self._finally_stack.pop()
                 if popped is not frame:
@@ -253,11 +262,15 @@ class ExceptionFinallyCleanupLoweringMixin:
         initial_cleanup_vars = list(self._cleanup_vars)
         outgoing_cleanup_vars = initial_cleanup_vars
 
+        scope_host = cast(FinallyProtectedScopeHost, cast(object, self))
         with (
             self._zero_cost_eh_region(region),
             _while_the_protected_block_is_lowered(self),
         ):
             self._enter_scope()
+            scope_host.push_finally_protected_scope_depth(
+                region, len(self._scope_stack)
+            )
             try:
                 for s in stmt.body:
                     if self._current_block.terminator is not None:
@@ -282,6 +295,7 @@ class ExceptionFinallyCleanupLoweringMixin:
                     if len(current_cleanup_vars) > len(outgoing_cleanup_vars)
                     else outgoing_cleanup_vars
                 )
+                scope_host.pop_finally_protected_scope_depth(region)
                 self._leave_scope()
 
         if self._current_block.terminator is None:
