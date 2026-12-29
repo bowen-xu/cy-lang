@@ -202,9 +202,13 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 if isinstance(initializer_target, HirFunction)
                 else None
             )
-            if (
-                not force_legacy_callable_storage
-                and self._callable_target_can_use_clean_abi(callable_target)
+            if not force_legacy_callable_storage and (
+                self._callable_target_can_use_clean_abi(callable_target)
+                or (
+                    decl.initializer is None
+                    and not self._force_legacy_callable_value_stack
+                    and self._uses_zero_cost_exceptions()
+                )
             ):
                 alloc_var.callable_abi = "clean"
         if reused_alloc is None:
@@ -419,11 +423,11 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
                 return True
         alloc_type = self._canonical_type(mir_hir_type(alloc))
-        if isinstance(alloc_type, HirFuncType) and alloc.callable_abi != "clean":
+        if isinstance(alloc_type, HirFuncType):
             val, _ = self._lower_expr_with_callable_abi_context(
                 decl.initializer,
                 expected_type=alloc_type,
-                allow_clean_callable=False,
+                allow_clean_callable=alloc.callable_abi == "clean",
             )
         else:
             val, _ = self._lower_expr(decl.initializer)
