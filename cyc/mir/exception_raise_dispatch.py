@@ -143,6 +143,7 @@ class ExceptionRaiseDispatchMixin:
             self._is_user_exception_object_raise(stmt)
             and self._uses_zero_cost_exceptions()
             and self._zero_cost_catch_sequence_stack
+            and not self._suppress_zero_cost_catch_body_consumption
         ):
             self._lower_zero_cost_user_exception_object_reraise(stmt)
             return

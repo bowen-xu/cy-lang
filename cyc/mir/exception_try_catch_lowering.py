@@ -234,12 +234,15 @@ class ExceptionTryCatchLoweringMixin:
             consumption_suppressed = self._suppress_zero_cost_catch_body_consumption
             self.set_catch_body_consumption_suppressed(False)
             try:
-                self._enter_scope()
-                for body_stmt in body:
-                    if not _block_is_open(self._current_block):
-                        break
-                    self._lower_stmt(body_stmt)
-                self._leave_scope()
+                with self._zero_cost_eh_region(catch_cleanup.region):
+                    self._enter_scope()
+                    try:
+                        for body_stmt in body:
+                            if not _block_is_open(self._current_block):
+                                break
+                            self._lower_stmt(body_stmt)
+                    finally:
+                        self._leave_scope()
             finally:
                 self.set_catch_body_consumption_suppressed(consumption_suppressed)
                 _ = self._except_exception_type_stack.pop()
@@ -437,6 +440,7 @@ class ExceptionTryCatchLoweringMixin:
         if (
             not self._uses_zero_cost_exceptions()
             or not self._zero_cost_catch_sequence_stack
+            or self._suppress_zero_cost_catch_body_consumption
         ):
             return False
         if not self._except_record_view_alias_stack:

@@ -59,9 +59,60 @@ class ExceptionReraiseTransferMixin:
         if (
             self._uses_zero_cost_exceptions()
             and self._zero_cost_catch_sequence_stack
+            and not self._suppress_zero_cost_catch_body_consumption
             and self._active_except_binding_decl() is except_decl
         ):
             self._emit_zero_cost_current_exception_rethrow()
+            return
+
+        if self._uses_zero_cost_exceptions():
+            binding_slots = self._exception_slots_for_binding(except_decl)
+            if binding_slots is None:
+                raise TypeError("except binding is missing exception state slots")
+            rethrown_payload = self._load_payload(
+                binding_slots.payload, "reraise_binding_payload"
+            )
+            if (
+                self._zero_cost_catch_sequence_stack
+                and not self._suppress_zero_cost_catch_body_consumption
+            ):
+                current_class_name = (
+                    self._except_exception_payload_class_stack[-1]
+                    if self._except_exception_payload_class_stack
+                    else None
+                )
+                current_sequence = self._zero_cost_catch_sequence_stack[-1]
+                with self._without_zero_cost_catch_cleanup():
+                    self._emit_current_scope_cleanups_for_exception()
+                    self._emit_zero_cost_catch_consumed_cleanup_unless_payload(
+                        current_class_name,
+                        current_sequence,
+                        rethrown_payload,
+                    )
+                    unwind_label = self._active_zero_cost_unwind_label()
+                    if unwind_label is not None:
+                        self._current_block.terminator = MirThrowTerminator(
+                            exception_object=binding_slots.object,
+                            unwind_label=unwind_label,
+                        )
+                        return
+                    self._current_block.terminator = MirInstr(
+                        opcode=Opcode.THROW,
+                        lhs=MirOperand(kind="var", value=binding_slots.object),
+                    )
+                return
+            self._emit_current_scope_cleanups_for_exception()
+            unwind_label = self._active_zero_cost_unwind_label()
+            if unwind_label is not None:
+                self._current_block.terminator = MirThrowTerminator(
+                    exception_object=binding_slots.object,
+                    unwind_label=unwind_label,
+                )
+                return
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.THROW,
+                lhs=MirOperand(kind="var", value=binding_slots.object),
+            )
             return
 
         if self._active_except_binding_decl() is not except_decl:
@@ -89,40 +140,41 @@ class ExceptionReraiseTransferMixin:
         self._emit_exception_transfer(self._exc_state, emit_pending_destructors=True)
 
     def _emit_zero_cost_current_exception_rethrow(self: ExceptionLoweringHost) -> None:
-        unwind_label = self._active_zero_cost_unwind_label()
         sequence = self._zero_cost_catch_sequence_stack[-1]
-        if unwind_label is not None and unwind_label != "main_uncaught_landing":
-            message = self._current_func.new_var("current_rethrow_message")
-            message.type = HirUnresolvedType(name="str")
-            self._current_block.instructions.append(
-                MirBuildStrValueInstr(
-                    ptr=sequence.message_ptr,
-                    length=sequence.message_len,
-                    dest=message,
+        with self._without_zero_cost_catch_cleanup():
+            unwind_label = self._active_zero_cost_unwind_label()
+            if unwind_label is not None and unwind_label != "main_uncaught_landing":
+                message = self._current_func.new_var("current_rethrow_message")
+                message.type = HirUnresolvedType(name="str")
+                self._current_block.instructions.append(
+                    MirBuildStrValueInstr(
+                        ptr=sequence.message_ptr,
+                        length=sequence.message_len,
+                        dest=message,
+                    )
                 )
-            )
-            thrown_object = self._build_zero_cost_exception_object_from_values(
-                exception_object_values(
-                    type_id=sequence.type_id,
-                    message=message,
-                    payload=sequence.payload,
-                    payload_class_name=None,
-                ),
-                "current_rethrow",
-            )
+                thrown_object = self._build_zero_cost_exception_object_from_values(
+                    exception_object_values(
+                        type_id=sequence.type_id,
+                        message=message,
+                        payload=sequence.payload,
+                        payload_class_name=None,
+                    ),
+                    "current_rethrow",
+                )
+                self._emit_current_scope_cleanups_for_exception()
+                self._current_block.instructions.append(MirEndCatchInstr())
+                self._current_block.terminator = MirThrowTerminator(
+                    exception_object=thrown_object.object,
+                    unwind_label=unwind_label,
+                )
+                return
             self._emit_current_scope_cleanups_for_exception()
-            self._current_block.instructions.append(MirEndCatchInstr())
-            self._current_block.terminator = MirThrowTerminator(
-                exception_object=thrown_object.object,
+            caught = sequence.caught_exception
+            self._current_block.terminator = MirRethrowTerminator(
+                caught_exception=caught,
                 unwind_label=unwind_label,
             )
-            return
-        self._emit_current_scope_cleanups_for_exception()
-        caught = sequence.caught_exception
-        self._current_block.terminator = MirRethrowTerminator(
-            caught_exception=caught,
-            unwind_label=unwind_label,
-        )
 
     def _lower_zero_cost_user_exception_object_reraise(
         self: ExceptionLoweringHost, stmt: HirRaise
@@ -154,36 +206,38 @@ class ExceptionReraiseTransferMixin:
         self._emit_zero_cost_current_exception_rethrow()
 
         self.activate_mir_block(throw_block)
-        self._emit_current_scope_cleanups_for_exception()
         current_class_name = (
             self._except_exception_payload_class_stack[-1]
             if self._except_exception_payload_class_stack
             else None
         )
-        self._emit_zero_cost_catch_consumed_cleanup(
-            current_class_name,
-            self._zero_cost_catch_sequence_stack[-1],
-        )
-        thrown_object = self._build_zero_cost_exception_object_from_values(
-            exception_object_values(
-                type_id=self._type_id(HirUnresolvedType(name=class_name)),
-                message=None,
-                payload=payload,
-                payload_class_name=class_name,
-            ),
-            "throw_user_obj_exc",
-        )
-        unwind_label = self._active_zero_cost_unwind_label()
-        if unwind_label is not None:
-            self._current_block.terminator = MirThrowTerminator(
-                exception_object=thrown_object.object,
-                unwind_label=unwind_label,
+        current_sequence = self._zero_cost_catch_sequence_stack[-1]
+        with self._without_zero_cost_catch_cleanup():
+            self._emit_current_scope_cleanups_for_exception()
+            self._emit_zero_cost_catch_consumed_cleanup(
+                current_class_name,
+                current_sequence,
             )
-            return
-        self._current_block.terminator = MirInstr(
-            opcode=Opcode.THROW,
-            lhs=MirOperand(kind="var", value=thrown_object.object),
-        )
+            thrown_object = self._build_zero_cost_exception_object_from_values(
+                exception_object_values(
+                    type_id=self._type_id(HirUnresolvedType(name=class_name)),
+                    message=None,
+                    payload=payload,
+                    payload_class_name=class_name,
+                ),
+                "throw_user_obj_exc",
+            )
+            unwind_label = self._active_zero_cost_unwind_label()
+            if unwind_label is not None:
+                self._current_block.terminator = MirThrowTerminator(
+                    exception_object=thrown_object.object,
+                    unwind_label=unwind_label,
+                )
+                return
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.THROW,
+                lhs=MirOperand(kind="var", value=thrown_object.object),
+            )
 
     def _is_exception_record_raise(self: ExceptionLoweringHost, stmt: HirRaise) -> bool:
         return stmt.raise_metadata.is_exception_record

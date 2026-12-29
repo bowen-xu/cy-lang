@@ -164,11 +164,31 @@ class ExceptionRaiseCallableContextMixin:
     def _without_zero_cost_catch_cleanup(
         self: ExceptionLoweringHost,
     ) -> Generator[None]:
-        saved = self.replace_zero_cost_catch_cleanup_stack([])
+        saved_catch_stack = list(self._zero_cost_catch_cleanup_stack)
+        saved_eh_regions = list(self._zero_cost_eh_region_stack)
+        saved_suppressed = self._suppress_zero_cost_catch_body_consumption
+        if saved_catch_stack:
+            consumed_region = saved_catch_stack[-1].region
+            remaining_catches = saved_catch_stack[:-1]
+            _ = self.replace_zero_cost_catch_cleanup_stack(remaining_catches)
+            self._zero_cost_eh_region_stack[:] = [
+                region
+                for region in saved_eh_regions
+                if region is not consumed_region
+            ]
+            active_regions = self._active_zero_cost_eh_regions()
+            suppress_outer = not (
+                bool(active_regions)
+                and bool(remaining_catches)
+                and active_regions[-1] is remaining_catches[-1].region
+            )
+            self.set_catch_body_consumption_suppressed(suppress_outer)
         try:
             yield
         finally:
-            _ = self.replace_zero_cost_catch_cleanup_stack(saved)
+            self.set_catch_body_consumption_suppressed(saved_suppressed)
+            self._zero_cost_eh_region_stack[:] = saved_eh_regions
+            _ = self.replace_zero_cost_catch_cleanup_stack(saved_catch_stack)
 
     @contextmanager
     def _without_zero_cost_catch_body_consumption(
@@ -203,36 +223,39 @@ class ExceptionRaiseCallableContextMixin:
                 prelowered_builtin_message = self._raise_message_value(stmt)
                 if self._current_block.terminator is not None:
                     return
-        self._emit_current_scope_cleanups_for_exception()
         current_class_name = (
             self._except_exception_payload_class_stack[-1]
             if self._except_exception_payload_class_stack
             else None
         )
-        self._emit_zero_cost_catch_consumed_cleanup(
-            current_class_name,
-            self._zero_cost_catch_sequence_stack[-1],
-        )
-        if thrown_object is None:
-            with self._without_zero_cost_catch_cleanup():
+        current_sequence = self._zero_cost_catch_sequence_stack[-1]
+        with self._without_zero_cost_catch_cleanup():
+            self._emit_current_scope_cleanups_for_exception()
+            self._emit_zero_cost_catch_consumed_cleanup(
+                current_class_name,
+                current_sequence,
+            )
+            if thrown_object is None:
                 thrown_object = self._build_zero_cost_raise_object(
                     stmt,
                     prelowered_user_exception_args=prelowered_user_exception_args,
                     prelowered_builtin_message=prelowered_builtin_message,
                 )
-        if thrown_object is None:
-            raise RuntimeError("zero-cost raise did not construct an exception object")
-        unwind_label = self._active_zero_cost_unwind_label()
-        if unwind_label is not None:
-            self._current_block.terminator = MirThrowTerminator(
-                exception_object=thrown_object.object,
-                unwind_label=unwind_label,
+            if thrown_object is None:
+                raise RuntimeError(
+                    "zero-cost raise did not construct an exception object"
+                )
+            unwind_label = self._active_zero_cost_unwind_label()
+            if unwind_label is not None:
+                self._current_block.terminator = MirThrowTerminator(
+                    exception_object=thrown_object.object,
+                    unwind_label=unwind_label,
+                )
+                return
+            self._current_block.terminator = MirInstr(
+                opcode=Opcode.THROW,
+                lhs=MirOperand(kind="var", value=thrown_object.object),
             )
-            return
-        self._current_block.terminator = MirInstr(
-            opcode=Opcode.THROW,
-            lhs=MirOperand(kind="var", value=thrown_object.object),
-        )
 
     def _zero_cost_catch_user_exception_raise_can_build_before_cleanup(
         self: ExceptionLoweringHost, stmt: HirRaise

@@ -269,22 +269,25 @@ class ExceptionCatchPayloadCleanupMixin:
             or self._current_block.terminator is not None
         ):
             return
-        class_name = (
-            self._except_exception_payload_class_stack[-1]
-            if self._except_exception_payload_class_stack
-            else None
-        )
-        self._emit_zero_cost_catch_consumed_cleanup(
-            class_name,
-            self._zero_cost_catch_sequence_stack[-1],
-        )
+        payload_classes = self._except_exception_payload_class_stack
+        sequences = self._zero_cost_catch_sequence_stack
+        for index in range(len(sequences) - 1, -1, -1):
+            if self._current_block.terminator is not None:
+                return
+            class_name = (
+                payload_classes[index] if index < len(payload_classes) else None
+            )
+            self._emit_zero_cost_catch_consumed_cleanup(
+                class_name,
+                sequences[index],
+            )
 
     def _emit_zero_cost_end_catch_left_by_a_loop_exit(
         self: ExceptionLoweringHost, loop_count: int
     ) -> None:
-        """End the catch of the handler a ``break`` or ``continue`` leaves, if it leaves one.
+        """End the catches of any handlers a ``break`` or ``continue`` leaves.
 
-        A loop exit leaves a handler whose body started inside the loop. One that leaves
+        A loop exit leaves every handler whose body started inside the loop. One that leaves
         only a loop of the handler body itself leaves no handler: its exception stays
         caught until the handler goes on, and ending it here would destroy its payload a
         second time when the handler is left.
@@ -295,12 +298,26 @@ class ExceptionCatchPayloadCleanupMixin:
         """
 
         if (
-            self._current_block.terminator is not None
+            not self._uses_zero_cost_exceptions()
+            or self._current_block.terminator is not None
             or not self._zero_cost_catch_loop_counts
-            or self._zero_cost_catch_loop_counts[-1] < loop_count
         ):
             return
-        self._emit_active_zero_cost_end_catch()
+        payload_classes = self._except_exception_payload_class_stack
+        sequences = self._zero_cost_catch_sequence_stack
+        loop_counts = self._zero_cost_catch_loop_counts
+        for index in range(len(sequences) - 1, -1, -1):
+            if self._current_block.terminator is not None:
+                return
+            if index >= len(loop_counts) or loop_counts[index] < loop_count:
+                break
+            class_name = (
+                payload_classes[index] if index < len(payload_classes) else None
+            )
+            self._emit_zero_cost_catch_consumed_cleanup(
+                class_name,
+                sequences[index],
+            )
 
     def _emit_zero_cost_catch_consumed_cleanup(
         self: ExceptionLoweringHost,
