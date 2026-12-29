@@ -12,6 +12,8 @@ from unittest import mock
 
 import cyc.hir.modules
 from cyc.compiler import compile_file
+from cyc.grammar.lexer import parse
+from cyc.hir.builder import HirBuilder
 from cyc.hir.modules import load_semantic_hir
 from cyc.hir.nodes import HirFunction, HirModule
 from cyc.recursion_limit import ensure_recursion_headroom
@@ -24,17 +26,22 @@ _DEFAULT_LIMIT: int = 1000
 
 
 class RecursionHeadroomTests(unittest.TestCase):
+    """Verify compiler recursion headroom management and O(1) HirBuilder stack depth."""
+
     def test_loading_a_module_raises_the_recursion_limit(self) -> None:
+        """Verify loading a module raises CPython's default recursion limit."""
         with _recursion_limit(_DEFAULT_LIMIT):
             _ = _load(_call_chain_program(depth=2))
             self.assertGreaterEqual(sys.getrecursionlimit(), 100_000)
 
     def test_a_limit_the_process_chose_is_kept(self) -> None:
+        """Verify an explicitly higher process recursion limit is preserved."""
         with _recursion_limit(1_000_000):
             ensure_recursion_headroom()
             self.assertEqual(sys.getrecursionlimit(), 1_000_000)
 
     def test_compiling_asks_for_the_headroom_itself(self) -> None:
+        """Verify compile_file requests recursion headroom independently of module load."""
         # The loader's own request is turned off. Loading this program overflows at the
         # default limit, so a compile that relied on the loader fails here.
         with (
@@ -45,6 +52,7 @@ class RecursionHeadroomTests(unittest.TestCase):
             self.assertGreaterEqual(sys.getrecursionlimit(), 100_000)
 
     def test_programs_deeper_than_the_default_limit_compile(self) -> None:
+        """Verify deep call expressions and function chains load from default limit."""
         # At the default limit, building the HIR of 14 nested calls overflows, and so does
         # inferring a chain of 29 functions.
         with _recursion_limit(_DEFAULT_LIMIT):
@@ -61,7 +69,19 @@ class RecursionHeadroomTests(unittest.TestCase):
                         )
                     )
 
+    def test_hir_builder_stays_within_default_limit_at_3000_levels(self) -> None:
+        """Verify HirBuilder lowers 3,000 nested calls without raising the 1,000 limit."""
+        # ANTLR's generated recursive-descent parser uses headroom during CST parsing,
+        # while HirBuilder itself builds 3,000+ nested levels in O(1) Python frames.
+        program = _nested_call_program(depth=3000)
+        with _recursion_limit(200_000):
+            tree = parse(program)
+        with _recursion_limit(_DEFAULT_LIMIT):
+            module = HirBuilder("main").visit(tree)
+            self.assertIsInstance(module, HirModule)
+
     def test_a_deep_program_compiles_to_ir_from_the_default_limit(self) -> None:
+        """Verify full compilation to LLVM IR succeeds from the default limit."""
         # The stages after loading overflow at the default limit as well: lowering a chain
         # of 90 functions, or 130 nested calls, does not fit in 1,000 frames.
         with _recursion_limit(_DEFAULT_LIMIT):

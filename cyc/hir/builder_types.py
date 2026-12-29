@@ -69,10 +69,29 @@ PRIMITIVE_TYPES = {
 class TypeBuilderMixin(_TypeBuilderHostBase):
     """Build HIR type nodes from ANTLR type-expression contexts."""
 
+    @override
     def build_type(self, ctx: object) -> HirType:
-        """Expose type construction to match-pattern collaborators."""
+        """Expose type construction to match-pattern and expression-stack collaborators."""
 
-        return self._visit_type(cast(CyParser.Type_exprContext, ctx))
+        return self._visit_type(
+            cast(
+                CyParser.Type_exprContext
+                | CyParser.Type_alias_type_exprContext
+                | CyParser.Type_termContext
+                | CyParser.Type_alias_type_termContext
+                | None,
+                ctx,
+            )
+        )
+
+    @override
+    def build_param_type(
+        self,
+        ctx: CyParser.Type_exprContext | None,
+    ) -> tuple[HirType, bool]:
+        """Expose callable parameter type construction to expression-stack collaborators."""
+
+        return self._visit_param_type(ctx)
 
     @staticmethod
     def _type_expr_at(
@@ -282,7 +301,7 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
         if exprs and not isinstance(exprs, list):
             exprs = [exprs]
         if exprs:
-            size = cast(HirNode, self.visit(exprs[0]))
+            size = cast(HirNode, self.eval_expression(exprs[0], "array size"))
         return HirArrayType(inner=self._visit_type(type_exprs[0]), size=size)
 
     def _visit_type_name(self, name: str) -> HirType:

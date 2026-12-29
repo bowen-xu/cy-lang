@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
 __all__: list[str] = [
     "MatchStatementBuilderHost",
     "build_match_case",
+    "build_match_case_from_evaluated",
     "build_match_statement",
 ]
 
@@ -127,9 +128,21 @@ def build_match_case(
 ) -> HirMatchCase:
     """Construct a match case and its nested pattern."""
 
-    pattern = _required(ctx.match_pattern())
     body = host.build_block(ctx.block())
     guard = cast(HirExpression, host.visit(ctx.expr())) if ctx.expr() else None
+    return build_match_case_from_evaluated(host, ctx, body=body, guard=guard)
+
+
+def build_match_case_from_evaluated(
+    host: MatchStatementBuilderHost,
+    ctx: CyParser.Case_clauseContext,
+    *,
+    body: list[HirStatement],
+    guard: HirExpression | None,
+) -> HirMatchCase:
+    """Construct a match case pattern from pre-evaluated body statements and guard."""
+
+    pattern = _required(ctx.match_pattern())
     bind_name = _optional_get_text(ctx.NAME())
     if _get_text(pattern) == "_":
         return HirMatchCase(

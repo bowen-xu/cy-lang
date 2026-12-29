@@ -2,21 +2,18 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, cast
 
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.nodes import (
     HirArrayConsExpr,
-    HirExpression,
     HirGenericClassConsExpr,
     HirGenericClassTypeObjectExpr,
     HirHasattr,
     HirIsinstance,
-    HirListLiteral,
     HirNewExpr,
     HirTypeExpr,
     HirVariantConsExpr,
-    HirVariantType,
 )
 
 if TYPE_CHECKING:
@@ -28,174 +25,69 @@ else:
     class _ConstructorExpressionBuilderHostBase:
         pass
 
-
-class _TextToken(Protocol):
-    def getText(self) -> str:
-        """Return the source text of a token."""
-
-        ...
-
-
-class _NameProvider(Protocol):
-    def NAME(self) -> _TextToken | None:
-        """Return the declaration name token."""
-
-        ...
-
 __all__: list[str] = ["ConstructorExpressionBuilderMixin"]
 
 
 class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
     """Construct new, generic/array/variant, and runtime type-query expressions."""
 
-    @staticmethod
-    def _required_expr(ctx: CyParser.ExprContext | None) -> CyParser.ExprContext:
-        if ctx is None:
-            raise ValueError("constructor expression is missing its operand")
-        return ctx
-
-    @staticmethod
-    def _required_name(ctx: object) -> str:
-        token = cast(_NameProvider, ctx).NAME()
-        if token is None:
-            raise ValueError("constructor expression is missing its name")
-        return token.getText()
-
     def visitNewExpr(self, ctx: CyParser.NewExprContext) -> HirNewExpr:
-        """Construct a regular or placement ``new`` expression."""
+        """Construct a regular or placement `new` expression iteratively."""
 
-        arglist = self._visit_arglist(ctx.arglist())
-        args, kwargs = arglist.args, arglist.kwargs
-        placement_ctx = ctx.expr()
-        placement = (
-            cast(HirExpression, self.visit(self._required_expr(placement_ctx)))
-            if placement_ctx is not None
-            else None
-        )
-        return HirNewExpr(
-            target_type=self._visit_type(ctx.type_expr()),
-            args=args,
-            kwargs=kwargs,
-            kw_unpack_args=cast(list[HirExpression], arglist.kw_unpack_args),
-            placement=placement,
-        )
+        return cast(HirNewExpr, self.eval_expression(ctx, "new expression"))
 
     def visitArrayConsExpr(
         self,
         ctx: CyParser.ArrayConsExprContext,
     ) -> HirArrayConsExpr:
-        """Construct a fixed-length array value."""
+        """Construct a fixed-length array value iteratively."""
 
-        arglist = self._visit_arglist(ctx.arglist())
-        args, kwargs = arglist.args, arglist.kwargs
-        self._reject_kw_unpack(arglist, "array constructor")
-        if kwargs:
-            raise NotImplementedError(
-                "array constructor keyword arguments are not supported"
-            )
-        elements = []
-        if len(args) == 1 and isinstance(args[0], HirListLiteral):
-            elements = args[0].elements
-        elif len(args) != 0:
-            raise NotImplementedError(
-                "array constructors currently require a single list literal argument"
-            )
-        size: HirExpression | str = "..."
-        if ctx.expr():
-            size = cast(HirExpression, self.visit(self._required_expr(ctx.expr())))
-        return HirArrayConsExpr(
-            element_type=self._visit_type(ctx.type_expr()),
-            size=size,
-            elements=elements,
-            default_initialized=len(args) == 0,
-        )
+        return cast(HirArrayConsExpr, self.eval_expression(ctx, "array constructor"))
 
     def visitGenericClassConsExpr(
         self,
         ctx: CyParser.GenericClassConsExprContext,
     ) -> HirGenericClassConsExpr:
-        """Construct a generic class call with explicit type arguments."""
+        """Construct a generic class call with explicit type arguments iteratively."""
 
-        arglist = self._visit_arglist(ctx.arglist())
-        args, kwargs = arglist.args, arglist.kwargs
-        type_exprs = cast(
-            CyParser.Type_exprContext | list[CyParser.Type_exprContext],
-            ctx.type_expr(),
-        )
-        if not isinstance(type_exprs, list):
-            type_exprs = [type_exprs]
-        return HirGenericClassConsExpr(
-            class_name=self._required_name(ctx),
-            type_args=[self._visit_type(type_expr) for type_expr in type_exprs],
-            args=args,
-            kwargs=kwargs,
-            kw_unpack_args=arglist.kw_unpack_args,
+        return cast(
+            HirGenericClassConsExpr,
+            self.eval_expression(ctx, "generic class constructor"),
         )
 
     def visitGenericClassTypeObjectExpr(
         self,
         ctx: CyParser.GenericClassTypeObjectExprContext,
     ) -> HirGenericClassTypeObjectExpr:
-        """Construct a generic class type-object expression."""
+        """Construct a generic class type-object expression iteratively."""
 
-        type_exprs = cast(
-            CyParser.Type_exprContext | list[CyParser.Type_exprContext],
-            ctx.type_expr(),
-        )
-        if not isinstance(type_exprs, list):
-            type_exprs = [type_exprs]
-        return HirGenericClassTypeObjectExpr(
-            class_name=self._required_name(ctx),
-            type_args=[self._visit_type(type_expr) for type_expr in type_exprs],
+        return cast(
+            HirGenericClassTypeObjectExpr,
+            self.eval_expression(ctx, "generic class type object"),
         )
 
     def visitVariantConsExpr(
         self,
         ctx: CyParser.VariantConsExprContext,
     ) -> HirVariantConsExpr:
-        """Construct an explicit variant value."""
+        """Construct an explicit variant value iteratively."""
 
-        type_exprs = cast(
-            CyParser.Type_exprContext | list[CyParser.Type_exprContext],
-            ctx.type_expr(),
-        )
-        if not isinstance(type_exprs, list):
-            type_exprs = [type_exprs]
-        return HirVariantConsExpr(
-            variant_type=HirVariantType(
-                members=[self._visit_type(type_expr) for type_expr in type_exprs]
-            ),
-            value=cast(HirExpression, self.visit(self._required_expr(ctx.expr()))),
-        )
+        return cast(HirVariantConsExpr, self.eval_expression(ctx, "variant constructor"))
 
     def visitIsinstanceExpr(
         self,
         ctx: CyParser.IsinstanceExprContext,
     ) -> HirIsinstance:
-        """Construct a runtime type-check expression."""
+        """Construct a runtime type-check expression iteratively."""
 
-        return HirIsinstance(
-            expr=cast(HirExpression, self.visit(self._required_expr(ctx.expr()))),
-            type=self._visit_type(ctx.type_expr()),
-        )
+        return cast(HirIsinstance, self.eval_expression(ctx, "isinstance expression"))
 
     def visitTypeExpr(self, ctx: CyParser.TypeExprContext) -> HirTypeExpr:
-        """Construct a runtime type-identity query."""
+        """Construct a runtime type-identity query iteratively."""
 
-        return HirTypeExpr(
-            expr=cast(HirExpression, self.visit(self._required_expr(ctx.expr())))
-        )
+        return cast(HirTypeExpr, self.eval_expression(ctx, "type expression"))
 
     def visitHasattrExpr(self, ctx: CyParser.HasattrExprContext) -> HirHasattr:
-        """Construct a runtime field-existence query."""
+        """Construct a runtime field-existence query iteratively."""
 
-        token = ctx.STRING()
-        if token is None:
-            raise ValueError("hasattr expression is missing its string name")
-        text = cast(_TextToken, cast(object, token)).getText()
-        if text.startswith(('"', "'")):
-            text = text[1:-1]
-        return HirHasattr(
-            obj=cast(HirExpression, self.visit(self._required_expr(ctx.expr()))),
-            name=text,
-        )
+        return cast(HirHasattr, self.eval_expression(ctx, "hasattr expression"))

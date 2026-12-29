@@ -7,9 +7,7 @@ from typing import TYPE_CHECKING, cast
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.nodes import (
     HirCrefExpr,
-    HirExpression,
     HirRefExpr,
-    HirRefType,
     HirUnsafeCastExpr,
     HirVrefExpr,
 )
@@ -27,43 +25,30 @@ __all__: list[str] = ["ReferenceExpressionBuilderMixin"]
 
 
 class ReferenceExpressionBuilderMixin(_ReferenceExpressionBuilderHostBase):
-    """Construct mutable references, read-only references, interface references, and unsafe reference casts."""
-
-    @staticmethod
-    def _required_expr(ctx: CyParser.ExprContext | None) -> CyParser.ExprContext:
-        if ctx is None:
-            raise ValueError("reference expression is missing its operand")
-        return ctx
+    """Construct mutable, read-only, interface, and unsafe-cast reference expressions."""
 
     def visitRefExpr(self, ctx: CyParser.RefExprContext) -> HirRefExpr:
-        """Construct a mutable reference expression."""
+        """Construct a mutable reference expression via the iterative expression stack."""
 
-        return HirRefExpr(
-            target=cast(HirExpression, self.visit(self._required_expr(ctx.expr())))
-        )
+        return cast(HirRefExpr, self.eval_expression(ctx, "ref expression"))
 
     def visitCrefExpr(self, ctx: CyParser.CrefExprContext) -> HirCrefExpr:
-        """Construct a read-only reference expression."""
+        """Construct a read-only reference expression via the iterative expression stack."""
 
-        return HirCrefExpr(
-            target=cast(HirExpression, self.visit(self._required_expr(ctx.expr())))
-        )
+        return cast(HirCrefExpr, self.eval_expression(ctx, "cref expression"))
 
     def visitVrefExpr(self, ctx: CyParser.VrefExprContext) -> HirVrefExpr:
-        """Construct an interface-value reference expression."""
+        """Construct an interface-value reference expression via the expression stack."""
 
-        return HirVrefExpr(
-            target_type=self._visit_type(ctx.type_expr()),
-            target=cast(HirExpression, self.visit(self._required_expr(ctx.expr()))),
-        )
+        return cast(HirVrefExpr, self.eval_expression(ctx, "vref expression"))
 
     def visitUnsafeCastExpr(
         self,
         ctx: CyParser.UnsafeCastExprContext,
     ) -> HirUnsafeCastExpr:
-        """Construct an explicit unsafe reference cast."""
+        """Construct an explicit unsafe reference cast via the expression stack."""
 
-        return HirUnsafeCastExpr(
-            target_type=HirRefType(inner=self._visit_type(ctx.type_expr())),
-            value=cast(HirExpression, self.visit(self._required_expr(ctx.expr()))),
+        return cast(
+            HirUnsafeCastExpr,
+            self.eval_expression(ctx, "unsafe_cast expression"),
         )
