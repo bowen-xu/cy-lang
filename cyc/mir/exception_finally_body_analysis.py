@@ -221,7 +221,9 @@ class ExceptionFinallyBodyAnalysisMixin:
                 clean_context["legacy_callable_boundary_names"] = legacy_callable_boundary_names
                 self._update_finally_loop_clean_callable_context(nested, clean_context)
                 continue
-            if isinstance(nested, (HirWhile, HirFunction)):
+            if isinstance(nested, HirFunction):
+                continue
+            if isinstance(nested, HirWhile):
                 return False
             if isinstance(
                 nested, HirVarDecl

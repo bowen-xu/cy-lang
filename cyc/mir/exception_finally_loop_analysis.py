@@ -265,7 +265,9 @@ class ExceptionFinallyLoopAnalysisMixin:
                         return False, saw_loop_exit
                     saw_loop_exit = saw_loop_exit or branch_saw
                 continue
-            if isinstance(nested, (HirRaise, HirReturn, HirFor, HirWhile, HirFunction)):
+            if isinstance(nested, HirFunction):
+                continue
+            if isinstance(nested, (HirRaise, HirReturn, HirFor, HirWhile)):
                 return False, saw_loop_exit
             context = TryCallableContext(
                 clean_callable_names=clean_callable_names,

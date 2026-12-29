@@ -30,6 +30,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.symbol_identity import function_abi_symbol_name
 from cyc.mir.exception_abi import ExceptionLoweringMode
+from cyc.mir.exception_lowering_state import NestedFunctionBoundaryHost
 from cyc.mir.function_contract import (
     MODULE_FINI_FUNCTION_NAME,
     MODULE_INIT_FUNCTION_NAME,
@@ -85,9 +86,14 @@ class FunctionModuleLifecycleOrchestrator:
                 )
             )
 
+        if any(existing.name == lowered_name for existing in host._nested_functions):
+            return
+
         try:
             func.name = lowered_name
-            mir_func = host._lower_function(func)
+            boundary_host = cast(NestedFunctionBoundaryHost, cast(object, host))
+            with boundary_host.isolated_nested_function_boundary():
+                mir_func = host._lower_function(func)
             host._nested_functions.append(mir_func)
         finally:
             func.name = original_name
@@ -143,6 +149,9 @@ class FunctionModuleLifecycleOrchestrator:
             or host._is_none_type(current_func.return_type)
         ):
             current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
+            return
+        if host._type_contains_runtime_callable_storage(current_func.return_type):
+            current_block.terminator = MirInstr(opcode=Opcode.TRAP)
             return
         default_value = host._zero_value(current_func, current_func.return_type)
         current_block.terminator = MirInstr(

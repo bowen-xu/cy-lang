@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Sequence
+
 from cyc.mir.exception_finally_host import ExceptionFinallyHost
 
 __all__: list[str] = ["ExceptionFinallyUnwindAnalysisMixin"]
@@ -12,6 +14,8 @@ from cyc.hir.nodes import (
     HirDel,
     HirFor,
     HirFunction,
+    HirIf,
+    HirMatch,
     HirRaise,
     HirReturn,
     HirStatement,
@@ -21,6 +25,24 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.exception_contract import CleanCallableAnalysisContext
 from cyc.mir.zero_cost_analysis_memo import remembered_analysis
+
+
+def _walk_statements_stopping_at_try(
+    statements: Sequence[HirStatement],
+) -> Iterator[HirStatement]:
+    for statement in statements:
+        yield statement
+        if isinstance(statement, HirIf):
+            yield from _walk_statements_stopping_at_try(statement.then_body)
+            for _, elif_body in statement.elif_clauses:
+                yield from _walk_statements_stopping_at_try(elif_body)
+            if statement.else_body:
+                yield from _walk_statements_stopping_at_try(statement.else_body)
+        elif isinstance(statement, HirMatch):
+            for case in statement.cases:
+                yield from _walk_statements_stopping_at_try(case.body)
+        elif isinstance(statement, (HirWhile, HirFor)):
+            yield from _walk_statements_stopping_at_try(statement.body)
 
 
 class ExceptionFinallyUnwindAnalysisMixin:
@@ -50,6 +72,8 @@ class ExceptionFinallyUnwindAnalysisMixin:
                 ):
                     continue
                 return False
+            if isinstance(nested, HirFunction):
+                continue
             if isinstance(
                 nested,
                 (
@@ -59,7 +83,6 @@ class ExceptionFinallyUnwindAnalysisMixin:
                     HirContinue,
                     HirFor,
                     HirWhile,
-                    HirFunction,
                 ),
             ):
                 return False
@@ -162,6 +185,7 @@ class ExceptionFinallyUnwindAnalysisMixin:
             allow_calls=True,
             visiting=visiting,
             current_func=current_func,
+            allow_nested_non_unwinding_try=True,
             clean_callable_names=clean_context["clean_callable_names"],
             clean_callable_list_names=clean_context["clean_callable_list_names"],
             clean_callable_dict_names=clean_context["clean_callable_dict_names"],
@@ -199,9 +223,7 @@ class ExceptionFinallyUnwindAnalysisMixin:
             if isinstance(inside, HirRaise) and inside.expr is None
         }
         saw_unwind_source = False
-        for nested in self._walk_statements(stmt.body):
-            if nested is stmt:
-                continue
+        for nested in _walk_statements_stopping_at_try(stmt.body):
             if isinstance(nested, HirRaise):
                 if id(nested) in bare_raises_of_nested_tries:
                     continue
@@ -226,16 +248,25 @@ class ExceptionFinallyUnwindAnalysisMixin:
                     visiting,
                 ):
                     continue
-                if self._nested_try_can_unwind_through_zero_cost_finally_scan(
-                    nested,
-                    current_func,
-                    visiting,
+                if (
+                    self._try_supports_zero_cost_fast_path(
+                        nested,
+                        current_func=current_func,
+                        visiting=visiting,
+                    )
+                    and self._nested_try_can_unwind_through_zero_cost_finally_scan(
+                        nested,
+                        current_func,
+                        visiting,
+                    )
                 ):
                     saw_unwind_source = True
                     continue
                 return False
+            if isinstance(nested, HirFunction):
+                continue
             if isinstance(
-                nested, (HirBreak, HirContinue, HirFor, HirWhile, HirFunction)
+                nested, (HirBreak, HirContinue, HirFor, HirWhile)
             ):
                 return False
             if isinstance(

@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from cyc.hir.nodes import HirClass, HirType, HirVarDecl
-from cyc.mir.cleanup_contract import CleanupEntry, CleanupRangeContext
+from cyc.mir.cleanup_contract import (
+    CleanupEntry,
+    CleanupLoopInfo,
+    CleanupRangeContext,
+)
 from cyc.mir.cleanup_entry_index import CleanupEntryIndex, CleanupEntryList
 from cyc.mir.cleanup_landing_pads import CleanupLandingPad
 from cyc.mir.cleanup_state import MirCleanupLoweringState
@@ -21,13 +27,19 @@ from cyc.mir.exception_lowering_contract import (
     ExceptionLoweringStateSlots,
     ExceptionTryTransferFrame,
 )
-from cyc.mir.function_contract import MirFunctionContextState
+from cyc.mir.function_contract import (
+    MirCallableStorageState,
+    MirFunctionContextState,
+    MirLoopState,
+)
 from cyc.mir.ir import MirBasicBlock, MirVar
 from cyc.mir.lower_contract import FinallyFrame
 
 __all__: list[str] = [
     "ExceptionLoweringStateMixin",
     "MirExceptionLoweringState",
+    "NestedFunctionBoundaryHost",
+    "NestedFunctionLoweringBoundarySnapshot",
     "PendingFinallyBody",
 ]
 
@@ -99,6 +111,46 @@ class MirExceptionLoweringState:
         str,
     ] = field(default_factory=dict)
 
+    def fork_for_nested_function(self) -> MirExceptionLoweringState:
+        """Create an isolated per-function exception state sharing module-wide tables.
+
+        Built-in cold throw helpers are emitted once per module into ``_nested_functions``
+        and keyed by ``zero_cost_builtin_throw_helpers``, so nested functions share that
+        registry while starting with clean per-function catch, finally, constructor, and
+        binding-slot state.
+        """
+
+        return MirExceptionLoweringState(
+            except_binding_resolved_types=dict(self.except_binding_resolved_types),
+            zero_cost_builtin_throw_helpers=self.zero_cost_builtin_throw_helpers,
+        )
+
+
+class NestedFunctionBoundaryHost(Protocol):
+    """Narrow session contract for isolating per-function control and EH stacks."""
+
+    def isolated_nested_function_boundary(self) -> AbstractContextManager[None]:
+        """Return a context manager isolating outer per-function lowering stacks."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class NestedFunctionLoweringBoundarySnapshot:
+    """Captured per-function exception, cleanup-scope, loop, and callable-context state."""
+
+    exception_state: MirExceptionLoweringState
+    scope_stack: list[int]
+    active_range_context: CleanupRangeContext | None
+    emitting_zero_cost_landing: bool
+    propagating_exception_cleanup: bool
+    field_cleanup_unwind_label: str | None
+    loop_stack: list[CleanupLoopInfo]
+    for_depth: int
+    for_target_decl_stack: list[dict[str, HirVarDecl]] | None
+    expected_clean_callable_type_stack: list[HirType | None]
+    expected_clean_container_type_stack: list[HirType]
+    force_legacy_callable_value_stack: list[bool]
+
 
 class ExceptionLoweringStateMixin:
     """Centrally own exception control-flow state for a single lowerer lifecycle."""
@@ -110,6 +162,21 @@ class ExceptionLoweringStateMixin:
 
         @_cleanup_state.setter
         def _cleanup_state(self, value: MirCleanupLoweringState) -> None:
+            _ = value
+
+        @property
+        def _loop_state(self) -> MirLoopState: ...
+
+        @property
+        def _callable_storage_state(self) -> MirCallableStorageState: ...
+
+        @property
+        def _for_target_decl_stack(self) -> list[dict[str, HirVarDecl]] | None: ...
+
+        @_for_target_decl_stack.setter
+        def _for_target_decl_stack(
+            self, value: list[dict[str, HirVarDecl]] | None
+        ) -> None:
             _ = value
 
         @property
@@ -502,6 +569,71 @@ class ExceptionLoweringStateMixin:
         self._exception_state = MirExceptionLoweringState()
         self._zero_cost_eh_region_stack = []
         self._scope_stack = []
+
+    @contextmanager
+    def isolated_nested_function_boundary(self) -> Generator[None]:
+        """Isolate per-function exception, scope, and loop stacks across nested lowering."""
+
+        cleanup = self._cleanup_state
+        loop = self._loop_state
+        callable_storage = self._callable_storage_state
+        saved = NestedFunctionLoweringBoundarySnapshot(
+            exception_state=self._exception_state,
+            scope_stack=list(cleanup.scope_stack),
+            active_range_context=cleanup.active_range_context,
+            emitting_zero_cost_landing=cleanup.emitting_zero_cost_landing,
+            propagating_exception_cleanup=cleanup.propagating_exception_cleanup,
+            field_cleanup_unwind_label=cleanup.field_cleanup_unwind_label,
+            loop_stack=list(loop.loop_stack),
+            for_depth=loop.for_depth,
+            for_target_decl_stack=(
+                list(self._for_target_decl_stack)
+                if self._for_target_decl_stack is not None
+                else None
+            ),
+            expected_clean_callable_type_stack=list(
+                callable_storage.expected_clean_callable_type_stack
+            ),
+            expected_clean_container_type_stack=list(
+                callable_storage.expected_clean_container_type_stack
+            ),
+            force_legacy_callable_value_stack=list(
+                callable_storage.force_legacy_callable_value_stack
+            ),
+        )
+        self._exception_state = saved.exception_state.fork_for_nested_function()
+        cleanup.scope_stack = []
+        cleanup.active_range_context = None
+        cleanup.emitting_zero_cost_landing = False
+        cleanup.propagating_exception_cleanup = False
+        cleanup.field_cleanup_unwind_label = None
+        loop.loop_stack = []
+        loop.for_depth = 0
+        self._for_target_decl_stack = None
+        callable_storage.expected_clean_callable_type_stack = []
+        callable_storage.expected_clean_container_type_stack = []
+        callable_storage.force_legacy_callable_value_stack = []
+        try:
+            yield
+        finally:
+            self._exception_state = saved.exception_state
+            cleanup.scope_stack = saved.scope_stack
+            cleanup.active_range_context = saved.active_range_context
+            cleanup.emitting_zero_cost_landing = saved.emitting_zero_cost_landing
+            cleanup.propagating_exception_cleanup = saved.propagating_exception_cleanup
+            cleanup.field_cleanup_unwind_label = saved.field_cleanup_unwind_label
+            loop.loop_stack = saved.loop_stack
+            loop.for_depth = saved.for_depth
+            self._for_target_decl_stack = saved.for_target_decl_stack
+            callable_storage.expected_clean_callable_type_stack = (
+                saved.expected_clean_callable_type_stack
+            )
+            callable_storage.expected_clean_container_type_stack = (
+                saved.expected_clean_container_type_stack
+            )
+            callable_storage.force_legacy_callable_value_stack = (
+                saved.force_legacy_callable_value_stack
+            )
 
     def _active_except_binding_resolved_type(
         self,

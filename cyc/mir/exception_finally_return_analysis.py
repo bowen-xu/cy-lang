@@ -205,8 +205,10 @@ class ExceptionFinallyReturnAnalysisMixin:
                 if not supported:
                     return False, saw_return
                 continue
+            if isinstance(nested, HirFunction):
+                continue
             if isinstance(
-                nested, (HirRaise, HirBreak, HirContinue, HirWhile, HirFunction)
+                nested, (HirRaise, HirBreak, HirContinue, HirWhile)
             ):
                 return False, saw_return
             if isinstance(
