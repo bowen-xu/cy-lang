@@ -402,28 +402,30 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
     def _defer_template_function_body(self, func: HirFunction) -> bool:
         """Identify functions requiring instantiation before inference and record their template kind."""
 
-        # 1. Signature declarations lack a body, but closed parameter/return types still resolve into concrete ABI types.
+        # 1. Signature declarations lack a body, but closed parameter/return
+        # types still resolve into concrete ABI types.
         if func.is_ellipsis_body:
-            state = self._state
-            open_names = _open_ellipsis_type_names(
-                func,
-                state.current_class,
-                state.current_generic_params,
-                self._module_session.classes,
-            )
-            for param in func.params:
-                if (
-                    param.type_annotation is not None
-                    and not _type_has_open_ellipsis_placeholder(
-                        param.type_annotation, open_names
-                    )
-                ):
-                    resolved_param = self._resolve_type(param.type_annotation)
-                    param.surface_type_annotation = resolved_param
-                    param.type_annotation = resolved_param
-                    if param.declaration is not None:
-                        param.declaration.type_annotation = resolved_param
-                        param.declaration.resolved_type = resolved_param
+            if func.params:
+                state = self._state
+                open_names = _open_ellipsis_type_names(
+                    func,
+                    state.current_class,
+                    state.current_generic_params,
+                    self._module_session.classes,
+                )
+                for param in func.params:
+                    if (
+                        param.type_annotation is not None
+                        and not _type_has_open_ellipsis_placeholder(
+                            param.type_annotation, open_names
+                        )
+                    ):
+                        resolved_param = self._resolve_type(param.type_annotation)
+                        param.surface_type_annotation = resolved_param
+                        param.type_annotation = resolved_param
+                        if param.declaration is not None:
+                            param.declaration.type_annotation = resolved_param
+                            param.declaration.resolved_type = resolved_param
             if func.return_type:
                 func.return_type = self._storage_type_context(func.return_type)
                 func.return_type = self._resolve_type(func.return_type)
