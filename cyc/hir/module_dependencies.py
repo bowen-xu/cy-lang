@@ -17,18 +17,21 @@ from cyc.hir.nodes import (
     HirConstrainedProtocolType,
     HirConstType,
     HirCrefType,
+    HirDictLiteral,
     HirFor,
     HirFunction,
     HirFuncType,
     HirGenericClassConsExpr,
     HirGenericClassType,
     HirImport,
+    HirListLiteral,
     HirModule,
     HirNameRef,
     HirNode,
     HirParam,
     HirPtrType,
     HirRefType,
+    HirSetLiteral,
     HirSubscript,
     HirTupleIteratorType,
     HirTupleType,
@@ -236,16 +239,29 @@ def _function_dependency_key(
 
 
 def _dependency_modules_by_name(hir_module: HirModule) -> DependencyModules:
-    modules = {hir_module.name: hir_module}
+    modules: dict[str, HirModule] = {}
+    seen: set[int] = set()
+
+    def register(module: HirModule) -> None:
+        marker = id(module)
+        if marker in seen:
+            return
+        seen.add(marker)
+        if module.name:
+            modules[module.name] = module
+        for imported in module.module_metadata.resolved_import_modules:
+            register(imported)
+
+    register(hir_module)
     for decl in hir_module.body:
         if not isinstance(decl, HirImport):
             continue
         for namespace in decl.import_metadata.resolved_modules:
-            modules[namespace.name] = namespace
+            if namespace.name and namespace.name not in modules:
+                modules[namespace.name] = namespace
         for import_info in decl.import_metadata.resolved_imports:
-            imported = import_info.imported_module
-            modules[imported.name] = imported
-    return DependencyModules({name: module for name, module in modules.items() if name})
+            register(import_info.imported_module)
+    return DependencyModules(modules)
 
 
 def _dependency_roots(
@@ -534,6 +550,15 @@ def walk_resolved_classes(
     for node in walk_hir(nodes):
         if isinstance(node, HirNameRef) and isinstance(node.resolved_def, HirClass):
             yield node.resolved_def
+        if isinstance(node, HirVarDecl):
+            for typ in (node.resolved_type, node.type_annotation):
+                for ref in _type_class_refs(typ, node, modules_by_name):
+                    if isinstance(ref.resolved_def, HirClass):
+                        yield ref.resolved_def
+        if isinstance(node, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+            for ref in _type_class_refs(node.resolved_type, None, modules_by_name):
+                if isinstance(ref.resolved_def, HirClass):
+                    yield ref.resolved_def
         if isinstance(node, HirVrefExpr):
             for ref in _type_class_refs(node.target_type, None, modules_by_name):
                 if isinstance(ref.resolved_def, HirClass):

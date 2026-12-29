@@ -24,6 +24,7 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirType,
     HirUnresolvedType,
+    HirVarDecl,
     HirVrefExpr,
     HirVrefType,
 )
@@ -87,11 +88,21 @@ class FunctionVrefCallableAnalysisMixin:
     ) -> bool:
         if self._type_needs_cleanup((arg).resolved_type):
             return False
-        if not isinstance(arg, HirSubscript) or not isinstance(arg.obj, HirCall):
+        if not isinstance(arg, HirSubscript):
+            return False
+        source_expr: HirExpression = arg.obj
+        if isinstance(source_expr, HirNameRef):
+            resolved_def = source_expr.resolved_def
+            if not isinstance(resolved_def, HirVarDecl) or not isinstance(
+                resolved_def.initializer, HirCall
+            ):
+                return False
+            source_expr = resolved_def.initializer
+        if not isinstance(source_expr, HirCall):
             return False
         if self._expr_creates_cleanup_temporary(arg.index):
             return False
-        dict_type = self._canonical_type(arg.obj.resolved_type)
+        dict_type = self._canonical_type(source_expr.resolved_type)
         std_dict_args = std_container_type_args(dict_type, self._classes, "dict")
         if std_dict_args is None or len(std_dict_args) != 2:
             return False
@@ -103,7 +114,7 @@ class FunctionVrefCallableAnalysisMixin:
                 return False
             if not self._type_contains_clean_vref_receiver_storage(dict_val_type):
                 return False
-        targets = self._call_target_functions(arg.obj)
+        targets = self._call_target_functions(source_expr)
         return bool(targets) and all(
             self._function_supports_zero_cost_fast_path(resolved)
             for resolved in targets
