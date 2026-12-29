@@ -31,16 +31,27 @@ class FunctionTryCallableContextIndex:
 
     Attributes:
         function: Indexed HIR function retained so its object identity cannot be reused.
-        body_length: Top-level statement count when the index was built.
+        function_shape: Counts of ``(params, captured_vars, captured_by_ref, body)``
+            when the index was built.
         entries: Mapping from ``id(try_stmt)`` to ``(try_stmt, pre_try_snapshot)``.
         fallback_context: Post-body path state returned when a synthetic ``HirTry``
             (such as a desugared ``try/except/finally``) is not present in ``function.body``.
     """
 
     function: HirFunction
-    body_length: int
+    function_shape: tuple[int, int, int, int]
     entries: dict[int, tuple[HirTry, TryCallableContext]]
     fallback_context: TryCallableContext
+
+    def matches_function(self, candidate: HirFunction) -> bool:
+        """Report whether this index matches ``candidate`` and its declaration counts."""
+
+        return self.function is candidate and self.function_shape == (
+            len(candidate.params),
+            len(candidate.captured_vars),
+            len(candidate.captured_by_ref),
+            len(candidate.body),
+        )
 
     def context_before(self, target: HirTry) -> CleanCallableAnalysisContext:
         """Return fresh mutable callable proof sets for ``target``."""
@@ -114,7 +125,12 @@ def index_try_callable_contexts_in_body(
     )
     return FunctionTryCallableContextIndex(
         function=function,
-        body_length=len(function.body),
+        function_shape=(
+            len(function.params),
+            len(function.captured_vars),
+            len(function.captured_by_ref),
+            len(function.body),
+        ),
         entries=entries,
         fallback_context=fallback_context,
     )

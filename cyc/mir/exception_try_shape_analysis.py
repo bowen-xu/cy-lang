@@ -5,13 +5,17 @@ from __future__ import annotations
 from cyc.hir.nodes import HirFunction, HirTry
 from cyc.mir.exception_contract import TryCallableContext
 from cyc.mir.exception_finally_host import ExceptionFinallyHost
+from cyc.mir.exception_flow_contract import ZeroCostPersistentMemoOwner
 from cyc.mir.exception_try_body_catch_analysis import ExceptionTryBodyCatchAnalysisMixin
 from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 __all__: list[str] = ["ExceptionTryShapeAnalysisMixin"]
 
 
-class ExceptionTryShapeAnalysisMixin(ExceptionTryBodyCatchAnalysisMixin):
+class ExceptionTryShapeAnalysisMixin(
+    ExceptionTryBodyCatchAnalysisMixin,
+    ZeroCostPersistentMemoOwner,
+):
     """Orchestrate shape and effect checks for the try/except fast path."""
 
     @remembered_analysis

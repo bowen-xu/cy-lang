@@ -6,15 +6,16 @@ import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
-from typing import Final, final
+from typing import Final, cast, final
 from unittest import mock
 
 from cyc.compiler import compile_file
-from cyc.hir.nodes import HirFunction, HirTry
+from cyc.hir.nodes import HirFunction, HirParam, HirTry
 from cyc.mir import function_zero_cost_cache
 from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
 from cyc.mir.function_contract import ZeroCostAnalysisCache
 from cyc.mir.function_host import FunctionLoweringHost
+from cyc.mir.lower import MirLowerer
 from cyc.mir.zero_cost_analysis_memo import remembered_analysis
 
 __all__: list[str] = ["ZeroCostAnalysisMemoTests", "ZeroCostEligibilityMemoTests"]
@@ -251,7 +252,8 @@ class ZeroCostAnalysisMemoTests(unittest.TestCase):
 
         # Initial no-state question + one unique ExceptionUnwindAnalysisState question.
         self.assertEqual(host.computed, 2)
-        # First call keeps ``statement`` (1); first unwind-state call keeps ``statement`` + ``target`` (+2 = 3).
+        # First call keeps ``statement`` (1); first unwind-state call keeps
+        # ``statement`` and ``target`` (+2 = 3).
         self.assertGreaterEqual(host.kept, 3)
 
     def test_unwind_analysis_states_with_different_static_target_stacks_do_not_collide(
@@ -306,6 +308,67 @@ class ZeroCostAnalysisMemoTests(unittest.TestCase):
         self.assertTrue(host.ask(statement))
 
         self.assertEqual(host.computed, 3)
+
+    def test_persistent_memo_reuses_unconditional_results_and_invalidates_on_env_change(
+        self,
+    ) -> None:
+        lowerer = MirLowerer()
+        typed_host = cast(FunctionLoweringHost, cast(object, lowerer))
+        func = HirFunction(name="target_fn")
+        statement = HirTry(body=[], except_clauses=[("ValueError", None, [])])
+        computed = 0
+
+        @remembered_analysis
+        def probe(
+            host: FunctionLoweringHost,
+            stmt: HirTry,
+            current_func: HirFunction | None = None,
+        ) -> bool:
+            nonlocal computed
+            del host, stmt, current_func
+            computed += 1
+            return True
+
+        self.assertTrue(probe(typed_host, statement, func))
+        self.assertEqual(computed, 1)
+        # Across top-level queries with unchanged module state, unconditional answers reuse memo.
+        self.assertTrue(probe(typed_host, statement, func))
+        self.assertEqual(computed, 1)
+
+        # Mutating module-level callable target tables invalidates the persistent memo.
+        typed_host._legacy_callable_storage_target_names.add("target_fn")
+        self.assertTrue(probe(typed_host, statement, func))
+        self.assertEqual(computed, 2)
+
+        # Mutating queried function parameter count also invalidates the persistent key.
+        func.params.append(HirParam(name="extra"))
+        self.assertTrue(probe(typed_host, statement, func))
+        self.assertEqual(computed, 3)
+
+    def test_persistent_memo_skips_results_computed_under_coinductive_assumptions(
+        self,
+    ) -> None:
+        lowerer = MirLowerer()
+        typed_host = cast(FunctionLoweringHost, cast(object, lowerer))
+        func = HirFunction(name="recursive_fn")
+        statement = HirTry(body=[], except_clauses=[("ValueError", None, [])])
+        computed = 0
+
+        @remembered_analysis
+        def assuming_probe(
+            host: FunctionLoweringHost,
+            stmt: HirTry,
+            current_func: HirFunction | None = None,
+        ) -> bool:
+            nonlocal computed
+            del stmt, current_func
+            computed += 1
+            host._zero_cost_analysis_cache.assumptions += 1
+            return True
+
+        self.assertTrue(assuming_probe(typed_host, statement, func))
+        self.assertTrue(assuming_probe(typed_host, statement, func))
+        self.assertEqual(computed, 2)
 
 
 class ZeroCostEligibilityMemoTests(unittest.TestCase):

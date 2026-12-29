@@ -31,21 +31,9 @@ __all__: list[str] = ["ExceptionTryCallableContextMixin"]
 
 @dataclass(frozen=True, slots=True)
 class _HostCallableEnvStamp:
-    """Capture module and class-table state read by pre-try callable analysis."""
+    """Capture module, class, and callable tables read by pre-try callable analysis."""
 
-    classes_id: int
-    classes_len: int
-    class_fields_id: int
-    class_fields_len: int
-    protocols_id: int
-    protocols_len: int
-    legacy_targets_id: int
-    legacy_targets_len: int
-    external_value_types_id: int
-    external_value_types_len: int
-    module_name: str | None
-    origin_module: str | None
-    force_legacy_stack: tuple[bool, ...]
+    signature: tuple[object, ...]
 
     @classmethod
     def from_host(cls, host: FunctionLoweringHost) -> _HostCallableEnvStamp:
@@ -53,23 +41,61 @@ class _HostCallableEnvStamp:
 
         classes = host._classes
         class_fields = host._class_fields
+        class_methods = host._class_methods
         protocols = host._protocols
-        legacy_targets = host._legacy_callable_storage_target_names
+        lowered_class_ids = host._lowered_class_ids
         external_types = host._external_dependency_value_type_names
+        external_origins = host._external_dependency_value_type_origins
+        external_funcs = host._external_function_declaration_names
+        nested_names = host._nested_function_names
+        protocol_defaults = host._lowered_protocol_default_names
+        module_globals = host._module_global_decls
+        legacy_targets = host._legacy_callable_storage_target_names
+        vref_methods = host.function_runtime_vref_method_names
+        vref_reachable = host.function_runtime_vref_reachable_method_names
+        vref_clean_params = host._vref_clean_callable_param_indices
+        class_callable_storage = host.function_class_callable_storage
         return cls(
-            classes_id=id(classes),
-            classes_len=len(classes),
-            class_fields_id=id(class_fields),
-            class_fields_len=len(class_fields),
-            protocols_id=id(protocols),
-            protocols_len=len(protocols),
-            legacy_targets_id=id(legacy_targets),
-            legacy_targets_len=len(legacy_targets),
-            external_value_types_id=id(external_types),
-            external_value_types_len=len(external_types),
-            module_name=host._module_name,
-            origin_module=host._current_function_origin_module,
-            force_legacy_stack=tuple(host._force_legacy_callable_value_stack),
+            signature=(
+                host._module_name,
+                host._current_function_origin_module,
+                host._module_lifecycle_zero_cost_enabled,
+                id(classes),
+                len(classes),
+                id(class_fields),
+                len(class_fields),
+                id(class_methods),
+                len(class_methods),
+                id(protocols),
+                len(protocols),
+                id(lowered_class_ids),
+                len(lowered_class_ids),
+                id(external_types),
+                len(external_types),
+                id(external_origins),
+                len(external_origins),
+                id(external_funcs),
+                len(external_funcs),
+                id(nested_names),
+                len(nested_names),
+                id(protocol_defaults),
+                len(protocol_defaults),
+                id(module_globals),
+                len(module_globals),
+                id(legacy_targets),
+                len(legacy_targets),
+                id(vref_methods),
+                len(vref_methods),
+                id(vref_reachable),
+                len(vref_reachable),
+                id(vref_clean_params),
+                len(vref_clean_params),
+                id(class_callable_storage),
+                len(class_callable_storage),
+                tuple(host._force_legacy_callable_value_stack),
+                frozenset(host._by_ref_capture_names),
+                host._capture_parameter_modes,
+            )
         )
 
 
@@ -120,11 +146,7 @@ class _PreTryCallableContextMemo:
             self._stamp = stamp
         function_key = id(hir_function)
         index = self._indices.get(function_key)
-        if (
-            index is None
-            or index.function is not hir_function
-            or index.body_length != len(hir_function.body)
-        ):
+        if index is None or not index.matches_function(hir_function):
             flow_host = cast(ExceptionFlowHost, cast(object, host))
             initial_context = _initial_try_callable_context(host, hir_function)
             index = index_try_callable_contexts_in_body(

@@ -10,7 +10,7 @@ from unittest import mock
 
 import cyc.mir.exception_try_callable_context as callable_context_module
 from cyc.hir.modules import load_semantic_hir
-from cyc.hir.nodes import HirFunction, HirTry
+from cyc.hir.nodes import HirFunction, HirParam, HirTry
 from cyc.hir.traversal import walk_hir
 from cyc.mir.exception_contract import CleanCallableAnalysisContext, TryCallableContext
 from cyc.mir.exception_finally_host import ExceptionFinallyHost
@@ -284,6 +284,11 @@ class NestedTryCallableContextTests(unittest.TestCase):
             _ = function_host._clean_callable_context_before_try(tries[0], main_func)
             self.assertEqual(index_builds, 2)
 
+            # Appending capture parameters in place during lowering must rebuild the index.
+            main_func.params.append(HirParam(name="__captured__"))
+            _ = function_host._clean_callable_context_before_try(tries[0], main_func)
+            self.assertEqual(index_builds, 3)
+
     def test_find_try_callable_context_avoids_copies_across_pure_nested_tries(
         self,
     ) -> None:
@@ -332,6 +337,58 @@ class NestedTryCallableContextTests(unittest.TestCase):
             )
         self.assertIsNotNone(found)
         self.assertEqual(copies, 0)
+
+    def test_memoized_try_unwind_returns_isolated_mutable_sets_and_ignores_nested_def_returns(
+        self,
+    ) -> None:
+        source = (
+            "def fail() -> int64:\n"
+            "    raise ValueError('bad')\n"
+            "\n"
+            "def main() -> int64:\n"
+            "    x: int64 = 0\n"
+            "    try:\n"
+            "        def helper() -> int64:\n"
+            "            return 9\n"
+            "        x = fail() + helper()\n"
+            "    except RuntimeError:\n"
+            "        x = 1\n"
+            "    return x\n"
+        )
+        lowerer, main_func, tries = _load_main_and_tries(source)
+        only_try = tries[0]
+        unwind_host = cast(ExceptionUnwindHost, cast(object, lowerer))
+        finally_host = cast(ExceptionFinallyHost, cast(object, lowerer))
+
+        first = unwind_host._try_unwind_exception_names_in_zero_cost_context(
+            only_try,
+            main_func,
+            set(),
+        )
+        self.assertEqual(first, {"ValueError"})
+        assert first is not None
+        first.add("__caller_mutation__")
+
+        second = unwind_host._try_unwind_exception_names_in_zero_cost_context(
+            only_try,
+            main_func,
+            set(),
+        )
+        self.assertEqual(second, {"ValueError"})
+
+        # A ``return`` inside a nested ``def`` must not count as a return exit of ``only_try``.
+        with mock.patch.object(
+            lowerer,
+            "_nested_try_does_not_unwind_in_zero_cost_context",
+            return_value=True,
+        ):
+            self.assertFalse(
+                finally_host._nested_try_has_supported_return_control_flow(
+                    only_try,
+                    main_func,
+                    set(),
+                )
+            )
 
 
 if __name__ == "__main__":

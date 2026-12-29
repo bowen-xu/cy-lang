@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from typing import NotRequired, TypedDict
 
-from cyc.hir.nodes import HirFunction, HirStatement
+from cyc.hir.nodes import HirFunction, HirNode, HirStatement
 
 __all__: list[str] = [
     "BodyUnwindAnalysisOptions",
     "CleanCallableAnalysisOptions",
     "ExceptionClause",
     "ExceptionUnwindAnalysisState",
+    "ZeroCostPersistentAnalysisMemo",
+    "ZeroCostPersistentMemoOwner",
 ]
 
 
@@ -93,3 +96,45 @@ class ExceptionUnwindAnalysisState(set[int]):
         if not self.clean_static_target_stack:
             return None
         return self.clean_static_target_stack[-1].get(name)
+
+
+@dataclass(slots=True)
+class ZeroCostPersistentAnalysisMemo:
+    """Retain unconditional zero-cost analysis answers while host module state is unchanged.
+
+    Entries are valid only while ``stamp`` equals the lowerer's current zero-cost
+    environment stamp and are cleared as soon as any module, class, or callable
+    table read by zero-cost analyses changes.
+
+    Attributes:
+        stamp: Environment snapshot under which ``analyses`` were computed.
+        analyses: Cached unconditional results keyed by analysis description and function shape.
+        nodes: Referenced HIR nodes kept alive while their ``id()`` keys remain cached.
+    """
+
+    stamp: object = None
+    analyses: dict[tuple[object, ...], object] = field(default_factory=dict)
+    nodes: list[HirNode] = field(default_factory=list)
+
+    def clear_for_stamp(self, stamp: object) -> None:
+        """Reset cached entries whenever the lowerer's environment stamp changes."""
+
+        if self.stamp != stamp:
+            self.analyses.clear()
+            self.nodes.clear()
+            self.stamp = stamp
+
+
+class ZeroCostPersistentMemoOwner:
+    """Own a lowerer-scoped persistent memo for unconditional zero-cost analyses."""
+
+    _persistent_zero_cost_memo: ZeroCostPersistentAnalysisMemo | None = None
+
+    def persistent_zero_cost_memo(self) -> ZeroCostPersistentAnalysisMemo:
+        """Return the instance-owned persistent zero-cost memo, creating it on first use."""
+
+        memo = self._persistent_zero_cost_memo
+        if memo is None:
+            memo = ZeroCostPersistentAnalysisMemo()
+            self._persistent_zero_cost_memo = memo
+        return memo
