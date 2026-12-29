@@ -38,49 +38,78 @@ class ExceptionTryFinallyUnwindAnalysisMixin:
         del clean_callable_array_names
         del clean_callable_set_iterator_names
         del clean_callable_array_iterator_names
-        base_context = self._clean_callable_context_before_try(stmt, current_func)
-        clean_context = {
-            "clean_callable_names": (
-                set(base_context["clean_callable_names"])
-                if clean_callable_names is None
-                else set(clean_callable_names)
-            ),
-            "clean_callable_list_names": (
-                set(base_context["clean_callable_list_names"])
-                if clean_callable_list_names is None
-                else set(clean_callable_list_names)
-            ),
-            "clean_callable_dict_names": (
-                set(base_context["clean_callable_dict_names"])
-                if clean_callable_dict_names is None
-                else set(clean_callable_dict_names)
-            ),
-            "clean_callable_set_names": (
-                set(base_context["clean_callable_set_names"])
-                if clean_callable_set_names is None
-                else set(clean_callable_set_names)
-            ),
-            "clean_callable_tuple_names": (
-                set(base_context["clean_callable_tuple_names"])
-                if clean_callable_tuple_names is None
-                else set(clean_callable_tuple_names)
-            ),
-            "clean_callable_list_iterator_names": (
-                set(base_context["clean_callable_list_iterator_names"])
-                if clean_callable_list_iterator_names is None
-                else set(clean_callable_list_iterator_names)
-            ),
-            "clean_callable_tuple_iterator_names": (
-                set(base_context["clean_callable_tuple_iterator_names"])
-                if clean_callable_tuple_iterator_names is None
-                else set(clean_callable_tuple_iterator_names)
-            ),
-            "clean_callable_dict_view_iterator_names": (
-                set(base_context["clean_callable_dict_view_iterator_names"])
-                if clean_callable_dict_view_iterator_names is None
-                else set(clean_callable_dict_view_iterator_names)
-            ),
-        }
+        if (
+            clean_callable_names is not None
+            and clean_callable_list_names is not None
+            and clean_callable_dict_names is not None
+            and clean_callable_set_names is not None
+            and clean_callable_tuple_names is not None
+            and clean_callable_list_iterator_names is not None
+            and clean_callable_tuple_iterator_names is not None
+            and clean_callable_dict_view_iterator_names is not None
+        ):
+            clean_context = {
+                "clean_callable_names": set(clean_callable_names),
+                "clean_callable_list_names": set(clean_callable_list_names),
+                "clean_callable_dict_names": set(clean_callable_dict_names),
+                "clean_callable_set_names": set(clean_callable_set_names),
+                "clean_callable_tuple_names": set(clean_callable_tuple_names),
+                "clean_callable_list_iterator_names": set(
+                    clean_callable_list_iterator_names
+                ),
+                "clean_callable_tuple_iterator_names": set(
+                    clean_callable_tuple_iterator_names
+                ),
+                "clean_callable_dict_view_iterator_names": set(
+                    clean_callable_dict_view_iterator_names
+                ),
+            }
+        else:
+            # Recursive unwind callers typically supply all proof sets; only walk the
+            # enclosing function body when at least one proof set was omitted.
+            base_context = self._clean_callable_context_before_try(stmt, current_func)
+            clean_context = {
+                "clean_callable_names": (
+                    set(base_context["clean_callable_names"])
+                    if clean_callable_names is None
+                    else set(clean_callable_names)
+                ),
+                "clean_callable_list_names": (
+                    set(base_context["clean_callable_list_names"])
+                    if clean_callable_list_names is None
+                    else set(clean_callable_list_names)
+                ),
+                "clean_callable_dict_names": (
+                    set(base_context["clean_callable_dict_names"])
+                    if clean_callable_dict_names is None
+                    else set(clean_callable_dict_names)
+                ),
+                "clean_callable_set_names": (
+                    set(base_context["clean_callable_set_names"])
+                    if clean_callable_set_names is None
+                    else set(clean_callable_set_names)
+                ),
+                "clean_callable_tuple_names": (
+                    set(base_context["clean_callable_tuple_names"])
+                    if clean_callable_tuple_names is None
+                    else set(clean_callable_tuple_names)
+                ),
+                "clean_callable_list_iterator_names": (
+                    set(base_context["clean_callable_list_iterator_names"])
+                    if clean_callable_list_iterator_names is None
+                    else set(clean_callable_list_iterator_names)
+                ),
+                "clean_callable_tuple_iterator_names": (
+                    set(base_context["clean_callable_tuple_iterator_names"])
+                    if clean_callable_tuple_iterator_names is None
+                    else set(clean_callable_tuple_iterator_names)
+                ),
+                "clean_callable_dict_view_iterator_names": (
+                    set(base_context["clean_callable_dict_view_iterator_names"])
+                    if clean_callable_dict_view_iterator_names is None
+                    else set(clean_callable_dict_view_iterator_names)
+                ),
+            }
         legacy_callable_boundary_names = set(
             set()
             if legacy_callable_boundary_names is None

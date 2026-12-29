@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirTry,
     HirWhile,
 )
+from cyc.mir.exception_contract import CleanCallableAnalysisContext
 
 
 class ExceptionFinallyNestedAnalysisMixin:
@@ -150,43 +151,45 @@ class ExceptionFinallyNestedAnalysisMixin:
     ) -> bool:
         if current_func is None:
             return False
-        clean_context = self._clean_callable_context_before_try(stmt, current_func)
-        if self._try_except_finally_supports_zero_cost_fast_path(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            clean_callable_names=clean_context["clean_callable_names"],
-            clean_callable_list_names=clean_context["clean_callable_list_names"],
-            clean_callable_dict_names=clean_context["clean_callable_dict_names"],
-            clean_callable_set_names=clean_context["clean_callable_set_names"],
-            clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
-            clean_callable_array_names=clean_context["clean_callable_array_names"],
-            clean_callable_array_iterator_names=clean_context[
-                "clean_callable_array_iterator_names"
-            ],
-            legacy_callable_boundary_names=clean_context[
-                "legacy_callable_boundary_names"
-            ],
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_return_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            clean_callable_names=clean_context["clean_callable_names"],
-            clean_callable_list_names=clean_context["clean_callable_list_names"],
-            clean_callable_dict_names=clean_context["clean_callable_dict_names"],
-            clean_callable_set_names=clean_context["clean_callable_set_names"],
-            clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
-            clean_callable_array_names=clean_context["clean_callable_array_names"],
-            clean_callable_array_iterator_names=clean_context[
-                "clean_callable_array_iterator_names"
-            ],
-            legacy_callable_boundary_names=clean_context[
-                "legacy_callable_boundary_names"
-            ],
-        ):
-            return True
+        clean_context: CleanCallableAnalysisContext | None = None
+        if stmt.finally_body:
+            clean_context = self._clean_callable_context_before_try(stmt, current_func)
+            if self._try_except_finally_supports_zero_cost_fast_path(
+                stmt,
+                current_func=current_func,
+                visiting=visiting,
+                clean_callable_names=clean_context["clean_callable_names"],
+                clean_callable_list_names=clean_context["clean_callable_list_names"],
+                clean_callable_dict_names=clean_context["clean_callable_dict_names"],
+                clean_callable_set_names=clean_context["clean_callable_set_names"],
+                clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
+                clean_callable_array_names=clean_context["clean_callable_array_names"],
+                clean_callable_array_iterator_names=clean_context[
+                    "clean_callable_array_iterator_names"
+                ],
+                legacy_callable_boundary_names=clean_context[
+                    "legacy_callable_boundary_names"
+                ],
+            ):
+                return True
+            if self._try_finally_supports_zero_cost_return_cleanup(
+                stmt,
+                current_func=current_func,
+                visiting=visiting,
+                clean_callable_names=clean_context["clean_callable_names"],
+                clean_callable_list_names=clean_context["clean_callable_list_names"],
+                clean_callable_dict_names=clean_context["clean_callable_dict_names"],
+                clean_callable_set_names=clean_context["clean_callable_set_names"],
+                clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
+                clean_callable_array_names=clean_context["clean_callable_array_names"],
+                clean_callable_array_iterator_names=clean_context[
+                    "clean_callable_array_iterator_names"
+                ],
+                legacy_callable_boundary_names=clean_context[
+                    "legacy_callable_boundary_names"
+                ],
+            ):
+                return True
         if not self._nested_try_does_not_unwind_in_zero_cost_context(
             stmt,
             current_func,
@@ -194,17 +197,19 @@ class ExceptionFinallyNestedAnalysisMixin:
         ):
             return False
         saw_return = False
-        clean_callable_names = clean_context["clean_callable_names"]
         for nested in self._walk_statements([stmt]):
             if nested is stmt:
                 continue
             if isinstance(nested, HirReturn):
-                if (
-                    self._stmt_contains_call_expr(nested)
-                    and not self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
+                if self._stmt_contains_call_expr(nested):
+                    if clean_context is None:
+                        clean_context = self._clean_callable_context_before_try(
+                            stmt, current_func
+                        )
+                    if not self._stmt_calls_only_zero_cost_direct_or_clean_callable_functions(
                         nested,
                         current_func=current_func,
-                        clean_callable_names=clean_callable_names,
+                        clean_callable_names=clean_context["clean_callable_names"],
                         clean_callable_list_names=clean_context[
                             "clean_callable_list_names"
                         ],
@@ -226,9 +231,8 @@ class ExceptionFinallyNestedAnalysisMixin:
                         legacy_callable_boundary_names=clean_context[
                             "legacy_callable_boundary_names"
                         ],
-                    )
-                ):
-                    return False
+                    ):
+                        return False
                 saw_return = True
                 continue
             if isinstance(nested, (HirBreak, HirContinue)):
@@ -243,25 +247,26 @@ class ExceptionFinallyNestedAnalysisMixin:
     ) -> bool:
         if current_func is None:
             return False
-        clean_context = self._clean_callable_context_before_try(stmt, current_func)
-        if self._try_finally_supports_zero_cost_loop_exit_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            clean_callable_names=clean_context["clean_callable_names"],
-            clean_callable_list_names=clean_context["clean_callable_list_names"],
-            clean_callable_dict_names=clean_context["clean_callable_dict_names"],
-            clean_callable_set_names=clean_context["clean_callable_set_names"],
-            clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
-            clean_callable_array_names=clean_context["clean_callable_array_names"],
-            clean_callable_array_iterator_names=clean_context[
-                "clean_callable_array_iterator_names"
-            ],
-            legacy_callable_boundary_names=clean_context[
-                "legacy_callable_boundary_names"
-            ],
-        ):
-            return True
+        if stmt.finally_body and not stmt.except_clauses:
+            clean_context = self._clean_callable_context_before_try(stmt, current_func)
+            if self._try_finally_supports_zero_cost_loop_exit_cleanup(
+                stmt,
+                current_func=current_func,
+                visiting=visiting,
+                clean_callable_names=clean_context["clean_callable_names"],
+                clean_callable_list_names=clean_context["clean_callable_list_names"],
+                clean_callable_dict_names=clean_context["clean_callable_dict_names"],
+                clean_callable_set_names=clean_context["clean_callable_set_names"],
+                clean_callable_tuple_names=clean_context["clean_callable_tuple_names"],
+                clean_callable_array_names=clean_context["clean_callable_array_names"],
+                clean_callable_array_iterator_names=clean_context[
+                    "clean_callable_array_iterator_names"
+                ],
+                legacy_callable_boundary_names=clean_context[
+                    "legacy_callable_boundary_names"
+                ],
+            ):
+                return True
         if not self._nested_try_does_not_unwind_in_zero_cost_context(
             stmt,
             current_func,

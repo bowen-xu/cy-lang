@@ -103,37 +103,42 @@ class ExceptionTryShapeAnalysisMixin(ExceptionTryBodyCatchAnalysisMixin):
     ) -> bool:
         """Determine whether the dedicated finally/return lowering already covers the current try."""
 
-        if self._try_except_finally_supports_zero_cost_fast_path(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            **requested_context,
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_normal_only(
-            stmt, current_func=current_func, visiting=visiting
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_return_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            **requested_context,
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_loop_exit_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-            **requested_context,
-        ):
-            return True
-        if self._try_finally_supports_zero_cost_unwind_cleanup(
-            stmt,
-            current_func=current_func,
-            visiting=visiting,
-        ):
-            return True
+        if stmt.finally_body:
+            if (
+                stmt.except_clauses
+                and self._try_except_finally_supports_zero_cost_fast_path(
+                    stmt,
+                    current_func=current_func,
+                    visiting=visiting,
+                    **requested_context,
+                )
+            ):
+                return True
+            if not stmt.except_clauses:
+                if self._try_finally_supports_zero_cost_normal_only(
+                    stmt, current_func=current_func, visiting=visiting
+                ):
+                    return True
+                if self._try_finally_supports_zero_cost_return_cleanup(
+                    stmt,
+                    current_func=current_func,
+                    visiting=visiting,
+                    **requested_context,
+                ):
+                    return True
+                if self._try_finally_supports_zero_cost_loop_exit_cleanup(
+                    stmt,
+                    current_func=current_func,
+                    visiting=visiting,
+                    **requested_context,
+                ):
+                    return True
+                if self._try_finally_supports_zero_cost_unwind_cleanup(
+                    stmt,
+                    current_func=current_func,
+                    visiting=visiting,
+                ):
+                    return True
         if current_func is not None and not self._uses_zero_cost_exceptions(
             current_func
         ):
