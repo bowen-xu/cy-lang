@@ -95,17 +95,31 @@ def _mir_function_has_escaping_unwind(function: MirFunction) -> bool:
 def _module_exception_type_names(
     host: FunctionLoweringHost,
 ) -> tuple[tuple[int, str], ...]:
-    """Collect the ``(type_id, name)`` mapping for known built-in and user exceptions in the current module."""
+    """Collect the ``(type_id, name)`` entries of the exceptions of the current module.
 
-    names: set[str] = set(BUILTIN_EXCEPTIONS)
-    for class_name in sorted(set(host._classes) | set(host._class_fields)):
+    These are the built-in exceptions and the classes of the module that derive from
+    ``BaseException``. Every destructor wrapper of a module asks for the entries, and
+    reading the whole class table for each made the cost grow with the square of the number
+    of classes. The entries depend on the classes and the class fields of the module only,
+    so they are kept from the tables they were read from until either is replaced or grows.
+    """
+
+    classes, class_fields = host._classes, host._class_fields
+    memo = host._module_exception_type_names
+    names = memo.value_for(classes, class_fields)
+    if names is not None:
+        return names
+    found: set[str] = set(BUILTIN_EXCEPTIONS)
+    for class_name in sorted(set(classes) | set(class_fields)):
         if host._exception_class_matches(class_name, "BaseException"):
-            names.add(class_name)
+            found.add(class_name)
     entries: dict[int, str] = {}
-    for name in sorted(names):
+    for name in sorted(found):
         type_id = host._type_id(HirUnresolvedType(name=name))
         _ = entries.setdefault(type_id, name)
-    return tuple(sorted(entries.items()))
+    names = tuple(sorted(entries.items()))
+    memo.read(classes, class_fields, names)
+    return names
 
 
 class FunctionDeclarationLoweringMixin:

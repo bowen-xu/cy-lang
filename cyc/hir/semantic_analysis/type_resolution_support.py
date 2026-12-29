@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from typing import cast, overload, override
+from typing import Final, cast, overload, override
 
 from cyc.hir.nodes import (
     HirArrayIteratorType,
@@ -37,6 +37,22 @@ from cyc.hir.type_normalization import normalize_union_type, normalize_variant_t
 
 __all__: list[str] = ["TypeResolutionSupportMixin"]
 
+_PRIMITIVE_KINDS: Final[dict[str, PrimitiveKind]] = {
+    "int8": PrimitiveKind.INT8,
+    "int16": PrimitiveKind.INT16,
+    "int32": PrimitiveKind.INT32,
+    "int64": PrimitiveKind.INT64,
+    "uint8": PrimitiveKind.UINT8,
+    "uint16": PrimitiveKind.UINT16,
+    "uint32": PrimitiveKind.UINT32,
+    "uint64": PrimitiveKind.UINT64,
+    "float32": PrimitiveKind.FLOAT32,
+    "float64": PrimitiveKind.FLOAT64,
+    "bool": PrimitiveKind.BOOL,
+    "None": PrimitiveKind.NONETYPE,
+    "NoneType": PrimitiveKind.NONETYPE,
+}
+
 
 class TypeResolutionSupportMixin(TypeCheckMixinBase):
     """Resolve primitive, alias, reference, and inner container types."""
@@ -58,23 +74,9 @@ class TypeResolutionSupportMixin(TypeCheckMixinBase):
             return None
         t = typ
         if isinstance(t, HirUnresolvedType):
-            primitives = {
-                "int8": PrimitiveKind.INT8,
-                "int16": PrimitiveKind.INT16,
-                "int32": PrimitiveKind.INT32,
-                "int64": PrimitiveKind.INT64,
-                "uint8": PrimitiveKind.UINT8,
-                "uint16": PrimitiveKind.UINT16,
-                "uint32": PrimitiveKind.UINT32,
-                "uint64": PrimitiveKind.UINT64,
-                "float32": PrimitiveKind.FLOAT32,
-                "float64": PrimitiveKind.FLOAT64,
-                "bool": PrimitiveKind.BOOL,
-                "None": PrimitiveKind.NONETYPE,
-                "NoneType": PrimitiveKind.NONETYPE,
-            }
-            if t.name in primitives:
-                return HirPrimitiveType(kind=primitives[t.name])
+            kind = _PRIMITIVE_KINDS.get(t.name)
+            if kind is not None:
+                return HirPrimitiveType(kind=kind)
             scoped_alias = self._scoped_class_alias_target(t)
             if scoped_alias is not None:
                 return HirUnresolvedType(name=scoped_alias.name)

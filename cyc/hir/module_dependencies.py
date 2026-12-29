@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import copy
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
+from typing import override
 
 from cyc.hir.nodes import (
     HirArrayIteratorType,
@@ -43,12 +45,79 @@ from cyc.hir.symbol_identity import function_owner_symbol_name
 from cyc.hir.traversal import walk_hir
 
 __all__: list[str] = [
+    "DependencyModules",
     "append_resolved_import_dependencies",
     "loading_module_refs",
     "walk_resolved_calls",
     "walk_resolved_classes",
     "walk_resolved_globals",
 ]
+
+
+@dataclass(slots=True)
+class DependencyModules(Mapping[str, HirModule]):
+    """The modules a dependency pass reads, with the class each of them declares under a name.
+
+    Looking a class up by name scanned the declarations of a module every time, and a pass
+    does it for every class a type names. The classes of a module are indexed by name the
+    first time one is looked up in it, and again when the module gained declarations since:
+    the pass appends the classes it finds to the module it works on.
+
+    Attributes:
+        modules: The modules by name, in the order a lookup without a module tries them.
+        indexes: For each module, the size its declarations had when its classes were
+            indexed, and the first class declared under each name.
+    """
+
+    modules: dict[str, HirModule]
+    indexes: dict[int, tuple[int, dict[str, HirClass]]] = field(default_factory=dict)
+
+    @override
+    def __getitem__(self, name: str) -> HirModule:
+        return self.modules[name]
+
+    @override
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.modules)
+
+    @override
+    def __len__(self) -> int:
+        return len(self.modules)
+
+    def class_named(self, name: str, module_name: str | None = None) -> HirClass | None:
+        """Return the first class a module declares under a name.
+
+        Args:
+            name: Name of the class.
+            module_name: Module to look in. When omitted, the modules are tried in order
+                and the first class declared under the name is returned.
+
+        Returns:
+            The class, or ``None`` when the module declares none or is not among them.
+        """
+
+        if module_name is not None:
+            module = self.modules.get(module_name)
+            return None if module is None else self._classes_of(module).get(name)
+        for module in self.modules.values():
+            found = self._classes_of(module).get(name)
+            if found is not None:
+                return found
+        return None
+
+    def _classes_of(self, module: HirModule) -> dict[str, HirClass]:
+        """Return the classes of a module by name, indexing them when they are not current."""
+
+        size = len(module.declarations)
+        indexed = self.indexes.get(id(module))
+        if indexed is None or indexed[0] != size:
+            classes: dict[str, HirClass] = {}
+            for decl in module.declarations:
+                if isinstance(decl, HirClass):
+                    _ = classes.setdefault(decl.name, decl)
+            indexed = (size, classes)
+            self.indexes[id(module)] = indexed
+        return indexed[1]
 
 
 def append_resolved_import_dependencies(hir_module: HirModule) -> None:
@@ -166,7 +235,7 @@ def _function_dependency_key(
     )
 
 
-def _dependency_modules_by_name(hir_module: HirModule) -> dict[str, HirModule]:
+def _dependency_modules_by_name(hir_module: HirModule) -> DependencyModules:
     modules = {hir_module.name: hir_module}
     for decl in hir_module.body:
         if not isinstance(decl, HirImport):
@@ -176,12 +245,12 @@ def _dependency_modules_by_name(hir_module: HirModule) -> dict[str, HirModule]:
         for import_info in decl.import_metadata.resolved_imports:
             imported = import_info.imported_module
             modules[imported.name] = imported
-    return {name: module for name, module in modules.items() if name}
+    return DependencyModules({name: module for name, module in modules.items() if name})
 
 
 def _dependency_roots(
     hir_module: HirModule,
-    modules_by_name: dict[str, HirModule],
+    modules_by_name: DependencyModules,
 ) -> list[HirNode]:
     roots: list[HirNode] = []
     for decl in hir_module.declarations:
@@ -224,7 +293,7 @@ def _dependency_roots(
 
 def _class_layout_refs(
     declaration: HirClass,
-    modules_by_name: dict[str, HirModule],
+    modules_by_name: DependencyModules,
 ) -> list[HirNameRef]:
     """Retain base classes and field types that class layout depends on."""
     refs: list[HirNameRef] = []
@@ -239,7 +308,7 @@ def _class_layout_refs(
 
 def _function_signature_class_refs(
     function: HirFunction,
-    modules_by_name: dict[str, HirModule],
+    modules_by_name: DependencyModules,
 ) -> list[HirNameRef]:
     """Retain classes recursively referenced by function signatures for cross-module layout and lifetime handling."""
     refs: list[HirNameRef] = []
@@ -257,7 +326,7 @@ def _function_signature_class_refs(
 
 def _referenced_global_initializers(
     nodes: Iterable[HirNode],
-    modules_by_name: dict[str, HirModule],
+    modules_by_name: DependencyModules,
 ) -> list[HirNode]:
     roots: list[HirNode] = []
     seen: set[int] = set()
@@ -273,7 +342,7 @@ def _referenced_global_initializers(
 
 def _global_decl_type_class_refs(
     global_decl: HirVarDecl,
-    modules_by_name: dict[str, HirModule],
+    modules_by_name: DependencyModules,
 ) -> list[HirNameRef]:
     refs: list[HirNameRef] = []
     for typ in (global_decl.resolved_type, global_decl.type_annotation):
@@ -284,7 +353,7 @@ def _global_decl_type_class_refs(
 def _type_class_refs(
     typ: HirType | None,
     origin_decl: HirNode | None,
-    modules_by_name: dict[str, HirModule],
+    modules_by_name: DependencyModules,
 ) -> list[HirNameRef]:
     if typ is None:
         return []
@@ -353,34 +422,20 @@ def _type_class_refs(
 def _class_from_origin_module(
     name: str,
     origin_decl: HirNode | None,
-    modules_by_name: dict[str, HirModule],
+    modules_by_name: DependencyModules,
 ) -> HirClass | None:
     if origin_decl is None:
         return None
     module_name = origin_decl.provenance.origin_module_name
     if module_name is None:
         return None
-    module = modules_by_name.get(module_name)
-    if module is None:
-        return None
-    return _class_from_module(name, module)
+    return modules_by_name.class_named(name, module_name)
 
 
 def _class_from_any_module(
-    name: str, modules_by_name: dict[str, HirModule]
+    name: str, modules_by_name: DependencyModules
 ) -> HirClass | None:
-    for module in modules_by_name.values():
-        found = _class_from_module(name, module)
-        if found is not None:
-            return found
-    return None
-
-
-def _class_from_module(name: str, module: HirModule) -> HirClass | None:
-    for decl in module.declarations:
-        if isinstance(decl, HirClass) and decl.name == name:
-            return decl
-    return None
+    return modules_by_name.class_named(name)
 
 
 def walk_resolved_globals(nodes: Iterable[HirNode]) -> Iterator[HirVarDecl]:
@@ -472,7 +527,7 @@ def walk_resolved_calls(nodes: Iterable[HirNode]) -> Iterator[HirFunction]:
 
 def walk_resolved_classes(
     nodes: Iterable[HirNode],
-    modules_by_name: dict[str, HirModule],
+    modules_by_name: DependencyModules,
 ) -> Iterator[HirClass]:
     """Iterate over class declarations referenced by expressions, type objects, and vref."""
 
@@ -511,14 +566,9 @@ def walk_resolved_classes(
                         if isinstance(method, HirFunction)
                         else None
                     )
-                    module = (
-                        modules_by_name.get(module_name)
-                        if module_name is not None
-                        else None
-                    )
                     found = (
-                        _class_from_module(class_name, module)
-                        if module is not None
+                        modules_by_name.class_named(class_name, module_name)
+                        if module_name is not None
                         else None
                     )
                     if found is None:

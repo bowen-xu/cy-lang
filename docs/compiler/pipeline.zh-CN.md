@@ -244,7 +244,11 @@ HIR 运行时语法遍历须覆盖引用目标、删除目标、切片边界、�
 
 普通局部声明的固定大小栈槽在函数入口分配，以支配所有跨分支或循环的后续访问；初始化、构造和清理仍在原有控制流和作用域执行。match 右值主体物化到槽、从槽加载主体以及将 tuple 绑定值写入槽时，沿实际来源传播递归 `CallableStorageAbi` 元数据（`cyc/mir/callable_storage_abi.py` 中的 `callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的类 `fields`）；该 metadata 不包含所有权或 cleanup 状态，不能从不完整类型重新猜测 ABI。
 
-lowering 对每个 MIR 值请求一次类型的存储 ABI，codegen 再对每个 LLVM 类型请求一次。`CallableStorageAbiResolver`（`cyc/mir/callable_storage_abi.py`）针对一张 class 表对每个类型只解析一次，并按结构键与环检测路径记忆；lowering session 与 codegen session 各保留一个 resolver，并在 class 表被替换时重建它。`clean_callable_storage_abi_for_type()` 仍然每次调用都从空的记忆开始，供一次性的调用方使用。出于同样的原因，模块准备阶段只收集一次所有声明类型和表达式类型的运行期 vref 目标（`cyc/mir/runtime_vref_targets.py` 中的 `RuntimeVrefTargetResolver`），并由三个使用方共享这份集合，而不是每个使用方各遍历一遍模块。这两个阶段每条生成指令的成本必须与类型的嵌套深度无关：每遇到一个值就从根类型重新遍历一次，会使它随深度增长。
+lowering 对每个 MIR 值请求一次类型的存储 ABI，codegen 再对每个 LLVM 类型请求一次。`CallableStorageAbiResolver`（`cyc/mir/callable_storage_abi.py`）针对一张 class 表对每个类型只解析一次，并按结构键与环检测路径记忆；lowering session 与 codegen session 各保留一个 resolver，并在 class 表被替换时重建它。`clean_callable_storage_abi_for_type()` 仍然每次调用都从空的记忆开始，供一次性的调用方使用。出于同样的原因，模块准备阶段只收集一次所有声明类型和表达式类型的运行期 vref 目标（`cyc/mir/runtime_vref_targets.py` 中的 `RuntimeVrefTargetResolver`），并由三个使用方共享这份集合，而不是每个使用方各遍历一遍模块。
+
+这两个遍历还各为自己进入的每个 class 保留一份答案（`cyc/mir/walk_class_entries.py` 中的 `ClassWalkEntries`）。遍历遇到路径上已经进入过的 class 时停下，递归 class 因此能够结束，所以一个 class 的答案取决于这条路径。保留的答案带着它的遍历到过的 class（进入的和停下的），只在路径不含其中任何一个时再次使用；遍历曾因自己路径上的 class 而停下的答案，只对那条路径保留。vref 目标遍历把各层帧放在列表上而不是解释器栈上，所以深度嵌套的类型不会以递归方式遍历。
+
+这两个阶段每条生成指令的成本必须与类型的嵌套深度无关：每遇到一个值就从根类型重新遍历一次，会使它随深度增长；上面每多一层就把该层的 class 再进入一次，也是一样。
 
 函数形参若已分配局部存储，名称读取必须从当前绑定的存储加载，而不能直接复用函数入口 SSA 值；对形参的重新赋值应在后续读取中可见。只有名称仍直接绑定入口变量、没有物化存储时才读取入口值。cleanup 因 match 等收窄绑定回退查找原 owner 时，也必须优先使用物化存储槽，而不能选择仍保存在 locals 中的旧参数 SSA 值。引用、聚合和方法接收者继续遵循各自的存储与 ABI 规则。
 

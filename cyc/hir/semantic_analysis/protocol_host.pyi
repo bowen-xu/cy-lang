@@ -1,6 +1,6 @@
 """Declare static host capabilities required by the protocol inference role."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
@@ -160,6 +160,7 @@ class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
         interface_type: HirType,
         actual_cls: HirClass,
     ) -> list[HirFunction]: ...
+    def _class_of_type(self, typ: HirType) -> HirClass | None: ...
     def _class_raw_hard_requirement_methods(
         self,
         cls: HirClass,
@@ -187,6 +188,7 @@ class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
         cls_type: HirUnresolvedType,
         protocol_type: HirType,
     ) -> bool: ...
+    def _class_table_inferred(self) -> bool: ...
     def _class_unimplemented_hard_protocol_requirement_names(
         self,
         cls: HirClass,
@@ -195,6 +197,11 @@ class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
         self,
         cls: HirClass,
     ) -> list[HirFunction]: ...
+    def _classes_satisfying_class_interface(
+        self,
+        interface_type: HirType,
+        names: Sequence[str] | None = None,
+    ) -> list[str]: ...
     def _clear_inferred_function(self, func: HirFunction) -> None: ...
     def _closed_interface_value_mismatch(
         self,

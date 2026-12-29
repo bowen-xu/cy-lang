@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import dataclass, field
 from typing import override
 
+from cyc.hir.class_layout import class_linearization, is_interface_only_class
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
     HirClass,
@@ -58,27 +60,19 @@ class ProtocolRuntimeSurfaceMixin(ProtocolInferenceMixinBase):
 
     @override
     def _cache_class_interface_runtime_classes(self) -> None:
+        candidates = _ClassInterfaceCandidates.read(self)
         for cls in list(self._classes.values()):
-            class_type = HirUnresolvedType(name=cls.name)
-            result = [
-                class_name
-                for class_name in sorted(self._classes)
-                if self._class_satisfies_class_interface(
-                    HirUnresolvedType(name=class_name), class_type
+            interface_type = HirUnresolvedType(name=cls.name)
+            cls.runtime_class_names = self._classes_satisfying_class_interface(
+                interface_type, candidates.names_for(self, interface_type)
+            )
+            keyed_types = cls.vref_interface_types_by_key
+            cls.runtime_class_names_by_key = {
+                key: self._classes_satisfying_class_interface(
+                    keyed_type, candidates.names_for(self, keyed_type)
                 )
-            ]
-            cls.runtime_class_names = result
-            runtime_class_names_by_key: dict[str, list[str]] = {}
-            interface_types_by_key = cls.vref_interface_types_by_key
-            for key, interface_type in sorted(interface_types_by_key.items()):
-                runtime_class_names_by_key[key] = [
-                    class_name
-                    for class_name in sorted(self._classes)
-                    if self._class_satisfies_class_interface(
-                        HirUnresolvedType(name=class_name), interface_type
-                    )
-                ]
-            cls.runtime_class_names_by_key = runtime_class_names_by_key
+                for key, keyed_type in sorted(keyed_types.items())
+            }
 
     @override
     def _is_protocol_type(self, typ: HirType) -> bool:
@@ -447,3 +441,85 @@ class ProtocolRuntimeSurfaceMixin(ProtocolInferenceMixinBase):
         func.owner_protocol_base_name = protocol.name
         signatures[key] = func
         return func
+
+
+@dataclass(slots=True)
+class _ClassInterfaceCandidates:
+    """The classes of a class table that a class interface is checked against.
+
+    A class satisfies the interface of a class that is not an interface only by being that
+    class or a subclass of it, so that interface is checked against those classes only. Any
+    class can satisfy an interface structurally, so an interface is checked against every
+    class of the table.
+
+    The candidates are read only while every class of the table is already inferred. A check
+    that is skipped would then have resolved a class name and found the class in the inference
+    memo, which changes nothing.
+
+    Attributes:
+        table_size: Size of the class table the candidates were read from, or ``-1`` while
+            every class of the table has to be checked.
+        by_target: For each class name, the names of the table's classes that have it as
+            their own name or the name of a base, in name order.
+    """
+
+    table_size: int = -1
+    by_target: dict[str, list[str]] = field(default_factory=dict)
+
+    @classmethod
+    def read(cls, host: ProtocolInferenceMixinBase) -> _ClassInterfaceCandidates:
+        """Read the candidates of the class table of ``host``."""
+
+        candidates = cls()
+        candidates.reread(host)
+        return candidates
+
+    def reread(self, host: ProtocolInferenceMixinBase) -> None:
+        """Read the candidates again, for a class table that may have changed."""
+
+        classes = host._classes
+        self.table_size = -1
+        if not host._class_table_inferred():
+            return
+        by_target: dict[str, list[str]] = {}
+        for name in sorted(classes):
+            actual = host._class_of_type(HirUnresolvedType(name=name))
+            if actual is None:
+                continue
+            for ancestor in class_linearization(actual, classes):
+                by_target.setdefault(ancestor.name, []).append(name)
+        self.by_target = by_target
+        self.table_size = len(classes)
+
+    def names_for(
+        self, host: ProtocolInferenceMixinBase, interface_type: HirType
+    ) -> list[str] | None:
+        """Return the classes to check against an interface type, or ``None`` for all of them.
+
+        The table is read again when a class was added since: a list that starts later
+        checks the new class too, as it does when every class is checked.
+
+        Args:
+            host: The inference mixin that owns the class table.
+            interface_type: The class interface a class has to satisfy.
+
+        Returns:
+            The names of the classes that can satisfy the interface, in name order, or
+            ``None`` when every class of the table can.
+        """
+
+        if self.table_size != len(host._classes):
+            self.reread(host)
+        if self.table_size < 0:
+            return None
+        classes = host._classes
+        class_name = host._class_interface_type_name(interface_type)
+        target = classes.get(class_name) if class_name is not None else None
+        # Whether the class is an interface is decided here instead of at the first class
+        # that is not its subclass. Nothing in between changes the answer from no to yes:
+        # every class is inferred, and a class added meanwhile can only give the target a
+        # base that has storage. A change from yes to no is read again by the check against
+        # each class.
+        if target is None or is_interface_only_class(target, classes):
+            return None
+        return self.by_target.get(target.name, [])

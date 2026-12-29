@@ -204,7 +204,7 @@ HirNameRef / HirCall / HirMethodCall
 - variant：`cyc/mir/variants.py`、`cyc/codegen/variant.py`。
 - match/narrowing：`cyc/mir/match_control_flow.py`、`cyc/mir/match_pattern_lowering.py`、`cyc/hir/match_narrowing.py`。
 - class/object lifecycle：`cyc/mir/constructors.py`、`cyc/mir/class_assign.py`、`cyc/codegen/classes.py`、`cyc/codegen/objects.py`。
-- callable clean ABI：`cyc/mir/callable_storage_abi.py`、`cyc/codegen/callable_storage_meta.py`（使用正交递归构造子 `callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的 `HirClass` `fields`，统一覆盖标准库容器与用户泛型类）。同一模块里的 `CallableStorageAbiResolver` 为 lowering 与 codegen 记忆类型的 ABI；`cyc/mir/runtime_vref_targets.py` 负责找出类型提到的 vref 目标，并提供按 class 表记忆的 resolver。
+- callable clean ABI：`cyc/mir/callable_storage_abi.py`、`cyc/codegen/callable_storage_meta.py`（使用正交递归构造子 `callable`、`ref`、`array`、`tuple`、`variant` 与带环检测的 `HirClass` `fields`，统一覆盖标准库容器与用户泛型类）。同一模块里的 `CallableStorageAbiResolver` 为 lowering 与 codegen 记忆类型的 ABI；`cyc/mir/runtime_vref_targets.py` 负责找出类型提到的 vref 目标，并提供按 class 表记忆的 resolver；`cyc/mir/walk_class_entries.py` 保存这两个遍历为进入过的 class 留下的答案，供所有不经过该次遍历到过的 class 的路径使用。
 - exceptions：`cyc/mir/exceptions.py`、`cyc/mir/exception_abi.py`、`cyc/mir/exception_context.py`、`cyc/codegen/eh.py`、[`docs/research/exception-handling-report.tex`](../research/exception-handling-report.tex)。
 
 阅读目标：

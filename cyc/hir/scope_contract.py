@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final, Protocol
 
 __all__: list[str] = [
     "CLONE_BOUNDARY_SCOPE_KEY",
+    "CLONE_EXTERNAL_DECLARATION_KEY",
+    "CloneKeepsRule",
     "CloneScopeBoundary",
     "OverloadSetView",
     "ParentScopeView",
@@ -16,6 +19,9 @@ __all__: list[str] = [
 ]
 
 CLONE_BOUNDARY_SCOPE_KEY: Final[int] = -1
+CLONE_EXTERNAL_DECLARATION_KEY: Final[int] = -2
+
+type CloneKeepsRule = Callable[[dict[int, object], object], bool]
 
 
 class ParentScopeView(Protocol):
